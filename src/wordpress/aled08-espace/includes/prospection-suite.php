@@ -347,7 +347,13 @@ function aled08e_px_poste_repondeur() {
     $out = ['agent' => 'repondeur'];
     $recents = get_posts(['post_type' => ALED08E_CPT_PROSPECT, 'post_status' => 'private', 'numberposts' => 1, 'fields' => 'ids', 'suppress_filters' => true,
         'meta_query' => [['key' => '_aled08_px_envoye_le', 'value' => time() - 45 * DAY_IN_SECONDS, 'compare' => '>', 'type' => 'NUMERIC']]]);
-    if (!$recents) return $out + ['rien_a_faire' => true, 'pourquoi' => 'Aucun mail de prospection envoyé depuis 45 jours : pas de réponse à attendre.'];
+    // le test du soir (includes/test-boite.php) : où est arrivé le mail de test ? Le week-end, c'est le seul travail.
+    $test = function_exists('aled08e_tb_a_verifier') ? aled08e_tb_a_verifier() : null;
+    $weekend = (int) wp_date('N') >= 6;
+    if (!$recents || $weekend) {
+        if (!$test) return $out + ['rien_a_faire' => true, 'pourquoi' => $weekend ? 'Le week-end, on ne répond pas aux prospects, et aucun test de la boîte n’attend.' : 'Aucun mail de prospection envoyé depuis 45 jours : pas de réponse à attendre.'];
+        return $out + ['rien_a_faire' => false, 'travail' => ['test_boite' => $test, 'seulement' => 'Ce passage ne fait QUE le test de la boîte : aucune autre recherche Gmail, aucune réponse.'], 'fiche_de_poste' => aled08e_regles_texte('agent-repondeur')];
+    }
     $adr = aled08e_px_reponse();
     $exp = aled08e_px_expediteur();
     $out['rien_a_faire'] = false;
@@ -358,6 +364,7 @@ function aled08e_px_poste_repondeur() {
             'adresses_fausses' => 'from:(mailer-daemon OR postmaster) newer_than:5d -label:LMM-traite',
         ],
         'faits' => aled08e_px_faits(),
+        'test_boite' => $test,
         'en_attente_de_reponse' => (int) (aled08e_px_compteurs()['par_etat']['envoye'] ?? 0) + (int) (aled08e_px_compteurs()['par_etat']['relance'] ?? 0),
     ];
     $out['fiche_de_poste'] = aled08e_regles_texte('agent-repondeur');
@@ -379,7 +386,9 @@ function aled08e_px_debrief_texte() {
     $l[] = '';
     $l[] = 'Le bilan du ' . wp_date('l j F') . '.';
     $site = function_exists('aled08e_px_bilan_site_lignes') ? aled08e_px_bilan_site_lignes() : ['lignes' => [], 'alertes' => []];
+    $tb = function_exists('aled08e_tb_bilan') ? aled08e_tb_bilan() : ['ligne' => '', 'alerte' => ''];
     $alertes = array_merge($site['alertes'], (array) (aled08e_px_jarvis_alertes()));
+    if ($tb['alerte'] !== '') array_unshift($alertes, $tb['alerte']);
     if ($alertes) { $l[] = ''; $l[] = 'IMPORTANT :'; foreach ($alertes as $a) $l[] = '- ' . $a; }
     $l[] = '';
     $l[] = 'Le site :';
@@ -402,6 +411,7 @@ function aled08e_px_debrief_texte() {
     $l[] = 'Sur 7 jours : ' . $n((int) $s['envois'] + (int) $s['relances'], 'mail', 'mails') . ', ' . $n((int) $s['clics_demo'] + (int) $s['clics_apercu'] + (int) $s['clics_site'], 'clic', 'clics') . ', ' . $n($s['repondus'], 'réponse', 'réponses')
         . ' (' . $n($s['interesses'], 'intéressé', 'intéressés') . '), ' . (int) $s['desinscrits'] . ' refus, ' . $n($s['rebonds'], 'adresse fausse', 'adresses fausses') . ', ' . $n($s['commandes'], 'commande', 'commandes') . '.';
     $l[] = 'En attente : ' . $n($t['nouveau'], 'entreprise', 'entreprises') . ' à vérifier, ' . (int) $t['a_ecrire'] . ' à qui écrire. Demain : jusqu’à ' . aled08e_px_quota_jour(time() + DAY_IN_SECONDS) . ' mails.';
+    if ($tb['ligne'] !== '') $l[] = $tb['ligne'];
     // un mail ne part jamais sans vidéo (Alex, 28 novembre 2026) : ce qui attend sa maquette ou sa vidéo
     if (function_exists('aled08e_mq_attente') && ($att = aled08e_mq_attente())) {
         $noms = []; $nb = 0;

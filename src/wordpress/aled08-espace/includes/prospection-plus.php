@@ -550,7 +550,9 @@ function aled08e_px_jours_envoi($now = null) {
 function aled08e_px_plafond_creneau($base, $now = null) {
     $nb = max(1, count(aled08e_px_creneaux()));
     $max = (int) floor(max($base, (int) get_option('aled08_prospection_quota_max', 100)) / $nb);
-    return (int) min($max, $base + (int) get_option('aled08_px_hausse_jour', 5) * aled08e_px_jours_envoi($now));
+    $q = (int) min($max, $base + (int) get_option('aled08_px_hausse_jour', 5) * aled08e_px_jours_envoi($now));
+    // deux tests du soir mauvais de suite (includes/test-boite.php) : la moitié, jusqu'à un test bon
+    return function_exists('aled08e_tb_facteur') ? (int) floor($q * aled08e_tb_facteur()) : $q;
 }
 /* Les premiers mails envoyés entre deux instants (les relances ne comptent pas) */
 function aled08e_px_premiers_entre($de, $a) {
