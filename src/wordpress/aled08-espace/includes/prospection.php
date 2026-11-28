@@ -720,8 +720,8 @@ function aled08e_px_mail($p, $m, $pour, $code, $fin) {
     // ça le met juste plus grand » : l'image animée et le lien ouvrent la vidéo (lien suivi, puis le MP4), plus de bouton vers la maquette
     $video = $anim !== '' && function_exists('aled08e_mq_video') ? aled08e_mq_video($mqG) : '';
     $avecApercu = $avecApercu && $anim !== '' && $video !== '';
-    $boutonApercu = $avecApercu ? '<a href="' . esc_url($l['apercu']) . '" style="display:block;margin:4px 0 10px;text-decoration:none;"><img src="' . esc_url($anim) . '" width="552" alt="Le site préparé pour ' . esc_attr($nom) . ', en vidéo" style="display:block;width:100%;max-width:552px;height:auto;border:0;border-radius:14px;box-shadow:0 6px 18px rgba(46,42,71,.16);"></a>'
-        . '<p style="margin:0 0 14px;font-size:15px;"><a href="' . esc_url($l['apercu']) . '" style="color:#5b3fc4;font-weight:bold;text-decoration:none;">&#9654;&nbsp;Voir la vidéo en grand</a></p>' : '';
+    $boutonApercu = $avecApercu ? '<a href="' . esc_url($l['apercu']) . '" style="display:block;margin:4px 0 10px;text-decoration:none;"><img src="' . esc_url($anim) . '" width="552" alt="La page d’accueil préparée pour ' . esc_attr($nom) . ', en vidéo" style="display:block;width:100%;max-width:552px;height:auto;border:0;border-radius:14px;box-shadow:0 6px 18px rgba(46,42,71,.16);"></a>'
+        . '<p style="margin:0 0 14px;font-size:15px;"><a href="' . esc_url($l['apercu']) . '" style="color:#5b3fc4;font-weight:bold;text-decoration:none;">&#9654;&nbsp;Voir la page d’accueil en vidéo, en grand</a></p>' : '';
     $avecCode = (int) $r > 0 && (string) $code !== '';
     $lanc = aled08e_px_lancement();
     $aClique = $relance && (int) aled08e_px_meta((int) ($p['prospect'] ?? 0), 'nb_clics', 0) > 0;
@@ -801,7 +801,7 @@ function aled08e_px_mail($p, $m, $pour, $code, $fin) {
             . $P(esc_html($heb), '0 0 10px')
             . $P('Votre espace client : vos modifications, vos statistiques et vos tutos, au même endroit, depuis votre téléphone. <a href="' . esc_url($l['demo']) . '" style="color:#176a4c;font-weight:bold;">Essayer l’espace client de démo</a>', '8px 0 14px')
             // la maquette du métier, juste sous la démo de l'espace client (Alex, 27 novembre 2026)
-            . ($avecApercu ? $titre('Nous avons préparé votre site') . $P('Nous avons préparé ce site pour <b>' . esc_html($nom) . '</b>, parce que nous pensons qu’un site internet pourrait vraiment aider votre activité à se développer. Le voici en vidéo, en vue ordinateur (il s’adapte aussi parfaitement au téléphone). Ce n’est qu’un aperçu : votre site sera modifiable à 100 %, selon vos goûts.', '0 0 10px') . $boutonApercu : '')
+            . ($avecApercu ? $titre('Nous avons préparé votre site') . $P('Nous avons préparé ce site pour <b>' . esc_html($nom) . '</b>, parce que nous pensons qu’un site internet pourrait vraiment aider votre activité à se développer. Voici sa page d’accueil en vidéo, en vue ordinateur (le site s’adapte aussi parfaitement au téléphone). Ce n’est qu’un aperçu de la page d’accueil : votre site aura aussi ses autres pages, et il sera modifiable à 100 %, selon vos goûts.', '0 0 10px') . $boutonApercu : '')
             . $domH
             . $P('<b>Une petite famille, de vrais prix&nbsp;:</b> ' . esc_html($avecCode ? aled08e_px_fois_agence_offre() . ' fois moins cher qu’une agence' : rtrim(aled08e_px_atouts()[0][0], '.')) . ', un vrai suivi, et tout vous appartient.', '14px 0 14px')
             . $boutons
@@ -841,7 +841,7 @@ function aled08e_px_mail($p, $m, $pour, $code, $fin) {
             . "ET POUR VOUS, ÇA DEMANDE QUOI ?\nPresque rien ! Un petit questionnaire d’une dizaine de minutes : votre métier, vos services, vos photos si vous en avez. On écrit les textes, on s’occupe de tout, et votre site est en ligne en moins d’une semaine.\n\n"
             . "TOUT COMPRIS DANS LE PRIX\n" . $codeT . "\n- " . implode("\n- ", aled08e_px_inclus()) . "\n\n"
             . "L’HÉBERGEMENT AUSSI, SI VOUS VOULEZ\n" . aled08e_px_hebergement() . "\nVotre espace client : vos modifications, vos statistiques et vos tutos, au même endroit. Essayez la démo : " . $l['demo'] . "\n\n"
-            . ($avecApercu ? "NOUS AVONS PRÉPARÉ VOTRE SITE\nNous avons préparé ce site pour " . $nom . ", parce que nous pensons qu’un site internet pourrait vraiment aider votre activité à se développer. Le voici en vidéo, en vue ordinateur (il s’adapte aussi parfaitement au téléphone). Ce n’est qu’un aperçu : votre site sera modifiable à 100 %, selon vos goûts.\nLa vidéo : " . $l['apercu'] . "\n\n" : '')
+            . ($avecApercu ? "NOUS AVONS PRÉPARÉ VOTRE SITE\nNous avons préparé ce site pour " . $nom . ", parce que nous pensons qu’un site internet pourrait vraiment aider votre activité à se développer. Voici sa page d’accueil en vidéo, en vue ordinateur (le site s’adapte aussi parfaitement au téléphone). Ce n’est qu’un aperçu de la page d’accueil : votre site aura aussi ses autres pages, et il sera modifiable à 100 %, selon vos goûts.\nLa page d’accueil en vidéo : " . $l['apercu'] . "\n\n" : '')
             . ($domT !== '' ? $domT . "\n\n" : '')
             . 'Une petite famille, de vrais prix : ' . ($avecCode ? aled08e_px_fois_agence_offre() . ' fois moins cher qu’une agence' : rtrim(aled08e_px_atouts()[0][0], '.')) . ", un vrai suivi, et tout vous appartient.\n\n"
             . 'Voir les sites déjà en ligne : ' . ($l['realisations'] ?? $l['site']) . "\nCréer mon site : " . ($l['creer'] ?? $l['site']) . "\n\n"
