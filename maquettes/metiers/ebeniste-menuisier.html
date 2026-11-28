@@ -33,7 +33,7 @@ img{display:block;max-width:100%}
 .reperes::before{content:"";width:34px;height:9px;background:linear-gradient(90deg,var(--chene) 0 2px,transparent 2px) 0 0/8px 9px repeat-x,linear-gradient(var(--chene),var(--chene)) 0 100%/100% 1.5px no-repeat}
 
 /* ---------- maquette : bandeau et filigrane ---------- */
-.bandeau{margin:0;padding:9px 18px;background:var(--noyer);color:#EFE2CF;font-size:13.5px;text-align:center}
+.bandeau{position:relative;z-index:46;margin:0;padding:9px 18px;background:var(--noyer);color:#EFE2CF;font-size:13.5px;text-align:center}
 .bandeau b{color:var(--miel-c)}
 .filigrane{position:fixed;inset:0;z-index:30;pointer-events:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .filigrane span{transform:rotate(-24deg);font:800 clamp(30px,6vw,74px)/1 "Manrope",sans-serif;letter-spacing:.08em;color:rgba(124,81,48,.07);white-space:nowrap}

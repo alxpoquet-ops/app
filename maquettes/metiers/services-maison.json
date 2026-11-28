@@ -1,19 +1,13 @@
 {
   "groupe": "services-maison",
   "nom": "Services à domicile : ménage, petits travaux, multiservice",
-  "mots": [
-    "menage",
-    "nettoy",
-    "multiservice",
-    "multi service",
-    "petits travaux",
-    "bricol",
-    "conciergerie",
-    "repassage"
-  ],
+  "generation": 2,
+  "signature": "une petite éponge qui descend le long d'une vitre au défilement, la vitre devient propre et brillante derrière elle, des bulles s'en échappent, et elle arrive sur une petite maison qui scintille ; bulles de savon sur l'accueil, liste qui se coche toute seule",
+  "mots": ["menage", "nettoy", "multiservice", "multi service", "petits travaux", "bricol", "conciergerie", "repassage"],
   "photos": {
-    "accueil": "https://images.pexels.com/photos/7513158/pexels-photo-7513158.jpeg",
-    "atelier": "https://images.pexels.com/photos/4440525/pexels-photo-4440525.jpeg",
-    "detail": "https://images.pexels.com/photos/5691502/pexels-photo-5691502.jpeg"
+    "accueil": "https://images.pexels.com/photos/9462314/pexels-photo-9462314.jpeg",
+    "produits": "https://images.pexels.com/photos/4440525/pexels-photo-4440525.jpeg",
+    "bricolage": "https://images.pexels.com/photos/5691502/pexels-photo-5691502.jpeg",
+    "outils": "https://images.pexels.com/photos/4792495/pexels-photo-4792495.jpeg"
   }
 }

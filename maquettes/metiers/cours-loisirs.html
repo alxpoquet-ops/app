@@ -33,7 +33,7 @@ img{display:block;max-width:100%}
 .pastille i{width:22px;height:22px;border-radius:50%;background:var(--corail);color:#fff;display:grid;place-items:center;font-style:normal;font-size:13px}
 
 /* ---------- maquette : bandeau et filigrane ---------- */
-.bandeau{margin:0;padding:9px 18px;background:var(--encre);color:#E7E8FA;font-size:13.5px;text-align:center}
+.bandeau{position:relative;z-index:46;margin:0;padding:9px 18px;background:var(--encre);color:#E7E8FA;font-size:13.5px;text-align:center}
 .bandeau b{color:var(--soleil)}
 .filigrane{position:fixed;inset:0;z-index:30;pointer-events:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .filigrane span{transform:rotate(-24deg);font:800 clamp(30px,6vw,74px)/1 "Plus Jakarta Sans",sans-serif;letter-spacing:.08em;color:rgba(36,38,92,.06);white-space:nowrap}
@@ -226,7 +226,7 @@ img{display:block;max-width:100%}
  .balade .note{left:44px;top:-6px;width:30px;height:36px}
  .balade .etoile{left:auto;right:6px;top:4px;bottom:auto;width:32px;height:32px}
 }
-@media (max-width:560px){.bandeau{font-size:12px;padding:7px 12px}.wrap{padding:0 18px}.section{padding:72px 0}.cours{grid-template-columns:1fr}.classeur{padding:18px;border-radius:0 18px 18px 18px}.planning{grid-template-columns:1fr 1fr}.jour{min-height:0}.onglets a{padding:9px 13px;font-size:14px}.mosaique{grid-template-rows:170px 170px}}
+@media (max-width:560px){.bandeau{font-size:12px;padding:7px 12px}.wrap{padding:0 18px}.section{padding:72px 0}.cours{grid-template-columns:1fr}.classeur{padding:18px;border-radius:0 18px 18px 18px}.planning{grid-template-columns:1fr 1fr}.jour{min-height:0}.onglets a{padding:9px 12px;font-size:14px}.onglets a:last-child{display:none}.mosaique{grid-template-rows:170px 170px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.surligne{background-size:100% 100%}}
 </style>
 </head>

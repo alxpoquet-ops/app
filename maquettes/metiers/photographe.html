@@ -21,7 +21,7 @@
 html{scroll-behavior:smooth;scroll-padding-top:84px}
 body{margin:0;background:var(--papier);color:var(--texte);font-family:"Archivo",system-ui,sans-serif;font-size:17px;line-height:1.65;overflow-x:hidden}
 h1,h2,h3{font-family:"Syne",system-ui,sans-serif;font-weight:800;color:var(--noir);line-height:1.02;margin:0 0 14px;letter-spacing:-.02em}
-h2{font-size:clamp(32px,4.4vw,54px)}
+h2{font-size:clamp(30px,3.9vw,50px);font-weight:700}
 h3{font-weight:700}
 p{margin:0 0 14px}
 a{color:inherit}
@@ -61,7 +61,8 @@ img{display:block;max-width:100%}
 /* ---------- accueil ---------- */
 .accueil{position:relative;overflow:hidden}
 .accueil .wrap{display:grid;grid-template-columns:.92fr 1.08fr;gap:54px;align-items:center;padding-top:60px;padding-bottom:60px}
-.accueil h1{font-size:clamp(44px,5.8vw,80px)}
+.accueil .wrap>*{min-width:0}
+.accueil h1{font-size:clamp(38px,4.3vw,60px);font-weight:700}
 .accueil h1 .net{display:inline-block;animation:net 2.4s .3s ease-out both}
 @keyframes net{0%{filter:blur(10px);opacity:.3}60%{filter:blur(0)}100%{filter:blur(0);opacity:1}}
 .accueil h1 .rouge{color:var(--rouge)}
@@ -81,7 +82,8 @@ img{display:block;max-width:100%}
 .btn-viseur:hover::before{left:-6px;top:-6px}.btn-viseur:hover::after{right:-6px;bottom:-6px}
 
 .viseur{position:relative;border-radius:6px;overflow:hidden;aspect-ratio:5/4;box-shadow:var(--ombre);background:var(--noir)}
-.viseur img{width:100%;height:100%;object-fit:cover}
+.viseur img{width:100%;height:100%;object-fit:cover;transform:scale(1.3);transform-origin:50% 100%}
+.recadre{overflow:hidden}.recadre img{transform:scale(1.3);transform-origin:50% 100%}
 .viseur .grain{position:absolute;inset:-50%;pointer-events:none;opacity:.22;background-image:radial-gradient(rgba(255,255,255,.55) .6px,transparent 1px),radial-gradient(rgba(0,0,0,.6) .6px,transparent 1px);background-size:5px 5px,7px 7px;background-position:0 0,3px 2px;animation:grain .9s steps(4) infinite;mix-blend-mode:overlay}
 @keyframes grain{25%{transform:translate(-3%,2%)}50%{transform:translate(2%,-3%)}75%{transform:translate(-2%,-1%)}100%{transform:translate(1%,3%)}}
 .viseur .coin{position:absolute;width:34px;height:34px;border:2.5px solid #fff}
@@ -154,6 +156,7 @@ img{display:block;max-width:100%}
 .btn-pellicule:hover{background:var(--rouge)}
 
 /* ---------- galerie ---------- */
+#galerie{overflow:hidden}
 .galerie{display:grid;grid-template-columns:repeat(12,1fr);gap:22px;align-items:start}
 .tirage{background:#fff;padding:12px 12px 46px;box-shadow:0 14px 30px rgba(19,19,19,.13);position:relative}
 .tirage img{width:100%;object-fit:cover}
@@ -236,7 +239,7 @@ img{display:block;max-width:100%}
  .balade::before{left:28px;right:50px;top:13px;bottom:auto;width:auto;height:16px;background:radial-gradient(circle,var(--papier) 2px,transparent 2.6px) 4px center/12px 16px repeat-x,rgba(19,19,19,.78)}
  .balade .diaph{width:40px;height:40px;top:1px}.balade .tirages{left:auto;right:0;bottom:auto;top:0;width:44px;height:42px}.balade .eclair{left:auto;right:-26px;bottom:auto;top:-28px}
 }
-@media (max-width:560px){.bandeau{font-size:12px;padding:7px 12px}.wrap{padding:0 18px}.section{padding:72px 0}.prestations,.bobine{grid-template-columns:1fr}.image-bobine{margin:6px 10px}.galerie{grid-template-columns:1fr 1fr}.tirage{padding:8px 8px 34px}.tirage .leg{font-size:12px;bottom:9px}.zone,.formulaire{padding:26px}.defile div{font-size:17px}}
+@media (max-width:560px){.bandeau{font-size:12px;padding:7px 12px}.wrap{padding:0 18px}.section{padding:72px 0}.accueil h1{font-size:36px}h2{font-size:30px}.viseur .barre span:last-child{display:none}.prestations,.bobine{grid-template-columns:1fr}.image-bobine{margin:6px 10px}.galerie{grid-template-columns:1fr 1fr}.tirage{padding:8px 8px 34px}.tirage .leg{font-size:12px;bottom:9px}.zone,.formulaire{padding:26px}.defile div{font-size:17px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.balade .trou{transform:scale(.6)}}
 </style>
 </head>
@@ -297,7 +300,7 @@ img{display:block;max-width:100%}
  <div class="wrap">
   <div class="tete-section monte"><div><span class="surtitre">Galerie</span><h2>Vos plus belles images, ici</h2></div><p>Vos photos se posent ici, comme des tirages sur la table. Vous choisissez lesquelles, et vous les changez quand vous voulez.</p></div>
   <div class="galerie">
-   <figure class="tirage t1 pose revele" style="margin:0"><img src="{{PHOTO:studio}}" alt="Un grand studio photo avec ses éclairages"><figcaption class="leg">Le studio</figcaption></figure>
+   <figure class="tirage t1 pose revele" style="margin:0"><div class="recadre"><img src="{{PHOTO:studio}}" alt="Un grand studio photo avec ses éclairages"></div><figcaption class="leg">Le studio</figcaption></figure>
    <figure class="tirage t2 pose" style="margin-left:0;margin-right:0"><div class="vide-photo"><span><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#5F5F5F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Votre photo ici</span></div><figcaption class="leg">Un portrait</figcaption></figure>
    <figure class="tirage t3 pose revele" style="margin:0"><img src="{{PHOTO:tirages}}" alt="Des tirages photo étalés sur une table, à côté d’un appareil"><figcaption class="leg">Les tirages</figcaption></figure>
    <figure class="tirage t4 pose" style="margin-left:0;margin-right:0"><div class="vide-photo"><span><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#5F5F5F" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Votre photo ici</span></div><figcaption class="leg">Un mariage</figcaption></figure>

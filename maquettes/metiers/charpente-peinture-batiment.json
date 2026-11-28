@@ -1,0 +1,21 @@
+{
+  "groupe": "charpente-peinture-batiment",
+  "nom": "Charpentiers, couvreurs, peintres en bâtiment",
+  "generation": 2,
+  "signature": "un rouleau de peinture qui descend au défilement en laissant une trace de couleur jusqu'à une petite maison dont le mur se colore, copeaux de bois qui tombent en tournant, goutte de peinture qui coule sous le titre, charpente qui se dessine",
+  "mots": [
+    "charpent",
+    "couvert",
+    "couvreur",
+    "zingu",
+    "peintre en batiment",
+    "ossature"
+  ],
+  "photos": {
+    "accueil": "https://images.pexels.com/photos/31763541/pexels-photo-31763541.jpeg",
+    "charpente": "https://images.pexels.com/photos/8829896/pexels-photo-8829896.jpeg",
+    "tuiles": "https://images.pexels.com/photos/31763538/pexels-photo-31763538.jpeg",
+    "peinture": "https://images.pexels.com/photos/1669754/pexels-photo-1669754.jpeg",
+    "combles": "https://images.pexels.com/photos/31763539/pexels-photo-31763539.jpeg"
+  }
+}

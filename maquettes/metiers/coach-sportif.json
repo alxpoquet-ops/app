@@ -1,10 +1,20 @@
 {
   "groupe": "coach-sportif",
   "nom": "Coachs sportifs, yoga, pilates",
-  "mots": ["coach", "sport", "fitness", "yoga", "pilates", "musculation"],
+  "generation": 2,
+  "signature": "une chaussure de course qui court sur une piste rouge au défilement jusqu'à la ligne d'arrivée ; traits de vitesse sur l'accueil, chrono qui tourne, barre de progression qui se remplit",
+  "mots": [
+    "coach",
+    "sport",
+    "fitness",
+    "yoga",
+    "pilates",
+    "musculation"
+  ],
   "photos": {
     "accueil": "https://images.pexels.com/photos/3984353/pexels-photo-3984353.jpeg",
     "atelier": "https://images.pexels.com/photos/39219677/pexels-photo-39219677.jpeg",
-    "detail": "https://images.pexels.com/photos/7187871/pexels-photo-7187871.jpeg"
+    "detail": "https://images.pexels.com/photos/7187871/pexels-photo-7187871.jpeg",
+    "piste": "https://images.pexels.com/photos/8454904/pexels-photo-8454904.jpeg"
   }
 }
