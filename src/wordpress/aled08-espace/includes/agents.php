@@ -25,9 +25,9 @@
 defined('ABSPATH') || exit;
 
 define('ALED08E_CPT_NOTE', 'aled08_note');
-define('ALED08E_AGENTS', ['constructeur', 'controleur', 'jarvis', 'repereur', 'facteur', 'repondeur']);
+define('ALED08E_AGENTS', ['constructeur', 'controleur', 'jarvis', 'repereur', 'facteur', 'repondeur', 'monteur']);
 /* Les agents de la prospection par e-mail (includes/prospection.php) */
-define('ALED08E_AGENTS_PROSPECTION', ['repereur', 'facteur', 'repondeur']);
+define('ALED08E_AGENTS_PROSPECTION', ['repereur', 'facteur', 'repondeur', 'monteur']);
 
 /* Les agents font-ils les modifications des clients ? ('0' : tout revient chez Alex, comme avant) */
 function aled08e_agents_actifs() { return get_option('aled08_agents', '1') === '1'; }
@@ -234,7 +234,7 @@ add_action('rest_api_init', function () {
     $perm = function () { return current_user_can('manage_options'); };
     register_rest_route('aled08/v1', '/atelier/poste', ['methods' => 'GET', 'permission_callback' => $perm, 'callback' => function (WP_REST_Request $r) {
         $agent = sanitize_key((string) $r->get_param('agent'));
-        if (!in_array($agent, ALED08E_AGENTS, true)) return new WP_Error('aled08_agents', 'Agent inconnu (constructeur, controleur, jarvis, repereur, facteur, repondeur).', ['status' => 400]);
+        if (!in_array($agent, ALED08E_AGENTS, true)) return new WP_Error('aled08_agents', 'Agent inconnu (constructeur, controleur, jarvis, repereur, facteur, repondeur, monteur).', ['status' => 400]);
         $pass = aled08e_agents_passages();
         $avant = $pass;
         $pass[$agent] = ['le' => time(), 'bilan' => $pass[$agent]['bilan'] ?? ''];

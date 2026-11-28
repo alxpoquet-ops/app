@@ -402,6 +402,12 @@ function aled08e_px_debrief_texte() {
     $l[] = 'Sur 7 jours : ' . $n((int) $s['envois'] + (int) $s['relances'], 'mail', 'mails') . ', ' . $n((int) $s['clics_demo'] + (int) $s['clics_apercu'] + (int) $s['clics_site'], 'clic', 'clics') . ', ' . $n($s['repondus'], 'réponse', 'réponses')
         . ' (' . $n($s['interesses'], 'intéressé', 'intéressés') . '), ' . (int) $s['desinscrits'] . ' refus, ' . $n($s['rebonds'], 'adresse fausse', 'adresses fausses') . ', ' . $n($s['commandes'], 'commande', 'commandes') . '.';
     $l[] = 'En attente : ' . $n($t['nouveau'], 'entreprise', 'entreprises') . ' à vérifier, ' . (int) $t['a_ecrire'] . ' à qui écrire. Demain : jusqu’à ' . aled08e_px_quota_jour(time() + DAY_IN_SECONDS) . ' mails.';
+    // un mail ne part jamais sans vidéo (Alex, 28 novembre 2026) : ce qui attend sa maquette ou sa vidéo
+    if (function_exists('aled08e_mq_attente') && ($att = aled08e_mq_attente())) {
+        $noms = []; $nb = 0;
+        foreach ($att as $x) { $nb += count((array) $x['prospects']); $noms[] = $x['groupe'] !== '' ? $x['groupe'] : $x['metier'] . ' (pas encore de maquette)'; }
+        $l[] = 'Mails qui attendent leur vidéo : ' . $n($nb, 'entreprise', 'entreprises') . ' (' . implode(', ', array_slice($noms, 0, 6)) . '). Le Monteur fait les vidéos, le mail part ensuite.';
+    }
     $m = aled08e_px_ce_qui_marche();
     if ($m['metiers']) $l[] = 'Ce qui marche le mieux : ' . implode(', ', array_map(function ($x) { $noms = aled08e_px_metiers(); return ($noms[$x['quoi']]['nom'] ?? $x['quoi']) . ' (' . $x['clics'] . ' clics et ' . $x['interesses'] . ' intéressés sur ' . $x['envois'] . ' mails)'; }, $m['metiers'])) . '.';
     if (!$r['active']) {

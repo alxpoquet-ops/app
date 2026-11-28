@@ -137,6 +137,74 @@ function aled08e_mq_pour($metier) {
 /* La vraie vidéo (MP4, meilleure qualité) : option aled08_mq_video { groupe: adresse } (Alex, 28 novembre 2026 : « un bouton qui ouvre le lien mp4 ») */
 function aled08e_mq_video($g) { $m = get_option('aled08_mq_video', []); return is_array($m) && !empty($m[$g]) ? esc_url_raw((string) $m[$g]) : ''; }
 function aled08e_mq_anim($g) { $m = get_option('aled08_mq_anim', []); return is_array($m) && !empty($m[$g]) ? esc_url_raw((string) $m[$g]) : ''; }
+/* Un mail ne part jamais sans vidéo (Alex, 28 novembre 2026 : « non, un mail ne part jamais sans vidéo : on fait la vidéo,
+ * puis ensuite on envoie »). Le groupe du métier quand sa maquette ET ses deux vidéos (GIF du mail, MP4 du clic) sont prêtes ;
+ * '' sinon : le prospect attend, le Monteur fait la vidéo, le Facteur écrit au passage suivant. */
+function aled08e_mq_prete($metier) {
+    $g = aled08e_mq_pour((string) $metier);
+    return $g !== '' && aled08e_mq_anim($g) !== '' && aled08e_mq_video($g) !== '' ? $g : '';
+}
+/* Ce qui attend : { clé (groupe, ou « metier:… » sans maquette) : {groupe, metier, prospects[], depuis} } */
+function aled08e_mq_attente_noter($id, $metier) {
+    $g = aled08e_mq_pour((string) $metier);
+    $cle = $g !== '' ? $g : 'metier:' . sanitize_title((string) $metier);
+    $a = get_option('aled08_mq_attente', []);
+    if (!is_array($a)) $a = [];
+    if (!isset($a[$cle])) $a[$cle] = ['groupe' => $g, 'metier' => sanitize_text_field((string) $metier), 'prospects' => [], 'depuis' => time()];
+    if (!in_array((int) $id, $a[$cle]['prospects'], true)) $a[$cle]['prospects'][] = (int) $id;
+    $a[$cle]['prospects'] = array_slice($a[$cle]['prospects'], -200);
+    update_option('aled08_mq_attente', $a, false);
+    return $g;
+}
+/* Ce qui attend encore (les groupes devenus prêts sortent de la liste) */
+function aled08e_mq_attente() {
+    $a = get_option('aled08_mq_attente', []);
+    if (!is_array($a)) return [];
+    $avant = count($a);
+    foreach ($a as $cle => $x) {
+        $g = strpos($cle, 'metier:') === 0 ? aled08e_mq_pour((string) $x['metier']) : $cle;
+        if ($g !== '' && aled08e_mq_anim($g) !== '' && aled08e_mq_video($g) !== '') unset($a[$cle]);
+    }
+    if (count($a) !== $avant) update_option('aled08_mq_attente', $a, false);
+    return $a;
+}
+/* Les groupes qui ont une maquette mais pas encore leurs vidéos : le travail du Monteur */
+function aled08e_mq_sans_video() {
+    $out = [];
+    foreach (aled08e_mq_toutes() as $g => $m) {
+        if (aled08e_mq_anim($g) !== '' && aled08e_mq_video($g) !== '') continue;
+        $att = (array) (aled08e_mq_attente()[$g]['prospects'] ?? []);
+        $out[] = ['groupe' => $g, 'nom' => $m['nom'], 'prospects_en_attente' => count($att)];
+    }
+    // ceux qui attendent le plus passent d'abord
+    usort($out, function ($a, $b) { return $b['prospects_en_attente'] <=> $a['prospects_en_attente']; });
+    return $out;
+}
+/* Enregistrer les vidéos d'un groupe (le Monteur, après les avoir envoyées dans la médiathèque) : des adresses de ce site seulement */
+function aled08e_mq_video_enregistrer($d) {
+    $g = sanitize_title((string) ($d['groupe'] ?? ''));
+    if ($g === '' || !isset(aled08e_mq_toutes()[$g])) return new WP_Error('aled08_mq', 'Groupe inconnu : il faut d’abord sa maquette.', ['status' => 400]);
+    $hote = strtolower((string) wp_parse_url(home_url(), PHP_URL_HOST));
+    $urls = [];
+    foreach (['anim' => 'gif', 'video' => 'mp4'] as $k => $ext) {
+        $u = esc_url_raw((string) ($d[$k] ?? ''));
+        if ($u === '' || strtolower((string) wp_parse_url($u, PHP_URL_HOST)) !== $hote || strtolower(pathinfo((string) wp_parse_url($u, PHP_URL_PATH), PATHINFO_EXTENSION)) !== $ext)
+            return new WP_Error('aled08_mq', '« ' . $k . ' » doit être l’adresse du .' . $ext . ' sur ce site (médiathèque).', ['status' => 400]);
+        $r = wp_remote_head($u, ['timeout' => 15, 'redirection' => 2]);
+        if (is_wp_error($r) || (int) wp_remote_retrieve_response_code($r) !== 200) return new WP_Error('aled08_mq', 'Le fichier ' . $u . ' ne répond pas : envoyez-le d’abord.', ['status' => 400]);
+        $urls[$k] = $u;
+    }
+    foreach (['anim' => 'aled08_mq_anim', 'video' => 'aled08_mq_video'] as $k => $opt) {
+        $m = get_option($opt, []);
+        if (!is_array($m)) $m = [];
+        $m[$g] = $urls[$k];
+        update_option($opt, $m, false);
+    }
+    $att = (array) (get_option('aled08_mq_attente', [])[$g]['prospects'] ?? []);
+    aled08e_mq_attente();
+    if (function_exists('aled08e_memoire_ajouter')) aled08e_memoire_ajouter('journal', 'Vidéo prête : ' . aled08e_mq_toutes()[$g]['nom'], 'Le Monteur a fait la vidéo du groupe « ' . $g . ' ». ' . count($att) . ' entreprise(s) qui l’attendaient recevront leur mail au prochain envoi.', 0, 'monteur');
+    return ['ok' => true, 'groupe' => $g, 'liberes' => count($att)];
+}
 function aled08e_mq_html_brut($g) {
     $e = aled08e_mq_enregistrees();
     $pv = aled08e_mq_preparees();
@@ -215,12 +283,24 @@ add_action('rest_api_init', function () {
     register_rest_route('aled08/v1', '/atelier/maquettes', [
         ['methods' => 'GET', 'permission_callback' => $perm, 'callback' => function (WP_REST_Request $r) {
             $out = ['maquettes' => array_values(aled08e_mq_toutes()), 'regle' => 'Un nouveau groupe de métier sans maquette : la faire AVANT le premier mail du groupe, sur le modèle ci-dessous (même structure, vue ordinateur, filigrane, bandeau, {{ENTREPRISE}} {{VILLE}} {{INITIALE}}, tout le reste visiblement un exemple). Photos : Pexels, écrites {{PHOTO:repere}} dans le HTML et données dans « photos » {repere: adresse}.'];
-            if ($r->get_param('modele')) $out['modele_html'] = (string) file_get_contents(aled08e_mq_dossier() . 'plombier-chauffagiste.html');
+            // le modèle : une maquette de nouvelle génération (Alex, 28 novembre 2026 : « je veux du ouaou »)
+            if ($r->get_param('modele')) {
+                $mod = aled08e_mq_dossier() . 'metiers/plombier-chauffagiste.html';
+                $out['modele_html'] = (string) file_get_contents(is_file($mod) ? $mod : aled08e_mq_dossier() . 'plombier-chauffagiste.html');
+                $out['modele_consigne'] = 'Nouvelle génération : un petit objet du métier qui suit le défilement (animation-timeline, sous @supports, barre horizontale sur téléphone), des couleurs et polices propres au métier, au moins quatre styles de boutons, prefers-reduced-motion respecté, CSS seul (aucun script). Les photos s’écrivent {{PHOTO:repere}}.';
+            }
             if ($g = sanitize_title((string) $r->get_param('groupe'))) $out['html'] = aled08e_mq_html_brut($g);
+            // le travail du Monteur : les groupes sans vidéo, et l'outil qui les fabrique
+            if ($r->get_param('sans_video')) {
+                $out['sans_video'] = aled08e_mq_sans_video();
+                $out['attente'] = array_values(aled08e_mq_attente());
+                $out['outil'] = plugins_url('maquette-video.js', dirname(__DIR__) . '/aled08-espace.php');
+            }
             return new WP_REST_Response($out, 200);
         }],
         ['methods' => 'POST', 'permission_callback' => $perm, 'callback' => function (WP_REST_Request $r) {
-            $x = aled08e_mq_enregistrer((array) $r->get_json_params());
+            $d = (array) $r->get_json_params();
+            $x = ($d['faire'] ?? '') === 'video' ? aled08e_mq_video_enregistrer($d) : aled08e_mq_enregistrer($d);
             return is_wp_error($x) ? $x : new WP_REST_Response($x, 200);
         }],
     ]);

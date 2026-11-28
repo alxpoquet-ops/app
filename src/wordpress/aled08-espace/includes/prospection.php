@@ -1028,6 +1028,13 @@ function aled08e_px_faire(WP_REST_Request $req) {
         if (time() < $quand) return $err('Trop tôt : la relance est possible à partir du ' . wp_date('j F Y à H:i', $quand) . '.');
         if (time() > aled08e_px_code_fin($id)) return $err('Plus de ' . aled08e_px_offre()['jours'] . ' jours depuis le premier mail : pas de relance.');
     }
+    // un mail ne part jamais sans vidéo (Alex, 28 novembre 2026 : « on fait la vidéo, puis ensuite on envoie ») : sans maquette
+    // ou sans vidéo pour son métier, le prospect reste « a_ecrire » ; le Monteur fait la vidéo, le mail part à l'envoi suivant
+    if ($faire === 'envoyer' && function_exists('aled08e_mq_prete') && aled08e_mq_prete((string) $p['metier']) === '') {
+        $g = aled08e_mq_attente_noter($id, (string) $p['metier']);
+        if ((int) aled08e_px_meta($id, 'attente_video', 0) < time() - DAY_IN_SECONDS) { aled08e_px_set($id, 'attente_video', time()); aled08e_px_journal($id, 'Mail en attente : ' . ($g === '' ? 'pas encore de maquette pour son métier.' : 'la vidéo de la maquette « ' . $g . ' » n’est pas encore faite.')); }
+        return $err($g === '' ? 'Pas encore de maquette pour le métier « ' . $p['metier'] . ' » : faites-la d’abord (POST /aled08/v1/atelier/maquettes). Le Monteur fera sa vidéo, puis le mail partira. Rien n’est envoyé.' : 'La vidéo de la maquette « ' . $g . ' » n’est pas encore faite : le mail attend (le Monteur la fait). Rien n’est envoyé, passez au suivant.', 409, ['attente_video' => true, 'groupe' => $g]);
+    }
     // le plafond ne compte que les premiers mails (Alex, 26 novembre 2026 : « 20 clients différents le matin et 20 autres à midi », les relances en plus)
     if ($faire === 'envoyer' && aled08e_px_quota_restant() <= 0) return $err('Le plafond de cet envoi est atteint (nouvelles entreprises). La suite au prochain envoi.', 429);
     if (($att = aled08e_px_attente_minutes()) > 0) return $err('Déjà ' . aled08e_px_heure_max() . ' envois dans l’heure : réessayez dans ' . $att . ' minutes.', 429, ['reessayer_dans_minutes' => $att]);
@@ -1164,6 +1171,14 @@ function aled08e_px_zone_suivante() {
 }
 function aled08e_px_poste($agent) {
     if ($agent === 'repondeur') return function_exists('aled08e_px_poste_repondeur') ? aled08e_px_poste_repondeur() : ['agent' => $agent, 'rien_a_faire' => true];
+    // le Monteur : les vidéos des maquettes, avant tout mail (Alex, 28 novembre 2026 : « un mail ne part jamais sans vidéo »)
+    if ($agent === 'monteur') {
+        $sv = function_exists('aled08e_mq_sans_video') ? aled08e_mq_sans_video() : [];
+        $o = ['agent' => $agent, 'rien_a_faire' => !$sv, 'travail' => ['sans_video' => $sv, 'outil' => plugins_url('maquette-video.js', dirname(__DIR__) . '/aled08-espace.php')]];
+        if (!$sv) $o['pourquoi'] = 'Chaque maquette a sa vidéo : rien à faire.';
+        else $o['fiche_de_poste'] = aled08e_regles_texte('agent-monteur');
+        return $o;
+    }
     $r = aled08e_px_resume();
     $out = ['agent' => $agent, 'prospection' => $r];
     $pourquoi = '';
@@ -1188,15 +1203,25 @@ function aled08e_px_poste($agent) {
         // ceux qui ont cliqué d'abord : ils ont montré de l'intérêt
         usort($relancer, function ($a, $b) { return (int) $b['a_clique'] <=> (int) $a['a_clique']; });
         $relancer = array_slice($relancer, 0, 100); // les relances passent en plus du plafond des nouvelles entreprises
+        // un mail ne part jamais sans vidéo (Alex, 28 novembre 2026) : on ne donne au Facteur que ceux dont le métier a sa vidéo ;
+        // les autres attendent, et le Facteur sait quelles maquettes manquent (le Monteur fait ensuite les vidéos)
+        $aEcrire = []; $sansMaquette = []; $attendent = 0;
+        if ($r['active']) foreach (aled08e_px_liste(['etat' => ['a_ecrire'], 'limite' => 100, 'meta_key' => '_aled08_px_note', 'order' => 'DESC']) as $p) {
+            if (!function_exists('aled08e_mq_prete') || aled08e_mq_prete((string) $p['metier']) !== '') { if (count($aEcrire) < max(1, min(50, $restant))) $aEcrire[] = $p; continue; }
+            $attendent++;
+            if (aled08e_mq_pour((string) $p['metier']) === '') $sansMaquette[sanitize_title((string) $p['metier'])] = (string) $p['metier'];
+        }
         $out['travail'] = [
             'a_verifier' => $r['active'] ? aled08e_px_liste(['etat' => ['nouveau'], 'limite' => 30, 'orderby' => 'date', 'order' => 'ASC']) : [],
-            'a_ecrire' => $r['active'] ? aled08e_px_liste(['etat' => ['a_ecrire'], 'limite' => max(1, min(50, $restant)), 'meta_key' => '_aled08_px_note', 'order' => 'DESC']) : [],
+            'a_ecrire' => $aEcrire,
+            'attendent_leur_video' => $attendent,
+            'metiers_sans_maquette' => array_values($sansMaquette),
             'a_relancer' => $relancer,
             'quota' => ['jour' => $r['quota_jour'], 'restant' => $restant, 'cette_heure' => $r['envois_cette_heure'], 'max_par_heure' => aled08e_px_heure_max(), 'attendre_minutes' => aled08e_px_attente_minutes()],
         ];
         $peutEnvoyer = $r['site_et_ventes_ouverts'] && $r['heure_d_envoi'] && ($restant > 0 || $relancer);
         $w = $out['travail'];
-        if ($pourquoi === '' && !$w['a_verifier'] && (!$peutEnvoyer || (!$w['a_ecrire'] && !$w['a_relancer']))) {
+        if ($pourquoi === '' && !$w['a_verifier'] && !$w['metiers_sans_maquette'] && (!$peutEnvoyer || (!$w['a_ecrire'] && !$w['a_relancer']))) {
             $pourquoi = !$r['site_et_ventes_ouverts'] ? 'Le site ou les ventes ne sont pas ouverts : aucun envoi.' : (!$r['heure_d_envoi'] ? 'Hors des deux envois du jour (en semaine, 8 h à 10 h et 12 h à 14 h) : vérifie seulement les nouveaux prospects et prépare les maquettes.' : ($restant <= 0 ? 'Quota du jour atteint.' : 'Personne à vérifier, à écrire ni à relancer.'));
         }
         $out['travail']['peut_envoyer'] = $peutEnvoyer;
