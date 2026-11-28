@@ -34,7 +34,7 @@ img{display:block;max-width:100%}
 .surtitre::before{content:"";width:22px;height:10px;background:var(--brique);box-shadow:inset 0 -2px 0 rgba(0,0,0,.18)}
 
 /* ---------- maquette : bandeau et filigrane ---------- */
-.bandeau{margin:0;padding:9px 18px;background:var(--graphite);color:#E6E1D8;font-size:13.5px;text-align:center}
+.bandeau{position:relative;z-index:46;margin:0;padding:9px 18px;background:var(--graphite);color:#E6E1D8;font-size:13.5px;text-align:center}
 .bandeau b{color:var(--sable)}
 .filigrane{position:fixed;inset:0;z-index:30;pointer-events:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .filigrane span{transform:rotate(-24deg);font:800 clamp(30px,6vw,74px)/1 "Barlow",sans-serif;letter-spacing:.08em;color:rgba(42,44,46,.06);white-space:nowrap}
@@ -190,6 +190,11 @@ img{display:block;max-width:100%}
 .pied b{color:#fff;font:800 21px "Archivo",sans-serif;text-transform:uppercase}
 
 @media (min-width:961px){.pied .wrap{padding-right:100px}}
+
+/* ---------- nom long : l'en-tête ne se casse pas ---------- */
+.logo{min-width:0}.logo>span:last-child{min-width:0}.logo b,.logo small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:330px}
+.menu a,.btn-appel{white-space:nowrap}.menu,.btn-appel,.soleil,.burger{flex-shrink:0}
+@media (max-width:1120px){.logo b,.logo small{max-width:230px}.menu{gap:18px}}
 
 /* ---------- téléphone ---------- */
 @media (max-width:960px){

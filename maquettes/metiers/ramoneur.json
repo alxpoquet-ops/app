@@ -1,0 +1,15 @@
+{
+  "groupe": "ramoneur",
+  "nom": "Ramoneurs, fumistes",
+  "generation": 2,
+  "signature": "un hérisson de ramonage qui descend dans le conduit au bout de sa canne au défilement, en tournant, avec de la suie qui retombe en petites étoiles, jusqu'au poêle qui s'allume ; braises qui montent, fumée qui sort de la souche, toits et cheminées entre les parties",
+  "mots": [
+    "ramon",
+    "fumist"
+  ],
+  "photos": {
+    "accueil": "https://images.pexels.com/photos/11210095/pexels-photo-11210095.jpeg",
+    "poele": "https://images.pexels.com/photos/24829749/pexels-photo-24829749.jpeg",
+    "flamme": "https://images.pexels.com/photos/4573121/pexels-photo-4573121.jpeg"
+  }
+}

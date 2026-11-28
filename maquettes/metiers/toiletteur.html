@@ -6,225 +6,359 @@
 <meta name="robots" content="noindex,nofollow">
 <title>{{ENTREPRISE}} : maquette d'exemple</title>
 <!--
-  Les Minis Monstres : maquette par métier, toiletteurs, éducateurs canins, pensions.
-  Faite une fois ; pour chaque prospect, seuls {{ENTREPRISE}}, {{VILLE}} et {{INITIALE}} sont remplis avec ses informations publiques.
-  Tout le reste est visiblement un exemple : rien n'est affirmé sur l'entreprise.
-  Photos : Pexels (licence Pexels, libre d'utilisation, sans mention obligatoire). Pictos : dessinés pour Les Minis Monstres.
+  Les Minis Monstres : maquette par métier, toiletteur, éducateur canin, pension (nouvelle génération, 28 novembre 2026).
+  Sa signature : une petite patte qui descend le long de la page quand on la fait défiler, en laissant des empreintes
+  derrière elle, jusqu'à un panier douillet. Ambiance : des bulles de savon qui montent sur l'accueil et dans la
+  partie bain. Tout est en CSS (aucun script). Sans « animation-timeline », la patte reste sagement en haut.
+  Remplie pour chaque prospect : {{ENTREPRISE}}, {{VILLE}}, {{INITIALE}}.
+  Photos : Pexels (licence libre). Dessins : faits pour Les Minis Monstres.
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Young+Serif&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#FBF8FF;--card:#FFFFFF;--ink:#2A1C3D;--muted:#5C4F6E;--main:#6A3FA0;--main-d:#43246B;--accent:#F2B829;--accent-ink:#2A1C3D;--kick:#B4501F;--line:#E6DDF2;--soft:#F1EAFB;--shadow:0 12px 32px rgba(42,28,61,.10)}
+:root{--creme:#FBF7EF;--sable:#F2E9DA;--sable2:#E5D7C0;--canard:#1F5C61;--canard-f:#15443F;--canard-c:#D7E8E5;--moutarde:#E3A93C;--moutarde-c:#F7E2B5;--museau:#E39A8C;--texte:#21312F;--doux:#5D6866;--ligne:#E8DCC8;--ombre:0 20px 44px rgba(21,68,63,.15)}
 *{box-sizing:border-box}
-html{scroll-behavior:smooth;scroll-padding-top:76px}
-body{position:relative;margin:0;background:var(--bg);color:var(--ink);font-family:Nunito,system-ui,sans-serif;font-size:17px;line-height:1.6}
-h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;font-weight:800;line-height:1.1;margin:0 0 12px}
-a{color:var(--main)}
-.wrap{max-width:1120px;margin:0 auto;padding:0 22px}
-/* le filigrane, sur toute la page, au-dessus du contenu mais sans gêner la lecture */
-.filigrane{position:absolute;top:0;left:0;right:0;bottom:0;z-index:90;pointer-events:none;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='300'%3E%3Ctext x='260' y='160' text-anchor='middle' transform='rotate(-24 260 150)' font-family='Arial,Helvetica,sans-serif' font-size='26' font-weight='700' fill='%237A8CA0' fill-opacity='0.2'%3EMAQUETTE D%E2%80%99EXEMPLE %C2%B7 LES MINIS MONSTRES%3C/text%3E%3C/svg%3E");background-repeat:repeat}
-.bandeau{background:#2A1C3D;color:#fff;text-align:center;font-size:.9rem;font-weight:700;padding:9px 16px}
-.bandeau b{color:#FFD86B}
-header{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
-.head{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:66px}
-.brand{display:flex;align-items:center;gap:10px;font-family:"Baloo 2",sans-serif;font-weight:800;font-size:1.3rem;color:var(--ink);text-decoration:none}
-.logo{width:40px;height:40px;border-radius:14px 14px 14px 4px;background:var(--main);color:#fff;display:grid;place-items:center;font-family:"Baloo 2",sans-serif;font-weight:800;font-size:1.15rem}
-nav.menu{display:flex;gap:4px}
-nav.menu a{color:var(--ink);text-decoration:none;font-weight:700;font-size:.95rem;padding:8px 11px;border-radius:10px}
-nav.menu a:hover{background:var(--soft);color:var(--main)}
-.tools{display:flex;align-items:center;gap:8px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:11px 22px;border-radius:14px;background:var(--accent);color:var(--accent-ink);font-weight:800;text-decoration:none;border:0;font-size:1rem;white-space:nowrap}
-.btn svg{width:20px;height:20px}
-.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--ink)}
-.rond{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;display:grid;place-items:center}
-.rond svg{width:21px;height:21px}
-.burger{display:none}
-/* l'ouverture */
-.hero{position:relative;background:#2E1A47;color:#fff;overflow:hidden}
-.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:right center;opacity:.85}
-.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(46,26,71,.97) 0%,rgba(46,26,71,.8) 45%,rgba(46,26,71,.05) 100%)}
-.hero .wrap{position:relative;z-index:1;padding-top:84px;padding-bottom:84px}
-.eyebrow{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:6px 14px;font-weight:700;font-size:.9rem}
-.hero h1{font-size:clamp(2.2rem,5.4vw,3.7rem);max-width:17ch;margin:18px 0 14px}
-.hero p.lead{font-size:1.15rem;max-width:52ch;color:#E9E0F5;margin:0 0 26px}
-.hero .actions{display:flex;flex-wrap:wrap;gap:12px}
-.hero .btn.ghost{color:#fff;border-color:#fff}
-.puces{display:flex;flex-wrap:wrap;gap:10px 18px;margin:28px 0 0;padding:0;list-style:none}
-.puces li{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:.95rem}
-.puces li svg{width:20px;height:20px;color:#FFD86B}
-/* les parties */
-section{padding:76px 0}
-section.alt{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.kicker{color:var(--kick);font-weight:800;text-transform:uppercase;letter-spacing:.09em;font-size:.82rem;margin:0 0 8px}
-h2{font-size:clamp(1.8rem,4vw,2.6rem)}
-.sous{color:var(--muted);max-width:60ch;margin:0 0 30px}
-.exemple{display:inline-block;background:#FFF4D6;color:#7A5300;border:1px dashed #E0B44A;border-radius:999px;font-size:.78rem;font-weight:800;padding:3px 10px;margin-left:8px;vertical-align:middle;letter-spacing:0;text-transform:none}
-.grille{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
-.carte{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px;box-shadow:var(--shadow)}
-.carte .pic{width:56px;height:56px;border-radius:16px;background:var(--soft);color:var(--main);display:grid;place-items:center;margin-bottom:14px}
-.carte .pic svg{width:30px;height:30px}
-.carte h3{font-size:1.3rem}
-.carte p{margin:0;color:var(--muted)}
-.deux{display:grid;grid-template-columns:1.05fr .95fr;gap:44px;align-items:center}
-.photo{border-radius:24px;overflow:hidden;box-shadow:var(--shadow);aspect-ratio:4/3}
-.photo img{width:100%;height:100%;object-fit:cover;display:block}
-.liste{list-style:none;padding:0;margin:0}
-.liste li{display:flex;gap:14px;padding:14px 0;border-bottom:1px dashed var(--line)}
-.liste li:last-child{border-bottom:0}
-.liste .ok{flex:none;width:30px;height:30px;border-radius:50%;background:var(--main);color:#fff;display:grid;place-items:center}
-.liste .ok svg{width:17px;height:17px}
-.liste b{display:block}
-.etapes{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;counter-reset:e}
-.etape{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 20px;position:relative}
-.etape::before{counter-increment:e;content:counter(e);position:absolute;top:-16px;left:20px;width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:800;display:grid;place-items:center;font-family:"Baloo 2",sans-serif}
-.etape h3{font-size:1.15rem;margin-top:10px}
-.etape p{margin:0;color:var(--muted);font-size:.96rem}
-.zone{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
-.zone span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-weight:700}
-.avis{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
-.avis .carte{border-style:dashed;box-shadow:none;background:#FDFBFF}
-.etoiles{color:#E0A400;letter-spacing:2px;font-size:1.1rem}
-.contact{background:var(--main-d);color:#fff}
-.contact h2{color:#fff}
-.contact .sous{color:#DCCDF0}
-.contact .deux{align-items:start}
-.gros-tel{display:inline-flex;align-items:center;gap:12px;font-family:"Baloo 2",sans-serif;font-size:clamp(1.5rem,4vw,2.1rem);font-weight:800;color:#fff;text-decoration:none;background:rgba(255,255,255,.1);border:2px dashed rgba(255,255,255,.45);border-radius:16px;padding:8px 20px}
-.gros-tel svg{width:28px;height:28px;color:#FFD86B}
-.form{background:#fff;color:var(--ink);border-radius:20px;padding:26px;box-shadow:0 18px 40px rgba(0,0,0,.25)}
-.form label{display:block;font-weight:800;margin:0 0 6px}
-.form .champ{width:100%;min-height:48px;border:1px solid #B3A5C6;border-radius:12px;margin:0 0 14px;background:#FAF8FD}
-.form .champ.grand{min-height:110px}
-.form .btn{width:100%}
-footer{background:#1F1430;color:#C3B6D6;padding:40px 0 26px;font-size:.95rem}
-footer .bas{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
-footer b{color:#fff}
-@media (max-width:920px){nav.menu{display:none}.burger{display:grid}.grille,.avis{grid-template-columns:1fr 1fr}.deux{grid-template-columns:1fr;gap:28px}.etapes{grid-template-columns:1fr 1fr;row-gap:30px}}
-@media (max-width:560px){.wrap{padding:0 16px}.head{min-height:60px}.tools .btn{padding:10px 14px;min-height:44px;font-size:.95rem}.tools .btn span{display:none}.grille,.avis,.etapes{grid-template-columns:1fr}section{padding:54px 0}.hero .wrap{padding-top:54px;padding-bottom:58px}.hero .btn{width:100%}}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--creme);color:var(--texte);font-family:"Plus Jakarta Sans",system-ui,sans-serif;font-size:17px;line-height:1.65;overflow-x:hidden}
+h1,h2,h3{font-family:"Young Serif",Georgia,serif;color:var(--canard-f);line-height:1.12;margin:0 0 14px;font-weight:400}
+h2{font-size:clamp(30px,4vw,46px)}
+h3{font-size:23px}
+p{margin:0 0 14px}
+a{color:inherit}
+img{display:block;max-width:100%}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+.exemple{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:8px;background:var(--moutarde-c);color:#7A5410;font:700 11px/1.6 "Plus Jakarta Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle}
+.surtitre{display:inline-flex;align-items:center;gap:9px;font-size:13px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--canard)}
+.surtitre svg{flex:0 0 18px}
+
+/* ---------- maquette : bandeau et filigrane ---------- */
+.bandeau{margin:0;padding:9px 18px;background:var(--canard-f);color:#E5F0EE;font-size:13.5px;text-align:center}
+.bandeau b{color:var(--moutarde-c)}
+.filigrane{position:fixed;inset:0;z-index:30;pointer-events:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.filigrane span{transform:rotate(-24deg);font:800 clamp(30px,6vw,74px)/1 "Plus Jakarta Sans",sans-serif;letter-spacing:.06em;color:rgba(31,92,97,.065);white-space:nowrap}
+
+/* ---------- en-tête ---------- */
+.tete{position:sticky;top:0;z-index:50;background:rgba(251,247,239,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--ligne)}
+.tete .wrap{display:flex;align-items:center;gap:22px;height:76px}
+.logo{min-width:0;display:flex;align-items:center;gap:12px;text-decoration:none}
+.medaille{position:relative;width:48px;height:48px;border-radius:50%;background:var(--moutarde);color:var(--canard-f);display:grid;place-items:center;font:400 22px/1 "Young Serif",serif;box-shadow:inset 0 0 0 3px var(--creme),0 0 0 2px var(--moutarde)}
+.medaille::before{content:"";position:absolute;top:-9px;left:50%;width:12px;height:12px;margin-left:-6px;border-radius:50%;border:2.5px solid var(--canard)}
+.logo b{display:block;max-width:320px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:400 21px/1.15 "Young Serif",serif;color:var(--canard-f)}
+.logo small{display:block;font-size:12px;color:var(--doux);font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.menu{display:flex;gap:24px;margin-left:auto}
+.menu a{white-space:nowrap;text-decoration:none;font-weight:600;font-size:15px;transition:color .2s}
+.menu a:hover{color:var(--moutarde)}
+.btn-appel{white-space:nowrap;flex:0 0 auto;display:inline-flex;align-items:center;gap:9px;padding:11px 20px;border-radius:14px;background:var(--canard);color:#fff;text-decoration:none;font-weight:700;font-size:15px;box-shadow:0 4px 0 var(--canard-f);transition:transform .15s,box-shadow .15s}
+.btn-appel:hover{transform:translateY(2px);box-shadow:0 2px 0 var(--canard-f)}
+.soleil{width:40px;height:40px;border-radius:50%;background:var(--sable);display:grid;place-items:center;color:var(--canard)}
+.burger{display:none;width:42px;height:42px;border-radius:14px;background:var(--sable);place-items:center}
+
+/* ---------- accueil ---------- */
+.accueil{position:relative;overflow:hidden;background:radial-gradient(800px 500px at 85% 20%,#E3EFEC 0,transparent 65%),var(--creme)}
+.accueil::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:60px;background:var(--sable);clip-path:path("M0 30 C 200 0 400 60 640 30 S 1100 0 1600 30 V 60 H 0 Z")}
+.accueil .wrap{position:relative;display:grid;grid-template-columns:1.05fr .95fr;gap:54px;align-items:center;padding-top:64px;padding-bottom:110px}
+.accueil h1{font-size:clamp(42px,5.6vw,72px)}
+.accueil h1 em{font-style:normal;color:var(--canard);position:relative;white-space:nowrap}
+.accueil h1 em::after{content:"";position:absolute;left:0;right:0;bottom:.06em;height:.28em;background:var(--moutarde-c);z-index:-1;border-radius:6px}
+.chapeau{font-size:19px;color:var(--doux);max-width:520px}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:18px 30px;margin:28px 0 30px}
+.btn-os{position:relative;display:inline-flex;align-items:center;gap:10px;padding:16px 32px;margin:0 10px;background:var(--moutarde);color:var(--canard-f);text-decoration:none;font-weight:800;border-radius:12px;transition:transform .25s}
+.btn-os::before,.btn-os::after{content:"";position:absolute;top:50%;width:22px;height:44px;margin-top:-22px;background:radial-gradient(circle at 50% 28%,var(--moutarde) 10px,transparent 11px),radial-gradient(circle at 50% 72%,var(--moutarde) 10px,transparent 11px)}
+.btn-os::before{left:-12px}.btn-os::after{right:-12px}
+.btn-os:hover{transform:rotate(-3deg) scale(1.04)}
+.btn-patte{display:inline-flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;color:var(--canard)}
+.btn-patte svg{transition:transform .3s}
+.btn-patte:hover svg{transform:translateY(-4px) rotate(-14deg)}
+.btn-patte span{border-bottom:2px dotted var(--canard)}
+.animaux{display:flex;flex-wrap:wrap;gap:10px}
+.animaux span{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:12px;background:#fff;border:1.5px solid var(--ligne);font-weight:600;font-size:14.5px}
+
+.niche{position:relative;justify-self:center;width:min(450px,100%)}
+.niche .grande{border-radius:46% 54% 50% 50% / 44% 44% 56% 56%;overflow:hidden;aspect-ratio:1/1.05;box-shadow:var(--ombre);border:8px solid #fff}
+.niche .grande img{width:100%;height:100%;object-fit:cover}
+.niche .petite{position:absolute;left:-40px;bottom:-26px;width:42%;aspect-ratio:1;border-radius:50%;overflow:hidden;border:7px solid var(--creme);box-shadow:var(--ombre)}
+.niche .petite img{width:100%;height:100%;object-fit:cover}
+.niche .bulle-texte{position:absolute;right:-18px;top:24px;background:var(--canard);color:#fff;padding:12px 18px;border-radius:20px 20px 4px 20px;font:400 18px/1.2 "Young Serif",serif;box-shadow:var(--ombre);animation:hop 3.2s ease-in-out infinite}
+@keyframes hop{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+/* bulles de savon */
+.bulles{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.bulles i{position:absolute;bottom:-60px;border-radius:50%;background:radial-gradient(circle at 32% 30%,rgba(255,255,255,.95) 0 12%,rgba(255,255,255,.15) 30%,rgba(158,214,208,.25) 60%,rgba(227,169,60,.25) 85%,rgba(255,255,255,.4) 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.7),0 2px 8px rgba(31,92,97,.08);animation:monte-bulle linear infinite;opacity:0}
+@keyframes monte-bulle{0%{transform:translate(0,0);opacity:0}10%{opacity:.9}50%{transform:translate(18px,-50vh)}90%{opacity:.8}100%{transform:translate(-10px,-100vh);opacity:0}}
+
+/* ---------- la patte qui laisse des empreintes jusqu'au panier (signature) ---------- */
+.balade{position:fixed;right:18px;top:120px;bottom:96px;width:60px;z-index:45;pointer-events:none}
+.balade .empreintes{position:absolute;left:12px;width:36px;top:6px;bottom:58px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='56' viewBox='0 0 36 56'%3E%3Cg fill='%23D39A2C' opacity='.7'%3E%3Cellipse cx='9' cy='14' rx='4.4' ry='3.8'/%3E%3Ccircle cx='4' cy='7.5' r='1.9'/%3E%3Ccircle cx='8' cy='5' r='1.9'/%3E%3Ccircle cx='12.5' cy='6' r='1.9'/%3E%3Ccircle cx='15' cy='10' r='1.7'/%3E%3Cellipse cx='26' cy='42' rx='4.4' ry='3.8'/%3E%3Ccircle cx='21' cy='35.5' r='1.9'/%3E%3Ccircle cx='25' cy='33' r='1.9'/%3E%3Ccircle cx='29.5' cy='34' r='1.9'/%3E%3Ccircle cx='32' cy='38' r='1.7'/%3E%3C/g%3E%3C/svg%3E") 0 0/36px 56px repeat-y}
+.balade .patte{position:absolute;left:6px;top:0;width:48px;height:48px;border-radius:50%;background:#fff;box-shadow:0 8px 16px rgba(21,68,63,.2),inset 0 0 0 2px var(--moutarde);display:grid;place-items:center}
+.balade .patte svg{width:30px;height:30px;animation:pas .9s ease-in-out infinite}
+@keyframes pas{0%,100%{transform:rotate(-14deg) translateY(0)}50%{transform:rotate(14deg) translateY(-2px)}}
+.balade .panier{position:absolute;left:0;bottom:-8px;width:60px;height:50px}
+@supports (animation-timeline: scroll()){
+ .balade .patte{animation:balade linear both;animation-timeline:scroll(root)}
+ .balade .empreintes{animation:revele linear both;animation-timeline:scroll(root)}
+ @keyframes revele{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 0 0 0)}}
+ @media (max-width:960px){.balade .patte{animation-name:balade-tel}.balade .empreintes{animation-name:revele-tel}.balade{animation:parait linear both;animation-timeline:scroll(root);animation-range:0 140px}}
+ @keyframes revele-tel{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+ @keyframes parait{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+ @keyframes balade-tel{0%{left:0}100%{left:calc(100% - 82px)}}
+ @keyframes balade{0%{top:0}100%{top:calc(100% - 112px)}}
+ .monte{animation:monte linear both;animation-timeline:view();animation-range:entry 0% entry 80%}
+ @keyframes monte{from{opacity:0;transform:translateY(40px) rotate(-1.5deg)}to{opacity:1;transform:none}}
+}
+
+/* ---------- services ---------- */
+.section{padding:100px 0}
+.services-z{background:var(--sable)}
+.tete-section{display:flex;align-items:flex-end;justify-content:space-between;gap:30px;margin-bottom:44px}
+.tete-section p{max-width:450px;color:var(--doux);margin:0}
+.services{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.service{position:relative;background:#fff;border-radius:24px;padding:28px;border:2px solid transparent;transition:border-color .3s,transform .3s}
+.service:hover{border-color:var(--moutarde);transform:translateY(-5px) rotate(-.6deg)}
+.service .icone{width:62px;height:62px;border-radius:20px;background:var(--canard-c);display:grid;place-items:center;margin-bottom:16px;transition:transform .4s}
+.service:hover .icone{transform:rotate(-10deg) scale(1.06)}
+.service p{color:var(--doux);font-size:15.5px;margin:0 0 6px}
+.service .si{display:inline-block;font-size:13px;font-weight:700;color:var(--canard);background:var(--canard-c);padding:2px 10px;border-radius:8px;margin-top:6px}
+.btn-bulle{display:inline-flex;align-items:center;gap:10px;margin-top:14px;font-weight:700;font-size:14.5px;color:var(--canard-f);text-decoration:none}
+.btn-bulle i{width:36px;height:36px;border-radius:50%;background:var(--moutarde-c);display:grid;place-items:center;font-style:normal;position:relative;transition:background .3s}
+.btn-bulle i::after{content:"";position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;background:var(--moutarde-c);transition:transform .4s}
+.btn-bulle:hover i{background:var(--moutarde)}.btn-bulle:hover i::after{transform:translate(6px,-8px) scale(.6);background:var(--moutarde)}
+
+/* ---------- la visite ---------- */
+.chemin{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;position:relative;margin-top:10px}
+.chemin::before{content:"";position:absolute;left:6%;right:6%;top:40px;height:4px;background:radial-gradient(circle,var(--moutarde) 2px,transparent 2.5px) 0 0/16px 4px repeat-x}
+.pas-etape{position:relative;text-align:center}
+.pas-etape .rond{width:82px;height:82px;margin:0 auto 18px;border-radius:50%;background:#fff;border:3px solid var(--canard);display:grid;place-items:center;position:relative}
+.pas-etape .rond b{position:absolute;right:-8px;top:-6px;width:30px;height:30px;border-radius:50%;background:var(--moutarde);color:var(--canard-f);display:grid;place-items:center;font:400 15px "Young Serif",serif}
+.pas-etape p{color:var(--doux);font-size:15.5px;margin:0}
+
+/* ---------- le salon ---------- */
+.salon{background:var(--canard);color:#D5E6E3;position:relative;overflow:hidden}
+.salon .wrap{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center}
+.salon h2{color:#fff}
+.salon .photos{position:relative;height:500px}
+.salon .photos .a{position:absolute;inset:0 20% 12% 0;border-radius:30px;overflow:hidden}
+.salon .photos .b{position:absolute;right:0;bottom:0;width:46%;aspect-ratio:1;border-radius:50%;overflow:hidden;border:7px solid var(--canard)}
+.salon .photos img{width:100%;height:100%;object-fit:cover}
+.douceurs{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:22px 0 28px}
+.douceur{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:16px;font-size:15px}
+.douceur b{display:block;color:#fff;font-size:16px}
+.btn-contour{display:inline-flex;align-items:center;gap:10px;padding:13px 24px;border-radius:14px;border:2px solid var(--moutarde);color:var(--moutarde-c);text-decoration:none;font-weight:700;transition:background .25s,color .25s}
+.btn-contour:hover{background:var(--moutarde);color:var(--canard-f)}
+
+/* ---------- éducation, pension ---------- */
+.edu{display:grid;grid-template-columns:1.1fr .9fr;gap:60px;align-items:center}
+.edu .photo{position:relative}
+.edu .photo img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:30px 30px 30px 120px;box-shadow:var(--ombre)}
+.edu .photo .os{position:absolute;right:-16px;top:-16px;animation:hop 3s ease-in-out infinite}
+.cartes-sup{display:grid;gap:14px;margin:20px 0 26px}
+.carte-sup{display:flex;gap:16px;align-items:flex-start;background:#fff;border:1.5px solid var(--ligne);border-radius:20px;padding:18px}
+.carte-sup svg{flex:0 0 40px}
+.carte-sup b{display:block;font:400 19px "Young Serif",serif;color:var(--canard-f)}
+.carte-sup span{color:var(--doux);font-size:15px}
+
+/* ---------- tarifs par taille ---------- */
+.tailles{background:var(--sable)}
+.grille-tailles{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;align-items:end}
+.taille{background:#fff;border-radius:24px;padding:26px 20px;text-align:center;border:2px solid var(--ligne)}
+.taille svg{display:block;margin:0 auto 12px}
+.taille b{display:block;font:400 21px "Young Serif",serif;color:var(--canard-f)}
+.taille span{display:block;color:var(--doux);font-size:14.5px}
+.taille em{display:inline-block;margin-top:10px;font-style:normal;font-weight:700;color:var(--canard);background:var(--canard-c);padding:4px 12px;border-radius:10px;font-size:14px}
+
+/* ---------- avis ---------- */
+.avis{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.avis-carte{background:#fff;border:2px dashed var(--sable2);border-radius:24px;padding:28px;color:var(--doux);font-size:15.5px}
+.avis-carte .etoiles{color:var(--moutarde);letter-spacing:4px;margin-bottom:10px}
+.avis-carte .vide{height:10px;border-radius:6px;background:var(--sable);margin:8px 0}
+.avis-carte .vide.court{width:60%}
+
+/* ---------- contact ---------- */
+.contact-g{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+.plan{border-radius:28px;min-height:380px;position:relative;overflow:hidden;border:2px solid var(--ligne);background:
+ radial-gradient(circle at 30% 70%,var(--canard-c) 0 70px,transparent 71px),linear-gradient(90deg,transparent 46%,#EADFCB 46% 51%,transparent 51%),linear-gradient(0deg,transparent 40%,#EADFCB 40% 45%,transparent 45%),#F6EFE2}
+.plan .maison{position:absolute;left:50%;top:42%;transform:translate(-50%,-100%);animation:hop 2.6s ease-in-out infinite}
+.plan .lieu{position:absolute;left:20px;bottom:20px;right:20px;background:#fff;border-radius:18px;padding:14px 18px;box-shadow:var(--ombre);font-size:15px}
+.contact{background:#fff;border-radius:28px;padding:34px;border:2px solid var(--ligne)}
+.horaires{display:grid;grid-template-columns:1fr auto;gap:8px 18px;margin:14px 0 22px;font-size:15.5px}
+.horaires span:nth-child(even){color:var(--doux);font-style:italic}
+.champ{border:2px solid var(--ligne);border-radius:14px;padding:12px 16px;margin-bottom:12px;color:#9AA3A1;font-size:15px;background:var(--creme)}
+.champ.grand{height:96px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.btn-plein{display:block;text-align:center;padding:15px;border-radius:14px;background:var(--canard);color:#fff;font-weight:800;text-decoration:none;box-shadow:0 5px 0 var(--canard-f);transition:transform .15s,box-shadow .15s}
+.btn-plein:hover{transform:translateY(3px);box-shadow:0 2px 0 var(--canard-f)}
+
+/* ---------- pied ---------- */
+.pied{background:var(--canard-f);color:#BFD3CF;padding:56px 0 110px;font-size:15px}
+.pied .wrap{display:flex;flex-wrap:wrap;gap:28px 60px;justify-content:space-between}
+.pied b{color:#fff;font:400 22px "Young Serif",serif}
+
+/* ---------- téléphone ---------- */
+@media (max-width:960px){
+ .menu,.btn-appel span.txt{display:none}.burger{display:grid}
+ .accueil .wrap,.salon .wrap,.edu,.contact-g{grid-template-columns:1fr}
+ .niche{width:min(360px,84%);margin:20px auto 10px}.niche .petite{left:-18px}.niche .bulle-texte{right:-8px}
+ .services{grid-template-columns:1fr 1fr}.chemin{grid-template-columns:1fr 1fr;row-gap:34px}.chemin::before{display:none}
+ .grille-tailles{grid-template-columns:1fr 1fr}.avis{grid-template-columns:1fr}
+ .tete-section{flex-direction:column;align-items:flex-start}
+ .salon .photos{height:400px}.edu .photo .os{right:6px}
+ .tete .wrap{height:66px;gap:10px}.medaille{width:40px;height:40px;font-size:18px;flex:0 0 40px}.logo b{font-size:18px;max-width:38vw}.logo small{display:none}.btn-appel{padding:10px 13px}.soleil{width:36px;height:36px}
+ .balade{left:10px;right:10px;top:72px;bottom:auto;width:auto;height:40px;background:rgba(251,247,239,.92);border-radius:20px;box-shadow:0 4px 14px rgba(21,68,63,.12)}
+ .balade .empreintes{left:20px;right:54px;top:6px;bottom:auto;width:auto;height:28px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='28' viewBox='0 0 40 28'%3E%3Cg fill='%23D39A2C' opacity='.7' transform='rotate(90 20 14)'%3E%3Cellipse cx='14' cy='6' rx='3.4' ry='3'/%3E%3Ccircle cx='10' cy='1' r='1.5'/%3E%3Ccircle cx='14' cy='-1' r='1.5'/%3E%3Ccircle cx='18' cy='1' r='1.5'/%3E%3Cellipse cx='26' cy='24' rx='3.4' ry='3'/%3E%3Ccircle cx='22' cy='19' r='1.5'/%3E%3Ccircle cx='26' cy='17' r='1.5'/%3E%3Ccircle cx='30' cy='19' r='1.5'/%3E%3C/g%3E%3C/svg%3E") 0 0/40px 28px repeat-x}
+ .balade .patte{width:34px;height:34px;top:3px}.balade .patte svg{width:20px;height:20px}
+ .balade .panier{left:auto;right:4px;bottom:auto;top:3px;width:42px;height:34px}
+}
+@media (max-width:560px){.bandeau{font-size:12px;padding:7px 12px}.wrap{padding:0 18px}.section{padding:72px 0}.services,.douceurs{grid-template-columns:1fr}.contact{padding:26px 20px}.duo{grid-template-columns:1fr;gap:0}.salon .photos{height:320px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="filigrane" aria-hidden="true"></div>
 <p class="bandeau">Maquette pour vous projeter, préparée pour <b>{{ENTREPRISE}}</b> par Les Minis Monstres (vue ordinateur) : votre site s’adapte aussi au téléphone, et il sera modifiable à 100 %, selon vos goûts.</p>
+<div class="filigrane" aria-hidden="true"><span>MAQUETTE D’EXEMPLE · LES MINIS MONSTRES</span></div>
 
-<header>
-  <div class="wrap head">
-    <a class="brand" href="#"><span class="logo">{{INITIALE}}</span><span>{{ENTREPRISE}}</span></a>
-    <nav class="menu" aria-label="Menu"><a href="#prestations">Prestations</a><a href="#pourquoi">Pourquoi nous</a><a href="#rendez-vous">Le rendez-vous</a><a href="#zone">Secteur</a><a href="#contact">Contact</a></nav>
-    <div class="tools">
-      <a class="btn" href="#contact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h3.5l1.7 4.3-2.2 1.5a11 11 0 0 0 6.2 6.2l1.5-2.2L20 15.5V19a1.5 1.5 0 0 1-1.6 1.5C10.6 20 4 13.4 3.5 5.6A1.5 1.5 0 0 1 5 4Z"/></svg><span>Appeler</span></a>
-      <span class="rond" aria-label="Clair ou sombre"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg></span>
-      <span class="rond burger" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span>
-    </div>
-  </div>
+<!-- la signature : la patte qui descend en laissant ses empreintes, jusqu'au panier -->
+<div class="balade" aria-hidden="true">
+ <span class="empreintes"></span>
+ <span class="patte"><svg viewBox="0 0 30 30"><ellipse cx="15" cy="19.5" rx="7" ry="6" fill="#1F5C61"/><ellipse cx="6.5" cy="12" rx="2.8" ry="3.4" transform="rotate(-20 6.5 12)" fill="#1F5C61"/><ellipse cx="11.5" cy="7" rx="2.8" ry="3.5" fill="#1F5C61"/><ellipse cx="18.5" cy="7" rx="2.8" ry="3.5" fill="#1F5C61"/><ellipse cx="23.5" cy="12" rx="2.8" ry="3.4" transform="rotate(20 23.5 12)" fill="#1F5C61"/><ellipse cx="15" cy="20" rx="3.4" ry="2.6" fill="#E39A8C"/></svg></span>
+ <svg class="panier" viewBox="0 0 60 50"><path d="M4 22h52l-5 22c-1 3-3 4-6 4H15c-3 0-5-1-6-4z" fill="#E3A93C" stroke="#15443F" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 30h42M11 38h38M20 22l-2 26M30 22v26M40 22l2 26" stroke="#B9831F" stroke-width="1.4"/><path d="M8 22c2-8 10-12 22-12s20 4 22 12" fill="#D7E8E5" stroke="#15443F" stroke-width="1.8"/><ellipse cx="30" cy="20" rx="17" ry="5" fill="#fff" stroke="#15443F" stroke-width="1.4"/><path d="M24 17c-2-2-1-4 1-4 1-2 4-1 3 1l4 0c-1-2 2-3 3-1 2 0 3 2 1 4" fill="#fff" stroke="#E39A8C" stroke-width="1.4" stroke-linejoin="round"/></svg>
+</div>
+
+<header class="tete">
+ <div class="wrap">
+  <a class="logo" href="#"><span class="medaille">{{INITIALE}}</span><span><b>{{ENTREPRISE}}</b><small>Toilettage · {{VILLE}}</small></span></a>
+  <nav class="menu"><a href="#services">Services</a><a href="#visite">La visite</a><a href="#salon">Le salon</a><a href="#tarifs">Tarifs</a><a href="#contact">Contact</a></nav>
+  <a class="btn-appel" href="#contact"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg><span class="txt">Votre numéro</span></a>
+  <span class="soleil" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span>
+  <span class="burger" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#15443F" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span>
+ </div>
 </header>
 
-<section class="hero" style="padding:0">
-  <img src="{{PHOTO:accueil}}" alt="">
-  <div class="wrap">
-    <span class="eyebrow"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFD86B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21.5c-4.5-4.7-7-8.3-7-11.5a7 7 0 0 1 14 0c0 3.2-2.5 6.8-7 11.5Z"/><circle cx="12" cy="10" r="2.6"/></svg>Toilettage, éducation et garde à {{VILLE}}</span>
-    <h1>Votre compagnon, chouchouté avec patience</h1>
-    <p class="lead">Bain, coupe, démêlage, séances d’éducation ou quelques jours en pension : une phrase d’accroche qui vous ressemble, écrite avec vous.</p>
-    <div class="actions"><a class="btn" href="#contact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Prendre rendez-vous</a><a class="btn ghost" href="#prestations">Voir les prestations</a></div>
-    <ul class="puces">
-      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Chiens, chats : vos animaux acceptés</li>
-      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Vos diplômes, s’il y en a</li>
-      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Votre secteur : {{VILLE}} et alentours</li>
-    </ul>
+<section class="accueil">
+ <div class="bulles" aria-hidden="true"><i style="left:6%;width:26px;height:26px;animation-duration:11s"></i><i style="left:18%;width:14px;height:14px;animation-duration:9s;animation-delay:3s"></i><i style="left:34%;width:20px;height:20px;animation-duration:13s;animation-delay:6s"></i><i style="left:49%;width:34px;height:34px;animation-duration:15s;animation-delay:1s"></i><i style="left:62%;width:16px;height:16px;animation-duration:10s;animation-delay:4s"></i><i style="left:78%;width:24px;height:24px;animation-duration:12s;animation-delay:7s"></i><i style="left:92%;width:18px;height:18px;animation-duration:10.5s;animation-delay:2s"></i></div>
+ <div class="wrap">
+  <div>
+   <span class="surtitre"><svg width="18" height="18" viewBox="0 0 30 30"><ellipse cx="15" cy="19.5" rx="7" ry="6" fill="#E3A93C"/><ellipse cx="6.5" cy="12" rx="2.8" ry="3.4" fill="#E3A93C"/><ellipse cx="11.5" cy="7" rx="2.8" ry="3.5" fill="#E3A93C"/><ellipse cx="18.5" cy="7" rx="2.8" ry="3.5" fill="#E3A93C"/><ellipse cx="23.5" cy="12" rx="2.8" ry="3.4" fill="#E3A93C"/></svg>Toilettage à {{VILLE}}</span>
+   <h1>Des compagnons <em>tout beaux</em>, tout doux</h1>
+   <p class="chapeau">Une phrase d’accueil qui vous ressemble : votre douceur avec les animaux, votre salon, ce que vous proposez. Nous l’écrirons avec vous. <span class="exemple">exemple</span></p>
+   <div class="actions">
+    <a class="btn-os" href="#contact">Prendre rendez-vous</a>
+    <a class="btn-patte" href="#services"><svg width="20" height="20" viewBox="0 0 30 30"><ellipse cx="15" cy="19.5" rx="7" ry="6" fill="#1F5C61"/><ellipse cx="6.5" cy="12" rx="2.8" ry="3.4" fill="#1F5C61"/><ellipse cx="11.5" cy="7" rx="2.8" ry="3.5" fill="#1F5C61"/><ellipse cx="18.5" cy="7" rx="2.8" ry="3.5" fill="#1F5C61"/><ellipse cx="23.5" cy="12" rx="2.8" ry="3.4" fill="#1F5C61"/></svg><span>Voir les services</span></a>
+   </div>
+   <div class="animaux"><span>Petits chiens</span><span>Grands chiens</span><span>Chats, si vous les accueillez</span></div>
   </div>
+  <div class="niche">
+   <div class="grande"><img src="{{PHOTO:accueil}}" alt="Un schnauzer nain fraîchement toiletté, debout près d’une brosse"></div>
+   <div class="petite"><img src="{{PHOTO:bain}}" alt="Un petit chien couvert de mousse pendant son bain"></div>
+   <span class="bulle-texte">Tout propre !</span>
+  </div>
+ </div>
 </section>
 
-<section id="prestations">
-  <div class="wrap">
-    <p class="kicker">Prestations <span class="exemple">exemples à adapter</span></p>
-    <h2>Ce que nous faisons pour votre animal</h2>
-    <p class="sous">Chaque carte devient une de vos prestations, avec vos mots et vos tarifs. Vous ne faites que du toilettage, ou que de la pension ? On garde seulement ce qui vous concerne.</p>
-    <div class="grille">
-      <div class="carte"><div class="pic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.6 8.4 20 16M8.6 15.6 20 8"/></svg></div><h3>Toilettage chien</h3><p>Coupe aux ciseaux, tonte, épilation : les races que vous accueillez et votre façon de faire.</p></div>
-      <div class="carte"><div class="pic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13h16v1.5a5.5 5.5 0 0 1-5.5 5.5h-5A5.5 5.5 0 0 1 4 14.5V13Z"/><circle cx="9" cy="7.5" r="1.6"/><circle cx="13.5" cy="5.5" r="1.2"/><circle cx="15.5" cy="9" r="1.4"/></svg></div><h3>Bain et séchage</h3><p>Shampoing adapté au pelage, séchage, brossage : ce qui est compris.</p></div>
-      <div class="carte"><div class="pic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V9.5L7.5 5l2.5 3h4l2.5-3L19 9.5V20"/><path d="M9.5 13h.01M14.5 13h.01"/><path d="M11 16h2l-1 1.2Z"/><path d="M3 15l4 .5M3 18l4-.5M21 15l-4 .5M21 18l-4-.5"/></svg></div><h3>Toilettage chat</h3><p>Démêlage, bain, tonte : si vous accueillez aussi les chats.</p></div>
-      <div class="carte"><div class="pic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M7 20v-5l3-3 3 3v5"/><path d="M15 9.5a3 3 0 1 0-1.2-5.8"/><path d="M17 20v-6.5h-2"/></svg></div><h3>Éducation canine</h3><p>Chiot, rappel, marche en laisse : vos séances, chez vous ou sur votre terrain.</p></div>
-      <div class="carte"><div class="pic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M12 13.2c-1.4 0-2.8 1.5-2.8 3 0 1 .7 1.6 1.4 1.6.6 0 .9-.3 1.4-.3s.8.3 1.4.3c.7 0 1.4-.6 1.4-1.6 0-1.5-1.4-3-2.8-3Z"/></svg></div><h3>Pension et garde</h3><p>Quelques jours ou quelques semaines : comment vivent vos pensionnaires.</p></div>
-      <div class="carte"><div class="pic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.3-7.5-10A4.2 4.2 0 0 1 12 8a4.2 4.2 0 0 1 7.5 2.5c0 5.7-7.5 10-7.5 10Z"/></svg></div><h3>Petits plus</h3><p>Griffes, oreilles, parfum, nœud : les attentions que vous proposez.</p></div>
-    </div>
+<section class="section services-z" id="services">
+ <div class="wrap">
+  <div class="tete-section monte"><div><span class="surtitre">Nos services</span><h2>Tout pour leur confort <span class="exemple">exemples à adapter</span></h2></div><p>Chaque carte devient un de vos services, avec vos mots. Nous ne gardons que ce que vous proposez.</p></div>
+  <div class="services">
+   <article class="service monte"><div class="icone"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="#1F5C61" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18h26v4a8 8 0 0 1-8 8H12a8 8 0 0 1-8-8z"/><path d="M8 18V8a4 4 0 0 1 8 0"/><circle cx="22" cy="8" r="2"/><circle cx="27" cy="12" r="1.5"/></svg></div><h3>Bain et séchage</h3><p>Shampoing adapté au pelage, séchage en douceur.</p><a class="btn-bulle" href="#contact"><i>›</i>Réserver</a></article>
+   <article class="service monte"><div class="icone"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="#1F5C61" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="25" r="4"/><circle cx="9" cy="9" r="4"/><path d="M12 11l18 12M12 23l18-12"/></svg></div><h3>Coupe et tonte</h3><p>Aux ciseaux ou à la tondeuse, selon la race et vos envies.</p><a class="btn-bulle" href="#contact"><i>›</i>Réserver</a></article>
+   <article class="service monte"><div class="icone"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="#1F5C61" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 28h22M8 28V12h18v16"/><path d="M11 12V6M15 12V6M19 12V6M23 12V6"/></svg></div><h3>Brossage, démêlage</h3><p>Pour les pelages longs, les nœuds et la mue.</p><a class="btn-bulle" href="#contact"><i>›</i>Réserver</a></article>
+   <article class="service monte"><div class="icone"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="#1F5C61" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 24c0-6 4-12 8-12s8 6 8 12c0 3-3 5-8 5s-8-2-8-5z"/><path d="M11 9l2 3M17 6v4M23 9l-2 3"/></svg></div><h3>Griffes et oreilles</h3><p>Coupe des griffes, nettoyage des oreilles, les petits soins.</p><a class="btn-bulle" href="#contact"><i>›</i>Réserver</a></article>
+   <article class="service monte"><div class="icone" style="background:var(--moutarde-c)"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="#15443F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="9" r="3.5"/><path d="M10 13v8l-4 8M10 21l4 8M10 16l8-3"/><path d="M18 13l8 6c2 1 3 3 2 5"/></svg></div><h3>Éducation canine</h3><p>Rappel, marche en laisse, bonnes habitudes.</p><span class="si">si vous le proposez</span></article>
+   <article class="service monte"><div class="icone" style="background:var(--moutarde-c)"><svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="#15443F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16L17 5l13 11M7 14v15h20V14"/><path d="M13 29v-7a4 4 0 0 1 8 0v7"/></svg></div><h3>Pension</h3><p>Pendant vos vacances, à la journée ou plus.</p><span class="si">si vous le proposez</span></article>
   </div>
+ </div>
 </section>
 
-<section id="pourquoi" class="alt">
-  <div class="wrap deux">
-    <div class="photo"><img src="{{PHOTO:salon}}" alt=""></div>
-    <div>
-      <p class="kicker">Pourquoi nous <span class="exemple">à compléter avec vous</span></p>
-      <h2>Le bien-être de l’animal avant tout</h2>
-      <ul class="liste">
-        <li><span class="ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>Votre parcours</b>Depuis quand vous exercez, vos formations et ce qui vous a amené à ce métier.</span></li>
-        <li><span class="ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>Le temps qu’il faut</b>Comment vous mettez en confiance les animaux craintifs.</span></li>
-        <li><span class="ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>Votre salon ou vos installations</b>Le lieu, le matériel, les produits utilisés.</span></li>
-        <li><span class="ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>Des nouvelles et des photos</b>Ce que vous partagez avec les maîtres, avant et après.</span></li>
-      </ul>
-    </div>
+<section class="section" id="visite">
+ <div class="wrap">
+  <div class="tete-section monte"><div><span class="surtitre">La visite</span><h2>Comment se passe un rendez-vous</h2></div><p>Vos clients savent tout de suite à quoi s’attendre. <span class="exemple">à compléter avec vous</span></p></div>
+  <div class="chemin">
+   <div class="pas-etape monte"><div class="rond"><b>1</b><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#1F5C61" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8L8 9.9a16 16 0 0 0 6 6l3.4-1.8c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg></div><h3>Le rendez-vous</h3><p>Par téléphone : la race, le pelage, ce que vous souhaitez.</p></div>
+   <div class="pas-etape monte"><div class="rond"><b>2</b><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#1F5C61" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12c0-3 2-5 4-5s4 2 4 5M4 20c1-4 4-6 8-6s7 2 8 6"/><path d="M12 3v1"/></svg></div><h3>L’accueil</h3><p>On fait connaissance, on en parle ensemble, en douceur.</p></div>
+   <div class="pas-etape monte"><div class="rond"><b>3</b><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#1F5C61" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="6" r="2"/><circle cx="17" cy="14" r="3.5"/><circle cx="8" cy="17" r="2.5"/></svg></div><h3>La toilette</h3><p>Bain, séchage, coupe : à son rythme, avec des pauses.</p></div>
+   <div class="pas-etape monte"><div class="rond"><b>4</b><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#1F5C61" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21C6 16 3 13 3 9a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 4-3 7-9 12z"/></svg></div><h3>Les retrouvailles</h3><p>Vous le récupérez tout beau, avec quelques conseils.</p></div>
   </div>
+ </div>
 </section>
 
-<section id="rendez-vous">
-  <div class="wrap">
-    <p class="kicker">Le rendez-vous</p>
-    <h2>Simple, de la prise de rendez-vous aux retrouvailles</h2>
-    <p class="sous">Quatre étapes, à ajuster à votre façon de travailler.</p>
-    <div class="etapes">
-      <div class="etape"><h3>Vous réservez</h3><p>Par téléphone ou avec le formulaire, en précisant la race et le pelage.</p></div>
-      <div class="etape"><h3>On fait connaissance</h3><p>Un petit temps d’accueil pour que votre animal se sente bien.</p></div>
-      <div class="etape"><h3>On s’occupe de lui</h3><p>Avec douceur, et des pauses s’il en a besoin.</p></div>
-      <div class="etape"><h3>Les retrouvailles</h3><p>On vous prévient quand il est prêt, avec quelques conseils pour l’entretien.</p></div>
-    </div>
+<section class="section salon" id="salon">
+ <div class="bulles" aria-hidden="true"><i style="left:44%;width:22px;height:22px;animation-duration:12s"></i><i style="left:52%;width:14px;height:14px;animation-duration:10s;animation-delay:4s"></i><i style="left:90%;width:28px;height:28px;animation-duration:14s;animation-delay:2s"></i></div>
+ <div class="wrap">
+  <div class="photos monte">
+   <div class="a"><img src="{{PHOTO:salon}}" alt="Un petit chien au pelage long démêlé au peigne sur la table de toilettage"></div>
+   <div class="b"><img src="{{PHOTO:brossage}}" alt="Un grand chien blanc au poil long qui se fait brosser tranquillement"></div>
   </div>
+  <div class="monte">
+   <span class="surtitre" style="color:var(--moutarde-c)">Le salon</span>
+   <h2>Un endroit calme, pensé pour eux <span class="exemple">à compléter avec vous</span></h2>
+   <p>Présentez votre salon, votre parcours et votre façon de travailler avec les animaux. Nous l’écrirons avec vos mots.</p>
+   <div class="douceurs">
+    <div class="douceur"><b>Le calme</b>Un animal à la fois, si c’est votre façon de faire.</div>
+    <div class="douceur"><b>Vos produits</b>Shampoings, soins, ce que vous utilisez.</div>
+    <div class="douceur"><b>Les pauses</b>On prend le temps qu’il faut.</div>
+    <div class="douceur"><b>Les nouvelles</b>Une photo envoyée, si vous le proposez.</div>
+   </div>
+   <a class="btn-contour" href="#contact">Venir visiter le salon</a>
+  </div>
+ </div>
 </section>
 
-<section id="zone" class="alt">
-  <div class="wrap deux">
-    <div>
-      <p class="kicker">Secteur</p>
-      <h2>À {{VILLE}} et autour</h2>
-      <p class="sous">L’adresse de votre salon, ou les communes où vous vous déplacez : c’est aussi ce qui aide Google à vous montrer aux bonnes personnes.</p>
-      <div class="zone"><span>{{VILLE}}</span><span>Commune voisine</span><span>Commune voisine</span><span>Commune voisine</span><span>…</span></div>
-    </div>
-    <div class="photo"><img src="{{PHOTO:education}}" alt=""></div>
+<section class="section" id="edu">
+ <div class="wrap edu">
+  <div class="monte">
+   <span class="surtitre">Et aussi</span>
+   <h2>Éducation et garde, si vous les proposez</h2>
+   <p style="color:var(--doux)">Une place pour vos autres services. Sinon, cette partie disparaît. <span class="exemple">exemple</span></p>
+   <div class="cartes-sup">
+    <div class="carte-sup"><svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="#1F5C61" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 34c3-10 8-14 14-14s11 4 14 14"/><circle cx="20" cy="11" r="6"/><path d="M30 6l4 4-4 4"/></svg><div><b>Cours d’éducation</b><span>Chiots, adultes, en individuel ou en groupe.</span></div></div>
+    <div class="carte-sup"><svg width="40" height="40" viewBox="0 0 40 40" fill="none" stroke="#1F5C61" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20L20 7l15 13M9 17v16h22V17"/><circle cx="20" cy="25" r="3"/></svg><div><b>Pension et garde</b><span>Le temps de vos vacances ou d’une journée chargée.</span></div></div>
+   </div>
+   <a class="btn-patte" href="#contact"><svg width="20" height="20" viewBox="0 0 30 30"><ellipse cx="15" cy="19.5" rx="7" ry="6" fill="#E3A93C"/><ellipse cx="6.5" cy="12" rx="2.8" ry="3.4" fill="#E3A93C"/><ellipse cx="11.5" cy="7" rx="2.8" ry="3.5" fill="#E3A93C"/><ellipse cx="18.5" cy="7" rx="2.8" ry="3.5" fill="#E3A93C"/><ellipse cx="23.5" cy="12" rx="2.8" ry="3.4" fill="#E3A93C"/></svg><span>En savoir plus</span></a>
   </div>
+  <div class="photo monte"><img src="{{PHOTO:education}}" alt="Un petit chien attentif assis sur la pelouse, au pied de son maître"><svg class="os" width="70" height="34" viewBox="0 0 70 34" aria-hidden="true"><path d="M14 9a7 7 0 1 1 6 9h30a7 7 0 1 1 6-9 7 7 0 1 1-6 16H20a7 7 0 1 1-6-16z" fill="#F7E2B5" stroke="#15443F" stroke-width="2" stroke-linejoin="round"/></svg></div>
+ </div>
 </section>
 
-<section id="avis">
-  <div class="wrap">
-    <p class="kicker">Avis <span class="exemple">vos vrais avis Google ici</span></p>
-    <h2>Ce que disent les maîtres</h2>
-    <p class="sous">Jamais de faux avis : cette partie reprend seulement ceux que vos clients ont laissés.</p>
-    <div class="avis">
-      <div class="carte"><p class="etoiles">★★★★★</p><p>L’avis d’un de vos clients s’affichera ici.</p></div>
-      <div class="carte"><p class="etoiles">★★★★★</p><p>L’avis d’un de vos clients s’affichera ici.</p></div>
-      <div class="carte"><p class="etoiles">★★★★★</p><p>L’avis d’un de vos clients s’affichera ici.</p></div>
-    </div>
+<section class="section tailles" id="tarifs">
+ <div class="wrap">
+  <div class="tete-section monte"><div><span class="surtitre">Tarifs</span><h2>Selon la taille et le pelage <span class="exemple">à remplir</span></h2></div><p>Vos tarifs, si vous souhaitez les afficher. Vous pouvez aussi écrire « sur devis ».</p></div>
+  <div class="grille-tailles">
+   <div class="taille monte"><svg width="40" height="34" viewBox="0 0 40 34" fill="#1F5C61"><ellipse cx="20" cy="24" rx="9" ry="7"/><circle cx="9" cy="14" r="3.4"/><circle cx="15" cy="8" r="3.4"/><circle cx="25" cy="8" r="3.4"/><circle cx="31" cy="14" r="3.4"/></svg><b>Petit chien</b><span>exemple de races</span><em>votre tarif</em></div>
+   <div class="taille monte"><svg width="52" height="44" viewBox="0 0 40 34" fill="#1F5C61"><ellipse cx="20" cy="24" rx="9" ry="7"/><circle cx="9" cy="14" r="3.4"/><circle cx="15" cy="8" r="3.4"/><circle cx="25" cy="8" r="3.4"/><circle cx="31" cy="14" r="3.4"/></svg><b>Moyen chien</b><span>exemple de races</span><em>votre tarif</em></div>
+   <div class="taille monte"><svg width="64" height="54" viewBox="0 0 40 34" fill="#1F5C61"><ellipse cx="20" cy="24" rx="9" ry="7"/><circle cx="9" cy="14" r="3.4"/><circle cx="15" cy="8" r="3.4"/><circle cx="25" cy="8" r="3.4"/><circle cx="31" cy="14" r="3.4"/></svg><b>Grand chien</b><span>exemple de races</span><em>votre tarif</em></div>
+   <div class="taille monte"><svg width="48" height="44" viewBox="0 0 40 34" fill="none" stroke="#1F5C61" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 30V12l6 5h12l6-5v18c0 2-2 3-4 3H12c-2 0-4-1-4-3z"/><path d="M15 23h.01M25 23h.01M18 27h4"/></svg><b>Chat</b><span>si vous les accueillez</span><em>votre tarif</em></div>
   </div>
+ </div>
 </section>
 
-<section id="contact" class="contact">
-  <div class="wrap deux">
-    <div>
-      <p class="kicker" style="color:#FFD86B">Contact</p>
-      <h2>Un rendez-vous, une question ?</h2>
-      <p class="sous">Appelez, ou laissez un message : il arrive directement dans votre boîte e-mail.</p>
-      <a class="gros-tel" href="#contact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h3.5l1.7 4.3-2.2 1.5a11 11 0 0 0 6.2 6.2l1.5-2.2L20 15.5V19a1.5 1.5 0 0 1-1.6 1.5C10.6 20 4 13.4 3.5 5.6A1.5 1.5 0 0 1 5 4Z"/></svg>Votre numéro</a>
-      <p style="margin-top:22px;color:#DCCDF0"><b style="color:#fff">{{ENTREPRISE}}</b><br>{{VILLE}}<br>Vos horaires</p>
-    </div>
-    <div class="form" aria-label="Formulaire de contact (exemple)">
-      <label>Votre nom</label><div class="champ"></div>
-      <label>Votre téléphone ou e-mail</label><div class="champ"></div>
-      <label>Votre animal et votre demande</label><div class="champ grand"></div>
-      <span class="btn">Envoyer</span>
-    </div>
+<section class="section">
+ <div class="wrap">
+  <div class="tete-section monte"><div><span class="surtitre">Ils en parlent</span><h2>Vos vrais avis Google ici</h2></div><p>Les avis de vos clients s’afficheront ici, tels qu’ils les ont écrits.</p></div>
+  <div class="avis">
+   <div class="avis-carte monte"><div class="etoiles" aria-hidden="true">★★★★★</div><div class="vide"></div><div class="vide"></div><div class="vide court"></div><p style="margin:12px 0 0">L’avis d’un de vos clients s’affichera ici.</p></div>
+   <div class="avis-carte monte"><div class="etoiles" aria-hidden="true">★★★★★</div><div class="vide"></div><div class="vide court"></div><p style="margin:12px 0 0">L’avis d’un de vos clients s’affichera ici.</p></div>
+   <div class="avis-carte monte"><div class="etoiles" aria-hidden="true">★★★★★</div><div class="vide"></div><div class="vide"></div><div class="vide court"></div><p style="margin:12px 0 0">L’avis d’un de vos clients s’affichera ici.</p></div>
   </div>
+ </div>
 </section>
 
-<footer>
-  <div class="wrap bas"><span><b>{{ENTREPRISE}}</b> · Toilettage, éducation et garde à {{VILLE}}</span><span>Mentions légales · Confidentialité</span><span>Maquette d’exemple : Les Minis Monstres</span></div>
+<section class="section" id="contact" style="padding-top:10px">
+ <div class="wrap contact-g">
+  <div class="plan monte"><svg class="maison" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><path d="M8 30L32 8l24 22v26H8z" fill="#1F5C61"/><path d="M24 56V40a8 8 0 0 1 16 0v16" fill="#15443F"/><g fill="#E3A93C"><ellipse cx="32" cy="27" rx="5" ry="4"/><circle cx="25.5" cy="21.5" r="2"/><circle cx="29.5" cy="18.5" r="2"/><circle cx="34.5" cy="18.5" r="2"/><circle cx="38.5" cy="21.5" r="2"/></g></svg><div class="lieu"><b>{{ENTREPRISE}}</b><br>Votre adresse · {{VILLE}}</div></div>
+  <div class="contact monte">
+   <h3 style="font-size:28px">Horaires et rendez-vous</h3>
+   <div class="horaires"><span>Du mardi au vendredi</span><span>vos horaires</span><span>Le samedi</span><span>vos horaires</span><span>Dimanche et lundi</span><span>vos horaires</span></div>
+   <div class="duo"><div class="champ">Votre nom</div><div class="champ">Votre téléphone</div></div>
+   <div class="champ">Son nom, sa race</div>
+   <div class="champ grand">Ce que vous souhaitez pour lui</div>
+   <a class="btn-plein" href="#contact">Demander un rendez-vous</a>
+  </div>
+ </div>
+</section>
+
+<footer class="pied">
+ <div class="wrap">
+  <div><b>{{ENTREPRISE}}</b><br>Toilettage à {{VILLE}}</div>
+  <div>Votre adresse<br>Votre numéro</div>
+  <div>Mentions légales · Confidentialité<br><span style="opacity:.7">Site réalisé par Les Minis Monstres</span></div>
+ </div>
 </footer>
 </body>
 </html>

@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>{{ENTREPRISE}} : maquette d'exemple</title>
+<!--
+  Les Minis Monstres : maquette par métier, créateurs et artisans d'art (nouvelle génération, 28 novembre 2026).
+  Sa signature : un papillon qui volette le long de la page quand on la fait défiler, jusqu'aux fleurs d'un vase en
+  céramique. D'autres papillons sur l'accueil, un collier de perles qui se balance, de petites étincelles.
+  Tout est en CSS (aucun script). Sans « animation-timeline », le papillon reste sagement en haut.
+  Remplie pour chaque prospect : {{ENTREPRISE}}, {{VILLE}}, {{INITIALE}}. Tout le reste est un exemple à adapter.
+  Photos : Pexels (licence libre). Dessins : faits pour Les Minis Monstres.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Urbanist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--argile:#F9F2EC;--rose:#F2DFD5;--rose2:#E6C7B8;--prune:#4A2240;--prune2:#6B3459;--terre:#B65E3D;--terre-d:#984A2D;--sauge:#738865;--sauge-c:#DEE6D6;--texte:#2E1F2A;--doux:#6B5763;--ligne:#EBDACF;--ombre:0 22px 48px rgba(74,34,64,.15)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--argile);color:var(--texte);font-family:"Urbanist",system-ui,sans-serif;font-size:17.5px;line-height:1.65;overflow-x:hidden}
+h1,h2,h3{font-family:"Instrument Serif",Georgia,serif;font-weight:400;color:var(--prune);line-height:1.04;margin:0 0 14px}
+h2{font-size:clamp(36px,4.8vw,60px)}
+h3{font-size:30px}
+p{margin:0 0 14px}
+a{color:inherit}
+img{display:block;max-width:100%}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+.exemple{display:inline-block;margin-left:8px;padding:2px 11px;border-radius:999px;background:var(--sauge-c);color:#3F5236;font:700 11px/1.6 "Urbanist",sans-serif;letter-spacing:.08em;text-transform:uppercase;vertical-align:middle}
+.surtitre{display:inline-flex;align-items:center;gap:10px;font-size:13px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--terre)}
+.surtitre::before{content:"";width:36px;height:8px;background:radial-gradient(circle at 4px 4px,var(--terre) 3.2px,transparent 3.8px) 0 0/12px 8px repeat-x}
+
+/* ---------- maquette : bandeau et filigrane ---------- */
+.bandeau{margin:0;padding:9px 18px;background:var(--prune);color:#F4E6EF;font-size:13.5px;text-align:center}
+.bandeau b{color:#F6C9B5}
+.filigrane{position:fixed;inset:0;z-index:30;pointer-events:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.filigrane span{transform:rotate(-24deg);font:700 clamp(30px,6vw,74px)/1 "Urbanist",sans-serif;letter-spacing:.08em;color:rgba(74,34,64,.06);white-space:nowrap}
+
+/* ---------- en-tête ---------- */
+.tete{position:sticky;top:0;z-index:50;background:rgba(249,242,236,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--ligne)}
+.tete .wrap{display:flex;align-items:center;gap:22px;height:76px}
+.logo{display:flex;align-items:center;gap:12px;text-decoration:none;min-width:0}
+.galet{width:48px;height:48px;flex:0 0 48px;border-radius:50% 50% 46% 54%/56% 52% 48% 44%;background:var(--prune);color:#F6C9B5;display:grid;place-items:center;font:italic 400 27px/1 "Instrument Serif",serif;box-shadow:inset -5px -6px 0 rgba(0,0,0,.18)}
+.logo b{font:400 25px/1 "Instrument Serif",serif;color:var(--prune)}
+.logo small{display:block;font-size:12px;color:var(--doux);letter-spacing:.12em;text-transform:uppercase;margin-top:3px}
+.menu{display:flex;gap:6px;margin-left:auto}
+.menu a{text-decoration:none;font-weight:600;font-size:15.5px;padding:8px 14px;border-radius:999px;transition:background .25s,color .25s}
+.menu a:hover{background:var(--prune);color:#fff}
+.btn-appel{display:inline-flex;align-items:center;gap:9px;padding:11px 18px;border-radius:22px 4px 22px 4px;background:var(--terre);color:#fff;text-decoration:none;font-weight:700;font-size:15px;transition:background .2s}
+.btn-appel:hover{background:var(--terre-d)}
+.soleil{width:40px;height:40px;border-radius:50%;background:var(--rose);display:grid;place-items:center;color:var(--prune)}
+.burger{display:none;width:42px;height:42px;border-radius:50%;background:var(--rose);place-items:center}
+
+/* ---------- accueil ---------- */
+.accueil{position:relative;overflow:hidden;background:radial-gradient(800px 500px at 90% 10%,#F4E1D8 0,transparent 60%),radial-gradient(600px 400px at 0 90%,#E9EEDF 0,transparent 60%),var(--argile)}
+.collier{position:absolute;left:50%;top:-8px;width:520px;height:150px;margin-left:-160px;transform-origin:50% 0;animation:balance 6s ease-in-out infinite;pointer-events:none}
+@keyframes balance{0%,100%{transform:rotate(-2.5deg)}50%{transform:rotate(2.5deg)}}
+.accueil .wrap{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center;padding-top:80px;padding-bottom:96px;position:relative}
+.accueil .wrap>*{min-width:0}
+.accueil h1{font-size:clamp(50px,6.6vw,92px);letter-spacing:-.01em}
+.accueil h1 em{color:var(--terre)}
+.chapeau{font-size:19px;color:var(--doux);max-width:510px}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:18px 26px;margin:30px 0 28px}
+/* bouton plein avec une perle qui roule */
+.btn-perle{position:relative;display:inline-flex;align-items:center;gap:12px;padding:17px 30px 17px 54px;border-radius:999px;background:var(--prune);color:#fff;text-decoration:none;font-weight:700;overflow:hidden;transition:background .3s,padding .4s}
+.btn-perle::before{content:"";position:absolute;left:14px;top:50%;width:26px;height:26px;margin-top:-13px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#F1E4EC 45%,#C9AFC0);box-shadow:0 2px 6px rgba(0,0,0,.25);transition:left .5s cubic-bezier(.5,0,.2,1),transform .5s}
+.btn-perle:hover{background:var(--prune2);padding:17px 54px 17px 30px}
+.btn-perle:hover::before{left:calc(100% - 40px);transform:rotate(360deg)}
+/* lien avec étincelle */
+.btn-etincelle{display:inline-flex;align-items:center;gap:9px;font-weight:700;text-decoration:none;color:var(--prune);border-bottom:1.5px solid var(--rose2);padding-bottom:4px;transition:border-color .3s}
+.btn-etincelle svg{transition:transform .6s}
+.btn-etincelle:hover{border-color:var(--terre)}
+.btn-etincelle:hover svg{transform:rotate(180deg) scale(1.2)}
+.matieres{display:flex;flex-wrap:wrap;gap:10px}
+.matieres span{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;background:#fff;border:1px solid var(--ligne);font-size:14.5px;font-weight:500}
+.matieres i{width:10px;height:10px;border-radius:50%}
+
+.vitrine{position:relative;justify-self:center;width:min(450px,100%)}
+.galet-photo{position:relative;aspect-ratio:1/1.12;border-radius:46% 54% 50% 50%/54% 46% 54% 46%;overflow:hidden;box-shadow:var(--ombre);animation:respire 12s ease-in-out infinite}
+@keyframes respire{50%{border-radius:54% 46% 44% 56%/46% 56% 44% 54%}}
+.galet-photo img{width:100%;height:100%;object-fit:cover}
+.rond-bijou{position:absolute;left:-30px;bottom:24px;width:160px;height:160px;border-radius:50%;overflow:hidden;border:8px solid var(--argile);box-shadow:var(--ombre)}
+.rond-bijou img{width:100%;height:100%;object-fit:cover}
+.etiquette-prix{position:absolute;right:-10px;top:40px;background:#fff;padding:12px 18px 12px 30px;border-radius:6px;box-shadow:var(--ombre);font-size:14px;line-height:1.35;transform:rotate(5deg);clip-path:polygon(16px 0,100% 0,100% 100%,16px 100%,0 50%)}
+.etiquette-prix b{display:block;font:italic 400 20px "Instrument Serif",serif;color:var(--prune)}
+.etiquette-prix::before{content:"";position:absolute;left:12px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--rose2)}
+/* papillons d'ambiance */
+.vole{position:absolute;pointer-events:none;animation:vole 16s ease-in-out infinite}
+.vole .aile-g,.vole .aile-d,.balade .aile-g,.balade .aile-d{transform-origin:20px 20px;animation:bat .32s ease-in-out infinite alternate}
+.vole .aile-d,.balade .aile-d{animation-name:bat-d}
+@keyframes bat{to{transform:scaleX(.42)}}
+@keyframes bat-d{to{transform:scaleX(.42)}}
+@keyframes vole{0%,100%{transform:translate(0,0) rotate(-8deg)}25%{transform:translate(60px,-40px) rotate(10deg)}50%{transform:translate(120px,10px) rotate(-4deg)}75%{transform:translate(40px,50px) rotate(12deg)}}
+.etincelles i{position:absolute;width:14px;height:14px;background:var(--terre);clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:brille 2.4s ease-in-out infinite;opacity:.0}
+@keyframes brille{50%{opacity:.9;transform:scale(1) rotate(45deg)}0%,100%{transform:scale(.3)}}
+
+/* ---------- le papillon (signature) ---------- */
+.balade{position:fixed;right:12px;top:118px;bottom:36px;width:60px;z-index:45;pointer-events:none}
+.balade::before{content:"";position:absolute;left:24px;top:44px;bottom:70px;width:12px;background:radial-gradient(circle,rgba(182,94,61,.4) 1.6px,transparent 2.2px) 0 0/12px 16px repeat-y;-webkit-mask:linear-gradient(90deg,transparent,#000 30%,#000 70%,transparent);mask:linear-gradient(90deg,transparent,#000 30%,#000 70%,transparent)}
+.balade .papillon{position:absolute;left:4px;top:0;width:52px;height:52px}
+.balade .vase{position:absolute;left:0;bottom:-6px;width:60px;height:78px}
+.balade .vase .fleur{transform-origin:28px 30px;animation:fleur 3s ease-in-out infinite}
+@keyframes fleur{50%{transform:rotate(4deg)}}
+@supports (animation-timeline: scroll()){
+ .balade .papillon{animation:papillon linear both;animation-timeline:scroll(root)}
+ @keyframes papillon{0%{top:0;transform:translateX(0) rotate(-15deg)}12%{transform:translateX(-18px) rotate(10deg)}25%{transform:translateX(10px) rotate(-12deg)}37%{transform:translateX(-16px) rotate(14deg)}50%{transform:translateX(12px) rotate(-10deg)}62%{transform:translateX(-14px) rotate(12deg)}75%{transform:translateX(10px) rotate(-8deg)}88%{transform:translateX(-6px) rotate(6deg)}100%{top:calc(100% - 112px);transform:translateX(0) rotate(0)}}
+ @media (max-width:960px){
+  .balade .papillon{animation-name:papillon-tel}
+  @keyframes papillon-tel{0%{left:0;transform:translateY(0) rotate(80deg)}20%{transform:translateY(-6px) rotate(100deg)}40%{transform:translateY(4px) rotate(80deg)}60%{transform:translateY(-6px) rotate(100deg)}80%{transform:translateY(4px) rotate(80deg)}100%{left:calc(100% - 70px);transform:translateY(0) rotate(90deg)}}
+ }
+ .monte{animation:monte linear both;animation-timeline:view();animation-range:entry 0% entry 75%}
+ @keyframes monte{from{opacity:0;transform:translateY(40px) scale(.97)}to{opacity:1;transform:none}}
+ .eclot{animation:eclot linear both;animation-timeline:view();animation-range:entry 0% cover 40%}
+ @keyframes eclot{from{opacity:0;clip-path:circle(10% at 50% 50%)}to{opacity:1;clip-path:circle(75% at 50% 50%)}}
+}
+
+/* ---------- créations ---------- */
+.section{padding:100px 0}
+.tete-section{display:flex;align-items:flex-end;justify-content:space-between;gap:30px;margin-bottom:46px}
+.tete-section p{max-width:450px;color:var(--doux);margin:0}
+.creations{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:240px 240px auto;gap:20px}
+.crea{position:relative;border-radius:28px;overflow:hidden;background:#fff;border:1px solid var(--ligne);padding:26px;display:flex;flex-direction:column;justify-content:flex-end;transition:transform .4s,box-shadow .4s}
+.crea:hover{transform:translateY(-6px);box-shadow:var(--ombre)}
+.crea.photo{padding:0;border:0;color:#fff}
+.crea.photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .9s}
+.crea.photo:hover img{transform:scale(1.07)}
+.crea.photo .voile{position:relative;padding:24px 26px;background:linear-gradient(transparent,rgba(46,20,40,.82) 55%)}
+.crea.photo h3{color:#fff}.crea.photo p{color:#F2E4EC}
+.crea h3{margin-bottom:6px}
+.crea p{color:var(--doux);font-size:15px;margin:0}
+.crea.grand{grid-column:span 2;grid-row:span 2}
+.crea.large{grid-column:span 4;flex-direction:row;align-items:center;padding:34px 40px;justify-content:space-between;gap:30px;background:linear-gradient(120deg,#fff,var(--rose))}
+.crea.large>div{max-width:620px}
+.crea.prune{background:var(--prune);border-color:var(--prune)}
+.crea.prune h3{color:#fff}.crea.prune p{color:#E5D3DE}
+.crea.sauge{background:var(--sauge-c);border-color:var(--sauge-c)}
+.crea .picto{position:absolute;top:24px;left:26px;width:54px;height:54px;border-radius:50%;background:var(--rose);display:grid;place-items:center}
+.crea.prune .picto{background:rgba(255,255,255,.12)}
+.crea .etincelles{position:absolute;inset:0;pointer-events:none}
+.crea .etincelles i{top:22px;right:30px}.crea .etincelles i:nth-child(2){top:60px;right:60px;width:9px;height:9px;animation-delay:.8s}.crea .etincelles i:nth-child(3){top:34px;right:90px;width:11px;height:11px;animation-delay:1.6s}
+/* bouton ruban */
+.btn-ruban{display:inline-flex;align-items:center;gap:8px;margin-top:14px;align-self:flex-start;padding:9px 26px;background:var(--terre);color:#fff;font-weight:700;font-size:14.5px;text-decoration:none;clip-path:polygon(0 0,100% 0,calc(100% - 12px) 50%,100% 100%,0 100%,12px 50%);transition:background .25s,padding .3s}
+.btn-ruban:hover{background:var(--prune);padding:9px 34px}
+
+/* ---------- sur mesure ---------- */
+.mesure{background:var(--prune);color:#E5D3DE;position:relative;overflow:hidden}
+.mesure::before{content:"";position:absolute;right:-120px;top:-120px;width:420px;height:420px;border-radius:50%;border:1px dashed rgba(246,201,181,.25)}
+.mesure::after{content:"";position:absolute;right:-60px;top:-60px;width:300px;height:300px;border-radius:50%;border:1px dashed rgba(246,201,181,.2)}
+.mesure .wrap{position:relative}
+.mesure h2,.mesure h3{color:#fff}
+.mesure .surtitre{color:#F6C9B5}.mesure .surtitre::before{background:radial-gradient(circle at 4px 4px,#F6C9B5 3.2px,transparent 3.8px) 0 0/12px 8px repeat-x}
+.fil{display:grid;grid-template-columns:repeat(3,1fr);gap:30px;margin-top:50px;position:relative}
+.fil::before{content:"";position:absolute;left:6%;right:6%;top:30px;height:2px;background:radial-gradient(circle,#F6C9B5 2.4px,transparent 3px) 0 50%/18px 8px repeat-x;height:8px;top:26px}
+.perle-etape{position:relative}
+.perle-etape b{display:grid;place-items:center;width:60px;height:60px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#F2E1EA 45%,#C7A7BB);color:var(--prune);font:italic 400 30px "Instrument Serif",serif;margin-bottom:20px;box-shadow:0 8px 20px rgba(0,0,0,.25);animation:perle 4s ease-in-out infinite}
+.perle-etape:nth-child(2) b{animation-delay:.6s}.perle-etape:nth-child(3) b{animation-delay:1.2s}
+@keyframes perle{50%{transform:translateY(-6px)}}
+.perle-etape p{margin:0;color:#D9C3D1}
+
+/* ---------- l'atelier ---------- */
+.atelier{display:grid;grid-template-columns:1fr 1fr;gap:66px;align-items:center}
+.atelier .photo{position:relative}
+.atelier .photo .feuille{border-radius:180px 24px 180px 24px;overflow:hidden;aspect-ratio:4/4.4;box-shadow:var(--ombre)}
+.atelier .photo img{width:100%;height:100%;object-fit:cover}
+.atelier .photo .resine{position:absolute;right:-28px;top:-28px;width:150px;height:150px;border-radius:50%;overflow:hidden;border:8px solid var(--argile);box-shadow:var(--ombre)}
+.liste-matiere{list-style:none;padding:0;margin:22px 0 30px}
+.liste-matiere li{display:flex;gap:14px;align-items:flex-start;padding:13px 0;border-bottom:1px solid var(--ligne)}
+.liste-matiere li::before{content:"";flex:0 0 14px;height:14px;margin-top:6px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#E9CFC2 50%,var(--terre))}
+/* bouton contour en feuille */
+.btn-feuille{display:inline-flex;align-items:center;gap:10px;padding:13px 24px;border:2px solid var(--sauge);border-radius:24px 2px 24px 2px;color:#3F5236;font-weight:700;text-decoration:none;transition:background .3s,color .3s,border-radius .4s}
+.btn-feuille:hover{background:var(--sauge);color:#fff;border-radius:2px 24px 2px 24px}
+
+/* ---------- où nous trouver ---------- */
+.trouver{background:var(--rose)}
+.lieux{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.lieu{background:var(--argile);border-radius:26px;padding:30px;position:relative;overflow:hidden}
+.lieu .ico{width:58px;height:58px;border-radius:18px;background:#fff;display:grid;place-items:center;margin-bottom:18px}
+.lieu h3{font-size:28px}
+.lieu p{color:var(--doux);margin:0;font-size:15.5px}
+.lieu .date{display:inline-block;margin-top:14px;padding:5px 12px;border-radius:999px;border:1.5px dashed var(--rose2);font-size:13.5px;font-weight:600;color:var(--terre)}
+
+/* ---------- avis ---------- */
+.avis{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+.avis-carte{background:#fff;border-radius:28px;padding:30px;color:var(--doux);font-size:15.5px;border:1px solid var(--ligne)}
+.avis-carte .etoiles{color:var(--terre);letter-spacing:4px;margin-bottom:10px}
+.avis-carte .vide{height:10px;border-radius:6px;background:var(--rose);margin:8px 0}
+.avis-carte .vide.court{width:60%}
+
+/* ---------- contact ---------- */
+.contact-grille{display:grid;grid-template-columns:1fr 1.1fr;gap:26px}
+.carte-atelier{position:relative;border-radius:30px;background:var(--sauge-c);padding:38px;overflow:hidden}
+.carte-atelier h3{font-size:34px}
+.carte-atelier .l{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid rgba(115,136,101,.25);position:relative}
+.carte-atelier .vole{right:40px;bottom:40px}
+.formulaire{background:#fff;border-radius:30px;padding:34px;border:1px solid var(--ligne)}
+.champ{border:1.5px solid var(--ligne);border-radius:16px;padding:13px 18px;margin-bottom:12px;color:#9C8893;font-size:15px;background:var(--argile)}
+.champ.grand{height:94px}
+.btn-plein{display:flex;justify-content:center;align-items:center;gap:10px;padding:15px;border-radius:999px;background:var(--terre);color:#fff;font-weight:700;text-decoration:none;transition:background .25s}
+.btn-plein:hover{background:var(--prune)}
+
+/* ---------- pied ---------- */
+.pied{background:var(--prune);color:#D9C3D1;padding:58px 0 110px;font-size:15px;position:relative;overflow:hidden}
+.pied::before{content:"";position:absolute;left:0;right:0;top:18px;height:10px;background:radial-gradient(circle at 50% 50%,rgba(246,201,181,.5) 3.5px,transparent 4px) 0 0/20px 10px repeat-x}
+.pied .wrap{display:flex;flex-wrap:wrap;gap:28px 60px;justify-content:space-between;position:relative}
+.pied b{color:#fff;font:400 28px "Instrument Serif",serif}
+
+/* ---------- téléphone ---------- */
+@media (max-width:960px){
+ .menu,.btn-appel span.txt{display:none}.burger{display:grid}
+ .accueil .wrap,.atelier,.contact-grille{grid-template-columns:1fr}
+ .vitrine{width:min(380px,88%);margin-top:20px}.rond-bijou{left:-12px;width:120px;height:120px}.etiquette-prix{right:-6px}
+ .creations{grid-template-columns:1fr 1fr;grid-template-rows:none;grid-auto-rows:minmax(220px,auto)}.crea.grand,.crea.large{grid-column:span 2;grid-row:span 1}.crea.large{flex-direction:column;align-items:flex-start;justify-content:flex-end;padding:26px}
+ .fil,.lieux,.avis{grid-template-columns:1fr}.fil::before{display:none}
+ .tete-section{flex-direction:column;align-items:flex-start}
+ .atelier .photo .resine{right:-6px;width:120px;height:120px}
+ .collier{width:380px;margin-left:-190px}
+ .tete .wrap{height:66px;gap:10px}.galet{width:40px;height:40px;flex:0 0 40px;font-size:23px}.logo b{font-size:21px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38vw}.logo small{display:none}.btn-appel{padding:10px 12px}.soleil{width:36px;height:36px}
+ .balade{left:10px;right:10px;top:72px;bottom:auto;width:auto;height:46px}
+ .balade::before{left:30px;right:56px;top:17px;bottom:auto;width:auto;height:12px;background:radial-gradient(circle,rgba(182,94,61,.45) 1.6px,transparent 2.2px) 0 0/16px 12px repeat-x;-webkit-mask:none;mask:none}
+ .balade .papillon{width:32px;height:32px;top:6px;left:0}.balade .vase{left:auto;right:0;bottom:auto;top:-4px;width:40px;height:50px}
+}
+@media (max-width:560px){.bandeau{font-size:12px;padding:7px 12px}.wrap{padding:0 18px}.section{padding:72px 0}.accueil h1{font-size:50px}.creations{grid-template-columns:1fr;grid-auto-rows:minmax(210px,auto)}.collier{top:-46px}.accueil .vole.deux{display:none}.crea.grand,.crea.large{grid-column:auto}.carte-atelier,.formulaire{padding:26px}.etiquette-prix{top:14px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.etincelles i{opacity:.7}}
+</style>
+</head>
+<body>
+<p class="bandeau">Maquette pour vous projeter, préparée pour <b>{{ENTREPRISE}}</b> par Les Minis Monstres (vue ordinateur) : votre site s’adapte aussi au téléphone, et il sera modifiable à 100 %, selon vos goûts.</p>
+<div class="filigrane" aria-hidden="true"><span>MAQUETTE D’EXEMPLE · LES MINIS MONSTRES</span></div>
+
+<!-- la signature : le papillon qui volette quand on fait défiler la page, jusqu'au vase en céramique -->
+<div class="balade" aria-hidden="true">
+ <svg class="papillon" viewBox="0 0 40 40"><g class="aile-g"><path d="M19 19C14 8 4 4 3 10c-1 5 5 9 16 10z" fill="#B65E3D" stroke="#4A2240" stroke-width="1.5" stroke-linejoin="round"/><path d="M19 21C10 21 5 27 8 31c3 3 9-1 11-9z" fill="#E6C7B8" stroke="#4A2240" stroke-width="1.5" stroke-linejoin="round"/><circle cx="9" cy="11" r="2" fill="#F9F2EC"/></g><g class="aile-d"><path d="M21 19C26 8 36 4 37 10c1 5-5 9-16 10z" fill="#B65E3D" stroke="#4A2240" stroke-width="1.5" stroke-linejoin="round"/><path d="M21 21c9 0 14 6 11 10-3 3-9-1-11-9z" fill="#E6C7B8" stroke="#4A2240" stroke-width="1.5" stroke-linejoin="round"/><circle cx="31" cy="11" r="2" fill="#F9F2EC"/></g><path d="M20 13v17" stroke="#4A2240" stroke-width="2.6" stroke-linecap="round"/><path d="M20 13c-1-4-3-6-5-7M20 13c1-4 3-6 5-7" stroke="#4A2240" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg>
+ <svg class="vase" viewBox="0 0 56 72"><g class="fleur"><path d="M28 34V14M28 30c-6-2-10-8-10-14M28 26c5-1 9-6 10-12" stroke="#738865" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="28" cy="11" r="5" fill="#F6C9B5" stroke="#4A2240" stroke-width="1.4"/><circle cx="18" cy="15" r="4" fill="#E6C7B8" stroke="#4A2240" stroke-width="1.4"/><circle cx="38" cy="13" r="4" fill="#F6C9B5" stroke="#4A2240" stroke-width="1.4"/></g><path d="M20 34h16c0 4-2 5-2 7 6 3 10 9 10 16 0 8-7 13-16 13s-16-5-16-13c0-7 4-13 10-16 0-2-2-3-2-7z" fill="#738865" stroke="#4A2240" stroke-width="2" stroke-linejoin="round"/><path d="M13 54c8 3 22 3 30 0" stroke="#DEE6D6" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M17 61c6 2 16 2 22 0" stroke="#B65E3D" stroke-width="2" fill="none" stroke-linecap="round" stroke-dasharray="2 4"/></svg>
+</div>
+
+<header class="tete">
+ <div class="wrap">
+  <a class="logo" href="#"><span class="galet">{{INITIALE}}</span><span><b>{{ENTREPRISE}}</b><small>Créations artisanales · {{VILLE}}</small></span></a>
+  <nav class="menu"><a href="#creations">Créations</a><a href="#sur-mesure">Sur mesure</a><a href="#atelier">L’atelier</a><a href="#trouver">Nous trouver</a></nav>
+  <a class="btn-appel" href="#contact"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg><span class="txt">Votre numéro</span></a>
+  <span class="soleil" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span>
+  <span class="burger" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A2240" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M7 12h13M10 17h10"/></svg></span>
+ </div>
+</header>
+
+<section class="accueil">
+ <svg class="collier" viewBox="0 0 520 150" aria-hidden="true"><path d="M10 0C80 120 440 120 510 0" fill="none" stroke="#B9A08E" stroke-width="1.4"/><g fill="#fff" stroke="#C7A7BB" stroke-width="1"><circle cx="40" cy="38" r="6"/><circle cx="68" cy="58" r="6.5"/><circle cx="98" cy="73" r="7"/><circle cx="130" cy="84" r="7.5"/><circle cx="163" cy="92" r="8"/><circle cx="197" cy="96" r="8"/><circle cx="323" cy="96" r="8"/><circle cx="357" cy="92" r="8"/><circle cx="390" cy="84" r="7.5"/><circle cx="422" cy="73" r="7"/><circle cx="452" cy="58" r="6.5"/><circle cx="480" cy="38" r="6"/></g><path d="M246 98l14 30 14-30z" fill="#B65E3D" stroke="#4A2240" stroke-width="1.4" stroke-linejoin="round"/><circle cx="231" cy="98" r="8.5" fill="#fff" stroke="#C7A7BB"/><circle cx="289" cy="98" r="8.5" fill="#fff" stroke="#C7A7BB"/></svg>
+ <svg class="vole" style="left:6%;top:62%" width="46" height="46" viewBox="0 0 40 40" aria-hidden="true"><g class="aile-g"><path d="M19 19C14 8 4 4 3 10c-1 5 5 9 16 10z" fill="#738865"/><path d="M19 21C10 21 5 27 8 31c3 3 9-1 11-9z" fill="#DEE6D6"/></g><g class="aile-d"><path d="M21 19C26 8 36 4 37 10c1 5-5 9-16 10z" fill="#738865"/><path d="M21 21c9 0 14 6 11 10-3 3-9-1-11-9z" fill="#DEE6D6"/></g><path d="M20 13v17" stroke="#4A2240" stroke-width="2.4" stroke-linecap="round"/></svg>
+ <svg class="vole deux" style="left:44%;top:16%;animation-delay:-6s;animation-duration:19s" width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"><g class="aile-g"><path d="M19 19C14 8 4 4 3 10c-1 5 5 9 16 10z" fill="#B65E3D"/><path d="M19 21C10 21 5 27 8 31c3 3 9-1 11-9z" fill="#F6C9B5"/></g><g class="aile-d"><path d="M21 19C26 8 36 4 37 10c1 5-5 9-16 10z" fill="#B65E3D"/><path d="M21 21c9 0 14 6 11 10-3 3-9-1-11-9z" fill="#F6C9B5"/></g><path d="M20 13v17" stroke="#4A2240" stroke-width="2.4" stroke-linecap="round"/></svg>
+ <div class="wrap">
+  <div>
+   <span class="surtitre">Créations artisanales à {{VILLE}}</span>
+   <h1>Des pièces uniques, <em>façonnées à la main</em></h1>
+   <p class="chapeau">Une phrase d’accueil qui vous ressemble : vos matières, vos gestes, l’histoire de chaque création. Nous l’écrirons avec vous. <span class="exemple">exemple</span></p>
+   <div class="actions">
+    <a class="btn-perle" href="#creations">Voir les créations</a>
+    <a class="btn-etincelle" href="#sur-mesure"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z" fill="#B65E3D"/></svg>Une pièce sur mesure</a>
+   </div>
+   <div class="matieres"><span><i style="background:#B65E3D"></i>Céramique</span><span><i style="background:#C7A7BB"></i>Bijoux</span><span><i style="background:#5B8BB0"></i>Résine</span><span><i style="background:#738865"></i>Vos matières</span></div>
+  </div>
+  <div class="vitrine">
+   <div class="galet-photo"><img src="{{PHOTO:accueil}}" alt="Des tasses et des bols en céramique faits main rangés sur des étagères en bois"></div>
+   <div class="rond-bijou"><img src="{{PHOTO:bijou}}" alt="Des mains qui façonnent un bijou avec une pince"></div>
+   <div class="etiquette-prix"><b>Pièce unique</b>votre création ici</div>
+  </div>
+ </div>
+</section>
+
+<section class="section" id="creations">
+ <div class="wrap">
+  <div class="tete-section monte"><div><span class="surtitre">Créations</span><h2>Ce qui naît à l’atelier <span class="exemple">exemples à adapter</span></h2></div><p>Une case par famille de créations, avec vos photos et vos mots. On garde ce que vous faites vraiment, et vos prix si vous le souhaitez.</p></div>
+  <div class="creations">
+   <article class="crea photo grand monte"><img src="{{PHOTO:tour}}" alt="Des mains qui montent un vase sur le tour de potier"><div class="voile"><h3>Céramique</h3><p>Bols, tasses, vases : tournés, émaillés et cuits à l’atelier.</p><a class="btn-ruban" href="#contact">Voir la collection</a></div></article>
+   <article class="crea photo monte"><img src="{{PHOTO:bijou}}" alt="Un bijou en cours de création, tenu avec une pince"><div class="voile"><h3>Bijoux</h3><p>Colliers, bagues, boucles.</p></div></article>
+   <article class="crea prune monte"><span class="picto" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F6C9B5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l6-6M14 4l6 6-8 8-6-6z"/><path d="M13 9l2 2"/></svg></span><span class="etincelles" aria-hidden="true"><i style="background:#F6C9B5"></i><i style="background:#F6C9B5"></i><i style="background:#F6C9B5"></i></span><h3>Gravure</h3><p>Sur bois, sur verre, sur métal.</p></article>
+   <article class="crea photo monte"><img src="{{PHOTO:resine}}" alt="Une pièce en résine bleue et dorée"><div class="voile"><h3>Résine</h3><p>Plateaux, sous-verres, décorations.</p></div></article>
+   <article class="crea sauge monte"><span class="picto" aria-hidden="true" style="background:#fff"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4A2240" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></span><h3>Cartonnage</h3><p>Boîtes, coffrets, carnets.</p></article>
+   <article class="crea large monte"><span class="etincelles" aria-hidden="true"><i></i><i></i><i></i></span><div><h3>Et toutes vos autres créations</h3><p>Couture, vannerie, verre, cuir, papier : votre savoir-faire trouve sa place ici.</p></div><a class="btn-ruban" href="#contact">Nous écrire</a></article>
+  </div>
+ </div>
+</section>
+
+<section class="section mesure" id="sur-mesure">
+ <div class="wrap">
+  <div class="monte" style="max-width:640px"><span class="surtitre">Sur mesure</span><h2>Une pièce rien que pour vous <span class="exemple">exemple</span></h2><p>Un cadeau, un mariage, une naissance : trois étapes, enfilées comme des perles.</p></div>
+  <div class="fil">
+   <div class="perle-etape monte"><b>1</b><h3>Vous nous racontez</h3><p>L’occasion, les couleurs, la matière, le délai qui vous convient.</p></div>
+   <div class="perle-etape monte"><b>2</b><h3>Nous créons</h3><p>Une esquisse ou un échantillon si besoin, puis la pièce prend forme.</p></div>
+   <div class="perle-etape monte"><b>3</b><h3>Vous la recevez</h3><p>À l’atelier, sur un marché ou par envoi, comme vous le proposez.</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="section" id="atelier">
+ <div class="wrap atelier">
+  <div class="photo monte"><div class="feuille eclot"><img src="{{PHOTO:tour}}" alt="Le tour de potier et l’argile humide entre les mains"></div><div class="resine"><img src="{{PHOTO:resine}}" alt="Le détail d’une création en résine bleue"></div></div>
+  <div class="monte">
+   <span class="surtitre">L’atelier</span>
+   <h2>Des gestes, du temps, des matières choisies <span class="exemple">à compléter avec vous</span></h2>
+   <p>Racontez votre parcours, d’où viennent vos matières et comment naît une pièce. Vos clients aiment savoir qui a fait ce qu’ils achètent.</p>
+   <ul class="liste-matiere">
+    <li><span><b>Vos matières</b> : argile, métal, bois, résine, papier…</span></li>
+    <li><span><b>Vos gestes</b> : tourner, graver, assembler, polir.</span></li>
+    <li><span><b>Vos ateliers</b>, si vous en proposez pour apprendre à faire.</span></li>
+   </ul>
+   <a class="btn-feuille" href="#contact">Visiter l’atelier<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+  </div>
+ </div>
+</section>
+
+<section class="section trouver" id="trouver">
+ <div class="wrap">
+  <div class="tete-section monte"><div><span class="surtitre">Nous trouver</span><h2>Où découvrir nos créations <span class="exemple">exemples à adapter</span></h2></div><p>À l’atelier, sur les marchés ou en boutique : vos clients savent où venir vous voir.</p></div>
+  <div class="lieux">
+   <div class="lieu monte"><div class="ico" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4A2240" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-5h4v5"/></svg></div><h3>L’atelier</h3><p>À {{VILLE}}, aux horaires que vous choisissez ou sur rendez-vous.</p><span class="date">vos horaires</span></div>
+   <div class="lieu monte"><div class="ico" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4A2240" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l2-5h14l2 5M3 9h18M3 9c0 2 2 3 3 3s3-1 3-3c0 2 2 3 3 3s3-1 3-3c0 2 2 3 3 3s3-1 3-3M5 12v8h14v-8"/></svg></div><h3>Les marchés</h3><p>Marchés de créateurs, salons, fêtes de village.</p><span class="date">vos prochaines dates</span></div>
+   <div class="lieu monte"><div class="ico" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4A2240" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a4 4 0 0 1 8 0v2"/></svg></div><h3>Les boutiques</h3><p>Les dépôts-ventes et boutiques qui ont vos créations.</p><span class="date">vos adresses</span></div>
+  </div>
+ </div>
+</section>
+
+<section class="section">
+ <div class="wrap">
+  <div class="tete-section monte"><div><span class="surtitre">Ils en parlent</span><h2>Vos vrais avis Google ici</h2></div><p>Les avis de vos clients s’afficheront ici, tels qu’ils les ont écrits.</p></div>
+  <div class="avis">
+   <div class="avis-carte monte"><div class="etoiles" aria-hidden="true">★★★★★</div><div class="vide"></div><div class="vide"></div><div class="vide court"></div><p style="margin:12px 0 0">L’avis d’un de vos clients s’affichera ici.</p></div>
+   <div class="avis-carte monte"><div class="etoiles" aria-hidden="true">★★★★★</div><div class="vide"></div><div class="vide court"></div><p style="margin:12px 0 0">L’avis d’un de vos clients s’affichera ici.</p></div>
+   <div class="avis-carte monte"><div class="etoiles" aria-hidden="true">★★★★★</div><div class="vide"></div><div class="vide"></div><div class="vide court"></div><p style="margin:12px 0 0">L’avis d’un de vos clients s’affichera ici.</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="section" id="contact" style="padding-top:20px">
+ <div class="wrap">
+  <div class="tete-section monte"><div><span class="surtitre">Contact</span><h2>Une question, une envie&nbsp;?</h2></div></div>
+  <div class="contact-grille">
+   <div class="carte-atelier monte">
+    <h3>{{ENTREPRISE}}</h3>
+    <div class="l"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A2240" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Votre adresse · {{VILLE}}</div>
+    <div class="l"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A2240" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>Votre numéro</div>
+    <div class="l"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4A2240" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>L’atelier : vos horaires</div>
+    <svg class="vole" width="58" height="58" viewBox="0 0 40 40" aria-hidden="true"><g class="aile-g"><path d="M19 19C14 8 4 4 3 10c-1 5 5 9 16 10z" fill="#B65E3D"/><path d="M19 21C10 21 5 27 8 31c3 3 9-1 11-9z" fill="#F6C9B5"/></g><g class="aile-d"><path d="M21 19C26 8 36 4 37 10c1 5-5 9-16 10z" fill="#B65E3D"/><path d="M21 21c9 0 14 6 11 10-3 3-9-1-11-9z" fill="#F6C9B5"/></g><path d="M20 13v17" stroke="#4A2240" stroke-width="2.4" stroke-linecap="round"/></svg>
+   </div>
+   <div class="formulaire monte">
+    <div class="champ">Votre nom</div><div class="champ">Votre téléphone ou votre e-mail</div><div class="champ">La création qui vous intéresse</div><div class="champ grand">Votre message</div>
+    <a class="btn-plein" href="#contact">Envoyer mon message<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z" fill="#fff"/></svg></a>
+   </div>
+  </div>
+ </div>
+</section>
+
+<footer class="pied">
+ <div class="wrap">
+  <div><b>{{ENTREPRISE}}</b><br>Créations artisanales à {{VILLE}}</div>
+  <div>Votre adresse<br>Votre numéro</div>
+  <div>Mentions légales · Confidentialité<br><span style="opacity:.7">Site réalisé par Les Minis Monstres</span></div>
+ </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>{{ENTREPRISE}} : maquette d'exemple</title>
+<!--
+  Les Minis Monstres : maquette par métier, ramoneurs et fumistes (nouvelle génération, 28 novembre 2026).
+  Sa signature : un hérisson de ramonage qui descend dans le conduit au bout de sa canne quand on fait défiler la
+  page, en tournant, avec de la suie qui retombe en petites étoiles ; tout en bas, le poêle, dont le feu s'allume à
+  l'arrivée. Ambiance : des braises qui montent sur l'accueil, la fumée qui sort de la souche, les toits et leurs
+  cheminées entre les parties. Tout est en CSS (aucun script). Sans « animation-timeline », le hérisson reste en haut.
+  Remplie pour chaque prospect : {{ENTREPRISE}}, {{VILLE}}, {{INITIALE}}. Tout le reste est un exemple à adapter.
+  Photos : Pexels (licence libre). Dessins : faits pour Les Minis Monstres.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,600;0,6..96,700;1,6..96,600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--suie:#191614;--suie2:#25201D;--suie3:#332C28;--cendre:#F1ECE6;--cendre2:#E3DBD1;--braise:#DD6129;--braise-d:#A3401A;--braise-c:#FADFCD;--flamme:#F3A93C;--brique:#8C4F3A;--texte:#231E1B;--doux:#625952;--ligne:#DDD3C7;--ombre:0 20px 44px rgba(25,22,20,.18)}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--cendre);color:var(--texte);font-family:"Space Grotesk",system-ui,sans-serif;font-size:17px;line-height:1.65;overflow-x:hidden}
+h1,h2,h3{font-family:"Bodoni Moda",Georgia,serif;color:var(--suie);line-height:1.08;margin:0 0 14px;font-weight:700}
+h2{font-size:clamp(32px,4.2vw,52px)}
+h3{font-weight:600}
+p{margin:0 0 14px}
+a{color:inherit}
+img{display:block;max-width:100%}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+.exemple{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:4px;background:var(--braise-c);color:#7E2F10;font:700 11px/1.6 "Space Grotesk",sans-serif;letter-spacing:.07em;text-transform:uppercase;vertical-align:middle}
+.surtitre{display:inline-flex;align-items:center;gap:10px;font-size:13px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--braise-d)}
+.surtitre::before{content:"";width:9px;height:9px;background:currentColor;clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%)}
+.sombre .surtitre{color:var(--flamme)}
+
+/* ---------- maquette : bandeau et filigrane ---------- */
+.bandeau{position:relative;z-index:46;margin:0;padding:9px 18px;background:#0F0D0C;color:#E4DACF;font-size:13.5px;text-align:center}
+.bandeau b{color:var(--flamme)}
+.filigrane{position:fixed;inset:0;z-index:30;pointer-events:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.filigrane span{transform:rotate(-24deg);font:700 clamp(30px,6vw,74px)/1 "Space Grotesk",sans-serif;letter-spacing:.08em;color:rgba(163,64,26,.08);white-space:nowrap}
+
+/* ---------- en-tête ---------- */
+.tete{position:sticky;top:0;z-index:50;background:rgba(25,22,20,.93);backdrop-filter:blur(10px);border-bottom:1px solid var(--suie3);color:#E4DACF}
+.tete .wrap{display:flex;align-items:center;gap:22px;height:76px}
+.logo{display:flex;align-items:center;gap:12px;text-decoration:none}
+.souche{position:relative;width:42px;height:46px;flex:0 0 42px;background:var(--brique);color:#fff;display:grid;place-items:center;padding-top:6px;font:700 21px/1 "Bodoni Moda",serif}
+.souche::before{content:"";position:absolute;left:-4px;right:-4px;top:0;height:7px;background:#5E3426}
+.logo b{font:700 21px/1.1 "Bodoni Moda",serif;color:#fff}
+.logo small{display:block;font-size:12px;color:#A89C91;letter-spacing:.1em;text-transform:uppercase}
+.menu{display:flex;gap:28px;margin-left:auto}
+.menu a{text-decoration:none;font-weight:500;font-size:15.5px;color:#D8CEC3;transition:color .2s}
+.menu a:hover{color:var(--flamme)}
+.btn-appel{display:inline-flex;align-items:center;gap:9px;padding:11px 18px;border-radius:10px;background:var(--braise);color:#fff;text-decoration:none;font-weight:700;font-size:15px;transition:background .2s}
+.btn-appel:hover{background:var(--braise-d)}
+.soleil{width:40px;height:40px;border-radius:50%;border:1px solid #4A403A;display:grid;place-items:center;color:var(--flamme)}
+.burger{display:none;width:42px;height:42px;border-radius:10px;background:var(--suie3);place-items:center}
+
+/* ---------- boutons (quatre styles) ---------- */
+.btn-braise{display:inline-flex;align-items:center;gap:12px;padding:16px 26px;border-radius:12px;background:linear-gradient(135deg,var(--flamme),var(--braise) 55%,var(--braise-d));color:#fff;font-weight:700;text-decoration:none;box-shadow:0 10px 26px rgba(221,97,41,.35);transition:box-shadow .3s,transform .3s}
+.btn-braise svg{animation:vacille 1.6s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes vacille{50%{transform:scale(.9,1.12) rotate(-4deg)}}
+.btn-braise:hover{transform:translateY(-2px);box-shadow:0 0 0 5px rgba(243,169,60,.2),0 16px 36px rgba(221,97,41,.5)}
+.btn-pointe{font-weight:600;text-decoration:none;color:inherit;padding-bottom:4px;border-bottom:2px dotted currentColor;transition:border-color .25s,color .25s}
+.btn-pointe:hover{color:var(--braise);border-bottom-style:solid}
+.btn-tampon{display:inline-flex;align-items:center;gap:10px;padding:12px 22px;border:2px dashed var(--braise-d);outline:2px solid var(--braise-d);outline-offset:3px;border-radius:6px;color:var(--braise-d);font-weight:700;text-decoration:none;text-transform:uppercase;letter-spacing:.08em;font-size:14px;transform:rotate(-1.5deg);transition:transform .25s,background .25s}
+.btn-tampon:hover{transform:rotate(0) scale(1.03);background:var(--braise-c)}
+.btn-etoile{display:inline-flex;align-items:center;gap:12px;font-weight:700;text-decoration:none;color:var(--suie)}
+.btn-etoile i{width:44px;height:44px;border-radius:50%;background:var(--suie);display:grid;place-items:center;transition:transform .5s,background .3s}
+.btn-etoile:hover i{transform:rotate(180deg);background:var(--braise)}
+
+/* ---------- accueil ---------- */
+.accueil{position:relative;overflow:hidden;background:radial-gradient(700px 480px at 78% 70%,rgba(221,97,41,.18),transparent 70%),var(--suie);color:#CFC4B9}
+.accueil .wrap{position:relative;display:grid;grid-template-columns:1.08fr .92fr;gap:60px;align-items:end;padding-top:70px;padding-bottom:0}
+.accueil .texte{padding-bottom:110px}
+.accueil h1{color:#fff;font-size:clamp(42px,5.6vw,76px)}
+.accueil h1 em{font-style:italic;color:var(--flamme)}
+.chapeau{font-size:19px;color:#B6AA9F;max-width:520px}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:18px 28px;margin:28px 0 30px;color:#fff}
+.appareils{display:flex;flex-wrap:wrap;gap:10px 22px;font-size:14.5px;color:#A89C91}
+.appareils span::before{content:"✦";color:var(--braise);margin-right:8px}
+.braises{position:absolute;inset:0;pointer-events:none}
+.braises i{position:absolute;bottom:-10px;width:5px;height:5px;border-radius:50%;background:var(--flamme);box-shadow:0 0 8px 2px rgba(243,169,60,.7);animation:braise linear infinite;opacity:0}
+@keyframes braise{0%{transform:translate(0,0);opacity:0}10%{opacity:1}60%{transform:translate(24px,-300px);opacity:.8}100%{transform:translate(-10px,-560px);opacity:0}}
+.cheminee{position:relative;justify-self:center;width:min(400px,100%)}
+.cheminee .chapeau-souche{height:22px;margin:0 -18px;background:#5E3426;border-radius:3px 3px 0 0;position:relative;z-index:1}
+.cheminee .chapeau-souche::before{content:"";position:absolute;left:30%;right:30%;bottom:100%;height:18px;background:#3E2219;border-radius:3px 3px 0 0}
+.cheminee .cadre{padding:14px 14px 0;background:repeating-linear-gradient(0deg,#8C4F3A 0 16px,#5E3426 16px 18px)}
+.cheminee .photo{aspect-ratio:4/4.6;overflow:hidden}
+.cheminee .photo img{width:100%;height:100%;object-fit:cover}
+.fumee{position:absolute;left:50%;bottom:calc(100% + 14px);width:160px;height:150px;transform:translateX(-40%)}
+.fumee path{fill:none;stroke:rgba(207,196,185,.5);stroke-width:7;stroke-linecap:round;opacity:0;animation:fumee 6s ease-out infinite}
+.fumee path:nth-child(2){animation-delay:2s}.fumee path:nth-child(3){animation-delay:4s}
+@keyframes fumee{0%{opacity:0;transform:translate(0,30px) scale(.8)}25%{opacity:.8}100%{opacity:0;transform:translate(30px,-30px) scale(1.2)}}
+.plaque{position:absolute;left:-46px;top:46%;background:var(--cendre);color:var(--texte);border-radius:12px;padding:14px 18px;box-shadow:var(--ombre);font-size:14px;line-height:1.4;z-index:2}
+.plaque b{display:block;font:600 18px "Bodoni Moda",serif;color:var(--braise-d)}
+
+/* ---------- les toits ---------- */
+.toits{display:block;width:100%;height:70px;margin-top:-1px}
+
+/* ---------- le hérisson qui se balade (signature) ---------- */
+.balade{position:fixed;right:20px;top:120px;bottom:96px;width:58px;z-index:45;pointer-events:none}
+.balade::before{content:"";position:absolute;left:13px;top:0;bottom:50px;width:32px;border-left:3px solid rgba(140,79,58,.5);border-right:3px solid rgba(140,79,58,.5);background:linear-gradient(90deg,rgba(25,22,20,.06),transparent 40%,transparent 60%,rgba(25,22,20,.06))}
+.balade .canne{position:absolute;left:28px;top:0;width:2px;height:6px;background:#4A403A}
+.balade .herisson{position:absolute;left:-19px;bottom:-38px;width:40px;height:40px}
+.balade .herisson svg{width:100%;height:100%;animation:tourne 1.4s linear infinite}
+@keyframes tourne{to{transform:rotate(360deg)}}
+.balade .herisson i{position:absolute;left:50%;top:70%;width:8px;height:8px;background:#6E625A;clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%);animation:suie 1.6s ease-in infinite;opacity:0}
+.balade .herisson i:nth-of-type(2){margin-left:-12px;animation-delay:.5s;background:#8A7D73}
+.balade .herisson i:nth-of-type(3){margin-left:6px;animation-delay:1s;width:6px;height:6px;background:var(--braise)}
+@keyframes suie{0%{transform:translate(0,0) rotate(0);opacity:0}15%{opacity:1}100%{transform:translate(4px,34px) rotate(180deg);opacity:0}}
+.balade .poele{position:absolute;left:3px;bottom:0;width:52px;height:50px}
+.balade .feu{opacity:.15}
+@supports (animation-timeline: scroll()){
+ .balade .canne{animation:descend linear both;animation-timeline:scroll(root)}
+ .balade .feu{animation:feu linear both;animation-timeline:scroll(root)}
+ @keyframes descend{from{height:6px}to{height:calc(100% - 92px)}}
+ @keyframes feu{0%,92%{opacity:.15}100%{opacity:1}}
+ @media (max-width:960px){.balade .canne{animation-name:descend-tel}}
+ @keyframes descend-tel{from{width:6px}to{width:calc(100% - 82px)}}
+ .monte{animation:monte linear both;animation-timeline:view();animation-range:entry 0% entry 80%}
+ @keyframes monte{from{opacity:0;transform:translateY(46px)}to{opacity:1;transform:none}}
+}
+
+/* ---------- services : les plaques ---------- */
+.section{padding:100px 0}
+.tete-section{display:flex;align-items:flex-end;justify-content:space-between;gap:30px;margin-bottom:46px}
+.tete-section p{max-width:460px;color:var(--doux);margin:0}
+.plaques{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.emaillee{position:relative;background:#fff;border-radius:16px;padding:30px 28px 28px;border:1px solid var(--ligne);box-shadow:inset 0 0 0 6px #fff,inset 0 0 0 7px var(--cendre2);transition:transform .3s,box-shadow .3s}
+.emaillee:hover{transform:translateY(-6px);box-shadow:inset 0 0 0 6px #fff,inset 0 0 0 7px var(--braise),var(--ombre)}
+.emaillee .ico{width:58px;height:58px;border-radius:50%;background:var(--suie);display:grid;place-items:center;margin-bottom:18px}
+.emaillee h3{font-size:24px;margin-bottom:6px}
+.emaillee p{color:var(--doux);font-size:15.5px;margin:0}
+.emaillee.feu-vif{background:var(--suie);border-color:var(--suie);box-shadow:inset 0 0 0 6px var(--suie),inset 0 0 0 7px #4A403A}
+.emaillee.feu-vif h3{color:#fff}.emaillee.feu-vif p{color:#B6AA9F}.emaillee.feu-vif .ico{background:var(--braise)}
+
+/* ---------- votre foyer ---------- */
+.foyer{background:var(--suie);color:#B6AA9F;position:relative;overflow:hidden}
+.foyer h2{color:#fff}
+.foyer .wrap{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center}
+.foyer .duo{display:grid;grid-template-columns:1.2fr .8fr;gap:16px;align-items:end}
+.foyer .duo div{border-radius:18px;overflow:hidden}
+.foyer .duo div:first-child{aspect-ratio:1}
+.foyer .duo div:last-child{aspect-ratio:3/4;margin-bottom:-40px;border:6px solid var(--suie2)}
+.foyer img{width:100%;height:100%;object-fit:cover}
+.saisons{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:24px 0 30px}
+.saisons div{padding:14px 16px;border:1px solid var(--suie3);border-radius:12px;background:var(--suie2)}
+.saisons b{display:block;color:#fff;font:600 18px "Bodoni Moda",serif}
+.saisons span{font-size:14.5px}
+
+/* ---------- certificat ---------- */
+.certif{display:grid;grid-template-columns:1fr 1fr;gap:64px;align-items:center}
+.papier{position:relative;background:#FFFDF9;border-radius:6px;padding:38px 38px 44px;box-shadow:var(--ombre);transform:rotate(-2deg);border:1px solid var(--ligne)}
+.papier::before{content:"";position:absolute;inset:10px;border:1.5px dashed var(--cendre2);border-radius:4px}
+.papier h3{font-size:26px;text-align:center;margin-bottom:22px}
+.papier .ligne{height:10px;border-radius:5px;background:var(--cendre);margin:12px 0}
+.papier .ligne.c{width:55%}
+.papier .tampon{position:absolute;right:30px;bottom:26px;width:92px;height:92px;border-radius:50%;border:3px solid rgba(221,97,41,.75);color:rgba(163,64,26,.85);display:grid;place-items:center;font:700 30px "Bodoni Moda",serif;transform:rotate(-14deg)}
+.papier .tampon::before{content:"";position:absolute;inset:5px;border-radius:50%;border:1.5px dashed rgba(221,97,41,.6)}
+
+/* ---------- étapes : du toit au foyer ---------- */
+.descente{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.descente li{display:flex;gap:20px;align-items:center;background:#fff;border:1px solid var(--ligne);border-radius:14px;padding:18px 22px;max-width:720px}
+.descente li:nth-child(2){margin-left:8%}.descente li:nth-child(3){margin-left:16%}.descente li:nth-child(4){margin-left:24%}
+.descente b{flex:0 0 52px;height:52px;border-radius:50%;background:var(--suie);color:var(--flamme);display:grid;place-items:center;font:700 22px "Bodoni Moda",serif}
+.descente h3{font-size:21px;margin:0 0 2px}
+.descente p{margin:0;color:var(--doux);font-size:15.5px}
+
+/* ---------- zone ---------- */
+.zone{background:var(--cendre2)}
+.zone .wrap{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+.boussole{position:relative;aspect-ratio:1;max-width:400px;width:100%;justify-self:center;border-radius:50%;background:radial-gradient(circle,#fff 0 30%,var(--cendre) 31% 60%,#fff 61%);border:2px solid var(--suie)}
+.boussole::before{content:"";position:absolute;inset:14%;border-radius:50%;border:1.5px dashed var(--brique)}
+.boussole b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--suie);color:var(--flamme);padding:10px 18px;border-radius:10px;font:600 20px "Bodoni Moda",serif;white-space:nowrap}
+.boussole span{position:absolute;font-size:13.5px;background:#fff;border:1px solid var(--ligne);padding:3px 10px;border-radius:999px;white-space:nowrap}
+.boussole i{position:absolute;left:50%;top:4%;width:12px;height:12px;margin-left:-6px;background:var(--braise);clip-path:polygon(50% 0,100% 100%,0 100%)}
+.communes{display:flex;flex-wrap:wrap;gap:8px;margin:20px 0 28px}
+.communes span{padding:7px 14px;border-radius:999px;background:#fff;border:1px solid var(--ligne);font-size:15px}
+
+/* ---------- avis ---------- */
+.avis{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.avis-carte{background:#fff;border:1px dashed var(--cendre2);border-radius:16px;padding:28px;color:var(--doux);font-size:15.5px}
+.avis-carte .etoiles{color:var(--braise);letter-spacing:4px;margin-bottom:10px}
+.avis-carte .vide{height:10px;border-radius:6px;background:var(--cendre);margin:8px 0}
+.avis-carte .vide.court{width:60%}
+
+/* ---------- contact ---------- */
+.contact{background:var(--suie);color:#B6AA9F}
+.contact h2{color:#fff}
+.contact .grille{display:grid;grid-template-columns:1fr 1fr;gap:44px;align-items:start}
+.infos{list-style:none;padding:0;margin:24px 0 0}
+.infos li{display:flex;justify-content:space-between;gap:18px;padding:14px 0;border-bottom:1px solid var(--suie3)}
+.infos b{color:#fff}
+.carton{background:var(--cendre);border-radius:18px;padding:32px;color:var(--texte)}
+.champ{border:1.5px solid var(--ligne);border-radius:10px;padding:13px 16px;margin-bottom:12px;color:#8C8178;font-size:15px;background:#fff}
+.champ.grand{height:100px}
+.deux{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.btn-plein{display:block;text-align:center;padding:15px;border-radius:10px;background:var(--suie);color:#fff;font-weight:700;text-decoration:none;transition:background .25s}
+.btn-plein:hover{background:var(--braise-d)}
+
+/* ---------- pied ---------- */
+.pied{background:#0F0D0C;color:#9A8E84;padding:50px 0 110px;font-size:15px}
+.pied .wrap{display:flex;flex-wrap:wrap;gap:28px 60px;justify-content:space-between}
+.pied b{color:#fff;font:700 22px "Bodoni Moda",serif}
+@media (min-width:961px){.pied .wrap{padding-right:100px}}
+
+/* ---------- nom long : l'en-tête ne se casse pas ---------- */
+.logo{min-width:0}.logo>span:last-child{min-width:0}.logo b,.logo small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:330px}
+.menu a,.btn-appel{white-space:nowrap}.menu,.btn-appel,.soleil,.burger{flex-shrink:0}
+@media (max-width:1120px){.logo b,.logo small{max-width:230px}.menu{gap:18px}}
+
+/* ---------- téléphone ---------- */
+@media (max-width:960px){
+ .menu,.btn-appel span.txt{display:none}.burger{display:grid}
+ .accueil .wrap,.foyer .wrap,.certif,.zone .wrap,.contact .grille{grid-template-columns:1fr}
+ .accueil .texte{padding-bottom:10px}.cheminee{margin-top:120px}.plaque{left:-8px}
+ .plaques{grid-template-columns:1fr 1fr}
+ .descente li:nth-child(n){margin-left:0}
+ .avis{grid-template-columns:1fr}
+ .tete-section{flex-direction:column;align-items:flex-start}
+ .tete .wrap{height:66px;gap:10px}.souche{width:36px;height:40px;flex:0 0 36px;font-size:18px}.logo{min-width:0}.logo b{font-size:17px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38vw}.logo small{display:none}.btn-appel{padding:10px 13px;margin-left:auto}.soleil{width:36px;height:36px}
+ .balade{left:10px;right:10px;top:72px;bottom:auto;width:auto;height:40px;background:rgba(241,236,230,.9);border-radius:10px;backdrop-filter:blur(6px)}
+ .balade::before{left:8px;right:48px;top:6px;bottom:auto;width:auto;height:28px;border:0;border-top:3px solid rgba(140,79,58,.35);border-bottom:3px solid rgba(140,79,58,.35);background:none}
+ .balade .canne{left:8px;top:19px;height:2px;width:6px}
+ .balade .herisson{left:auto;right:-14px;bottom:auto;top:-13px;width:28px;height:28px}
+ .balade .herisson i{top:60%}
+ .balade .poele{left:auto;right:2px;bottom:auto;top:2px;width:38px;height:36px}
+ .foyer .duo div:last-child{margin-bottom:0}
+}
+@media (max-width:560px){.bandeau{font-size:12px;padding:7px 12px}.wrap{padding:0 18px}.section{padding:72px 0}.plaques{grid-template-columns:1fr}.saisons{grid-template-columns:1fr}.deux{grid-template-columns:1fr}.papier{padding:30px 24px 40px}.papier .tampon{width:74px;height:74px;font-size:24px;right:18px}.cheminee .chapeau-souche{margin:0 -8px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<p class="bandeau">Maquette pour vous projeter, préparée pour <b>{{ENTREPRISE}}</b> par Les Minis Monstres (vue ordinateur) : votre site s’adapte aussi au téléphone, et il sera modifiable à 100 %, selon vos goûts.</p>
+<div class="filigrane" aria-hidden="true"><span>MAQUETTE D’EXEMPLE · LES MINIS MONSTRES</span></div>
+
+<!-- la signature : le hérisson qui descend dans le conduit quand on fait défiler la page, jusqu'au poêle qui s'allume -->
+<div class="balade" aria-hidden="true">
+ <svg class="poele" viewBox="0 0 52 50"><rect x="21" y="0" width="10" height="10" fill="#3A3330"/><rect x="6" y="9" width="40" height="34" rx="4" fill="#2B2522" stroke="#191614" stroke-width="2"/><rect x="12" y="15" width="28" height="20" rx="3" fill="#120F0E" stroke="#5A4E47" stroke-width="1.5"/><g class="feu"><path d="M26 33c-6 0-8-4-6-8 1 2 3 2 3 0 0-3 2-5 4-7 0 3 3 4 3 7 1-1 2-2 2-4 3 4 2 12-6 12z" fill="#F3A93C"/><path d="M26 33c-3 0-4-2-3-4 1 1 2 1 2-1 1 1 3 2 3 3 1 1 0 2-2 2z" fill="#FFE2A8"/></g><rect x="9" y="43" width="5" height="6" fill="#191614"/><rect x="38" y="43" width="5" height="6" fill="#191614"/></svg>
+ <div class="canne"><div class="herisson"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="17.5" fill="rgba(241,236,230,.32)"/><g stroke="#3A3330" stroke-width="2.2" stroke-linecap="round"><path d="M18 2v32M2 18h32M6.7 6.7l22.6 22.6M29.3 6.7L6.7 29.3M10 3.5l16 29M26 3.5l-16 29M3.5 10l29 16M3.5 26l29-16"/></g><circle cx="18" cy="18" r="5" fill="#8C4F3A" stroke="#191614" stroke-width="1.5"/></svg><i></i><i></i><i></i></div></div>
+</div>
+
+<header class="tete">
+ <div class="wrap">
+  <a class="logo" href="#"><span class="souche">{{INITIALE}}</span><span><b>{{ENTREPRISE}}</b><small>Ramonage · fumisterie · {{VILLE}}</small></span></a>
+  <nav class="menu"><a href="#services">Ramonage</a><a href="#foyer">Votre foyer</a><a href="#passage">Le passage</a><a href="#contact">Contact</a></nav>
+  <a class="btn-appel" href="#contact"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg><span class="txt">Votre numéro</span></a>
+  <span class="soleil" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span>
+  <span class="burger" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F3A93C" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span>
+ </div>
+</header>
+
+<section class="accueil sombre">
+ <div class="braises" aria-hidden="true"><i style="left:5%;animation-duration:7s"></i><i style="left:14%;animation-duration:9s;animation-delay:2s"></i><i style="left:27%;animation-duration:8s;animation-delay:4s;width:4px;height:4px"></i><i style="left:39%;animation-duration:10s;animation-delay:1s"></i><i style="left:52%;animation-duration:7.5s;animation-delay:5s;width:3px;height:3px"></i><i style="left:63%;animation-duration:9.5s;animation-delay:3s"></i><i style="left:76%;animation-duration:8.5s;animation-delay:6s;width:4px;height:4px"></i><i style="left:88%;animation-duration:10.5s;animation-delay:2.5s"></i><i style="left:96%;animation-duration:8s;animation-delay:7s;width:3px;height:3px"></i></div>
+ <div class="wrap">
+  <div class="texte">
+   <span class="surtitre">Ramoneur à {{VILLE}}</span>
+   <h1>Des conduits propres, un <em>feu</em> serein tout l’hiver</h1>
+   <p class="chapeau">Une phrase d’accueil qui vous ressemble : vos appareils, vos passages, votre façon de travailler. Nous l’écrirons avec vous. <span class="exemple">exemple</span></p>
+   <div class="actions">
+    <a class="btn-braise" href="#contact"><svg width="16" height="20" viewBox="0 0 16 20"><path d="M8 19c-5 0-7-4-5-8 1 2 2 2 2 0 0-4 3-7 5-9 0 4 4 5 4 10 0 4-2 7-6 7z" fill="#fff"/></svg>Prendre rendez-vous</a>
+    <a class="btn-pointe" href="#services">Ce que nous ramonons</a>
+   </div>
+   <div class="appareils"><span>Cheminées</span><span>Poêles</span><span>Inserts</span><span>Chaudières</span></div>
+  </div>
+  <div class="cheminee">
+   <svg class="fumee" viewBox="0 0 160 150" aria-hidden="true"><path d="M60 140c-14-20 16-30 2-52s14-32 4-54"/><path d="M80 140c-14-20 16-30 2-52s14-32 4-54"/><path d="M100 140c-14-20 16-30 2-52s14-32 4-54"/></svg>
+   <div class="chapeau-souche"></div>
+   <div class="cadre"><div class="photo"><img src="{{PHOTO:accueil}}" alt="Deux souches de cheminée en briques sur un toit d’ardoises, sous un ciel bleu"></div></div>
+   <div class="plaque"><b>Avant l’hiver ?</b>Votre numéro ici</div>
+  </div>
+ </div>
+</section>
+<svg class="toits" viewBox="0 0 1440 70" preserveAspectRatio="none" aria-hidden="true" style="background:#191614"><path d="M0 70V50h60V30h20v20h40l60-32 60 32h120V40h20V20h20v20h20l60-30 60 30h120v8h100l60-26 60 26h100V28h20v20h60l60-34 60 32h120V36h20v10h40l40-20 40 20v24z" fill="#F1ECE6"/></svg>
+
+<section class="section" id="services" style="padding-top:60px">
+ <div class="wrap">
+  <div class="tete-section monte"><div><span class="surtitre">Ramonage et fumisterie</span><h2>Ce que nous ramonons <span class="exemple">exemples à adapter</span></h2></div><p>Chaque plaque devient un de vos services : les appareils que vous ramonez, ce que vous faites en plus.</p></div>
+  <div class="plaques">
+   <article class="emaillee monte"><div class="ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#F3A93C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V9h18v12M7 21v-7h10v7M2 9l2-4h16l2 4M9 5V2h6v3"/></svg></div><h3>Cheminées et inserts</h3><p>Foyers ouverts et inserts : le conduit, du foyer jusqu’à la souche.</p></article>
+   <article class="emaillee feu-vif monte"><div class="ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="7" width="14" height="13" rx="2"/><path d="M10 7V2h4v5M8 11h8v5H8zM7 20v2M17 20v2"/></svg></div><h3>Poêles à bois</h3><p>Le ramonage de votre poêle et de son conduit, et les conseils d’usage.</p></article>
+   <article class="emaillee monte"><div class="ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#F3A93C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2"/><circle cx="12" cy="13" r="3"/><path d="M9 6.5h6"/></svg></div><h3>Poêles à granulés</h3><p>Le conduit et, si vous le proposez, l’entretien de l’appareil.</p></article>
+   <article class="emaillee monte"><div class="ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#F3A93C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 9h6M12 13v4M10 15h4"/></svg></div><h3>Chaudières</h3><p>Bois, fioul, gaz : les conduits de chaudière que vous ramonez.</p></article>
+   <article class="emaillee monte"><div class="ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#F3A93C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2h6v20H9zM9 7h6M9 12h6M9 17h6"/></svg></div><h3>Tubage et conduits</h3><p>Pose ou reprise de conduits, si vous faites de la fumisterie.</p></article>
+   <article class="emaillee monte"><div class="ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#F3A93C" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6M5 5l4 4M15 15l4 4M19 5l-4 4M9 15l-4 4"/></svg></div><h3>Débistrage</h3><p>Quand le conduit en a besoin : expliquez comment vous procédez.</p></article>
+  </div>
+ </div>
+</section>
+
+<section class="section foyer sombre" id="foyer">
+ <div class="wrap">
+  <div class="duo monte"><div><img src="{{PHOTO:poele}}" alt="Un poêle à bois noir allumé, le feu visible derrière la vitre"></div><div><img src="{{PHOTO:flamme}}" alt="Une main qui pose une bûche dans un insert allumé"></div></div>
+  <div class="monte">
+   <span class="surtitre">Votre foyer</span>
+   <h2>Le bon moment pour y penser <span class="exemple">vos conseils</span></h2>
+   <p>Aidez vos clients à s’organiser : quand vous appeler, comment préparer votre passage, combien de temps prévoir.</p>
+   <div class="saisons">
+    <div><b>Fin d’été</b><span>pour être prêt à l’automne</span></div>
+    <div><b>Avant l’hiver</b><span>avant les premiers feux</span></div>
+    <div><b>En saison</b><span>selon votre usage</span></div>
+    <div><b>Au printemps</b><span>une fois les feux finis</span></div>
+   </div>
+   <a class="btn-pointe" href="#contact" style="color:#fff">Réserver votre passage</a>
+  </div>
+ </div>
+</section>
+
+<section class="section">
+ <div class="wrap certif">
+  <div class="papier monte" aria-hidden="true">
+   <h3>Certificat de ramonage</h3>
+   <div class="ligne"></div><div class="ligne c"></div><div class="ligne"></div><div class="ligne c"></div><div class="ligne"></div>
+   <div class="tampon">{{INITIALE}}</div>
+  </div>
+  <div class="monte">
+   <span class="surtitre">Après notre passage</span>
+   <h2>Le papier qui rassure <span class="exemple">à compléter avec vous</span></h2>
+   <p style="color:var(--doux)">Expliquez ce que vous remettez à vos clients après votre passage, et à quoi il leur sert. Vos qualifications aussi, seulement celles que vous avez vraiment.</p>
+   <a class="btn-tampon" href="#contact">Demander un passage</a>
+  </div>
+ </div>
+</section>
+
+<section class="section" id="passage" style="padding-top:20px">
+ <div class="wrap">
+  <div class="tete-section monte"><div><span class="surtitre">Le passage</span><h2>Du toit jusqu’au foyer</h2></div><p>Quatre étapes simples, que vos clients comprennent tout de suite. <span class="exemple">exemple</span></p></div>
+  <ol class="descente">
+   <li class="monte"><b>1</b><div><h3>Vous prenez rendez-vous</h3><p>Par téléphone ou par message, à la date qui vous arrange.</p></div></li>
+   <li class="monte"><b>2</b><div><h3>Nous protégeons</h3><p>Le sol et les meubles autour du foyer, avant de commencer.</p></div></li>
+   <li class="monte"><b>3</b><div><h3>Nous ramonons</h3><p>Le conduit sur toute sa hauteur, avec le hérisson adapté.</p></div></li>
+   <li class="monte"><b>4</b><div><h3>Nous laissons propre</h3><p>La suie part avec nous, et nous vous expliquons ce que nous avons vu.</p></div></li>
+  </ol>
+ </div>
+</section>
+
+<section class="section zone">
+ <div class="wrap">
+  <div class="monte">
+   <span class="surtitre">Notre secteur</span>
+   <h2>À {{VILLE}} et dans les communes autour</h2>
+   <p style="color:var(--doux)">Indiquez où vous vous déplacez : vos clients et Google le verront tout de suite.</p>
+   <div class="communes"><span>{{VILLE}}</span><span>Votre commune</span><span>Votre commune</span><span>Votre commune</span></div>
+   <a class="btn-etoile" href="#contact"><i><svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 1l2.6 8.4L23 12l-8.4 2.6L12 23l-2.6-8.4L1 12l8.4-2.6z" fill="#F3A93C"/></svg></i>Vérifier si nous venons chez vous</a>
+  </div>
+  <div class="boussole monte" aria-hidden="true"><i></i><b>{{VILLE}}</b><span style="left:2%;top:26%">Votre commune</span><span style="right:0;top:42%">Votre commune</span><span style="left:12%;bottom:12%">Votre commune</span></div>
+ </div>
+</section>
+
+<section class="section">
+ <div class="wrap">
+  <div class="tete-section monte"><div><span class="surtitre">Ils nous ont fait confiance</span><h2>Vos vrais avis Google ici</h2></div><p>Les avis de vos clients s’afficheront ici, tels qu’ils les ont écrits.</p></div>
+  <div class="avis">
+   <div class="avis-carte monte"><div class="etoiles" aria-hidden="true">★★★★★</div><div class="vide"></div><div class="vide"></div><div class="vide court"></div><p style="margin:12px 0 0">L’avis d’un de vos clients s’affichera ici.</p></div>
+   <div class="avis-carte monte"><div class="etoiles" aria-hidden="true">★★★★★</div><div class="vide"></div><div class="vide court"></div><p style="margin:12px 0 0">L’avis d’un de vos clients s’affichera ici.</p></div>
+   <div class="avis-carte monte"><div class="etoiles" aria-hidden="true">★★★★★</div><div class="vide"></div><div class="vide"></div><div class="vide court"></div><p style="margin:12px 0 0">L’avis d’un de vos clients s’affichera ici.</p></div>
+  </div>
+ </div>
+</section>
+
+<svg class="toits" viewBox="0 0 1440 70" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70V50h60V30h20v20h40l60-32 60 32h120V40h20V20h20v20h20l60-30 60 30h120v8h100l60-26 60 26h100V28h20v20h60l60-34 60 32h120V36h20v10h40l40-20 40 20v24z" fill="#191614"/></svg>
+<section class="section contact sombre" id="contact" style="padding-top:50px">
+ <div class="wrap grille">
+  <div class="monte">
+   <span class="surtitre">Contact</span>
+   <h2>Prenons rendez-vous</h2>
+   <ul class="infos"><li><b>Téléphone</b><span>Votre numéro</span></li><li><b>Adresse</b><span>Votre adresse · {{VILLE}}</span></li><li><b>Horaires</b><span>vos horaires</span></li></ul>
+  </div>
+  <div class="carton monte">
+   <div class="deux"><div class="champ">Votre nom</div><div class="champ">Votre téléphone</div></div>
+   <div class="champ">Votre commune</div><div class="champ grand">Votre appareil : cheminée, poêle, insert, chaudière…</div>
+   <a class="btn-plein" href="#contact">Envoyer ma demande</a>
+  </div>
+ </div>
+</section>
+
+<footer class="pied">
+ <div class="wrap">
+  <div><b>{{ENTREPRISE}}</b><br>Ramoneur à {{VILLE}}</div>
+  <div>Votre adresse<br>Votre numéro</div>
+  <div>Mentions légales · Confidentialité<br><span style="opacity:.7">Site réalisé par Les Minis Monstres</span></div>
+ </div>
+</footer>
+</body>
+</html>

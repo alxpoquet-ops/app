@@ -33,7 +33,7 @@ img{display:block;max-width:100%}
 .sombre .surtitre{color:var(--jaune)}
 
 /* ---------- maquette : bandeau et filigrane ---------- */
-.bandeau{margin:0;padding:9px 18px;background:var(--jaune);color:var(--nuit);font-size:13.5px;text-align:center}
+.bandeau{position:relative;z-index:46;margin:0;padding:9px 18px;background:var(--jaune);color:var(--nuit);font-size:13.5px;text-align:center}
 .bandeau b{color:var(--nuit)}
 .filigrane{position:fixed;inset:0;z-index:30;pointer-events:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .filigrane span{transform:rotate(-24deg);font:800 clamp(30px,6vw,74px)/1 "Manrope",sans-serif;letter-spacing:.08em;color:rgba(126,97,0,.08);white-space:nowrap}
@@ -207,6 +207,11 @@ img{display:block;max-width:100%}
 .pied b{color:#fff;font:700 21px "Sora",sans-serif}
 
 @media (min-width:961px){.pied .wrap{padding-right:100px}}
+
+/* ---------- nom long : l'en-tête ne se casse pas ---------- */
+.logo{min-width:0}.logo>span:last-child{min-width:0}.logo b,.logo small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:330px}
+.menu a,.btn-appel{white-space:nowrap}.menu,.btn-appel,.soleil,.burger{flex-shrink:0}
+@media (max-width:1120px){.logo b,.logo small{max-width:230px}.menu{gap:18px}}
 
 /* ---------- téléphone ---------- */
 @media (max-width:960px){

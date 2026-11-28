@@ -1,6 +1,8 @@
 {
   "groupe": "toiletteur",
   "nom": "Toiletteurs, éducateurs canins, pensions",
+  "generation": 2,
+  "signature": "une petite patte qui descend au défilement en laissant des empreintes derrière elle, jusqu'à un panier douillet ; des bulles de savon qui montent",
   "mots": [
     "toilett",
     "canin",
@@ -9,8 +11,10 @@
     "educateur canin"
   ],
   "photos": {
-    "accueil": "https://images.pexels.com/photos/19145879/pexels-photo-19145879.jpeg",
+    "accueil": "https://images.pexels.com/photos/23542061/pexels-photo-23542061.jpeg",
+    "bain": "https://images.pexels.com/photos/6131156/pexels-photo-6131156.jpeg",
     "salon": "https://images.pexels.com/photos/6816850/pexels-photo-6816850.jpeg",
+    "brossage": "https://images.pexels.com/photos/8498861/pexels-photo-8498861.jpeg",
     "education": "https://images.pexels.com/photos/28536059/pexels-photo-28536059.jpeg"
   }
 }

@@ -1,6 +1,8 @@
 {
   "groupe": "second-oeuvre",
   "nom": "Plâtriers, plaquistes, carreleurs, serruriers",
+  "generation": 2,
+  "signature": "un carreau émaillé qui descend en tournant le long d'une ligne de croisillons au défilement et se pose dans la case vide d'un petit damier, joints qui se tracent sur la photo, taloche qui lisse l'enduit, clé qui tourne dans la serrure",
   "mots": [
     "plaqu",
     "platr",
@@ -14,7 +16,7 @@
   ],
   "photos": {
     "accueil": "https://images.pexels.com/photos/29181494/pexels-photo-29181494.jpeg",
-    "atelier": "https://images.pexels.com/photos/5691637/pexels-photo-5691637.jpeg",
-    "detail": "https://images.pexels.com/photos/11806477/pexels-photo-11806477.jpeg"
+    "platre": "https://images.pexels.com/photos/5691606/pexels-photo-5691606.jpeg",
+    "carrelage": "https://images.pexels.com/photos/11806476/pexels-photo-11806476.jpeg"
   }
 }

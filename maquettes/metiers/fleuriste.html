@@ -6,253 +6,329 @@
 <meta name="robots" content="noindex,nofollow">
 <title>{{ENTREPRISE}} : maquette d'exemple</title>
 <!--
-  Les Minis Monstres : maquette par métier, fleuristes (26 novembre 2026).
-  Faite une fois ; pour chaque prospect, seuls {{ENTREPRISE}}, {{VILLE}} et {{INITIALE}} sont remplis avec ses informations publiques.
-  Tout le reste est visiblement un exemple : rien n'est affirmé sur la boutique (ni horaires, ni prix, ni livraison).
-  Photos : Pexels (licence Pexels, libre d'utilisation, sans mention obligatoire). Pictos : dessinés pour Les Minis Monstres.
+  Les Minis Monstres : maquette par métier, fleuristes (nouvelle génération, 28 novembre 2026).
+  Sa signature : un pétale qui tombe en virevoltant le long de la page quand on la fait défiler, jusqu'à un bouton de
+  fleur qui s'ouvre tout en bas. Ambiance : des pétales qui tombent doucement sur l'accueil, une branche d'eucalyptus
+  qui se balance. Tout est en CSS (aucun script). Sans « animation-timeline », le pétale reste sagement en haut.
+  Remplie pour chaque prospect : {{ENTREPRISE}}, {{VILLE}}, {{INITIALE}}. Tout le reste est un exemple à adapter.
+  Photos : Pexels (licence libre). Dessins : faits pour Les Minis Monstres.
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,500;0,6..96,600;1,6..96,500&family=Urbanist:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#FBF7F4;--card:#FFFFFF;--ink:#1F2D24;--muted:#4F5F55;--vert:#2E5A3E;--vert-d:#1E3D2A;--rose:#B23A63;--rose-c:#F6C9D6;--line:#E6DED7;--soft:#EAF2EC;--shadow:0 12px 32px rgba(31,45,36,.10)}
+:root{--poudre:#FBF6F4;--rose-the:#F4E3DE;--rose-the2:#EBD2CB;--rose:#C2607A;--rose-d:#9F4760;--prune:#45233C;--prune-d:#33192C;--euca:#6B8B7C;--euca-c:#DEE8E2;--or:#BE9A62;--texte:#33232E;--doux:#6C5A64;--ligne:#EDDFDB;--ombre:0 22px 50px rgba(69,35,60,.13)}
 *{box-sizing:border-box}
-html{scroll-behavior:smooth;scroll-padding-top:76px}
-body{position:relative;margin:0;background:var(--bg);color:var(--ink);font-family:"Nunito Sans",system-ui,sans-serif;font-size:17px;line-height:1.6}
-h1,h2,h3{font-family:"Playfair Display",Georgia,serif;font-weight:700;line-height:1.14;margin:0 0 12px}
-a{color:var(--vert)}
-.wrap{max-width:1120px;margin:0 auto;padding:0 22px}
-.filigrane{position:absolute;top:0;left:0;right:0;bottom:0;z-index:90;pointer-events:none;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='300'%3E%3Ctext x='260' y='160' text-anchor='middle' transform='rotate(-24 260 150)' font-family='Arial,Helvetica,sans-serif' font-size='26' font-weight='700' fill='%23788A7E' fill-opacity='0.2'%3EMAQUETTE D%E2%80%99EXEMPLE %C2%B7 LES MINIS MONSTRES%3C/text%3E%3C/svg%3E");background-repeat:repeat}
-.bandeau{background:var(--vert-d);color:#fff;text-align:center;font-size:.9rem;font-weight:700;padding:9px 16px;margin:0}
-.bandeau b{color:var(--rose-c)}
-header{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);border-bottom:1px solid var(--line)}
-.head{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:66px}
-.brand{display:flex;align-items:center;gap:10px;font-family:"Playfair Display",serif;font-weight:700;font-size:1.25rem;color:var(--ink);text-decoration:none}
-.logo{width:40px;height:40px;border-radius:50% 50% 50% 4px;transform:rotate(45deg);background:var(--vert);display:grid;place-items:center}
-.logo b{transform:rotate(-45deg);color:#fff;font-family:"Playfair Display",serif;font-size:1.1rem}
-nav.menu{display:flex;gap:4px}
-nav.menu a{color:var(--ink);text-decoration:none;font-weight:700;font-size:.95rem;padding:8px 11px;border-radius:9px}
-nav.menu a:hover{background:var(--soft);color:var(--vert)}
-.tools{display:flex;align-items:center;gap:8px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:11px 22px;border-radius:999px;background:var(--rose);color:#fff;font-weight:800;text-decoration:none;border:0;font-size:1rem;white-space:nowrap}
-.btn svg{width:20px;height:20px}
-.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--ink)}
-.rond{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;display:grid;place-items:center}
-.rond svg{width:21px;height:21px}
-.burger{display:none}
-.hero{position:relative;background:var(--vert-d);color:#fff;overflow:hidden}
-.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.8}
-.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(22,44,30,.96) 0%,rgba(22,44,30,.80) 46%,rgba(22,44,30,.12) 100%)}
-.hero .wrap{position:relative;z-index:1;padding-top:88px;padding-bottom:88px}
-.eyebrow{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:6px 14px;font-weight:700;font-size:.9rem}
-.hero h1{font-size:clamp(2.1rem,5.4vw,3.6rem);max-width:15ch;margin:18px 0 14px}
-.hero p.lead{font-size:1.15rem;max-width:50ch;color:#E3EEE6;margin:0 0 26px}
-.hero .actions{display:flex;flex-wrap:wrap;gap:12px}
-.hero .btn.ghost{color:#fff;border-color:#fff}
-.puces{display:flex;flex-wrap:wrap;gap:10px 22px;margin:28px 0 0;padding:0;list-style:none}
-.puces li{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:.95rem}
-.puces li svg{width:20px;height:20px;color:var(--rose-c)}
-section{padding:76px 0}
-section.alt{background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.kicker{color:var(--rose);font-weight:800;text-transform:uppercase;letter-spacing:.1em;font-size:.82rem;margin:0 0 8px}
-h2{font-size:clamp(1.7rem,4vw,2.5rem)}
-.sous{color:var(--muted);max-width:62ch;margin:0 0 30px}
-.exemple{display:inline-block;background:#FFF1E3;color:#8A4506;border:1px dashed #E39A55;border-radius:999px;font-size:.78rem;font-weight:800;padding:3px 10px;margin-left:8px;vertical-align:middle;letter-spacing:0;text-transform:none}
-.grille{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
-.carte{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px;box-shadow:var(--shadow)}
-.carte .pic{width:54px;height:54px;border-radius:50%;background:#FBE7EE;color:var(--rose);display:grid;place-items:center;margin-bottom:14px}
-.carte .pic svg{width:30px;height:30px}
-.carte h3{font-size:1.25rem}
-.carte p{margin:0;color:var(--muted)}
-.deux{display:grid;grid-template-columns:1.05fr .95fr;gap:44px;align-items:center}
-.photo{border-radius:24px;overflow:hidden;box-shadow:var(--shadow);aspect-ratio:4/3}
-.photo img{width:100%;height:100%;object-fit:cover;display:block}
-.liste{list-style:none;padding:0;margin:0}
-.liste li{display:flex;gap:14px;padding:14px 0;border-bottom:1px dashed var(--line)}
-.liste li:last-child{border-bottom:0}
-.liste .ok{flex:none;width:30px;height:30px;border-radius:50%;background:var(--vert);color:#fff;display:grid;place-items:center}
-.liste .ok svg{width:17px;height:17px}
-.liste b{display:block}
-.infos{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
-.infos div{background:var(--soft);border:1px dashed #A9C3B1;border-radius:14px;padding:12px 14px;font-weight:800}
-.infos small{display:block;color:var(--muted);font-weight:600}
-.etapes{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;counter-reset:e}
-.etape{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 20px;position:relative}
-.etape::before{counter-increment:e;content:counter(e);position:absolute;top:-16px;left:20px;width:34px;height:34px;border-radius:50%;background:var(--vert);color:#fff;font-weight:800;display:grid;place-items:center}
-.etape h3{font-size:1.12rem;margin-top:10px}
-.etape p{margin:0;color:var(--muted);font-size:.96rem}
-.saisons{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
-.saison{border-radius:18px;padding:20px;border:1px dashed var(--line);background:#fff}
-.saison h3{font-size:1.15rem;margin:8px 0 4px}
-.saison p{margin:0;color:var(--muted);font-size:.95rem}
-.saison svg{width:34px;height:34px}
-.s1 svg{color:#6E9B4E}.s2 svg{color:#D4832A}.s3 svg{color:#B23A63}.s4 svg{color:#4D7C8F}
-.zone{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
-.zone span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-weight:700}
-.avis{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
-.avis .carte{border-style:dashed;box-shadow:none;background:#FFFCFA}
-.carte p.etoiles,.etoiles{color:#C98F1C;letter-spacing:2px;font-size:1.1rem}
-.contact{background:var(--vert-d);color:#fff}
-.contact h2{color:#fff}
-.contact .sous{color:#D3E4D8}
-.contact .deux{align-items:start}
-.gros-tel{display:inline-flex;align-items:center;gap:12px;font-family:"Playfair Display",serif;font-size:clamp(1.5rem,4vw,2.1rem);font-weight:700;color:#fff;text-decoration:none;background:rgba(255,255,255,.1);border:2px dashed rgba(255,255,255,.45);border-radius:14px;padding:10px 18px}
-.gros-tel svg{width:28px;height:28px;color:var(--rose-c)}
-.form{background:#fff;color:var(--ink);border-radius:20px;padding:26px;box-shadow:0 18px 40px rgba(0,0,0,.25)}
-.form label{display:block;font-weight:800;margin:0 0 6px}
-.form .champ{width:100%;min-height:48px;border:1px solid #A9B8AE;border-radius:12px;margin:0 0 14px;background:#F9FBF9}
-.form .champ.grand{min-height:110px}
-.form .btn{width:100%}
-footer{background:#14261B;color:#B4C7BA;padding:40px 0 26px;font-size:.95rem}
-footer .bas{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
-footer b{color:#fff}
-@media (max-width:920px){nav.menu{display:none}.burger{display:grid}.grille,.avis,.saisons{grid-template-columns:1fr 1fr}.deux{grid-template-columns:1fr;gap:28px}.etapes{grid-template-columns:1fr 1fr;row-gap:30px}}
-@media (max-width:560px){.wrap{padding:0 16px}.head{min-height:60px}.tools .btn{padding:10px 14px;min-height:44px;font-size:.95rem}.tools .btn span{display:none}.grille,.avis,.etapes,.infos{grid-template-columns:1fr}section{padding:54px 0}.hero .wrap{padding-top:54px;padding-bottom:58px}.hero .btn{width:100%}}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--poudre);color:var(--texte);font-family:"Urbanist",system-ui,sans-serif;font-size:17px;line-height:1.7;overflow-x:hidden}
+h1,h2,h3{font-family:"Bodoni Moda",Georgia,serif;color:var(--prune);line-height:1.1;margin:0 0 14px;font-weight:500}
+h2{font-size:clamp(32px,4.3vw,52px)}
+h3{font-size:24px}
+p{margin:0 0 14px}
+a{color:inherit}
+img{display:block;max-width:100%}
+.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
+.exemple{display:inline-block;margin-left:8px;padding:2px 11px;border-radius:999px;border:1px solid var(--rose);color:var(--rose-d);background:#fff;font:600 10.5px/1.6 "Urbanist",sans-serif;letter-spacing:.12em;text-transform:uppercase;vertical-align:middle}
+.surtitre{display:inline-block;font:italic 500 18px "Bodoni Moda",serif;color:var(--rose-d);margin-bottom:8px}
+.surtitre::before{content:"❀";font-style:normal;margin-right:8px;color:var(--rose)}
+
+/* ---------- maquette : bandeau et filigrane ---------- */
+.bandeau{margin:0;padding:9px 18px;background:var(--prune);color:#F3E4EC;font-size:13.5px;text-align:center}
+.bandeau b{color:#F7C9D5}
+.filigrane{position:fixed;inset:0;z-index:30;pointer-events:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.filigrane span{transform:rotate(-24deg);font:800 clamp(30px,6vw,74px)/1 "Urbanist",sans-serif;letter-spacing:.08em;color:rgba(69,35,60,.06);white-space:nowrap}
+
+/* ---------- en-tête ---------- */
+.tete{position:sticky;top:0;z-index:50;background:rgba(251,246,244,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--ligne)}
+.tete .wrap{display:flex;align-items:center;gap:22px;height:78px}
+.logo{display:flex;align-items:center;gap:13px;text-decoration:none}
+.medaillon{position:relative;width:50px;height:50px;flex:0 0 50px;border-radius:50%;background:var(--rose-the);display:grid;place-items:center;font:italic 500 25px/1 "Bodoni Moda",serif;color:var(--prune)}
+.medaillon::before{content:"";position:absolute;inset:-4px;border-radius:50%;border:1px solid var(--or)}
+.logo b{font:500 23px/1.05 "Bodoni Moda",serif;color:var(--prune);display:block}
+.logo small{display:block;font-size:11.5px;color:var(--doux);letter-spacing:.22em;text-transform:uppercase;margin-top:3px}
+.menu{display:flex;gap:28px;margin-left:auto}
+.menu a{text-decoration:none;font-weight:600;font-size:15px;color:var(--prune);transition:color .2s}
+.menu a:hover{color:var(--rose)}
+.btn-appel{display:inline-flex;align-items:center;gap:9px;padding:11px 20px;border-radius:999px;background:var(--rose);color:#fff;text-decoration:none;font-weight:700;font-size:15px;transition:background .2s}
+.btn-appel:hover{background:var(--prune)}
+.soleil{width:40px;height:40px;border-radius:50%;border:1px solid var(--ligne);display:grid;place-items:center;color:var(--rose-d)}
+.burger{display:none;width:42px;height:42px;border-radius:50%;background:var(--rose-the);place-items:center}
+
+/* ---------- accueil ---------- */
+.accueil{position:relative;overflow:hidden;background:radial-gradient(800px 500px at 82% 30%,var(--rose-the) 0,transparent 65%),var(--poudre)}
+.accueil .wrap{position:relative;z-index:2;display:grid;grid-template-columns:1.05fr .95fr;gap:60px;align-items:center;padding-top:72px;padding-bottom:96px}
+.accueil h1{font-size:clamp(44px,5.8vw,78px);letter-spacing:-.01em}
+.accueil h1 em{font-style:italic;color:var(--rose)}
+.chapeau{font-size:19px;color:var(--doux);max-width:510px}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:18px 30px;margin:30px 0 30px}
+/* bouton ruban : une queue de ruban qui s'allonge */
+.btn-ruban{display:inline-flex;align-items:center;gap:12px;padding:17px 44px 17px 28px;background:var(--prune);color:#fff;text-decoration:none;font-weight:700;letter-spacing:.02em;clip-path:polygon(0 0,100% 0,calc(100% - 16px) 50%,100% 100%,0 100%);transition:padding .3s,background .3s}
+.btn-ruban:hover{padding-right:58px;background:var(--rose-d)}
+/* lien pétale */
+.btn-petale{display:inline-flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;color:var(--prune);border-bottom:1px solid var(--rose-the2);padding-bottom:4px;transition:border-color .3s}
+.btn-petale svg{transition:transform .6s}
+.btn-petale:hover{border-color:var(--rose)}
+.btn-petale:hover svg{transform:rotate(180deg)}
+.occasions-mini{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14.5px;color:var(--doux);font-style:italic}
+.occasions-mini span::after{content:"·";margin-left:18px;color:var(--rose)}
+.occasions-mini span:last-child::after{display:none}
+
+.vase{position:relative;justify-self:center;width:min(440px,100%)}
+.vase .photo{position:relative;aspect-ratio:3/4;border-radius:999px 999px 999px 999px/420px 420px 220px 220px;overflow:hidden;box-shadow:var(--ombre)}
+.vase .photo img{width:100%;height:100%;object-fit:cover}
+.vase::before{content:"";position:absolute;inset:-14px;border:1px solid var(--or);border-radius:999px 999px 999px 999px/440px 440px 240px 240px;pointer-events:none}
+.carte-fleur{position:absolute;left:-60px;bottom:60px;width:200px;background:#fff;padding:18px 18px 16px;box-shadow:var(--ombre);transform:rotate(-4deg);font-size:14px;line-height:1.4;border-top:4px solid var(--rose)}
+.carte-fleur b{display:block;font:italic 500 21px "Bodoni Moda",serif;color:var(--prune);margin-bottom:4px}
+.branche{position:absolute;right:-50px;top:-30px;width:130px;height:200px;transform-origin:90% 5%;animation:branche 6s ease-in-out infinite}
+@keyframes branche{50%{transform:rotate(7deg)}}
+.petales{position:absolute;inset:0;pointer-events:none;z-index:1}
+.petales i{position:absolute;top:-24px;width:14px;height:10px;border-radius:70% 0 70% 0;background:linear-gradient(135deg,#F5B9C8,#D9798F);opacity:0;animation:chute linear infinite}
+@keyframes chute{0%{opacity:0;transform:translate(0,0) rotate(0)}10%{opacity:.85}50%{transform:translate(50px,330px) rotate(200deg)}100%{opacity:0;transform:translate(-10px,700px) rotate(420deg)}}
+
+/* ---------- le pétale qui tombe (signature) ---------- */
+.balade{position:fixed;right:20px;top:118px;bottom:92px;width:60px;z-index:45;pointer-events:none}
+.balade .tige{position:absolute;left:0;top:0;width:60px;height:calc(100% - 30px)}
+.balade .petale{position:absolute;left:18px;top:0;width:26px;height:22px;filter:drop-shadow(0 4px 4px rgba(69,35,60,.2))}
+.balade .fleur{position:absolute;left:2px;bottom:-12px;width:56px;height:62px}
+.fleur .p{transform-box:fill-box;transform-origin:50% 100%}
+@supports (animation-timeline: scroll()){
+ .balade .petale{animation:balade linear both;animation-timeline:scroll(root)}
+ .fleur .p{animation:linear both;animation-timeline:scroll(root)}
+ .fleur .pg{animation-name:ouvre-g}.fleur .pd{animation-name:ouvre-d}.fleur .pc{animation-name:ouvre-c}
+ @keyframes ouvre-g{0%,78%{transform:rotate(26deg) scale(.8)}100%{transform:rotate(-20deg) scale(1)}}
+ @keyframes ouvre-d{0%,78%{transform:rotate(-26deg) scale(.8)}100%{transform:rotate(20deg) scale(1)}}
+ @keyframes ouvre-c{0%,78%{transform:scale(.75)}100%{transform:scale(1)}}
+ @media (max-width:960px){.balade .petale{animation-name:balade-tel}}
+ @keyframes balade-tel{0%{left:0;transform:translateY(0) rotate(0)}25%{transform:translateY(5px) rotate(160deg)}50%{transform:translateY(-3px) rotate(320deg)}75%{transform:translateY(5px) rotate(480deg)}100%{left:calc(100% - 66px);transform:translateY(0) rotate(640deg)}}
+ @keyframes balade{0%{top:0;transform:translateX(0) rotate(0)}12%{transform:translateX(-16px) rotate(90deg)}25%{transform:translateX(12px) rotate(200deg)}37%{transform:translateX(-14px) rotate(290deg)}50%{transform:translateX(10px) rotate(380deg)}62%{transform:translateX(-16px) rotate(470deg)}75%{transform:translateX(12px) rotate(560deg)}88%{transform:translateX(-8px) rotate(650deg)}100%{top:calc(100% - 80px);transform:translateX(0) rotate(720deg)}}
+ .monte{animation:monte linear both;animation-timeline:view();animation-range:entry 0% entry 80%}
+ @keyframes monte{from{opacity:0;transform:translateY(46px)}to{opacity:1;transform:none}}
+ .eclot{animation:eclot linear both;animation-timeline:view();animation-range:entry 0% cover 35%}
+ @keyframes eclot{from{clip-path:circle(10% at 50% 50%)}to{clip-path:circle(75% at 50% 50%)}}
+}
+
+/* ---------- créations ---------- */
+.section{padding:100px 0}
+.centre{text-align:center;max-width:700px;margin:0 auto 52px}
+.centre p{color:var(--doux)}
+.creations{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+.liste-crea{list-style:none;margin:0;padding:0;border-top:1px solid var(--ligne)}
+.liste-crea li{display:grid;grid-template-columns:52px 1fr auto;gap:18px;align-items:center;padding:20px 6px;border-bottom:1px solid var(--ligne);transition:background .3s,padding .3s}
+.liste-crea li:hover{background:#fff;padding-left:16px}
+.liste-crea .rond{width:52px;height:52px;border-radius:50%;background:var(--rose-the);display:grid;place-items:center}
+.liste-crea li:nth-child(even) .rond{background:var(--euca-c)}
+.liste-crea h3{font-size:23px;margin:0}
+.liste-crea p{margin:0;color:var(--doux);font-size:15px}
+.liste-crea i{font-style:normal;color:var(--rose);font-size:22px;transition:transform .3s}
+.liste-crea li:hover i{transform:translateX(6px)}
+.photo-crea{position:relative}
+.photo-crea .grande{aspect-ratio:4/5;overflow:hidden;border-radius:6px;box-shadow:var(--ombre)}
+.photo-crea .grande img{width:100%;height:100%;object-fit:cover}
+.photo-crea .ruban{position:absolute;right:-18px;top:34px;background:var(--rose);color:#fff;padding:10px 22px 10px 18px;font:italic 500 18px "Bodoni Moda",serif;clip-path:polygon(0 0,100% 0,calc(100% - 12px) 50%,100% 100%,0 100%)}
+
+/* ---------- l'atelier ---------- */
+.atelier{background:var(--prune);color:#EADBE3;position:relative;overflow:hidden}
+.atelier::before{content:"";position:absolute;right:-120px;bottom:-120px;width:420px;height:420px;border-radius:50%;border:1px solid rgba(190,154,98,.35)}
+.atelier .wrap{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:70px;align-items:center}
+.atelier h2,.atelier h3{color:#fff}
+.atelier .surtitre{color:#F7C9D5}.atelier .surtitre::before{color:#F7C9D5}
+.duo-photos{position:relative;height:500px}
+.duo-photos .a{position:absolute;left:0;top:0;width:66%;height:84%;overflow:hidden;border-radius:300px 300px 6px 6px}
+.duo-photos .b{position:absolute;right:0;bottom:0;width:48%;height:52%;overflow:hidden;border-radius:6px;border:8px solid var(--prune)}
+.duo-photos img{width:100%;height:100%;object-fit:cover}
+.gestes{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:26px 0 30px}
+.geste{padding:18px 18px 16px;border:1px solid rgba(247,201,213,.25);border-radius:4px}
+.geste b{display:block;color:#fff;font:italic 500 19px "Bodoni Moda",serif;margin-bottom:4px}
+.geste span{font-size:15px;color:#D6C3CD}
+/* bouton fin : contour fin, le fond monte */
+.btn-fin{display:inline-block;padding:15px 30px;border:1px solid currentColor;text-decoration:none;font-weight:700;font-size:13px;letter-spacing:.2em;text-transform:uppercase;background:linear-gradient(var(--rose),var(--rose)) 0 100%/100% 0 no-repeat;transition:background-size .35s,color .35s,border-color .35s}
+.btn-fin:hover{background-size:100% 100%;border-color:var(--rose);color:#fff}
+.atelier .btn-fin{color:#F7C9D5}
+
+/* ---------- commander ---------- */
+.etapes{display:grid;grid-template-columns:repeat(3,1fr);gap:30px}
+.etape{text-align:center;padding:10px 16px}
+.etape .bouton-fleur{width:96px;height:96px;margin:0 auto 18px;border-radius:50%;display:grid;place-items:center;background:#fff;box-shadow:0 10px 26px rgba(69,35,60,.1);position:relative}
+.etape .bouton-fleur::after{content:attr(data-n);position:absolute;right:-4px;top:-4px;width:32px;height:32px;border-radius:50%;background:var(--rose);color:#fff;display:grid;place-items:center;font:italic 500 16px "Bodoni Moda",serif}
+.etape p{color:var(--doux);margin:0}
+.livraison{margin-top:56px;display:grid;grid-template-columns:auto 1fr auto;gap:30px;align-items:center;padding:30px 36px;background:var(--euca-c);border-radius:6px}
+.livraison h3{margin:0 0 4px}
+.livraison p{margin:0;color:#4E6459}
+.velo{width:90px;height:60px}
+.roue-v{transform-box:fill-box;transform-origin:center;animation:tourne-v 2.5s linear infinite}
+@keyframes tourne-v{to{transform:rotate(360deg)}}
+
+/* ---------- avis ---------- */
+.avis{display:grid;grid-template-columns:repeat(3,1fr);gap:26px}
+.avis-carte{background:#fff;border-radius:6px;padding:30px;color:var(--doux);font-size:15.5px;box-shadow:0 10px 30px rgba(69,35,60,.06);border-bottom:3px solid var(--rose-the2)}
+.avis-carte .etoiles{color:var(--rose);letter-spacing:5px;margin-bottom:10px}
+.avis-carte .vide{height:9px;border-radius:5px;background:var(--rose-the);margin:9px 0}
+.avis-carte .vide.court{width:58%}
+
+/* ---------- contact ---------- */
+.venir{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.vitrine-plan{position:relative;border-radius:6px;overflow:hidden;min-height:380px;border:1px solid var(--ligne);background:
+ linear-gradient(90deg,transparent 40%,#EBDAD4 40% 44%,transparent 44%),linear-gradient(0deg,transparent 58%,#EBDAD4 58% 62%,transparent 62%),linear-gradient(150deg,transparent 60%,#F1E4E0 60% 63%,transparent 63%),#F8EEEB}
+.vitrine-plan .marqueur{position:absolute;left:42%;top:40%;width:70px;height:70px;transform:translate(-50%,-50%);animation:balance 3s ease-in-out infinite}
+@keyframes balance{50%{transform:translate(-50%,-50%) rotate(8deg)}}
+.vitrine-plan .lieu{position:absolute;left:22px;right:22px;bottom:22px;background:#fff;padding:14px 18px;box-shadow:var(--ombre);font-size:15px;border-left:3px solid var(--rose)}
+.contact{background:#fff;padding:34px;border:1px solid var(--ligne);border-radius:6px}
+.horaires{display:grid;grid-template-columns:1fr auto;gap:8px 18px;margin:14px 0 22px;font-size:15.5px}
+.horaires span:nth-child(even){color:var(--doux);font-style:italic}
+.champ{border:0;border-bottom:1px solid var(--rose-the2);padding:12px 2px;margin-bottom:10px;color:#A08F98;font-size:15px}
+.champ.grand{height:84px}
+.btn-plein{display:block;margin-top:18px;text-align:center;padding:16px;border-radius:999px;background:var(--rose);color:#fff;font-weight:700;text-decoration:none;transition:background .25s,transform .25s}
+.btn-plein:hover{background:var(--prune);transform:scale(1.02)}
+
+/* ---------- pied ---------- */
+.pied{background:var(--prune-d);color:#D9C6D1;padding:60px 0 110px;font-size:15px;position:relative;overflow:hidden}
+.pied::before{content:"";position:absolute;inset:0;opacity:.06;background:radial-gradient(ellipse 7px 11px at 50% 50%,#F7C9D5 70%,transparent 72%) 0 0/40px 40px}
+.pied .wrap{position:relative;display:flex;flex-wrap:wrap;gap:28px 60px;justify-content:space-between;padding-right:100px}
+.pied b{color:#fff;font:italic 500 26px "Bodoni Moda",serif}
+
+/* ---------- téléphone ---------- */
+@media (max-width:960px){
+ .menu,.btn-appel span.txt{display:none}.burger{display:grid}
+ .accueil .wrap,.creations,.atelier .wrap,.venir{grid-template-columns:1fr}
+ .vase{margin-top:30px;width:min(400px,84%)}.carte-fleur{left:-24px;width:180px}.branche{right:-20px;width:100px;height:160px}
+ .photo-crea .ruban{right:-6px}
+ .etapes,.avis{grid-template-columns:1fr}
+ .livraison{grid-template-columns:1fr;text-align:left}
+ .duo-photos{height:420px}
+ .tete .wrap{height:66px;gap:10px}.medaillon{width:40px;height:40px;flex:0 0 40px;font-size:20px}.logo{min-width:0}.logo>span:last-child{min-width:0}.logo b{font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40vw}.logo small{display:none}.btn-appel{padding:10px 13px}.soleil{width:36px;height:36px}
+ .balade{left:10px;right:10px;top:72px;bottom:auto;width:auto;height:36px}
+ .balade .tige{display:none}
+ .balade::before{content:"";position:absolute;left:8px;right:44px;top:18px;height:0;border-top:1.5px dashed rgba(194,96,122,.4)}
+ .balade .petale{width:20px;height:18px;top:8px}.balade .fleur{left:auto;right:0;bottom:auto;top:-4px;width:36px;height:40px}
+ .pied .wrap{padding-right:28px}
+}
+@media (max-width:560px){.bandeau{font-size:12px;padding:7px 12px}.wrap{padding:0 18px}.section{padding:72px 0}.gestes{grid-template-columns:1fr}.duo-photos{height:360px}.liste-crea li{grid-template-columns:44px 1fr;gap:14px}.liste-crea i{display:none}.liste-crea .rond{width:44px;height:44px}.pied .wrap{padding-right:18px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="filigrane" aria-hidden="true"></div>
 <p class="bandeau">Maquette pour vous projeter, préparée pour <b>{{ENTREPRISE}}</b> par Les Minis Monstres (vue ordinateur) : votre site s’adapte aussi au téléphone, et il sera modifiable à 100 %, selon vos goûts.</p>
+<div class="filigrane" aria-hidden="true"><span>MAQUETTE D’EXEMPLE · LES MINIS MONSTRES</span></div>
 
-<header>
-  <div class="wrap head">
-    <a class="brand" href="#"><span class="logo"><b>{{INITIALE}}</b></span><span>{{ENTREPRISE}}</span></a>
-    <nav class="menu" aria-label="Menu"><a href="#fleurs">Nos fleurs</a><a href="#boutique">La boutique</a><a href="#commander">Commander</a><a href="#saisons">Saisons</a><a href="#livraison">Livraison</a><a href="#contact">Contact</a></nav>
-    <div class="tools">
-      <a class="btn" href="#contact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h3.5l1.7 4.3-2.2 1.5a11 11 0 0 0 6.2 6.2l1.5-2.2L20 15.5V19a1.5 1.5 0 0 1-1.6 1.5C10.6 20 4 13.4 3.5 5.6A1.5 1.5 0 0 1 5 4Z"/></svg><span>Appeler</span></a>
-      <span class="rond" aria-label="Clair ou sombre"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg></span>
-      <span class="rond burger" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></span>
-    </div>
-  </div>
+<!-- la signature : le pétale qui tombe en virevoltant jusqu'au bouton de fleur qui s'ouvre -->
+<div class="balade" aria-hidden="true">
+ <svg class="tige" viewBox="0 0 60 600" preserveAspectRatio="none"><path d="M30 0C14 60 46 120 30 180S14 300 30 360 46 480 30 600" fill="none" stroke="rgba(107,139,124,.45)" stroke-width="1.6" stroke-dasharray="2 6" vector-effect="non-scaling-stroke"/></svg>
+ <svg class="fleur" viewBox="0 0 56 62"><path d="M28 62V34" stroke="#6B8B7C" stroke-width="2.6" stroke-linecap="round"/><path d="M28 52c-6 0-12-3-14-9 7-1 12 2 14 9zM28 46c6-1 11-5 12-10-7 0-11 4-12 10z" fill="#6B8B7C"/><path class="p pg" d="M28 34c-10 0-17-7-17-17 7 0 14 4 17 11z" fill="#E7909F" stroke="#9F4760" stroke-width="1.2"/><path class="p pd" d="M28 34c10 0 17-7 17-17-7 0-14 4-17 11z" fill="#E7909F" stroke="#9F4760" stroke-width="1.2"/><path class="p pc" d="M28 34c-7-3-10-9-9-18 3-6 6-8 9-12 3 4 6 6 9 12 1 9-2 15-9 18z" fill="#C2607A" stroke="#9F4760" stroke-width="1.2"/></svg>
+ <svg class="petale" viewBox="0 0 26 22"><defs><linearGradient id="petaleG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F8C6D2"/><stop offset="1" stop-color="#C2607A"/></linearGradient></defs><path d="M2 20C2 8 10 2 24 2 24 14 16 20 2 20z" fill="url(#petaleG)" stroke="#9F4760" stroke-width="1"/><path d="M4 18C10 12 15 8 21 5" stroke="#FCE3EA" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg>
+</div>
+
+<header class="tete">
+ <div class="wrap">
+  <a class="logo" href="#"><span class="medaillon">{{INITIALE}}</span><span><b>{{ENTREPRISE}}</b><small>Fleuriste · {{VILLE}}</small></span></a>
+  <nav class="menu"><a href="#creations">Nos créations</a><a href="#atelier">L’atelier</a><a href="#commander">Commander</a><a href="#venir">La boutique</a></nav>
+  <a class="btn-appel" href="#venir"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg><span class="txt">Votre numéro</span></a>
+  <span class="soleil" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span>
+  <span class="burger" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#45233C" stroke-width="2" stroke-linecap="round"><path d="M5 8h14M5 16h14"/></svg></span>
+ </div>
 </header>
 
-<section class="hero" style="padding:0">
-  <img src="{{PHOTO:accueil}}" alt="">
-  <div class="wrap">
-    <span class="eyebrow"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F6C9D6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21.5c-4.5-4.7-7-8.3-7-11.5a7 7 0 0 1 14 0c0 3.2-2.5 6.8-7 11.5Z"/><circle cx="12" cy="10" r="2.6"/></svg>Fleuriste à {{VILLE}}</span>
-    <h1>Des fleurs pour tous les moments de la vie</h1>
-    <p class="lead">Un bouquet pour dire merci, des fleurs pour un mariage ou un dernier hommage : une phrase d’accroche qui vous ressemble, écrite avec vous.</p>
-    <div class="actions"><a class="btn" href="#contact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h3.5l1.7 4.3-2.2 1.5a11 11 0 0 0 6.2 6.2l1.5-2.2L20 15.5V19a1.5 1.5 0 0 1-1.6 1.5C10.6 20 4 13.4 3.5 5.6A1.5 1.5 0 0 1 5 4Z"/></svg>Commander un bouquet</a><a class="btn ghost" href="#boutique">Venir à la boutique</a></div>
-    <ul class="puces">
-      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Vos points forts ici</li>
-      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>La livraison, si vous la proposez</li>
-      <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Votre boutique : {{VILLE}}</li>
-    </ul>
+<section class="accueil">
+ <div class="petales" aria-hidden="true"><i style="left:5%;animation-duration:12s"></i><i style="left:15%;animation-duration:15s;animation-delay:3s"></i><i style="left:27%;animation-duration:13s;animation-delay:6s;width:11px;height:8px"></i><i style="left:39%;animation-duration:16s;animation-delay:1s"></i><i style="left:52%;animation-duration:12.5s;animation-delay:8s;width:12px;height:9px"></i><i style="left:63%;animation-duration:14s;animation-delay:4s"></i><i style="left:74%;animation-duration:13.5s;animation-delay:2s;width:11px;height:8px"></i><i style="left:85%;animation-duration:15.5s;animation-delay:7s"></i><i style="left:94%;animation-duration:12s;animation-delay:5s;width:12px;height:9px"></i></div>
+ <div class="wrap">
+  <div>
+   <span class="surtitre">Fleuriste à {{VILLE}}</span>
+   <h1>Des fleurs qui disent <em>ce que l’on ressent</em></h1>
+   <p class="chapeau">Une phrase d’accueil qui vous ressemble : votre style, vos fleurs de saison, ce qui rend vos bouquets uniques. Nous l’écrirons avec vous. <span class="exemple">exemple</span></p>
+   <div class="actions">
+    <a class="btn-ruban" href="#commander">Commander un bouquet</a>
+    <a class="btn-petale" href="#creations"><svg width="20" height="18" viewBox="0 0 26 22"><path d="M2 20C2 8 10 2 24 2 24 14 16 20 2 20z" fill="#E7909F" stroke="#9F4760" stroke-width="1.4"/></svg>Voir nos créations</a>
+   </div>
+   <div class="occasions-mini"><span>Bouquets</span><span>Mariages</span><span>Deuil</span><span>Plantes</span></div>
   </div>
+  <div class="vase">
+   <div class="photo"><img src="{{PHOTO:accueil}}" alt="Des seaux de fleurs fraîches, roses et œillets, à l’entrée d’une boutique"></div>
+   <svg class="branche" viewBox="0 0 130 200" aria-hidden="true"><path d="M110 4C96 50 80 110 40 196" stroke="#55705F" stroke-width="2.4" fill="none" stroke-linecap="round"/><g fill="#8FAE9E" stroke="#55705F" stroke-width="1.2"><ellipse cx="104" cy="30" rx="11" ry="9"/><ellipse cx="84" cy="46" rx="12" ry="10"/><ellipse cx="96" cy="74" rx="11" ry="9"/><ellipse cx="72" cy="96" rx="12" ry="10"/><ellipse cx="82" cy="124" rx="11" ry="9"/><ellipse cx="56" cy="146" rx="11" ry="9"/><ellipse cx="66" cy="170" rx="10" ry="8"/></g></svg>
+   <div class="carte-fleur"><b>Le bouquet du moment</b>Votre création de la semaine, en une ligne.</div>
+  </div>
+ </div>
 </section>
 
-<section id="fleurs">
-  <div class="wrap">
-    <p class="kicker">Nos fleurs <span class="exemple">exemples à adapter</span></p>
-    <h2>Ce que nous composons pour vous</h2>
-    <p class="sous">Chaque carte devient une de vos créations, avec vos mots et vos photos. Gardez seulement ce que vous proposez vraiment.</p>
-    <div class="grille">
-      <div class="carte"><div class="pic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="7" r="2.5"/><circle cx="16" cy="7" r="2.5"/><circle cx="12" cy="5" r="2.5"/><path d="M8 9.5l4 6 4-6"/><path d="M8.5 13.5h7L13.5 21h-3Z"/></svg></div><h3>Bouquets du jour</h3><p>Bouquets ronds, champêtres, à offrir ou pour vous : votre style.</p></div>
-      <div class="carte"><div class="pic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="14" r="5"/><circle cx="15" cy="14" r="5"/><path d="M12 3.5c-1.6 0-2.5 1.3-1.6 2.6L12 8l1.6-1.9c.9-1.3 0-2.6-1.6-2.6Z"/></svg></div><h3>Mariages</h3><p>Bouquet de la mariée, boutonnières, décor de salle et de table.</p></div>
-      <div class="carte"><div class="pic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.5V10"/><path d="M12 10c-3.5 0-5.5-2.2-5.5-5.5 3.3 0 5.5 2 5.5 5.5Z"/><path d="M12 10c3.5 0 5.5-2.2 5.5-5.5-3.3 0-5.5 2-5.5 5.5Z"/><path d="M5.5 20.5h13"/></svg></div><h3>Deuil et hommages</h3><p>Gerbes, couronnes, raquettes : avec écoute et discrétion.</p></div>
-      <div class="carte"><div class="pic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 13h11l-1.5 7.5h-8Z"/><path d="M12 13V8"/><path d="M12 9c-2.8 0-4.5-1.8-4.5-4.5 2.7 0 4.5 1.7 4.5 4.5Z"/><path d="M12 11c2.4 0 4-1.5 4-4-2.4 0-4 1.5-4 4Z"/></svg></div><h3>Plantes et compositions</h3><p>Plantes vertes, fleuries, compositions en coupe ou en pot.</p></div>
-      <div class="carte"><div class="pic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12.5" rx="1.5"/><path d="M9 8V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V8"/><path d="M12 12.5c-1.4-1.4-3.5-.4-3 1.3.4 1.2 3 2.7 3 2.7s2.6-1.5 3-2.7c.5-1.7-1.6-2.7-3-1.3Z"/></svg></div><h3>Entreprises et événements</h3><p>Accueil, réception, abonnement floral pour vos locaux.</p></div>
-      <div class="carte"><div class="pic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="16" height="11.5" rx="1.5"/><path d="M3 9h18M12 9v11.5"/><path d="M12 9c-1.2-3.5-5.5-4.5-5.5-2 0 1.6 3 2 5.5 2Zm0 0c1.2-3.5 5.5-4.5 5.5-2 0 1.6-3 2-5.5 2Z"/></svg></div><h3>Fêtes et petites attentions</h3><p>Fête des mères, Saint-Valentin, naissance, anniversaire.</p></div>
-    </div>
+<section class="section" id="creations">
+ <div class="wrap">
+  <div class="centre monte"><span class="surtitre">Nos créations</span><h2>Pour toutes les occasions de la vie <span class="exemple">exemples à adapter</span></h2><p>Chaque ligne devient une de vos prestations, avec vos photos et vos mots. Les prix s’affichent si vous le souhaitez.</p></div>
+  <div class="creations">
+   <ul class="liste-crea monte">
+    <li><span class="rond"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#9F4760" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="3"/><circle cx="7.5" cy="10" r="2.5"/><circle cx="16.5" cy="10" r="2.5"/><path d="M12 10v12M9 22h6M12 15l-4-2M12 15l4-2"/></svg></span><div><h3>Les bouquets</h3><p>De saison, sur mesure, à offrir ou à s’offrir.</p></div><i>→</i></li>
+    <li><span class="rond"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#55705F" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="14" r="5"/><circle cx="15" cy="14" r="5"/><path d="M10 5l2-2 2 2"/></svg></span><div><h3>Les mariages</h3><p>Bouquet de la mariée, boutonnières, décor de salle.</p></div><i>→</i></li>
+    <li><span class="rond"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#9F4760" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c-5-3-8-7-8-11a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 4-3 8-8 11z"/></svg></span><div><h3>Le deuil</h3><p>Couronnes, gerbes, compositions : avec délicatesse.</p></div><i>→</i></li>
+    <li><span class="rond"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#55705F" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 14h10l-1.5 7h-7zM12 14V8M12 9c-3 0-5-2-5-5 3 0 5 2 5 5zm0 2c3 0 5-2 5-5-3 0-5 2-5 5z"/></svg></span><div><h3>Les plantes</h3><p>Plantes vertes, fleuries, et vos conseils d’entretien.</p></div><i>→</i></li>
+    <li><span class="rond"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#9F4760" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="13" rx="1"/><path d="M12 8v13M3 13h18M12 8c-2-4-7-4-6-1s6 1 6 1 5 2 6-1-4-3-6 1"/></svg></span><div><h3>Événements et entreprises</h3><p>Décors, abonnements floraux, si vous en proposez.</p></div><i>→</i></li>
+   </ul>
+   <div class="photo-crea monte"><div class="grande eclot"><img src="{{PHOTO:boutique}}" alt="Des compositions florales colorées dans des vases, dans une boutique lumineuse"></div><span class="ruban">Vos créations</span></div>
   </div>
+ </div>
 </section>
 
-<section id="boutique" class="alt">
-  <div class="wrap deux">
-    <div class="photo"><img src="{{PHOTO:atelier}}" alt="" style="object-position:50% 55%"></div>
-    <div>
-      <p class="kicker">La boutique <span class="exemple">à compléter avec vous</span></p>
-      <h2>Un fleuriste d’ici, qui écoute et qui conseille</h2>
-      <ul class="liste">
-        <li><span class="ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>Vos fleurs</b>D’où elles viennent et comment vous les choisissez : seulement ce qui est vrai.</span></li>
-        <li><span class="ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>Du sur-mesure</b>Une couleur, une fleur préférée, un budget : comment vous composez.</span></li>
-        <li><span class="ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span><b>Des conseils d’entretien</b>Pour que le bouquet dure à la maison.</span></li>
-      </ul>
-      <div class="infos">
-        <div>Vos horaires d’ouverture<small>jours et heures</small></div>
-        <div>Votre adresse<small>et où se garer</small></div>
-      </div>
-    </div>
+<section class="section atelier" id="atelier">
+ <div class="wrap">
+  <div class="duo-photos monte"><div class="a"><img src="{{PHOTO:atelier}}" alt="Une fleuriste compose un bouquet sur sa table de travail"></div><div class="b"><img src="{{PHOTO:bouquet}}" alt="Un bouquet de tulipes blanches emballé dans du papier kraft"></div></div>
+  <div class="monte">
+   <span class="surtitre">L’atelier</span>
+   <h2>Chaque bouquet commence par une rencontre <span class="exemple">à compléter avec vous</span></h2>
+   <p style="color:#D6C3CD">Racontez votre métier : vos fleurs préférées, d’où elles viennent, votre façon de composer, l’esprit de la boutique. Nous l’écrirons avec vos mots.</p>
+   <div class="gestes">
+    <div class="geste"><b>Vos fleurs</b><span>De saison, de la région, si c’est votre choix.</span></div>
+    <div class="geste"><b>Votre style</b><span>Champêtre, élégant, coloré : le vôtre.</span></div>
+    <div class="geste"><b>Vos conseils</b><span>Pour que le bouquet dure longtemps.</span></div>
+    <div class="geste"><b>Votre équipe</b><span>Avec vos photos, si vous le souhaitez.</span></div>
+   </div>
+   <a class="btn-fin" href="#commander">Commander une création</a>
   </div>
+ </div>
 </section>
 
-<section id="commander">
-  <div class="wrap">
-    <p class="kicker">Commander</p>
-    <h2>Simple, de l’idée au bouquet</h2>
-    <p class="sous">Quatre étapes, à ajuster à votre façon de travailler.</p>
-    <div class="etapes">
-      <div class="etape"><h3>Vous nous dites tout</h3><p>L’occasion, les couleurs, votre budget : par téléphone, message ou à la boutique.</p></div>
-      <div class="etape"><h3>Nous composons</h3><p>Avec les plus belles fleurs du moment, à votre goût.</p></div>
-      <div class="etape"><h3>Retrait ou livraison</h3><p>À la boutique, ou livré selon vos conditions.</p></div>
-      <div class="etape"><h3>Le plaisir d’offrir</h3><p>Un petit mot glissé dans le bouquet, si vous le souhaitez.</p></div>
-    </div>
+<section class="section" id="commander">
+ <div class="wrap">
+  <div class="centre monte"><span class="surtitre">Commander</span><h2>Votre bouquet en trois temps <span class="exemple">exemple</span></h2><p>Simple pour vos clients : ils savent tout de suite comment faire, et ce que vous proposez.</p></div>
+  <div class="etapes">
+   <div class="etape monte"><div class="bouton-fleur" data-n="1"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#9F4760" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div><h3>Vous nous dites</h3><p>L’occasion, vos couleurs, votre budget : par téléphone, en boutique ou par message.</p></div>
+   <div class="etape monte"><div class="bouton-fleur" data-n="2"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#9F4760" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="3"/><circle cx="7.5" cy="10" r="2.5"/><circle cx="16.5" cy="10" r="2.5"/><path d="M12 10v12M9 22h6"/></svg></div><h3>Nous composons</h3><p>Avec les fleurs du moment, comme vous travaillez.</p></div>
+   <div class="etape monte"><div class="bouton-fleur" data-n="3"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#9F4760" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="13" rx="1"/><path d="M12 8v13M3 13h18M12 8c-2-4-7-4-6-1s6 1 6 1 5 2 6-1-4-3-6 1"/></svg></div><h3>Vous le recevez</h3><p>À retirer en boutique, ou livré si vous le proposez.</p></div>
   </div>
+  <div class="livraison monte">
+   <svg class="velo" viewBox="0 0 90 60" aria-hidden="true"><g class="roue-v"><circle cx="18" cy="44" r="13" fill="none" stroke="#45233C" stroke-width="2.4"/><path d="M18 31v26M5 44h26" stroke="#45233C" stroke-width="1"/></g><g class="roue-v"><circle cx="72" cy="44" r="13" fill="none" stroke="#45233C" stroke-width="2.4"/><path d="M72 31v26M59 44h26" stroke="#45233C" stroke-width="1"/></g><path d="M18 44l14-20h22l18 20M32 24l12 20h10M50 18h10" stroke="#45233C" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M56 6h18v14H56z" fill="#F4E3DE" stroke="#45233C" stroke-width="2"/><circle cx="61" cy="5" r="4" fill="#E7909F"/><circle cx="68" cy="4" r="4" fill="#C2607A"/><path d="M64 4v-1" stroke="#6B8B7C" stroke-width="2"/></svg>
+   <div><h3>Livraison à {{VILLE}} et autour</h3><p>Vos zones et vos conditions de livraison, si vous livrez.</p></div>
+   <a class="btn-petale" href="#venir"><svg width="20" height="18" viewBox="0 0 26 22"><path d="M2 20C2 8 10 2 24 2 24 14 16 20 2 20z" fill="#E7909F" stroke="#9F4760" stroke-width="1.4"/></svg>Nous contacter</a>
+  </div>
+ </div>
 </section>
 
-<section id="saisons" class="alt">
-  <div class="wrap">
-    <p class="kicker">Au fil des saisons <span class="exemple">exemples à adapter</span></p>
-    <h2>Les fleurs du moment</h2>
-    <p class="sous">Une petite partie que vous changez quand vous voulez, pour montrer ce qui arrive en boutique.</p>
-    <div class="saisons">
-      <div class="saison s1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-8"/><path d="M8 4.5c0 4.5 1.6 8.5 4 8.5s4-4 4-8.5l-2 2-2-3-2 3Z"/><path d="M12 17c-2-2.5-4-3-5.5-2.5M12 17c2-2.5 4-3 5.5-2.5"/></svg><h3>Printemps</h3><p>Vos fleurs de printemps ici.</p></div>
-      <div class="saison s2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3.5M12 17.5V21M3 12h3.5M17.5 12H21M5.6 5.6l2.5 2.5M15.9 15.9l2.5 2.5M5.6 18.4l2.5-2.5M15.9 8.1l2.5-2.5"/></svg><h3>Été</h3><p>Vos fleurs d’été ici.</p></div>
-      <div class="saison s3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-6"/><path d="M12 15C7 15 4.5 11.5 5 5c3.5 0 6 1.5 7 4 1-2.5 3.5-4 7-4 .5 6.5-2 10-7 10Z"/></svg><h3>Automne</h3><p>Vos fleurs d’automne ici.</p></div>
-      <div class="saison s4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9"/><path d="M9.5 4.5L12 6l2.5-1.5M9.5 19.5L12 18l2.5 1.5"/></svg><h3>Hiver</h3><p>Vos fleurs d’hiver ici.</p></div>
-    </div>
+<section class="section" style="padding-top:20px">
+ <div class="wrap">
+  <div class="centre monte"><span class="surtitre">Ils en parlent</span><h2>Vos vrais avis Google ici</h2><p>Les avis de vos clients s’afficheront ici, tels qu’ils les ont écrits.</p></div>
+  <div class="avis">
+   <div class="avis-carte monte"><div class="etoiles" aria-hidden="true">★★★★★</div><div class="vide"></div><div class="vide"></div><div class="vide court"></div><p style="margin:12px 0 0">L’avis d’un de vos clients s’affichera ici.</p></div>
+   <div class="avis-carte monte"><div class="etoiles" aria-hidden="true">★★★★★</div><div class="vide"></div><div class="vide court"></div><p style="margin:12px 0 0">L’avis d’un de vos clients s’affichera ici.</p></div>
+   <div class="avis-carte monte"><div class="etoiles" aria-hidden="true">★★★★★</div><div class="vide"></div><div class="vide"></div><div class="vide court"></div><p style="margin:12px 0 0">L’avis d’un de vos clients s’affichera ici.</p></div>
   </div>
+ </div>
 </section>
 
-<section id="livraison">
-  <div class="wrap deux">
-    <div>
-      <p class="kicker">Livraison <span class="exemple">si vous la proposez</span></p>
-      <h2>À {{VILLE}} et autour</h2>
-      <p class="sous">Les communes où vous livrez, et vos conditions : c’est aussi ce qui aide Google à vous montrer aux bonnes personnes.</p>
-      <div class="zone"><span>{{VILLE}}</span><span>Commune voisine</span><span>Commune voisine</span><span>Commune voisine</span><span>…</span></div>
-      <div class="infos">
-        <div>Vos tarifs de livraison<small>selon la distance</small></div>
-        <div>Vos jours de livraison<small>et l’heure limite pour commander</small></div>
-      </div>
-    </div>
-    <div class="photo"><img src="{{PHOTO:detail}}" alt=""></div>
+<section class="section" id="venir" style="padding-top:20px">
+ <div class="wrap">
+  <div class="centre monte" style="margin-bottom:40px"><span class="surtitre">La boutique</span><h2>Poussez la porte, à {{VILLE}}</h2></div>
+  <div class="venir">
+   <div class="vitrine-plan monte"><svg class="marqueur" viewBox="0 0 70 70" aria-hidden="true"><circle cx="35" cy="35" r="33" fill="#fff" stroke="#C2607A" stroke-width="2"/><g fill="#E7909F" stroke="#9F4760" stroke-width="1.2"><circle cx="35" cy="22" r="8"/><circle cx="47" cy="32" r="8"/><circle cx="42" cy="46" r="8"/><circle cx="28" cy="46" r="8"/><circle cx="23" cy="32" r="8"/></g><circle cx="35" cy="35" r="6" fill="#BE9A62"/></svg><div class="lieu"><b>{{ENTREPRISE}}</b><br>Votre adresse · {{VILLE}}</div></div>
+   <div class="contact monte">
+    <h3 style="font-size:27px">Horaires et contact</h3>
+    <div class="horaires"><span>Du mardi au samedi</span><span>vos horaires</span><span>Le dimanche matin</span><span>vos horaires</span><span>Le lundi</span><span>vos horaires</span></div>
+    <div class="champ">Votre nom</div><div class="champ">Votre téléphone ou votre e-mail</div><div class="champ">L’occasion et la date</div><div class="champ grand">Votre message : couleurs, envies, budget</div>
+    <a class="btn-plein" href="#venir">Envoyer ma demande</a>
+   </div>
   </div>
+ </div>
 </section>
 
-<section id="avis" class="alt">
-  <div class="wrap">
-    <p class="kicker">Avis <span class="exemple">vos vrais avis Google ici</span></p>
-    <h2>Ce que disent vos clients</h2>
-    <p class="sous">Jamais de faux avis : cette partie reprend seulement ceux que vos clients ont laissés.</p>
-    <div class="avis">
-      <div class="carte"><p class="etoiles">★★★★★</p><p>L’avis d’un de vos clients s’affichera ici.</p></div>
-      <div class="carte"><p class="etoiles">★★★★★</p><p>L’avis d’un de vos clients s’affichera ici.</p></div>
-      <div class="carte"><p class="etoiles">★★★★★</p><p>L’avis d’un de vos clients s’affichera ici.</p></div>
-    </div>
-  </div>
-</section>
-
-<section id="contact" class="contact">
-  <div class="wrap deux">
-    <div>
-      <p class="kicker" style="color:var(--rose-c)">Contact</p>
-      <h2>Un bouquet à offrir, un événement à fleurir ?</h2>
-      <p class="sous">Appelez, ou laissez un message : il arrive directement dans votre boîte e-mail.</p>
-      <a class="gros-tel" href="#contact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h3.5l1.7 4.3-2.2 1.5a11 11 0 0 0 6.2 6.2l1.5-2.2L20 15.5V19a1.5 1.5 0 0 1-1.6 1.5C10.6 20 4 13.4 3.5 5.6A1.5 1.5 0 0 1 5 4Z"/></svg>Votre numéro</a>
-      <p style="margin-top:22px;color:#D3E4D8"><b style="color:#fff">{{ENTREPRISE}}</b><br>{{VILLE}}<br>Vos horaires</p>
-    </div>
-    <div class="form" aria-label="Formulaire de contact (exemple)">
-      <label>Votre nom</label><div class="champ"></div>
-      <label>Votre téléphone ou e-mail</label><div class="champ"></div>
-      <label>Votre demande (occasion, date, couleurs…)</label><div class="champ grand"></div>
-      <span class="btn">Envoyer</span>
-    </div>
-  </div>
-</section>
-
-<footer>
-  <div class="wrap bas"><span><b>{{ENTREPRISE}}</b> · Fleuriste à {{VILLE}}</span><span>Mentions légales · Confidentialité</span><span>Maquette d’exemple : Les Minis Monstres</span></div>
+<footer class="pied">
+ <div class="wrap">
+  <div><b>{{ENTREPRISE}}</b><br>Fleuriste à {{VILLE}}</div>
+  <div>Votre adresse<br>Votre numéro</div>
+  <div>Mentions légales · Confidentialité<br><span style="opacity:.7">Site réalisé par Les Minis Monstres</span></div>
+ </div>
 </footer>
 </body>
 </html>

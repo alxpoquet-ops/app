@@ -34,7 +34,7 @@ img{display:block;max-width:100%}
 .surtitre::before{content:"";width:18px;height:12px;background:var(--bois);clip-path:polygon(50% 0,100% 100%,0 100%)}
 
 /* ---------- maquette : bandeau et filigrane ---------- */
-.bandeau{margin:0;padding:9px 18px;background:var(--ardoise);color:#E7E1D6;font-size:13.5px;text-align:center}
+.bandeau{position:relative;z-index:46;margin:0;padding:9px 18px;background:var(--ardoise);color:#E7E1D6;font-size:13.5px;text-align:center}
 .bandeau b{color:var(--bois-c)}
 .filigrane{position:fixed;inset:0;z-index:30;pointer-events:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .filigrane span{transform:rotate(-24deg);font:800 clamp(30px,6vw,74px)/1 "Plus Jakarta Sans",sans-serif;letter-spacing:.08em;color:rgba(46,58,70,.06);white-space:nowrap}
@@ -199,6 +199,11 @@ img{display:block;max-width:100%}
 .pied b{color:#fff;font:700 22px "Fraunces",serif}
 @media (min-width:961px){.pied .wrap{padding-right:100px}}
 
+/* ---------- nom long : l'en-tête ne se casse pas ---------- */
+.logo{min-width:0}.logo>span:last-child{min-width:0}.logo b,.logo small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:330px}
+.menu a,.btn-appel{white-space:nowrap}.menu,.btn-appel,.soleil,.burger{flex-shrink:0}
+@media (max-width:1120px){.logo b,.logo small{max-width:230px}.menu{gap:18px}}
+
 /* ---------- téléphone ---------- */
 @media (max-width:960px){
  .menu,.btn-appel span.txt{display:none}.burger{display:grid}
@@ -272,7 +277,7 @@ img{display:block;max-width:100%}
  <div class="wrap">
   <div class="tete-section monte"><div><span class="surtitre">Nos métiers</span><h2>Trois savoir-faire, une seule maison <span class="exemple">exemples à adapter</span></h2></div><p>Gardez les métiers que vous faites, ajoutez les vôtres : chaque carte devient une page de votre site.</p></div>
   <div class="metiers">
-   <article class="metier monte"><div class="photo"><img src="{{PHOTO:charpente}}" alt="Un charpentier assis sur une ossature en bois en cours de montage, sous les pins"><span class="romain">I</span></div><div class="corps"><h3>Charpente</h3><p>Charpentes neuves, ossature bois, reprise et traitement des bois anciens.</p><ul><li>Neuf</li><li>Rénovation</li><li>Ossature bois</li></ul></div></article>
+   <article class="metier monte"><div class="photo"><img src="{{PHOTO:charpente}}" alt="Un charpentier assis sur une ossature en bois en cours de montage, sous les pins"><span class="romain">I</span></div><div class="corps"><h3>Charpente</h3><p>Charpentes neuves, ossature bois, reprise et protection des bois anciens.</p><ul><li>Neuf</li><li>Rénovation</li><li>Ossature bois</li></ul></div></article>
    <article class="metier monte"><div class="photo"><img src="{{PHOTO:tuiles}}" alt="Des tuiles plates en terre cuite posées sur des liteaux"><span class="romain">II</span></div><div class="corps"><h3>Couverture</h3><p>Tuiles, ardoises, zinc : la pose, l’entretien et les réparations.</p><ul><li>Tuiles</li><li>Ardoises</li><li>Zinguerie</li></ul></div></article>
    <article class="metier monte"><div class="photo"><img src="{{PHOTO:peinture}}" alt="Un rouleau de peinture blanche passé sur un mur gris"><span class="romain">III</span></div><div class="corps"><h3>Peinture</h3><p>Murs, plafonds, boiseries et façades, à l’intérieur comme à l’extérieur.</p><ul><li>Intérieur</li><li>Extérieur</li><li>Boiseries</li></ul></div></article>
   </div>

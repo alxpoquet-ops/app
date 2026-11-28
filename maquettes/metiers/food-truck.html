@@ -14,12 +14,12 @@
   Photos : Pexels (licence libre). Dessins : faits pour Les Minis Monstres.
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Barlow:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--creme:#FFF8EC;--carton:#F6E8CF;--carton2:#EBD6B0;--asphalte:#1E2227;--asphalte2:#2C3139;--moutarde:#F2B632;--moutarde-c:#FCE8B2;--ketchup:#D2412A;--ketchup-d:#A9301D;--cornichon:#5E7A2E;--texte:#22252A;--doux:#5E584F;--ligne:#E8D7B9;--bord:2.5px solid var(--asphalte);--decale:5px 5px 0 var(--asphalte)}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth;scroll-padding-top:84px}
-body{margin:0;background:var(--creme);color:var(--texte);font-family:"Figtree",system-ui,sans-serif;font-size:17px;line-height:1.6;overflow-x:hidden}
+body{margin:0;background:var(--creme);color:var(--texte);font-family:"Barlow",system-ui,sans-serif;font-size:17px;line-height:1.6;overflow-x:hidden}
 h1,h2,h3{font-family:"Bricolage Grotesque",system-ui,sans-serif;color:var(--asphalte);line-height:1;margin:0 0 14px;font-weight:800;letter-spacing:-.02em}
 h2{font-size:clamp(34px,4.6vw,56px)}
 h3{font-size:24px;letter-spacing:-.01em}
@@ -27,7 +27,7 @@ p{margin:0 0 14px}
 a{color:inherit}
 img{display:block;max-width:100%}
 .wrap{max-width:1180px;margin:0 auto;padding:0 28px}
-.exemple{display:inline-block;margin-left:8px;padding:3px 10px;border:2px solid var(--asphalte);border-radius:8px;background:var(--moutarde-c);color:var(--asphalte);font:800 10.5px/1.5 "Figtree",sans-serif;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle;transform:rotate(-2deg)}
+.exemple{display:inline-block;margin-left:8px;padding:3px 10px;border:2px solid var(--asphalte);border-radius:8px;background:var(--moutarde-c);color:var(--asphalte);font:800 10.5px/1.5 "Barlow",sans-serif;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle;transform:rotate(-2deg)}
 .sticker{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border:var(--bord);border-radius:999px;background:#fff;font-weight:800;font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:18px}
 .sticker i{width:10px;height:10px;border-radius:50%;background:var(--ketchup);animation:clignote 1.4s steps(2) infinite}
 @keyframes clignote{50%{opacity:.25}}
@@ -36,7 +36,7 @@ img{display:block;max-width:100%}
 .bandeau{margin:0;padding:9px 18px;background:var(--asphalte);color:#F3E8D2;font-size:13.5px;text-align:center}
 .bandeau b{color:var(--moutarde)}
 .filigrane{position:fixed;inset:0;z-index:30;pointer-events:none;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.filigrane span{transform:rotate(-24deg);font:800 clamp(30px,6vw,74px)/1 "Figtree",sans-serif;letter-spacing:.08em;color:rgba(30,34,39,.06);white-space:nowrap}
+.filigrane span{transform:rotate(-24deg);font:800 clamp(30px,6vw,74px)/1 "Barlow",sans-serif;letter-spacing:.08em;color:rgba(30,34,39,.06);white-space:nowrap}
 
 /* ---------- en-tête ---------- */
 .tete{position:sticky;top:0;z-index:50;background:var(--creme);border-bottom:var(--bord)}
@@ -266,7 +266,7 @@ img{display:block;max-width:100%}
    <div class="fumee" aria-hidden="true"><span></span><span></span><span></span></div>
    <div class="store" aria-hidden="true"></div>
    <div class="hublot"><img src="{{PHOTO:accueil}}" alt="Un burger et des frites posés sur une planche en bois"></div>
-   <div class="rond-chaud" aria-hidden="true">Tout<br>chaud,<br>tout de<br>suite</div>
+   <div class="rond-chaud" aria-hidden="true">Votre<br>slogan<br>ici</div>
    <div class="bulle"><b>Votre spécialité</b>en quelques mots</div>
   </div>
  </div>
@@ -282,7 +282,7 @@ img{display:block;max-width:100%}
    <article class="plat pop"><span class="prix">votre prix</span><svg class="ico" viewBox="0 0 64 64"><path d="M18 20h28l-3 36H21z" fill="#fff" stroke="#1E2227" stroke-width="2.5" stroke-linejoin="round"/><path d="M16 14h32v6H16z" fill="#5E7A2E" stroke="#1E2227" stroke-width="2.5"/><path d="M34 14l6-10" stroke="#1E2227" stroke-width="2.5" stroke-linecap="round"/><path d="M20 32h24" stroke="#F2B632" stroke-width="8"/></svg><h3>Boissons et douceurs</h3><p>Vos boissons fraîches, vos desserts, vos petits plus.</p></article>
   </div>
   <div class="bandes">
-   <div class="bande-photo monte"><img src="{{PHOTO:cuisine}}" alt="Des steaks hachés qui grillent sur la plaque, flammes dessous"><b>Cuit devant vous</b></div>
+   <div class="bande-photo monte"><img src="{{PHOTO:cuisine}}" alt="Des steaks hachés qui grillent sur la plaque, flammes dessous"><b>Votre grill</b></div>
    <div class="bande-texte monte"><h3>La formule du jour</h3><p>Votre formule, votre plat du moment, votre recette de saison : une case simple que vous changez quand vous voulez. <span class="exemple">exemple</span></p><a class="btn-coupon" href="#contact">Commander</a></div>
   </div>
  </div>
@@ -321,7 +321,7 @@ img{display:block;max-width:100%}
   <div class="tete-section monte"><div><span class="sticker"><i></i>Commander</span><h2>Moins d’attente, plus de goût <span class="exemple">exemple</span></h2></div><p>Trois étapes simples, comme vous les pratiquez.</p></div>
   <div class="etapes">
    <div class="etape monte"><h3>Vous appelez ou passez</h3><p>Par téléphone, par message, ou directement au camion.</p></div>
-   <div class="etape monte"><h3>Nous cuisinons</h3><p>Votre commande se prépare, chaude et minute.</p></div>
+   <div class="etape monte"><h3>Nous cuisinons</h3><p>Votre commande se prépare, comme vous le faites.</p></div>
    <div class="etape monte"><h3>Vous récupérez</h3><p>À l’heure dite, sur place ou à emporter.</p></div>
   </div>
  </div>
