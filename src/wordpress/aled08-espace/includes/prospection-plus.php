@@ -535,7 +535,7 @@ function aled08e_px_creneau($t = null) {
     return null;
 }
 /* Le plafond d'un envoi aujourd'hui : 20 le premier jour, puis 5 de plus par jour d'envoi (Alex, 26 novembre 2026 : « on
- * augmente de 5 tous les jours »), jusqu'à la moitié du plafond du jour (aled08_prospection_quota_max, 150 : 75 par envoi). */
+ * augmente de 5 tous les jours »), jusqu'à la moitié du plafond du jour (aled08_prospection_quota_max, 100 : 50 par envoi ; Alex, 28 novembre 2026). */
 function aled08e_px_jours_envoi($now = null) {
     $premier = (int) get_option('aled08_prospection_premier_envoi', 0);
     if (!$premier) return 0;
@@ -549,7 +549,7 @@ function aled08e_px_jours_envoi($now = null) {
 }
 function aled08e_px_plafond_creneau($base, $now = null) {
     $nb = max(1, count(aled08e_px_creneaux()));
-    $max = (int) floor(max($base, (int) get_option('aled08_prospection_quota_max', 150)) / $nb);
+    $max = (int) floor(max($base, (int) get_option('aled08_prospection_quota_max', 100)) / $nb);
     return (int) min($max, $base + (int) get_option('aled08_px_hausse_jour', 5) * aled08e_px_jours_envoi($now));
 }
 /* Les premiers mails envoyés entre deux instants (les relances ne comptent pas) */
