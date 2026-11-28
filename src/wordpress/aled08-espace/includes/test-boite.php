@@ -7,7 +7,7 @@
  *     au nom d'une entreprise d'exemple) par le même chemin que les vrais mails, à l'adresse de test d'Alex
  *     (sa boîte Gmail avec « +test » : alx.poquet+test@gmail.com, réglage aled08_px_test_adresse).
  *  2. À 17 h 47, le Répondeur regarde dans Gmail où il est arrivé (son poste lui donne « test_boite ») et le dit au site :
- *     POST /aled08/v1/atelier/test-boite {resultat, details}. Puis il archive ce seul mail de test.
+ *     POST /aled08/v1/atelier/test-boite {resultat, details}. Puis il archive ce seul message de test.
  *  3. À 18 h 15, le bilan du soir donne le résultat ; s'il est mauvais, il passe en tête (IMPORTANT).
  * Limite connue : la boîte d'Alex connaît déjà notre adresse, elle peut être plus indulgente qu'une boîte inconnue.
  * Si le test est mauvais deux soirs de suite, les envois sont ralentis tout seuls (moitié du quota) jusqu'à un test bon.
@@ -50,9 +50,9 @@ function aled08e_tb_a_verifier() {
     $adr = aled08e_tb_adresse();
     return [
         'envoye_le' => wp_date('Y-m-d H:i', (int) $e['envoye_le']), 'adresse' => $adr, 'sujet' => (string) ($e['sujet'] ?? ''),
-        'recherche' => 'deliveredto:' . $adr . ' newer_than:1d',
-        'recherche_indesirables' => 'in:spam deliveredto:' . $adr . ' newer_than:1d',
-        'consigne' => 'Fais seulement ces deux recherches. Prends le mail de test le plus récent reçu après « envoye_le ». Regarde ses étiquettes (labelIds) : SPAM = indesirables ; INBOX avec CATEGORY_PROMOTIONS = promotions ; INBOX avec CATEGORY_SOCIAL, CATEGORY_UPDATES ou CATEGORY_FORUMS = autre_onglet ; INBOX sinon = principale. Rien trouvé par les deux recherches = introuvable. Envoie POST /aled08/v1/atelier/test-boite {"resultat": "…", "details": "une phrase : les étiquettes vues"}. Puis archive ce seul mail de test (retire l’étiquette INBOX de son fil), pour ne pas encombrer la boîte d’Alex. Ne touche à aucun autre mail.',
+        'recherche' => 'to:' . $adr . ' newer_than:1d',
+        'recherche_indesirables' => 'in:spam to:' . $adr . ' newer_than:1d',
+        'consigne' => 'Fais seulement ces deux recherches. Gmail peut ranger le mail de test dans une conversation avec d’autres : prends seulement le message envoyé à « adresse » et reçu après « envoye_le » (le plus récent). Regarde ses étiquettes (labelIds) : SPAM = indesirables ; INBOX avec CATEGORY_PROMOTIONS = promotions ; INBOX avec CATEGORY_SOCIAL, CATEGORY_UPDATES ou CATEGORY_FORUMS = autre_onglet ; INBOX sinon = principale. Rien trouvé par les deux recherches = introuvable. Envoie POST /aled08/v1/atelier/test-boite {"resultat": "…", "details": "une phrase : les étiquettes vues"}. Puis archive ce seul message de test (unlabel_message : retire l’étiquette INBOX de ce message-là, pas de la conversation), pour ne pas encombrer la boîte d’Alex. Ne touche à aucun autre mail.',
     ];
 }
 function aled08e_tb_noter($d) {
