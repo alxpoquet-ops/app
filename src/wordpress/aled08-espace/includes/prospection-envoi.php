@@ -201,3 +201,33 @@ function aled08e_px_site_verifier($url) {
     set_transient($cle, $out, 3 * DAY_IN_SECONDS);
     return $out;
 }
+
+/* ---------- 4. les domaines de prospection mènent au site (Alex, 29 novembre 2026 : « fais une redirection vers le site
+ * principal aussi ») : quelqu'un qui tape lesminismonstres.com (ou clique sur le domaine de l'adresse qui lui a écrit) arrive
+ * sur les-minis-monstres.fr. Posée par l'accès cPanel du site (Redirections, permanente, avec ou sans www, toutes les pages),
+ * une seule fois par domaine ; refaite si l'hébergement la perd. ---------- */
+function aled08e_px_dom_rediriger($forcer = false, $www = 0) {
+    if (!function_exists('aled08e_hb_cpanel_uapi') || !function_exists('aled08e_cpanel_ok') || !aled08e_cpanel_ok()) return ['ok' => false, 'raison' => 'accès cPanel non configuré'];
+    $faits = get_option('aled08_px_dom_rediriges', []); if (!is_array($faits)) $faits = [];
+    $cible = 'https://www.les-minis-monstres.fr/';
+    $out = [];
+    foreach (aled08e_px_exp_extras_adresses() as $a) {
+        $dom = strtolower((string) substr(strrchr($a, '@'), 1));
+        if ($dom === '' || (!$forcer && !empty($faits[$dom]))) { $out[$dom] = 'déjà fait'; continue; }
+        if (!aled08e_px_exp_dns_ok($a)) { $out[$dom] = 'domaine pas encore prêt'; continue; }
+        $r = aled08e_hb_cpanel_uapi('Mime', 'add_redirect', ['domain' => $dom, 'src' => '/', 'redirect' => $cible, 'type' => 'permanent', 'redirect_wildcard' => 1, 'redirect_www' => (int) $www]); // 0 : avec et sans www
+        if (is_wp_error($r)) { $out[$dom] = 'refusé : ' . $r->get_error_message(); continue; }
+        $faits[$dom] = time();
+        $out[$dom] = 'redirigé vers ' . $cible;
+    }
+    update_option('aled08_px_dom_rediriges', $faits, false);
+    return ['ok' => true, 'domaines' => $out];
+}
+add_action('aled08_quotidien', function () { aled08e_px_dom_rediriger(); }, 40);
+add_action('rest_api_init', function () {
+    register_rest_route('aled08/v1', '/atelier/domaines', ['methods' => 'POST', 'permission_callback' => function () { return current_user_can('manage_options'); }, 'callback' => function (WP_REST_Request $r) {
+        $d = (array) $r->get_json_params();
+        if (($d['faire'] ?? '') !== 'rediriger') return new WP_Error('aled08_dom', 'faire : rediriger', ['status' => 400]);
+        return new WP_REST_Response(aled08e_px_dom_rediriger(!empty($d['forcer']), isset($d['www']) ? max(0, min(2, (int) $d['www'])) : 0), 200);
+    }]);
+});
