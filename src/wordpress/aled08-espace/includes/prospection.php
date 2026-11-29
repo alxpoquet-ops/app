@@ -56,7 +56,9 @@ function aled08e_px_heure_ok($t = null) {
     $t = $t ?? time();
     $j = (int) wp_date('N', $t);
     $h = (int) wp_date('G', $t);
-    return (bool) apply_filters('aled08e_px_heure_ok', $j <= 5 && $h >= 8 && $h < 18, $t);
+    // tous les jours, week-end compris, depuis le lundi 30 novembre 2026 (Alex, 29 novembre : « même le week-end on peut envoyer ») ; avant, en semaine
+    $semaine = $j <= 5 || (int) $t >= (int) get_option('aled08_px_weekend_depuis', 1795993200);
+    return (bool) apply_filters('aled08e_px_heure_ok', $semaine && $h >= 8 && $h < 18, $t);
 }
 function aled08e_px_offre() {
     $p = (array) (aled08e_data()['prospection'] ?? []);
@@ -1024,7 +1026,7 @@ function aled08e_px_faire(WP_REST_Request $req) {
     // ----- envoyer, relancer : tous les garde-fous
     if (!aled08e_px_active()) return $err('La prospection est éteinte (option aled08_prospection_active). Rien n’est envoyé.', 403);
     if (!aled08e_px_site_pret()) return $err('Le site ou les ventes ne sont pas ouverts : on n’envoie pas une offre qu’on ne pourrait pas honorer.', 409);
-    if (!aled08e_px_heure_ok()) return $err('Les envois se font en semaine, en deux fois : le matin (8 h à 10 h) et à midi (12 h à 14 h), heure de Paris. Revenez à ce moment-là.', 409);
+    if (!aled08e_px_heure_ok()) return $err('Les envois se font tous les jours, en deux fois : le matin (8 h à 10 h) et à midi (12 h à 14 h), heure de Paris. Revenez à ce moment-là.', 409);
     if (aled08e_px_oppose($p['email'], $p['siren'])) { if ($etat !== 'desinscrit') $set('desinscrit'); return $err('Ce prospect est sur la liste d’opposition : on ne lui écrit jamais.'); }
     if ($faire === 'envoyer') {
         if ($etat !== 'a_ecrire') return $err('On n’écrit qu’à un prospect « a_ecrire » (il est « ' . $etat . ' »)' . ($etat === 'nouveau' ? ' : revérifiez-le d’abord, puis « retenir ».' : '.'));
@@ -1233,7 +1235,7 @@ function aled08e_px_poste($agent) {
         $peutEnvoyer = $r['site_et_ventes_ouverts'] && $r['heure_d_envoi'] && ($restant > 0 || $relancer);
         $w = $out['travail'];
         if ($pourquoi === '' && !$w['a_verifier'] && !$w['metiers_sans_maquette'] && (!$peutEnvoyer || (!$w['a_ecrire'] && !$w['a_relancer']))) {
-            $pourquoi = !$r['site_et_ventes_ouverts'] ? 'Le site ou les ventes ne sont pas ouverts : aucun envoi.' : (!$r['heure_d_envoi'] ? 'Hors des deux envois du jour (en semaine, 8 h à 10 h et 12 h à 14 h) : vérifie seulement les nouveaux prospects et prépare les maquettes.' : ($restant <= 0 ? 'Quota du jour atteint.' : 'Personne à vérifier, à écrire ni à relancer.'));
+            $pourquoi = !$r['site_et_ventes_ouverts'] ? 'Le site ou les ventes ne sont pas ouverts : aucun envoi.' : (!$r['heure_d_envoi'] ? 'Hors des deux envois du jour (tous les jours, 8 h à 10 h et 12 h à 14 h) : vérifie seulement les nouveaux prospects et prépare les maquettes.' : ($restant <= 0 ? 'Quota du jour atteint.' : 'Personne à vérifier, à écrire ni à relancer.'));
         }
         $out['travail']['peut_envoyer'] = $peutEnvoyer;
         $out['travail']['offre'] = aled08e_px_offre_txt();
@@ -1409,7 +1411,7 @@ function aled08e_px_bloc_gestion($act, $nonce) {
     $derniers = aled08e_px_liste(['etat' => ['envoye', 'relance', 'repondu', 'desinscrit', 'commande'], 'limite' => 20, 'meta_key' => '_aled08_px_envoye_le', 'order' => 'DESC']);
     $h = '<p class="app-sub" id="prospection">' . aled08e_icon('send') . ' Prospection par e-mail</p>';
     $h .= '<p class="' . ($r['active'] ? 'esp-empty' : 'esp-warn') . '">' . ($r['active']
-        ? '<b>Allumée.</b> Quota du jour : ' . (int) $r['envoyes_aujourdhui'] . ' envoyés sur ' . (int) $r['quota_jour'] . ' (plafond ' . (int) $r['quota_max'] . ', ' . ALED08E_PX_HEURE_MAX . ' par heure au plus, en semaine de 8 h à 18 h).'
+        ? '<b>Allumée.</b> Quota du jour : ' . (int) $r['envoyes_aujourdhui'] . ' envoyés sur ' . (int) $r['quota_jour'] . ' (plafond ' . (int) $r['quota_max'] . ', ' . ALED08E_PX_HEURE_MAX . ' par heure au plus, tous les jours de 8 h à 18 h).'
             . (!$r['site_et_ventes_ouverts'] ? ' <b>Rien ne part tant que le site et les ventes ne sont pas ouverts.</b>' : '')
         : '<b>Éteinte.</b> Aucun prospect n’est cherché, aucun mail ne part. Le Repéreur et le Facteur s’arrêtent tout de suite.') . '</p>';
     $h .= '<div class="app-cards ges-cards">'
@@ -1444,7 +1446,7 @@ function aled08e_px_reglages_html() {
         . '<p class="description">Décoché (par défaut) : aucun prospect n’est cherché, aucun mail ne part, et les deux agents s’arrêtent tout de suite. Les codes déjà envoyés restent valables jusqu’à leur date.</p></td></tr>'
         . '<tr><th><label for="aled08e-px-dep">Envois par jour au départ</label></th><td><input type="number" min="0" max="500" id="aled08e-px-dep" name="prospection_quota_depart" value="' . (int) get_option('aled08_prospection_quota_depart', 20) . '" class="small-text"> '
         . '<label for="aled08e-px-max">plafond</label> <input type="number" min="0" max="1000" id="aled08e-px-max" name="prospection_quota_max" value="' . (int) get_option('aled08_prospection_quota_max', 100) . '" class="small-text">'
-        . '<p class="description">Le quota monte de ' . ALED08E_PX_PALIER . ' chaque semaine depuis le premier envoi, jusqu’au plafond. Les relances comptent. ' . ALED08E_PX_HEURE_MAX . ' envois par heure au plus, en semaine de 8 h à 18 h.</p></td></tr>'
+        . '<p class="description">Le quota monte de ' . ALED08E_PX_PALIER . ' chaque semaine depuis le premier envoi, jusqu’au plafond. Les relances comptent. ' . ALED08E_PX_HEURE_MAX . ' envois par heure au plus, tous les jours de 8 h à 18 h.</p></td></tr>'
         . '<tr><th><label for="aled08e-px-exp">Adresse d’envoi</label></th><td><input type="email" id="aled08e-px-exp" name="prospection_expediteur" value="' . esc_attr((string) get_option('aled08_prospection_expediteur', '')) . '" class="regular-text" placeholder="' . esc_attr(aled08e_mail_from()) . '">'
         . '<p class="description">Vide : les mails partent de l’adresse du site (' . esc_html(aled08e_mail_from()) . '), la même que celle des clients. Conseillé : une adresse à part, créée chez l’hébergeur (par exemple alex@bonjour.votre-domaine.fr), pour que les mails des clients ne souffrent jamais d’un signalement.</p></td></tr>'
         . '<tr><th><label for="aled08e-px-rep">Adresse des réponses</label></th><td><input type="email" id="aled08e-px-rep" name="prospection_reponse" value="' . esc_attr((string) get_option('aled08_prospection_reponse', '')) . '" class="regular-text" placeholder="' . esc_attr(aled08e_to()) . '">'

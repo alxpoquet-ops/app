@@ -508,7 +508,7 @@ function aled08e_px_bilan_reponses_lignes() {
  * en secondes) ouvre les envois jusqu'à cette heure-là, même hors de 8 h à 18 h en semaine. Le quota du jour reste le même. */
 add_filter('aled08e_px_heure_ok', function ($ok, $t) {
     if ((int) get_option('aled08_px_envoi_force_jusqua', 0) > (int) $t) return true;
-    return $ok && aled08e_px_creneau($t) !== null; // en semaine, et seulement pendant un des deux envois du jour
+    return $ok && aled08e_px_creneau($t) !== null; // tous les jours (depuis le 30 novembre 2026), et seulement pendant un des deux envois du jour
 }, 10, 2);
 
 /* ====================================================================== 7. deux envois par jour (Alex, 26 novembre 2026) */
@@ -544,7 +544,8 @@ function aled08e_px_jours_envoi($now = null) {
     $d = new DateTime('@' . $premier); $d->setTimezone(wp_timezone()); $d->setTime(0, 0, 0);
     $fin = new DateTime('@' . (int) ($now ?? time())); $fin->setTimezone(wp_timezone()); $fin->setTime(0, 0, 0);
     $n = 0;
-    while ($d < $fin) { $d->modify('+1 day'); if ((int) $d->format('N') <= 5) $n++; }
+    $we = (int) get_option('aled08_px_weekend_depuis', 1795993200); // depuis le 30 novembre 2026, le week-end est un jour d'envoi
+    while ($d < $fin) { $d->modify('+1 day'); if ((int) $d->format('N') <= 5 || $d->getTimestamp() >= $we) $n++; }
     return $n;
 }
 function aled08e_px_plafond_creneau($base, $now = null) {

@@ -349,7 +349,7 @@ function aled08e_px_poste_repondeur() {
         'meta_query' => [['key' => '_aled08_px_envoye_le', 'value' => time() - 45 * DAY_IN_SECONDS, 'compare' => '>', 'type' => 'NUMERIC']]]);
     // le test du soir (includes/test-boite.php) : où est arrivé le mail de test ? Le week-end, c'est le seul travail.
     $test = function_exists('aled08e_tb_a_verifier') ? aled08e_tb_a_verifier() : null;
-    $weekend = (int) wp_date('N') >= 6;
+    $weekend = false; // depuis le 30 novembre 2026, les mails partent aussi le week-end : le Répondeur répond tous les jours
     if (!$recents || $weekend) {
         if (!$test) return $out + ['rien_a_faire' => true, 'pourquoi' => $weekend ? 'Le week-end, on ne répond pas aux prospects, et aucun test de la boîte n’attend.' : 'Aucun mail de prospection envoyé depuis 45 jours : pas de réponse à attendre.'];
         return $out + ['rien_a_faire' => false, 'travail' => ['test_boite' => $test, 'seulement' => 'Ce passage ne fait QUE le test de la boîte : aucune autre recherche Gmail, aucune réponse.'], 'fiche_de_poste' => aled08e_regles_texte('agent-repondeur')];

@@ -23,14 +23,15 @@ add_filter('aled08e_bienvenue_from', function ($f) { $o = sanitize_email((string
 
 /* ---------- 1. les adresses d'envoi ---------- */
 function aled08e_px_exp2_actif() { return !get_option('aled08_px_exp2_arret') && get_option('aled08_px_exp2_on', 1); }
-/* Le nombre de jours d'envoi (en semaine) depuis le démarrage de la seconde adresse */
+/* Le nombre de jours d'envoi (tous les jours depuis le 30 novembre 2026) depuis le démarrage de la seconde adresse */
 function aled08e_px_exp2_jours($now = null) {
     $debut = (int) get_option('aled08_px_exp2_debut', 0);
     if (!$debut) { $debut = time(); update_option('aled08_px_exp2_debut', $debut, false); }
     $d = new DateTime('@' . $debut); $d->setTimezone(wp_timezone()); $d->setTime(0, 0, 0);
     $fin = new DateTime('@' . (int) ($now ?? time())); $fin->setTimezone(wp_timezone()); $fin->setTime(0, 0, 0);
     $n = 0;
-    while ($d < $fin) { $d->modify('+1 day'); if ((int) $d->format('N') <= 5) $n++; }
+    $we = (int) get_option('aled08_px_weekend_depuis', 1795993200); // depuis le 30 novembre 2026, le week-end est un jour d'envoi
+    while ($d < $fin) { $d->modify('+1 day'); if ((int) $d->format('N') <= 5 || $d->getTimestamp() >= $we) $n++; }
     return $n;
 }
 /* Ce que la seconde adresse peut envoyer aujourd'hui (premiers mails) : 10, + 5 par jour d'envoi, 50 au plus */
