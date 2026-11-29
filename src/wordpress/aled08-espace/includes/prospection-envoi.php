@@ -80,22 +80,27 @@ function aled08e_px_exp_secondaires() {
         $pret = aled08e_px_exp_dns_ok($a);
         if ($pret && empty($debuts[$a])) { $debuts[$a] = time(); $chg = true; if (function_exists('aled08e_memoire_ajouter')) aled08e_memoire_ajouter('journal', 'Nouvelle adresse d’envoi : ' . $a, 'Le domaine est prêt (SPF et DKIM trouvés) : ' . $a . ' entre dans la prospection, ' . (int) get_option('aled08_px_exp_extras_depart', 20) . ' mails par jour au départ.', 0, 'claude'); }
         $pal = get_option('aled08_px_exp_palier', []);
-        $out[$a] = ['type' => 'extra', 'actif' => $pret && empty($pauses[$a]), 'debut' => (int) ($debuts[$a] ?? 0), 'palier' => is_array($pal) && !empty($pal[$a]) ? $pal[$a] : null,
+        $out[$a] = ['type' => 'extra', 'adresse' => $a, 'actif' => $pret && empty($pauses[$a]), 'debut' => (int) ($debuts[$a] ?? 0), 'palier' => is_array($pal) && !empty($pal[$a]) ? $pal[$a] : null,
             'raison' => !$pret ? 'pas encore prête : le domaine n’est pas encore ajouté à l’hébergement (SPF ou DKIM introuvable)' : (!empty($pauses[$a]) ? 'en pause : deux tests du soir mauvais de suite' : '')];
     }
     if ($chg) update_option('aled08_px_exp_debuts', $debuts, false);
     return $out;
 }
-/* Ce qu'une adresse en plus peut envoyer aujourd'hui (premiers mails) : 10 (adresse du site) ou 20 (.com), + 5 par jour d'envoi, 50 au plus */
+/* Ce qu'une adresse en plus peut envoyer aujourd'hui (premiers mails) : l'adresse du site 10, + 5 par jour, 50 au plus ; les .com 20, + 10 par jour, 150 au plus */
 function aled08e_px_exp_quota($info, $now = null, $brut = false) {
     if (empty($info['actif']) || empty($info['debut'])) return 0;
-    // le départ : 10 pour l'adresse du site, 20 pour les domaines .com (Alex, 29 novembre 2026 : « les .com on commence à 20 »)
-    $depart = ($info['type'] ?? '') === 'extra' ? (int) get_option('aled08_px_exp_extras_depart', 20) : (int) get_option('aled08_px_exp2_depart', 10);
-    $q = min((int) get_option('aled08_px_exp2_max', 50), $depart + 5 * aled08e_px_exp_jours_depuis($info['debut'], $now));
-    // un domaine de prospection qui a fait ses preuves monte plus haut (Alex, 29 novembre 2026) : palier de 75 puis de 100,
-    // gagné par 14 soirs de suite de bons tests, atteint en douceur (+ 5 par jour), perdu au premier mauvais test
-    if (($info['type'] ?? '') === 'extra' && !empty($info['palier']) && (int) $info['palier']['max'] > $q) {
-        $q = min((int) $info['palier']['max'], (int) $info['palier']['avant'] + 5 * aled08e_px_exp_jours_depuis((int) $info['palier']['depuis'], $now));
+    if (($info['type'] ?? '') === 'extra') {
+        // les domaines .com (Alex, 29 novembre 2026 : « on commence à 20 », puis « elles montent de 10 par jour jusqu'à 150 ») :
+        // 20 le premier jour, + 10 par jour d'envoi, 150 au plus. Protection : si le dernier test du soir de l'adresse est mauvais,
+        // elle reste à 50 par jour jusqu'à un test bon (et en pause après deux mauvais de suite, test-boite.php)
+        $q = min((int) get_option('aled08_px_exp_extras_max', 150), (int) get_option('aled08_px_exp_extras_depart', 20) + (int) get_option('aled08_px_exp_extras_hausse', 10) * aled08e_px_exp_jours_depuis($info['debut'], $now));
+        if (!empty($info['adresse']) && function_exists('aled08e_tb_etat')) {
+            $h = array_values((array) (aled08e_tb_etat($info['adresse'])['historique'] ?? []));
+            if ($h && aled08e_tb_mauvais((string) ($h[count($h) - 1]['resultat'] ?? ''))) $q = min($q, 50);
+        }
+    } else {
+        // l'adresse du site : 10, + 5 par jour d'envoi, 50 au plus (elle sert aussi aux clients)
+        $q = min((int) get_option('aled08_px_exp2_max', 50), (int) get_option('aled08_px_exp2_depart', 10) + 5 * aled08e_px_exp_jours_depuis($info['debut'], $now));
     }
     return !$brut && function_exists('aled08e_tb_facteur') ? (int) floor($q * aled08e_tb_facteur()) : $q;
 }
