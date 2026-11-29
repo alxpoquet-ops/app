@@ -274,7 +274,35 @@ function aled08e_px_departements() {
     // Alex, 26 novembre 2026 : d'abord loin de chez lui (40 km au moins) ; les départements proches passent en dernier (prospection-plus.php)
     return array_values(array_unique(apply_filters('aled08e_px_departements_ordre', $l)));
 }
-function aled08e_px_departement_ok($d) { return in_array(strtoupper((string) $d), aled08e_px_departements(), true); }
+function aled08e_px_departement_ok($d) { return in_array(strtoupper((string) $d), array_merge(aled08e_px_departements(), aled08e_px_pays_etrangers()), true); }
+/* La Belgique et le Luxembourg (Alex, 29 novembre 2026 : « dans d'autres pays, ça serait top ») : en français, sans rien traduire.
+ * Le « département » d'un prospect vaut alors BE ou LU. */
+function aled08e_px_pays_etrangers() { return ['BE', 'LU']; }
+function aled08e_px_pays($dep) { $d = strtoupper((string) $dep); return in_array($d, aled08e_px_pays_etrangers(), true) ? $d : 'FR'; }
+/* Le numéro d'entreprise : en Belgique, le numéro BCE (10 chiffres, les deux derniers = 97 − reste de la division des 8 premiers
+ * par 97) ; au Luxembourg, le numéro RCS (une lettre et des chiffres, B123456), gardé en chiffres pour reconnaître les doublons */
+function aled08e_px_numero_ok($num, $pays) {
+    $s = strtoupper(preg_replace('/[\s.\-]/', '', (string) $num));
+    if ($pays === 'BE') {
+        $s = preg_replace('/^BE/', '', $s);
+        if (strlen($s) === 9) $s = '0' . $s;
+        if (!preg_match('/^[01]\d{9}$/', $s)) return false;
+        return 97 - ((int) substr($s, 0, 8) % 97) === (int) substr($s, 8, 2);
+    }
+    if ($pays === 'LU') return (bool) preg_match('/^(LU)?[A-Z]\d{1,6}$/', $s);
+    return aled08e_px_siren_ok($s);
+}
+/* La règle belge et luxembourgeoise (prudente) : on n'écrit sans accord qu'à une société, sur une adresse générale de
+ * l'entreprise (info@, contact@…), jamais sur l'adresse d'une personne ni à une entreprise individuelle. '' si c'est permis. */
+function aled08e_px_refus_pays($pays, $email, $ei) {
+    if ($pays === 'FR') return '';
+    if ($ei) return 'en ' . ($pays === 'BE' ? 'Belgique' : 'Luxembourg') . ', on n’écrit pas sans accord à une entreprise individuelle (c’est une personne) : seulement aux sociétés';
+    $local = strtolower((string) strtok((string) $email, '@'));
+    $generales = ['info', 'infos', 'contact', 'contacts', 'bonjour', 'hello', 'accueil', 'commande', 'commandes', 'reservation', 'reservations', 'admin', 'office', 'secretariat', 'mail', 'atelier', 'boutique', 'magasin', 'shop', 'vente', 'ventes', 'devis', 'service', 'courrier', 'societe', 'entreprise', 'bureau'];
+    $l = preg_replace('/[^a-z]/', '', $local);
+    if (!in_array($l, $generales, true)) return 'en ' . ($pays === 'BE' ? 'Belgique' : 'Luxembourg') . ', on n’écrit sans accord qu’à l’adresse générale d’une société (info@, contact@, bonjour@…), jamais à l’adresse d’une personne';
+    return '';
+}
 /* Les messageries grand public : une adresse chez elles n'est acceptée que pour une entreprise individuelle, ou si elle porte
  * le nom de l'entreprise (boulangerie.martin@gmail.com) : c'est alors clairement l'adresse de l'entreprise, pas celle d'un particulier. */
 function aled08e_px_webmails() {
@@ -466,7 +494,7 @@ function aled08e_px_get($id) {
         'metier' => (string) $m('metier'), 'metier_page' => (string) $m('metier_page'), 'ville' => (string) $m('ville'), 'departement' => (string) $m('departement'),
         'siren' => (string) $m('siren'), 'entreprise_individuelle' => (bool) $m('ei', 0), 'email' => (string) $m('email'),
         'url_source_email' => (string) $m('url_source'), 'source' => (string) $m('source'), 'site_actuel' => (string) $m('site_actuel'), 'recherche' => (string) $m('recherche'),
-        'note' => (int) $m('note', 0), 'criteres' => (array) $m('criteres', []), 'raisons' => (string) $m('raisons'), 'date_creation' => (string) $m('creation'), 'constat' => (array) $m('constat', []), 'domaine_libre' => (string) $m('domaine_libre'), 'site_constat' => (array) $m('site_constat', []), 'expediteur' => (string) $m('expediteur'), 'vu_sur' => (string) $m('vu_sur'), 'url_vu_sur' => (string) $m('url_vu_sur'),
+        'note' => (int) $m('note', 0), 'criteres' => (array) $m('criteres', []), 'raisons' => (string) $m('raisons'), 'date_creation' => (string) $m('creation'), 'constat' => (array) $m('constat', []), 'pays' => aled08e_px_pays((string) $m('departement')), 'domaine_libre' => (string) $m('domaine_libre'), 'site_constat' => (array) $m('site_constat', []), 'expediteur' => (string) $m('expediteur'), 'vu_sur' => (string) $m('vu_sur'), 'url_vu_sur' => (string) $m('url_vu_sur'),
         'etat' => (string) $m('etat'), 'etat_libelle' => aled08e_px_etats()[(string) $m('etat')] ?? '',
         'ajoute_le' => get_the_date('Y-m-d H:i', $p), 'verification' => (string) $m('verification'),
         'envoye_le' => $env ? wp_date('Y-m-d H:i', $env) : '', 'relance_le' => $rel ? wp_date('Y-m-d H:i', $rel) : '',
@@ -538,7 +566,13 @@ function aled08e_px_ajouter($d) {
     if (!aled08e_px_departement_ok($p['departement'])) return $refus('département inconnu (01 à 95, 2A, 2B, 971 à 976)');
     $km = null;
     if (function_exists('aled08e_px_refus_distance') && ($rd = aled08e_px_refus_distance($p['ville'], $p['departement'], $km)) !== '') return $refus($rd);
-    if (!aled08e_px_siren_ok($p['siren'])) return $refus('SIREN absent ou faux (9 chiffres, tiré de l’annuaire des entreprises)');
+    $pays = aled08e_px_pays($p['departement']);
+    if ($pays === 'FR' && !aled08e_px_siren_ok($p['siren'])) return $refus('SIREN absent ou faux (9 chiffres, tiré de l’annuaire des entreprises)');
+    if ($pays !== 'FR') {
+        if (!aled08e_px_numero_ok($d['numero_entreprise'] ?? $d['siren'] ?? '', $pays)) return $refus($pays === 'BE' ? 'numéro d’entreprise BCE absent ou faux (10 chiffres, vérifié sur kbopub.economie.fgov.be)' : 'numéro RCS absent ou faux (une lettre et des chiffres, B123456, vérifié sur lbr.lu)');
+        $p['siren'] = $pays . aled08e_px_norm_siren($d['numero_entreprise'] ?? $d['siren'] ?? '');
+        if (($rp = aled08e_px_refus_pays($pays, $p['email'], $p['entreprise_individuelle'])) !== '') return $refus($rp);
+    }
     if ($p['url_source_email'] === '') return $refus('il manque l’adresse de la page où l’entreprise publie elle-même son e-mail (url_source_email)');
     if ($p['vu_sur'] !== '' && $p['url_vu_sur'] === '') return $refus('« vu_sur » sans preuve : donnez l’adresse de la page (url_vu_sur), la liste des exposants ou le profil');
     if (preg_match('/(^|\.)allovoisins?\.(com|fr)$/', strtolower((string) wp_parse_url($p['url_source_email'], PHP_URL_HOST)))) return $refus('AlloVoisins cache les coordonnées de ses membres : l’e-mail doit venir d’une page où l’artisan le publie lui-même');
@@ -710,7 +744,7 @@ function aled08e_px_mail($p, $m, $pour, $code, $fin) {
     // l'étude officielle, et sa source juste en dessous (data.json « prospection.etude »)
     $et = (array) ((aled08e_data()['prospection'] ?? [])['etude'] ?? []);
     $etudeH = ''; $etudeT = '';
-    if (!empty($et['siteInternet']) && !empty($et['clientsInternet']) && !empty($et['source'])) {
+    if (!empty($et['siteInternet']) && !empty($et['clientsInternet']) && !empty($et['source']) && aled08e_px_pays($p['departement'] ?? '') === 'FR') { // une étude française : pas en Belgique ni au Luxembourg
         $etudeTxt = 'En France, ' . (int) $et['siteInternet'] . ' % des petites entreprises ont déjà un site internet. Et près d’une sur deux (' . (int) $et['clientsInternet'] . ' %) dit qu’au moins 5 % de ses clients viennent d’internet.';
         $etudeH = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;"><tr><td style="background:#f6f3ff;border-radius:16px;padding:14px 16px;font-size:15px;line-height:1.55;color:#2e2a47;">'
             . '<span style="display:block;font-size:12.5px;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;color:#5b3fc4;margin-bottom:4px;">Ce que disent les chiffres</span>'
@@ -946,7 +980,7 @@ function aled08e_px_faire(WP_REST_Request $req) {
                     'metier' => aled08e_px_texte($ex['metier'] ?? '', 80), 'ville' => aled08e_px_texte($ex['ville'] ?? '', 80)] + $p;
                 // la page où l'essai dit avoir vu l'entreprise (sinon, celle de l'exemple)
                 if (($u = aled08e_px_url($ex['url_source'] ?? '')) !== '') { $p['url_source_email'] = $u; $p['source'] = aled08e_px_texte($ex['source'] ?? '', 80) ?: aled08e_px_source_libelle($u); }
-                $p['domaine_libre'] = function_exists('aled08e_px_domaine_trouver') ? aled08e_px_domaine_trouver($p['entreprise'], $p['ville'], $p['article']) : '';
+                $p['domaine_libre'] = function_exists('aled08e_px_domaine_trouver') ? aled08e_px_domaine_trouver($p['entreprise'], $p['ville'], $p['article'], aled08e_px_pays($p['departement'] ?? '')) : '';
                 $c = (array) ($ex['constat'] ?? []);
                 if (!empty($c['recherche']) && isset($c['position'])) $p['constat'] = ['recherche' => aled08e_px_texte($c['recherche'], 80), 'position' => max(0, min(100, (int) $c['position'])),
                     'regardes' => max(10, min(100, (int) ($c['regardes'] ?? 50))), 'trouve' => aled08e_px_texte($c['trouve'] ?? 'votre page Facebook', 60), 'le' => time()];
@@ -996,7 +1030,7 @@ function aled08e_px_faire(WP_REST_Request $req) {
         // la position sur Google, mesurée par le site lui-même (jamais un chiffre donné par un agent)
         $mesure = function_exists('aled08e_px_mesurer') ? aled08e_px_mesurer($id) : null;
         // un nom de domaine libre à son nom (sauf s'il a déjà un site, donc déjà une adresse)
-        $dom = ($p['site_actuel'] === '' && function_exists('aled08e_px_domaine_trouver')) ? aled08e_px_domaine_trouver($p['entreprise'], $p['ville'], $p['article']) : '';
+        $dom = ($p['site_actuel'] === '' && function_exists('aled08e_px_domaine_trouver')) ? aled08e_px_domaine_trouver($p['entreprise'], $p['ville'], $p['article'], aled08e_px_pays($p['departement'] ?? '')) : '';
         aled08e_px_set($id, 'domaine_libre', $dom);
         if ($dom !== '') aled08e_px_journal($id, 'Nom de domaine libre trouvé : ' . $dom . '.');
         $set('a_ecrire');
@@ -1084,7 +1118,7 @@ function aled08e_px_faire(WP_REST_Request $req) {
     if ($premier) { if ($code !== '') aled08e_px_set($id, 'code', $code); aled08e_px_set($id, 'envoye_le', time()); }
     // le domaine proposé doit être libre au moment où le mail part : sinon on en cherche un autre
     if ($premier && $p['domaine_libre'] !== '' && function_exists('aled08e_rdap_statut') && (aled08e_rdap_statut($p['domaine_libre']) === 'pris' || !aled08e_px_domaine_fidele($p['domaine_libre'], $p['entreprise']))) {
-        $p['domaine_libre'] = function_exists('aled08e_px_domaine_trouver') ? aled08e_px_domaine_trouver($p['entreprise'], $p['ville'], $p['article']) : '';
+        $p['domaine_libre'] = function_exists('aled08e_px_domaine_trouver') ? aled08e_px_domaine_trouver($p['entreprise'], $p['ville'], $p['article'], aled08e_px_pays($p['departement'] ?? '')) : '';
         aled08e_px_set($id, 'domaine_libre', $p['domaine_libre']);
     }
     // le test des deux versions du mail (Alex, 29 novembre 2026) : la moitié des premiers mails en version B, plus courte
@@ -1203,6 +1237,10 @@ function aled08e_px_zone_suivante() {
     $mieux = function_exists('aled08e_px_meilleur_metier') ? aled08e_px_meilleur_metier() : '';
     if ($mieux !== '' && isset($metiers[$mieux]) && (int) get_option('aled08_prospection_tour', 0) % 3 !== 2) {
         foreach (aled08e_px_departements() as $dep) if ((int) ($t[$dep . '|' . $mieux] ?? 0) <= $limite) return $zone($dep, $mieux, 'C’est le métier qui répond le mieux à nos mails en ce moment.');
+    }
+    if ((int) get_option('aled08_prospection_tour', 0) % 2 === 1 && get_option('aled08_px_etranger_on', 1)) foreach (aled08e_px_pays_etrangers() as $dep) foreach ($metiers as $slug => $m) {
+        if ((int) ($t[$dep . '|' . $slug] ?? 0) > $limite) continue;
+        return $zone($dep, $slug, $dep === 'BE' ? 'Belgique francophone (Wallonie et Bruxelles) : voir la partie « Belgique et Luxembourg » de ta fiche.' : 'Luxembourg : voir la partie « Belgique et Luxembourg » de ta fiche.');
     }
     foreach (aled08e_px_departements() as $dep) foreach ($metiers as $slug => $m) {
         if ((int) ($t[$dep . '|' . $slug] ?? 0) > $limite) continue;

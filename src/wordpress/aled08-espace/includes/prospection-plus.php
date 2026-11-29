@@ -31,6 +31,18 @@ function aled08e_px_km($lat1, $lng1, $lat2, $lng2) {
 function aled08e_px_commune_centre($ville, $dep) {
     $ville = trim((string) $ville); $dep = strtoupper(trim((string) $dep));
     if ($ville === '' || $dep === '') return null;
+    // Belgique et Luxembourg : la carte d'OpenStreetMap (une demande, gardée 90 jours)
+    if (in_array($dep, ['BE', 'LU'], true)) {
+        $cle = 'aled08_geo3_' . md5(remove_accents(mb_strtolower($ville)) . '|' . $dep);
+        $c = get_transient($cle);
+        if (is_array($c)) return $c ?: null;
+        $r = wp_remote_get(add_query_arg(['q' => $ville, 'countrycodes' => strtolower($dep), 'format' => 'json', 'limit' => 1, 'featureType' => 'settlement'], 'https://nominatim.openstreetmap.org/search'), ['timeout' => 12, 'user-agent' => 'LesMinisMonstres/1.0 (' . home_url('/') . ')']);
+        if (is_wp_error($r) || (int) wp_remote_retrieve_response_code($r) !== 200) return null;
+        $j = json_decode((string) wp_remote_retrieve_body($r), true);
+        $c = !empty($j[0]['lat']) ? [(float) $j[0]['lat'], (float) $j[0]['lon']] : [];
+        set_transient($cle, $c, $c ? 90 * DAY_IN_SECONDS : DAY_IN_SECONDS);
+        return $c ?: null;
+    }
     $cle = 'aled08_geo2_' . md5(remove_accents(mb_strtolower($ville)) . '|' . $dep);
     $c = get_transient($cle);
     if (is_array($c)) return $c ?: null;
@@ -71,7 +83,7 @@ function aled08e_px_distance($ville, $dep) {
     return aled08e_px_km((float) $b['lat'], (float) $b['lng'], $c[0], $c[1]);
 }
 /* Les départements qui touchent la zone des 40 km : une ville introuvable y est refusée */
-function aled08e_px_departements_proches() { return ['08', '51', '02', '55']; }
+function aled08e_px_departements_proches() { return ['08', '51', '02', '55', 'BE', 'LU']; } // la Belgique et le Luxembourg touchent aussi les Ardennes
 /* '' si le prospect est assez loin, sinon la raison du refus */
 function aled08e_px_refus_distance($ville, $dep, &$km = null) {
     $min = aled08e_px_rayon_min();

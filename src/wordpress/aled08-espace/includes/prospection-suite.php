@@ -166,7 +166,7 @@ function aled08e_px_mesurer($id) {
     if ($q === '') $q = trim(aled08e_px_meta($id, 'metier') . ' ' . aled08e_px_meta($id, 'ville'));
     if ($q === '') return null;
     $r = wp_remote_post('https://google.serper.dev/search', ['timeout' => 20, 'headers' => ['X-API-KEY' => $cle, 'Content-Type' => 'application/json'],
-        'body' => wp_json_encode(['q' => $q, 'gl' => 'fr', 'hl' => 'fr', 'num' => 50])]);
+        'body' => wp_json_encode(['q' => $q, 'gl' => strtolower(function_exists('aled08e_px_pays') ? aled08e_px_pays((string) aled08e_px_meta($id, 'departement')) : 'FR'), 'hl' => 'fr', 'num' => 50])]); // Google du pays du prospect
     if (is_wp_error($r) || (int) wp_remote_retrieve_response_code($r) !== 200) { aled08e_px_journal($id, 'Position sur Google : mesure impossible (service indisponible ou clé refusée).'); return null; }
     $d = json_decode((string) wp_remote_retrieve_body($r), true);
     if (!is_array($d) || !isset($d['organic']) || !is_array($d['organic'])) return null;
@@ -269,9 +269,12 @@ function aled08e_px_domaine_candidats($nom, $ville = '', $article = '') {
         return (bool) preg_match('/^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])\.(fr|com)$/', $d) && strpos($d, '--') === false && aled08e_px_domaine_fidele($d, $nom);
     })));
 }
-function aled08e_px_domaine_trouver($nom, $ville = '', $article = '') {
+function aled08e_px_domaine_trouver($nom, $ville = '', $article = '', $pays = 'FR') {
     if (!function_exists('aled08e_rdap_statut')) return '';
-    foreach (array_slice(aled08e_px_domaine_candidats($nom, $ville, $article), 0, 5) as $d) if (aled08e_rdap_statut($d) === 'libre') return $d;
+    $c = aled08e_px_domaine_candidats($nom, $ville, $article);
+    // en Belgique et au Luxembourg, un .fr n'a pas de sens : seulement le .com (le .be et le .lu ne se vérifient pas d'ici)
+    if ($pays !== 'FR') $c = array_values(array_unique(array_map(function ($d) { return preg_replace('/\.fr$/', '.com', $d); }, $c)));
+    foreach (array_slice($c, 0, 5) as $d) if (aled08e_rdap_statut($d) === 'libre') return $d;
     return '';
 }
 

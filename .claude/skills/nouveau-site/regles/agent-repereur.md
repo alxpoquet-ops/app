@@ -47,6 +47,16 @@ Sur sa fiche Google, sa page Facebook ou Instagram, ou un annuaire qu'elle a rem
 
 **Publiée, c'est affichée** (Alex, 28 novembre 2026) : le visiteur doit VOIR l'adresse sur la page (texte, lien « mailto », adresse protégée par Cloudflare qui s'affiche à l'écran, ou annuaire PDF). Une adresse qui n'est que dans le code de la page (données JSON ou Apidae, champ caché d'un formulaire, bouton « Mail » qui ouvre un formulaire) n'est pas publiée : on passe. Les fiches des offices de tourisme paysdegex-montsjura.com, hautbugey-tourisme.com, montagnes-du-jura.fr et ain-tourisme.com sont dans ce cas. Le site le vérifie lui-même à l'ajout et refuse sinon.
 
+## 4 bis. Belgique et Luxembourg
+
+Alex, 29 novembre 2026 : « dans d'autres pays, ça serait top ». Un passage sur deux, ton poste peut te donner `zone_suggeree.departement` = `BE` (Belgique) ou `LU` (Luxembourg). Tout est en français, rien ne change au mail. Ce qui change :
+
+- **Belgique : seulement la Wallonie et Bruxelles**, les communes où l'on parle français. Jamais la Flandre (on n'y écrit pas en néerlandais). **Luxembourg** : tout le pays.
+- **L'annuaire** : l'API française ne couvre pas ces pays. Cherche les entreprises sur le web (fiche Google, Facebook, annuaires professionnels du pays), puis vérifie chacune dans le registre officiel : la **Banque-Carrefour des Entreprises** (kbopub.economie.fgov.be, numéro d'entreprise à 10 chiffres, « active ») pour la Belgique, le **Registre de commerce** (lbr.lu, numéro RCS comme B123456) pour le Luxembourg. Pas de numéro vérifié : on passe.
+- **Seulement des sociétés, à une adresse générale** (info@, contact@, bonjour@, accueil@…) : c'est la règle prudente de ces deux pays pour écrire sans accord. Jamais une entreprise individuelle, jamais l'adresse d'une personne (jean.dupont@…). Le site refuse sinon.
+- **Les 40 km comptent aussi** : la Belgique touche les Ardennes. Écris le nom exact de la commune ; le site la place sur la carte et refuse ce qui est trop près ou introuvable.
+- À l'ajout : `departement` = `BE` ou `LU`, et `numero_entreprise` = le numéro du registre (à la place de `siren`). `recherche` reste « métier + commune » : le site mesure la position sur le Google du pays.
+
 ## 5. Noter ce que tu as vu
 
 Pour chaque prospect, coche seulement ce que tu as constaté (`criteres`, voir la note dans `prospection`) et écris-le dans `raisons`, en une ou deux phrases précises : ce que tu as cherché, ce que tu as trouvé, la date des derniers avis. Le Facteur n'écrira rien d'autre que ça. Donne aussi `recherche` : ce qu'un client taperait pour le trouver, le métier et la ville, par exemple « boulangerie Charleville-Mézières ». Soigne-la : c'est avec elle que le site mesurera la position de l'entreprise sur Google, et le mail la citera mot pour mot. Tu n'as pas à donner de position : tu ne peux pas la voir (Google refuse les recherches faites par un programme), le site la mesure lui-même.

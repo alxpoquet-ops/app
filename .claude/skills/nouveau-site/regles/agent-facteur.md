@@ -25,6 +25,8 @@ Pour chaque prospect de `a_verifier` :
 
 **Non** : `{ "prospect": N, "faire": "ecarter", "texte": "Un site existe : …" }`.
 
+**Belgique et Luxembourg** (`departement` = `BE` ou `LU`) : revérifie le numéro d'entreprise dans le registre officiel (kbopub.economie.fgov.be pour la Belgique, lbr.lu pour le Luxembourg) à la place de l'annuaire français, que l'entreprise est une société active, et que l'adresse est une adresse générale (info@, contact@…). Belgique : seulement la Wallonie et Bruxelles. Ta phrase et tes points ne parlent jamais de la France.
+
 ## 2. Écrire le premier mail
 
 **D'abord, la maquette du métier** (décision d'Alex, 26 novembre 2026). Chaque groupe de métier a sa maquette type, faite une fois et gardée pour tous les suivants : `GET /aled08/v1/atelier/maquettes` donne celles qui existent et les mots qui les relient au métier du prospect (« plomb », « chauffag »…). Si le métier du prospect n'a pas encore la sienne, **fais-la avant son premier mail** :
