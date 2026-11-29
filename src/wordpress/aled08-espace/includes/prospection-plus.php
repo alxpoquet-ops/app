@@ -332,29 +332,13 @@ function aled08e_px_bilan_site_lignes() {
         elseif (!in_array($c['statut'], ['attente_paiement', 'annulee'], true)) $enCours++;
     }
     $l[] = '- ' . $n($payees, 'commande payée', 'commandes payées') . ' aujourd’hui, ' . $n($livres, 'site livré', 'sites livrés') . ', ' . $n($enCours, 'site en cours', 'sites en cours');
-    // la place sur l'hébergement (o2switch, cPanel)
+    // la place sur l'hébergement : une ligne par compte o2switch (le principal et les sous-comptes clients), alertes par compte
     $alerte = [];
-    if (function_exists('aled08e_cpanel_ok') && aled08e_cpanel_ok() && function_exists('aled08e_hb_cpanel_uapi')) {
-        $q = aled08e_hb_cpanel_uapi('Quota', 'get_quota_info', []);
-        if (!is_wp_error($q) && is_array($q)) {
-            $d = isset($q['data']) && is_array($q['data']) ? $q['data'] : $q;
-            $mo = (float) ($d['megabytes_used'] ?? 0); $max = (float) ($d['megabyte_limit'] ?? 0);
-            $in = (float) ($d['inodes_used'] ?? 0); $inMax = (float) ($d['inode_limit'] ?? 0);
-            $l[] = '- Hébergement : ' . number_format_i18n($mo / 1024, 1) . ' Go utilisés' . ($max > 0 ? ' sur ' . number_format_i18n($max / 1024, 0) . ' Go (' . (int) round(100 * $mo / $max) . ' %)' : ' (sans limite)') . ($inMax > 0 ? ', ' . (int) round(100 * $in / $inMax) . ' % des fichiers permis' : '');
-            if ($max > 0 && $mo > 0.8 * $max) $alerte[] = 'L’hébergement est rempli à ' . (int) round(100 * $mo / $max) . ' % : il faut prendre plus de place chez o2switch (ou faire le ménage dans les sauvegardes).';
-            if ($inMax > 0 && $in > 0.8 * $inMax) $alerte[] = 'Le nombre de fichiers approche de la limite de l’hébergement (' . (int) round(100 * $in / $inMax) . ' %) : prévoir un hébergement plus grand.';
-        }
-        $u = aled08e_hb_cpanel_uapi('ResourceUsage', 'get_usages', []);
-        if (!is_wp_error($u) && is_array($u)) {
-            foreach ((array) (isset($u['data']) ? $u['data'] : $u) as $x) {
-                if (!is_array($x) || empty($x['maximum']) || !isset($x['usage']) || !is_numeric($x['maximum']) || !is_numeric($x['usage']) || (float) $x['maximum'] <= 0) continue;
-                $pc = (int) round(100 * (float) $x['usage'] / (float) $x['maximum']);
-                if ($pc >= 80) $alerte[] = 'Hébergement : « ' . sanitize_text_field((string) ($x['description'] ?? $x['id'] ?? '')) . ' » à ' . $pc . ' % de la limite : si ça dure, passer à une offre plus grande.';
-            }
-        }
+    if (function_exists('aled08e_cp_bilan')) {
+        $b = aled08e_cp_bilan();
+        if ($b['lignes']) { $l[] = '- Hébergement :'; foreach ($b['lignes'] as $x) $l[] = '  ' . $x; }
+        $alerte = $b['alertes'];
     }
-    $nbSites = count(array_filter($reel, function ($c) { return $c['statut'] === 'en_ligne'; }));
-    if ($nbSites >= 150) $alerte[] = $nbSites . ' sites clients sur le même hébergement : il est temps de regarder une deuxième offre (o2switch ou OVH) pour répartir.';
     return ['lignes' => $l, 'alertes' => $alerte];
 }
 

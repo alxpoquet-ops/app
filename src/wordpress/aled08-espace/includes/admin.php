@@ -315,6 +315,7 @@ function aled08e_cmd_box_actions($post) {
         if ($stripe) echo aled08e_cmd_bouton($post->ID, 'lien_solde', 'Copier un lien de paiement du reste (en une fois, avec l’abonnement)');
     }
     if ($c['user']) echo aled08e_cmd_bouton($post->ID, 'renvoyer_acces', 'Renvoyer l’e-mail d’accès à l’espace');
+    if (function_exists('aled08e_cp_fiche_html') && (aled08e_hebergeur() === 'cpanel' || aled08e_cpanel_ok())) aled08e_cp_fiche_html($post->ID, $c, $s);
     if (aled08e_cpanel_ok() && $c['domaine'] && in_array($s, aled08e_cmd_statuts_en_cours(), true) && aled08e_hebergeur() !== 'cpanel') {
         $mdp = in_array('mail', $c['options'], true) ? '<p><label>Mot de passe de la boîte contact@' . esc_html($c['domaine']) . ' (à transmettre au client)<br><input type="password" name="mdp_mail" class="regular-text" autocomplete="new-password" style="width:100%"></label></p>' : '';
         echo aled08e_cmd_bouton($post->ID, 'cpanel', 'Brancher sur l’hébergement', 'button', 'Créer le domaine additionnel' . ($mdp ? ' et la boîte e-mail' : '') . ' sur le cPanel ? À tester d’abord sur un domaine de test.', $mdp);
@@ -434,6 +435,12 @@ add_action('admin_post_aled08e_cmd', function () {
             set_transient('aled08e_msg_' . get_current_user_id(), is_wp_error($res) ? 'cPanel : ' . $res->get_error_message() : $res, 300);
             if (is_wp_error($res)) $msg = 'erreur';
             break;
+        case 'cpanel_compte':
+            $res = aled08e_cp_fiche_save($cid, (string) wp_unslash($_POST['cp_compte'] ?? ''));
+            $msg = 'cpanel';
+            set_transient('aled08e_msg_' . get_current_user_id(), is_wp_error($res) ? 'cPanel : ' . $res->get_error_message() : $res, 300);
+            if (is_wp_error($res)) $msg = 'erreur';
+            break;
         case 'note':
             update_post_meta($cid, '_aled08_note', sanitize_textarea_field(wp_unslash($_POST['note'] ?? '')));
             break;
@@ -478,9 +485,15 @@ function aled08e_cpanel_brancher($cid, $mdp = '') {
     if (!aled08e_cpanel_ok()) return new WP_Error('aled08_cpanel', 'cPanel non configuré.');
     $c = aled08e_cmd_get($cid);
     if (!$c || !$c['domaine']) return new WP_Error('aled08_cpanel', 'Pas de nom de domaine sur cette commande.');
+    // le compte du site : celui choisi dans la fiche, sinon le choix automatique (un sous-compte clients)
+    $compte = aled08e_cp_choisir_pour($cid);
+    if (is_wp_error($compte)) return $compte;
+    $g = aled08e_cp_entrer($compte);
     $r = aled08e_hb_cpanel_attacher($c['domaine']);
     if (is_wp_error($r)) return $r;
-    $out = $r;
+    aled08e_cp_retenir($cid, $compte);
+    update_post_meta($cid, '_aled08_cpanel_branche', time());
+    $out = aled08e_cp_libelle($compte) . ' : ' . $r;
     if (in_array('mail', $c['options'], true) && $mdp !== '') {
         $r2 = aled08e_hb_cpanel_email($c['domaine'], 'contact', $mdp);
         $out .= ' | Boîte contact@ : ' . (is_wp_error($r2) ? $r2->get_error_message() : (!empty($r2['deja']) ? 'déjà existante' : 'créée'));
@@ -569,6 +582,7 @@ function aled08e_admin_reglages() {
         echo '<tr><th><label for="aled08e-cp-' . $k . '">' . esc_html($lab) . '</label></th><td><input type="password" id="aled08e-cp-' . $k . '" name="cpanel_' . $k . '" class="regular-text" autocomplete="new-password"><p class="description">' . (get_option('aled08_cpanel_' . $k, '') !== '' ? 'Enregistré. ' : 'Rien d’enregistré. ') . 'Laissez vide pour ne rien changer.</p></td></tr>';
     }
     echo '<tr><th>Effacer</th><td><label><input type="checkbox" name="effacer_cpanel" value="1"> Effacer les accès cPanel enregistrés</label></td></tr></table>';
+    if (function_exists('aled08e_cp_reglages_html')) aled08e_cp_reglages_html(); // les sous-comptes o2switch réservés aux sites des clients
 
     if (function_exists('aled08e_px_reglages_html')) aled08e_px_reglages_html(); // la prospection par e-mail (éteinte par défaut)
     aled08e_lia_reglages_html();
@@ -628,6 +642,8 @@ add_action('admin_post_aled08e_reglages', function () {
     aled08e_rs_reglages_save($P);
     if (function_exists('aled08e_px_reglages_save')) aled08e_px_reglages_save($P);
     $msg = aled08e_lia_reglages_save($P) ?: 'reglages';
+    $cpm = function_exists('aled08e_cp_reglages_save') ? aled08e_cp_reglages_save($P) : '';
+    if ($cpm !== '') { set_transient('aled08e_msg_' . get_current_user_id(), $cpm, 300); $msg = 'test_cpanel'; }
     if (!empty($P['tester_ovh'])) {
         $t = aled08e_ovh_test();
         set_transient('aled08e_msg_' . get_current_user_id(), is_wp_error($t) ? 'Erreur : ' . $t->get_error_message() : $t, 300);

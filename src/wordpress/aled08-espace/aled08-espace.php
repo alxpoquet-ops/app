@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Les Minis Monstres Espace client
  * Description: L'espace client des Minis Monstres sur la page /mon-espace/ et la gestion du site : commandes passées sur /commander/, paiement Stripe, comptes clients automatiques, demandes de modification, parrainage, tableau de bord.
- * Version: 2.9.0
+ * Version: 2.10.0
  * Requires PHP: 7.4
  * Author: Les Minis Monstres
  * License: GPL-2.0-or-later
  */
 defined('ABSPATH') || exit;
 
-define('ALED08E_VERSION', '2.9.0');
+define('ALED08E_VERSION', '2.10.0');
 define('ALED08E_FILE', __FILE__);
 define('ALED08E_ROLE', 'aled08_client');
 define('ALED08E_CPT', 'aled08_demande');
@@ -179,6 +179,7 @@ require_once __DIR__ . '/includes/stripe.php';
 require_once __DIR__ . '/includes/admin.php';
 require_once __DIR__ . '/includes/ovh.php';
 require_once __DIR__ . '/includes/provision.php';
+require_once __DIR__ . '/includes/cpanel-comptes.php'; // plusieurs comptes cPanel : le principal et les sous-comptes des clients
 require_once __DIR__ . '/includes/demarrer.php';
 require_once __DIR__ . '/includes/realisations.php';
 require_once __DIR__ . '/includes/connecteur-maj.php'; // la dernière version du connecteur, pour la mise à jour automatique des sites clients

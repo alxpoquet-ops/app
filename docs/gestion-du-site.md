@@ -238,6 +238,21 @@ Si un jour vous préférez tout héberger chez OVH, la marche à suivre est ci-d
 
 Si o2switch rétablit les jetons d'API, l'automate peut ajouter le domaine et la boîte e-mail dans cPanel : ajoutez dans wp-config.php `ALED08_CPANEL_HOST` (le nom du nœud, par exemple `chabot.o2switch.net`), `ALED08_CPANEL_USER`, `ALED08_CPANEL_TOKEN` et `ALED08_CPANEL_MAIN_DOMAIN`, puis choisissez « o2switch cPanel » comme hébergeur dans les réglages et testez. Le jeton donne tous les droits du compte : gardez-le hors de la base de données.
 
+### Les sous-comptes clients o2switch (« Lunes », 29 novembre 2026, extension 2.10.0)
+
+Les nouveaux sites clients ne vont plus dans le compte cPanel de les-minis-monstres.fr : un site client piraté pourrait sinon lire nos fichiers (wp-config, clés Stripe et Claude, accès cPanel), et un site attaqué ralentirait tous les autres. Ils vont dans des sous-comptes o2switch (offre Cloud, jusqu'à 8 « Lunes », chacune un cPanel à part).
+
+- **Réglages › Sous-comptes clients** : un bloc par Lune (nom, hôte, utilisateur, domaine principal, jeton d'API ou mot de passe, plafond de sites, 120 par défaut, case « actif »), un bouton « Tester » et une case « supprimer ». Les champs secrets ne s'affichent jamais : laissez vide pour ne rien changer. Le compte principal garde ses réglages d'avant (et son plafond, 150 par défaut).
+- **Le choix** se fait au branchement de l'hébergement : le premier sous-compte actif, joignable, sous son plafond et sous 80 % du disque et des fichiers. Il est retenu dans la commande (méta `_aled08_cpanel_compte`) et toute la suite passe par lui : domaine additionnel, adresse IP pour les DNS, boîte e-mail et renvois, certificat, base de données, version de PHP, dépôt et appel de `minis-pose.php`, lien du webmail.
+- **Dans la fiche de la commande**, « Compte o2switch du site » : Automatique, ou un compte imposé, tant que le domaine n'est pas branché. Ensuite, le compte s'affiche seulement.
+- **Aucun sous-compte réglé** : comme avant (compte principal), avec un avertissement dans les réglages, la fiche et le bilan. **Dès qu'un sous-compte est réglé**, plus aucun nouveau site ne va sur le compte principal, sauf si vous le choisissez dans la fiche.
+- **Plus de place nulle part** : la commande attend à l'étape hébergement ; vous êtes prévenu dans le bilan et par un e-mail par jour (« Ouvrir un nouveau sous-compte o2switch »). Ajoutez la Lune dans les réglages : la commande repart toute seule au passage suivant.
+- **Le bilan du soir** donne une ligne par compte (disque, fichiers, ressources à 50 % ou plus, sites sur le plafond) et prévient à 80 % du disque, des fichiers ou d'une ressource, et à 90 % du plafond de sites.
+- Le mode « de l'intérieur du serveur » ne vaut que pour le compte principal ; un sous-compte passe toujours par HTTPS (port 2083). Une connexion (session) par compte.
+- Les domaines des Minis Monstres (redirections des domaines de prospection) restent sur le compte principal.
+- État des comptes, sans secret : `GET /aled08/v1/atelier/hebergement`.
+- **Les sites déjà en ligne ne bougent pas** (commandes sans méta : compte principal). Pour en déplacer un plus tard : sauvegarde complète du site (fichiers et base) depuis le compte principal, ajout du domaine dans le cPanel de la Lune, restauration (ou demande au support o2switch, qui fait les transferts entre comptes), DNS vérifiés, puis méta `_aled08_cpanel_compte` de la commande mise à l'identifiant de la Lune, et enfin suppression de l'ancien domaine additionnel.
+
 ## 12. Mettre à jour le site, le thème et l'extension
 
 Sur l'ordinateur, dans le dossier du projet :

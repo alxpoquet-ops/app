@@ -18,23 +18,24 @@ function aled08e_pose_type($c) { return ['une-page' => 'essentiel', 'vitrine' =>
 function aled08e_pose_dossier($dom) {
     static $vu = [];
     $dom = strtolower((string) $dom);
-    if (isset($vu[$dom])) return $vu[$dom];
+    $k = aled08e_cp_courant()['id'] . '|' . $dom;
+    if (isset($vu[$k])) return $vu[$k];
     $defaut = 'public_html/' . $dom;
-    $t = get_transient('aled08_pose_dir_' . md5($dom));
-    if (is_string($t) && $t !== '') return $vu[$dom] = $t;
+    $t = get_transient('aled08_pose_dir_' . md5(aled08e_cp_courant()['id'] . '|' . $dom));
+    if (is_string($t) && $t !== '') return $vu[$k] = $t;
     $d = function_exists('aled08e_hb_cpanel_uapi') ? aled08e_hb_cpanel_uapi('DomainInfo', 'single_domain_data', ['domain' => $dom]) : null;
     $racine = is_array($d) ? (string) ($d['documentroot'] ?? '') : '';
     $maison = is_array($d) ? rtrim((string) ($d['homedir'] ?? ''), '/') : '';
     if ($racine !== '' && $maison !== '' && strpos($racine, $maison . '/') === 0 && strpos($racine, '..') === false) {
         $rel = trim(substr($racine, strlen($maison) + 1), '/');
-        if ($rel !== '' && preg_match('#^[A-Za-z0-9._/-]+$#', $rel)) { set_transient('aled08_pose_dir_' . md5($dom), $rel, 10 * MINUTE_IN_SECONDS); return $vu[$dom] = $rel; }
+        if ($rel !== '' && preg_match('#^[A-Za-z0-9._/-]+$#', $rel)) { set_transient('aled08_pose_dir_' . md5(aled08e_cp_courant()['id'] . '|' . $dom), $rel, 10 * MINUTE_IN_SECONDS); return $vu[$k] = $rel; }
     }
-    return $vu[$dom] = $defaut;
+    return $vu[$k] = $defaut;
 }
 
 /* cPanel en POST (pour envoyer un fichier entier) */
 function aled08e_pose_uapi_post($module, $func, $params) {
-    if (!aled08e_cpanel_ok()) return new WP_Error('aled08_cpanel', 'cPanel non configuré.');
+    if (!aled08e_cp_ok(aled08e_cp_courant())) return new WP_Error('aled08_cpanel', 'cPanel non configuré pour ce compte.');
     if (aled08e_hb_cpanel_local('uapi')) {
         // de l'intérieur du serveur : un fichier s'écrit directement dans le dossier du compte, le reste passe par uapi
         if ($module === 'Fileman' && $func === 'save_file_content') {
@@ -56,7 +57,7 @@ function aled08e_pose_base($cid) {
     $db = get_post_meta($cid, '_aled08_pose_db', true);
     if (is_array($db) && !empty($db['pret'])) return $db;
     if (!is_array($db) || empty($db['nom'])) {
-        $nom = substr(ALED08_CPANEL_USER, 0, 8) . '_s' . substr(bin2hex(random_bytes(4)), 0, 6);
+        $nom = substr(aled08e_cp_courant()['user'], 0, 8) . '_s' . substr(bin2hex(random_bytes(4)), 0, 6); // préfixée par l'utilisateur du compte du site
         $db = ['nom' => $nom, 'user' => $nom, 'mdp' => wp_generate_password(24, false, false), 'hote' => 'localhost', 'pret' => 0];
         update_post_meta($cid, '_aled08_pose_db', $db);
     }
@@ -133,6 +134,7 @@ function aled08e_pose_avancer($c) {
     $cid = $c['id'];
     if (!aled08e_pose_auto() || aled08e_hebergeur() !== 'cpanel' || !$c['domaine']) return 'fini';
     if (get_post_meta($cid, '_aled08_pose_fin', true)) return 'fini';
+    $g = aled08e_cp_entrer(aled08e_cp_de_commande($cid)); // base, PHP, fichier de pose : sur le compte cPanel du site
     @set_time_limit(300);
     // un seul passage à la fois (l'automate et la suite d'une reprise peuvent tomber ensemble)
     $verrou = 'aled08e_pose_verrou_' . (int) $cid;
@@ -201,6 +203,7 @@ function aled08e_pose_reprendre($cid) {
     if (aled08e_hebergeur() !== 'cpanel') return new WP_Error('aled08_pose', 'La pose automatique ne se fait que sur l’hébergement cPanel.');
     if (!get_post_meta($cid, '_aled08_pose_fin', true) || get_post_meta($cid, '_aled08_pose', true)) return new WP_Error('aled08_pose', 'Une pose est déjà en cours pour ce site.');
     update_post_meta($cid, '_aled08_pose_reprises', (int) get_post_meta($cid, '_aled08_pose_reprises', true) + 1);
+    $g = aled08e_cp_entrer(aled08e_cp_de_commande($cid));
     $r = aled08e_pose_deposer($c, true);
     if (is_wp_error($r)) { aled08e_cmd_journal($cid, 'Pose reprise impossible : ' . $r->get_error_message()); return $r; }
     delete_post_meta($cid, '_aled08_pose_fin');
@@ -253,6 +256,7 @@ add_action('rest_api_init', function () {
 function aled08e_pose_livraison($cid) {
     $c = aled08e_cmd_get($cid);
     if (!$c || !$c['domaine'] || aled08e_hebergeur() !== 'cpanel' || !get_post_meta($cid, '_aled08_pose_fin', true)) return false;
+    $g = aled08e_cp_entrer(aled08e_cp_de_commande($cid));
     $essai = get_post_meta($cid, '_aled08_essai', true) || preg_match('/^(TEST|ESSAI)-/i', (string) $c['ref']);
     $brief = get_post_meta($cid, '_aled08_brief', true);
     $email = is_array($brief) ? sanitize_email((string) ($brief['formulaire_email'] ?? '')) : '';
@@ -285,6 +289,7 @@ function aled08e_pose_livraison($cid) {
 function aled08e_pose_connecteur($cid) {
     $c = aled08e_cmd_get($cid);
     if (!$c || !$c['domaine'] || aled08e_hebergeur() !== 'cpanel') return new WP_Error('aled08_pose', 'Commande, domaine ou hébergement cPanel introuvable.');
+    $g = aled08e_cp_entrer(aled08e_cp_de_commande($cid));
     $paquet = plugins_url('pkg/alexlia-connecteur.zip', dirname(__DIR__) . '/aled08-espace.php');
     $jeton = wp_generate_password(40, false, false);
     $code = "<?php\nerror_reporting(0);\nheader('Content-Type: application/json; charset=utf-8');\nheader('Cache-Control: no-store');\n"

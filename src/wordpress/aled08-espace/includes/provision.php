@@ -260,9 +260,19 @@ function aled08e_prov_etape_hebergement($c) {
     }
     if ($h === 'cpanel') {
         if (!aled08e_prov_dns_ns_o2switch($c['domaine'])) return 'attente';
+        // le compte cPanel du site (includes/cpanel-comptes.php) : un sous-compte clients, jamais celui de les-minis-monstres.fr
+        $compte = aled08e_cp_choisir_pour($cid);
+        if (is_wp_error($compte)) {
+            if ($compte->get_error_code() === 'aled08_cp_plein') { aled08e_cp_plein_prevenir($c, $compte->get_error_message()); return 'attente'; }
+            return $compte;
+        }
+        $g = aled08e_cp_entrer($compte);
         $r = aled08e_hb_cpanel_attacher($c['domaine']);
         if (is_wp_error($r)) return $r;
-        aled08e_cmd_journal($cid, 'cPanel : ' . $r);
+        aled08e_cp_retenir($cid, $compte);
+        update_post_meta($cid, '_aled08_cpanel_branche', time());
+        delete_transient('aled08_cp_etat_' . $compte);
+        aled08e_cmd_journal($cid, 'cPanel (' . aled08e_cp_libelle($compte) . ') : ' . $r . ($compte === 'principal' && aled08e_cp_clients_regles() ? ' — sur le compte principal, comme choisi dans la fiche.' : ($compte === 'principal' ? ' — aucun sous-compte clients réglé : site installé sur le compte principal.' : '')));
         return aled08e_prov_set($cid, 'hebergement') ? 'ok' : 'erreur';
     }
     // manuel : un e-mail, puis le bouton « Domaine ajouté sur l'hébergement »
@@ -288,6 +298,7 @@ function aled08e_prov_etape_dns_email($c) {
         return aled08e_prov_set($cid, 'ssl', 'DNS en place') ? 'ok' : 'erreur';
     }
     if ($h === 'cpanel') {
+        $g = aled08e_cp_entrer(aled08e_cp_de_commande($cid)); // l'IP, la boîte e-mail et le certificat : sur le compte du site
         $ip = aled08e_hb_cpanel_ip();
         if ($ip && !aled08e_prov_dns_vers($c['domaine'], $ip)) return 'attente';
         aled08e_prov_email($c);
@@ -339,6 +350,7 @@ function aled08e_prov_email($c) {
     if (!in_array('mail', $c['options'], true) || get_post_meta($cid, '_aled08_email_fait', true)) return;
     $mdp = aled08e_prov_mdp();
     $h = aled08e_hebergeur();
+    if ($h === 'cpanel') $g = aled08e_cp_entrer(aled08e_cp_de_commande($cid));
     $r = $h === 'ovh' ? aled08e_ovh_email_creer($c['domaine'], 'contact', $mdp) : ($h === 'cpanel' ? aled08e_hb_cpanel_email($c['domaine'], 'contact', $mdp) : new WP_Error('aled08_prov', 'hébergeur manuel'));
     if (is_wp_error($r)) {
         aled08e_cmd_journal($cid, 'Boîte e-mail non créée automatiquement : ' . $r->get_error_message() . '. À créer à la main.');
@@ -348,7 +360,7 @@ function aled08e_prov_email($c) {
     update_post_meta($cid, '_aled08_email_fait', 1);
     if (!empty($r['deja'])) { aled08e_cmd_journal($cid, 'Boîte contact@' . $c['domaine'] . ' déjà existante.'); return; }
     aled08e_cmd_journal($cid, 'Boîte contact@' . $c['domaine'] . ' créée (' . $h . '). Identifiants envoyés au client avec l’e-mail « Tout est configuré ».');
-    $web = $h === 'ovh' ? 'https://www.ovhcloud.com/fr/mail/ (webmail OVH)' : 'https://' . (ALED08_CPANEL_HOST ?: 'webmail') . ':2096';
+    $web = $h === 'ovh' ? 'https://www.ovhcloud.com/fr/mail/ (webmail OVH)' : 'https://' . (aled08e_cp_compte(aled08e_cp_de_commande($cid))['host'] ?? '' ?: 'webmail') . ':2096'; // le serveur du compte du site
     $corps = "Votre adresse e-mail professionnelle :\n"
         . 'Adresse : contact@' . $c['domaine'] . "\nMot de passe : " . $mdp . "\n\n"
         . "Pour la lire : " . $web . "\n"
@@ -379,14 +391,17 @@ function aled08e_prov_wordpress($c) {
 /* =========================================================================
  *  cPanel (jeton) : adaptateur de secours
  * ========================================================================= */
-function aled08e_hb_cpanel_base() { return 'https://' . ALED08_CPANEL_HOST . ':2083'; }
+function aled08e_hb_cpanel_base() { return 'https://' . aled08e_cp_courant()['host'] . ':2083'; } // le compte en cours (includes/cpanel-comptes.php)
 /* Se connecter comme le navigateur : la page de connexion de cPanel donne une session (un cookie et un chemin /cpsess…).
    Beaucoup d'hébergeurs, dont o2switch, refusent le mot de passe envoyé à chaque demande (réponse 401) mais acceptent cette
    connexion-là. La session est gardée 15 minutes, jamais affichée. */
 function aled08e_hb_cpanel_session($neuve = false) {
-    if (!$neuve) { $s = get_transient('aled08_cpanel_session'); if (is_array($s) && !empty($s['jeton'])) return $s; }
-    delete_transient('aled08_cpanel_session');
-    $r = wp_remote_post(aled08e_hb_cpanel_base() . '/login/?login_only=1', ['timeout' => 30, 'redirection' => 0, 'body' => ['user' => ALED08_CPANEL_USER, 'pass' => ALED08_CPANEL_PASS]]);
+    $cpt = aled08e_cp_courant();
+    $cle = aled08e_cp_cle('aled08_cpanel_session', $cpt); // une session par compte
+    if (!$neuve) { $s = get_transient($cle); if (is_array($s) && !empty($s['jeton'])) return $s; }
+    delete_transient($cle);
+    if ($cpt['pass'] === '') return new WP_Error('aled08_cpanel', 'Pas de mot de passe cPanel pour ce compte.');
+    $r = wp_remote_post(aled08e_hb_cpanel_base() . '/login/?login_only=1', ['timeout' => 30, 'redirection' => 0, 'body' => ['user' => $cpt['user'], 'pass' => $cpt['pass']]]);
     if (is_wp_error($r)) return $r->get_error_code() === 'aled08_cpanel' ? $r : new WP_Error('aled08_cpanel', 'cPanel injoignable : ' . $r->get_error_message());
     $d = json_decode((string) wp_remote_retrieve_body($r), true);
     $cookie = '';
@@ -396,7 +411,7 @@ function aled08e_hb_cpanel_session($neuve = false) {
         return new WP_Error('aled08_cpanel', 'cPanel refuse la connexion avec ce mot de passe' . $why . ' (' . (int) wp_remote_retrieve_response_code($r) . ').');
     }
     $s = ['jeton' => '/' . trim((string) $d['security_token'], '/'), 'cookie' => $cookie];
-    set_transient('aled08_cpanel_session', $s, 15 * MINUTE_IN_SECONDS);
+    set_transient($cle, $s, 15 * MINUTE_IN_SECONDS);
     return $s;
 }
 /* Une demande à cPanel : avec le jeton s'il y en a un, sinon par une session (et en dernier recours, le mot de passe direct) */
@@ -404,7 +419,7 @@ function aled08e_hb_cpanel_http($method, $chemin, $corps = null, $timeout = 40) 
     $args = ['timeout' => $timeout, 'redirection' => 0, 'headers' => []];
     if ($corps !== null) $args['body'] = $corps;
     $envoyer = function ($url, $args) use ($method) { return $method === 'POST' ? wp_remote_post($url, $args) : wp_remote_get($url, $args); };
-    if (ALED08_CPANEL_TOKEN) {
+    if (aled08e_cp_courant()['token'] !== '') {
         $args['headers'] = aled08e_hb_cpanel_headers();
         return $envoyer(aled08e_hb_cpanel_base() . $chemin, $args);
     }
@@ -421,12 +436,13 @@ function aled08e_hb_cpanel_http($method, $chemin, $corps = null, $timeout = 40) 
     if (!is_wp_error($r) && in_array((int) wp_remote_retrieve_response_code($r), [401, 403], true) && isset($s) && is_wp_error($s)) return $s;
     return $r;
 }
-function aled08e_hb_cpanel_headers() { return ['Authorization' => ALED08_CPANEL_TOKEN ? 'cpanel ' . ALED08_CPANEL_USER . ':' . ALED08_CPANEL_TOKEN : 'Basic ' . base64_encode(ALED08_CPANEL_USER . ':' . ALED08_CPANEL_PASS)]; }
+function aled08e_hb_cpanel_headers() { $c = aled08e_cp_courant(); return ['Authorization' => $c['token'] !== '' ? 'cpanel ' . $c['user'] . ':' . $c['token'] : 'Basic ' . base64_encode($c['user'] . ':' . $c['pass'])]; }
 /* cPanel de l'intérieur : le site LMM tourne sur le même compte o2switch que celui des clients. Il appelle alors les
    commandes de cPanel (uapi, cpapi2) directement sur le serveur, sans mot de passe ni jeton, et sans passer par internet.
    Utilisé seulement si le site tourne bien sous l'utilisateur cPanel indiqué, et si l'hébergeur permet de lancer une commande. */
 function aled08e_hb_cpanel_local($outil = 'uapi') {
     static $cache = [];
+    if (!aled08e_cp_courant_principal()) return ''; // un sous-compte passe toujours par HTTPS (port 2083), avec son propre jeton
     if (isset($cache[$outil])) return $cache[$outil];
     $cache[$outil] = '';
     if (get_option('aled08_cpanel_local', '1') !== '1' || !ALED08_CPANEL_USER) return '';
@@ -435,14 +451,14 @@ function aled08e_hb_cpanel_local($outil = 'uapi') {
     $moi = posix_getpwuid(posix_geteuid());
     if (!is_array($moi) || ($moi['name'] ?? '') !== ALED08_CPANEL_USER) return '';
     // déjà essayé : sur certains hébergeurs (o2switch), la commande existe mais ne marche pas dans l'espace isolé du site
-    $essai = get_transient('aled08_cpanel_local_essai');
+    $essai = get_transient(aled08e_cp_cle('aled08_cpanel_local_essai'));
     if ($essai === 'non') return '';
     foreach (['/usr/local/cpanel/bin/' . $outil, '/usr/bin/' . $outil] as $bin) {
         if (!@is_executable($bin)) continue;
         if ($essai !== 'oui') {
             $t = aled08e_hb_cpanel_local_lancer($outil === 'uapi' ? $bin : dirname($bin) . '/uapi', 'Variables', 'get_user_information', ['name' => 'user']);
             $ok = !is_wp_error($t) && !is_wp_error(aled08e_hb_cpanel_uapi_lire($t));
-            set_transient('aled08_cpanel_local_essai', $ok ? 'oui' : 'non', DAY_IN_SECONDS);
+            set_transient(aled08e_cp_cle('aled08_cpanel_local_essai'), $ok ? 'oui' : 'non', DAY_IN_SECONDS);
             if (!$ok) return '';
         }
         return $cache[$outil] = $bin;
@@ -468,7 +484,7 @@ function aled08e_hb_cpanel_uapi_lire($d, $code = 0) {
     return $res['data'] ?? true;
 }
 function aled08e_hb_cpanel_uapi($module, $func, $params = []) {
-    if (!aled08e_cpanel_ok()) return new WP_Error('aled08_cpanel', 'cPanel non configuré.');
+    if (!aled08e_cp_ok(aled08e_cp_courant())) return new WP_Error('aled08_cpanel', 'cPanel non configuré pour ce compte.');
     if ($bin = aled08e_hb_cpanel_local('uapi')) {
         $d = aled08e_hb_cpanel_local_lancer($bin, $module, $func, $params);
         return is_wp_error($d) ? $d : aled08e_hb_cpanel_uapi_lire($d);
@@ -479,13 +495,13 @@ function aled08e_hb_cpanel_uapi($module, $func, $params = []) {
     return aled08e_hb_cpanel_uapi_lire(json_decode((string) wp_remote_retrieve_body($r), true), (int) wp_remote_retrieve_response_code($r));
 }
 function aled08e_hb_cpanel_api2($module, $func, $params = []) {
-    if (!aled08e_cpanel_ok()) return new WP_Error('aled08_cpanel', 'cPanel non configuré.');
+    if (!aled08e_cp_ok(aled08e_cp_courant())) return new WP_Error('aled08_cpanel', 'cPanel non configuré pour ce compte.');
     if ($bin = aled08e_hb_cpanel_local('cpapi2')) {
         $d = aled08e_hb_cpanel_local_lancer($bin, $module, $func, $params);
         if (is_wp_error($d)) return $d;
         return aled08e_hb_cpanel_api2_lire($d);
     }
-    $q = array_merge(['cpanel_jsonapi_user' => ALED08_CPANEL_USER, 'cpanel_jsonapi_apiversion' => 2, 'cpanel_jsonapi_module' => $module, 'cpanel_jsonapi_func' => $func], $params);
+    $q = array_merge(['cpanel_jsonapi_user' => aled08e_cp_courant()['user'], 'cpanel_jsonapi_apiversion' => 2, 'cpanel_jsonapi_module' => $module, 'cpanel_jsonapi_func' => $func], $params);
     $r = aled08e_hb_cpanel_http('POST', '/json-api/cpanel', $q);
     if (is_wp_error($r)) return $r->get_error_code() === 'aled08_cpanel' ? $r : new WP_Error('aled08_cpanel', 'cPanel injoignable : ' . $r->get_error_message());
     return aled08e_hb_cpanel_api2_lire(json_decode((string) wp_remote_retrieve_body($r), true), (int) wp_remote_retrieve_response_code($r));
@@ -540,6 +556,7 @@ add_action('rest_api_init', function () {
         $adresse = strtolower(trim((string) ($p['adresse'] ?? ''))); $vers = trim((string) ($p['vers'] ?? ''));
         if (!is_email($adresse) || !is_email($vers)) return new WP_Error('aled08_renvoi', 'Adresse ou destination invalide.', ['status' => 400]);
         $dom = substr($adresse, strpos($adresse, '@') + 1);
+        $g = aled08e_cp_entrer(aled08e_cp_pour_domaine($dom)); // le domaine d'un client : son sous-compte ; ceux des Minis Monstres : le compte principal
         $liste = aled08e_hb_cpanel_uapi('Email', 'list_forwarders', ['domain' => $dom]);
         if (!is_wp_error($liste)) foreach ((array) $liste as $f) {
             if (strtolower((string) ($f['dest'] ?? '')) === $adresse && strtolower((string) ($f['forward'] ?? '')) === strtolower($vers)) return new WP_REST_Response(['ok' => true, 'deja' => true], 200);
