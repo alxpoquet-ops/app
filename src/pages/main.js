@@ -198,6 +198,16 @@ function home() {
   </div>
 </section>
 
+<section class="section objectif-sec" id="objectif"><div class="container">
+  <div class="objectif reveal">
+    <span class="objectif-ico" aria-hidden="true">${icon('heart-handshake')}</span>
+    <div>
+      <h2>Notre objectif : <mark>la visibilité pour tout le monde</mark></h2>
+      <p>Nous sommes là pour donner accès à la visibilité à tout le monde. Un artisan, un commerçant ou une petite association mérite d’être trouvé sur internet autant qu’une grande enseigne : c’est pour ça que nos prix restent petits et que nous nous occupons de tout.</p>
+    </div>
+  </div>
+</div></section>
+
 <section class="section" id="compris"><div class="container">
   <h2 class="section-title">Tout ce que vous avez, <mark>avec votre site</mark></h2>
   <p class="section-sub">Un site soigné jusque dans les détails, prêt à grandir avec votre activité.</p>

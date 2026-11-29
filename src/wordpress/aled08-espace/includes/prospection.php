@@ -768,6 +768,7 @@ function aled08e_px_mail($p, $m, $pour, $code, $fin) {
     // ça le met juste plus grand » : l'image animée et le lien ouvrent la vidéo (lien suivi, puis le MP4), plus de bouton vers la maquette
     $video = $anim !== '' && function_exists('aled08e_mq_video') ? aled08e_mq_video($mqG) : '';
     $avecApercu = $avecApercu && $anim !== '' && $video !== '';
+    if (!$relance && ($p['variante'] ?? 'A') === 'D') $avecApercu = false; // la version D, sans la vidéo (Alex, 29 novembre 2026)
     $boutonApercu = $avecApercu ? '<a href="' . esc_url($l['apercu']) . '" style="display:block;margin:4px 0 10px;text-decoration:none;"><img src="' . esc_url($anim) . '" width="552" alt="La page d’accueil préparée pour ' . esc_attr($nom) . ', en vidéo" style="display:block;width:100%;max-width:552px;height:auto;border:0;border-radius:14px;box-shadow:0 6px 18px rgba(46,42,71,.16);"></a>'
         . '<p style="margin:0 0 14px;font-size:15px;"><a href="' . esc_url($l['apercu']) . '" style="color:#5b3fc4;font-weight:bold;text-decoration:none;">&#9654;&nbsp;Voir la page d’accueil en vidéo, en grand</a></p>' : '';
     $avecCode = (int) $r > 0 && (string) $code !== '';
@@ -834,8 +835,12 @@ function aled08e_px_mail($p, $m, $pour, $code, $fin) {
         $inclus = aled08e_px_inclus();
         $heb = aled08e_px_hebergement();
         $tel = aled08e_px_telephone();
+        // la version C : notre objectif, dit tout de suite (Alex, 29 novembre 2026 : « on est là pour donner accès à la visibilité
+        // à tout le monde, c'est notre objectif »)
+        $missionH = ($p['variante'] ?? 'A') === 'C' ? $titre('Notre objectif&nbsp;: la visibilité pour tout le monde') . $P(esc_html(aled08e_px_mission()), '0 0 10px') : '';
         $corps = '<h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;color:#2e2a47;">Bonjour&nbsp;! &#128075;</h1>'
             . $P($phraseH)
+            . $missionH
             . $constatH
             . $titre('Un site, c’est quoi&nbsp;?')
             . $P('Votre vitrine sur internet, ouverte jour et nuit : vos services, vos photos, votre numéro, et une adresse à vous' . ($dom !== '' ? ' (comme <b>' . esc_html($dom) . '</b>)' : '') . ' à mettre sur vos cartes, votre véhicule et vos factures.', '0 0 8px')
@@ -908,7 +913,7 @@ function aled08e_px_mail($p, $m, $pour, $code, $fin) {
             . 'Voir les sites déjà en ligne : ' . ($l['realisations'] ?? $l['site']) . "\nCréer mon site : " . ($l['creer'] ?? $l['site']) . "\n\n"
             . ($tel !== '' ? 'Envie d’en parler ? Appelez-nous ou laissez-nous un SMS au ' . $tel . ', ou répondez simplement à ce mail.' : 'Une question ? Répondez simplement à ce mail : c’est nous qui vous lisons.')
             . "\n\nÀ très vite,\nLa bande des Minis Monstres\n" . $hote . "\n\n--\n" . $piedT;
-        else $texte = "Bonjour !\n\n" . $m['phrase'] . "\n\n" . ($constatT !== '' ? $constatT . "\n\n" : '')
+        else $texte = "Bonjour !\n\n" . $m['phrase'] . "\n\n" . (($p['variante'] ?? 'A') === 'C' ? "NOTRE OBJECTIF : LA VISIBILITÉ POUR TOUT LE MONDE\n" . aled08e_px_mission() . "\n\n" : '') . ($constatT !== '' ? $constatT . "\n\n" : '')
             . "UN SITE, C’EST QUOI ?\nVotre vitrine sur internet, ouverte jour et nuit : vos services, vos photos, votre numéro, et une adresse à vous" . ($dom !== '' ? ' (comme ' . $dom . ')' : '') . " à mettre sur vos cartes, votre véhicule et vos factures.\n" . $pt . "\n"
             . "ET POUR VOUS, ÇA DEMANDE QUOI ?\nPresque rien ! Un petit questionnaire d’une dizaine de minutes : votre métier, vos services, vos photos si vous en avez. On écrit les textes, on s’occupe de tout, et votre site est en ligne en moins d’une semaine.\n\n"
             . "TOUT COMPRIS DANS LE PRIX\n" . $codeT . "\n- " . implode("\n- ", aled08e_px_inclus()) . "\n\n"
@@ -921,6 +926,17 @@ function aled08e_px_mail($p, $m, $pour, $code, $fin) {
             . "\n\nÀ très vite,\nLa bande des Minis Monstres\n" . $hote . "\n\n--\n" . $piedT;
     }
     return ['sujet' => $sujet, 'html' => $html, 'texte' => $texte];
+}
+/* Les versions du mail en test : A (validée par Alex), B (plus courte), C (notre objectif), D (sans la vidéo). Sans le test : A. */
+function aled08e_px_versions() {
+    if (!get_option('aled08_px_ab', 1)) return ['A'];
+    $v = get_option('aled08_px_versions', ['A', 'B', 'C', 'D']);
+    $v = array_values(array_intersect(['A', 'B', 'C', 'D'], (array) $v));
+    return $v ?: ['A'];
+}
+/* Notre objectif, en une phrase (Alex, 29 novembre 2026) */
+function aled08e_px_mission() {
+    return 'Nous sommes là pour donner accès à la visibilité à tout le monde. Un artisan, un commerçant ou une petite association mérite d’être trouvé sur internet autant qu’une grande enseigne : c’est pour ça que nos prix restent petits et que nous nous occupons de tout.';
 }
 /* L'envoi, par le site (wp_mail), depuis l'adresse des Minis Monstres ; les réponses vont chez Alex (Reply-To) */
 function aled08e_px_poster($a, $mail, $id, $relance = false, $de = '') {
@@ -999,7 +1015,7 @@ function aled08e_px_faire(WP_REST_Request $req) {
         // une maquette par métier (dossier maquettes/), montrée dans l'essai : seulement une image de ce site
         $mq = esc_url_raw((string) ($d['maquette'] ?? ''));
         if ($mq !== '' && wp_parse_url($mq, PHP_URL_HOST) === wp_parse_url(home_url(), PHP_URL_HOST)) $p['apercu_lien'] = $mq;
-        if (($d['variante'] ?? '') === 'B') $p['variante'] = 'B'; // voir la version B du mail (le test des deux versions)
+        if (in_array(($d['variante'] ?? ''), ['B', 'C', 'D'], true)) $p['variante'] = $d['variante']; // voir une autre version du mail (le test des versions)
         if (in_array((int) ($d['remise'] ?? 0), aled08e_px_remises_test(), true)) $GLOBALS['aled08e_px_remise_force'] = (int) $d['remise']; // voir une autre remise du test
         $mail = aled08e_px_mail($p, $m, $pour, $code, $fin);
         if ($faire === 'apercu') return new WP_REST_Response(['ok' => true, 'sujet' => $mail['sujet'], 'html' => $mail['html'], 'texte' => $mail['texte']], 200);
@@ -1131,7 +1147,9 @@ function aled08e_px_faire(WP_REST_Request $req) {
         aled08e_px_set($id, 'domaine_libre', $p['domaine_libre']);
     }
     // le test des deux versions du mail (Alex, 29 novembre 2026) : la moitié des premiers mails en version B, plus courte
-    if ($premier) $p['variante'] = get_option('aled08_px_ab', 1) && random_int(0, 1) ? 'B' : 'A';
+    // Alex, 29 novembre 2026 : deux versions de plus, C (« notre objectif : donner accès à la visibilité à tout le monde ») et
+    // D (sans la vidéo) ; chaque premier mail reçoit une des versions au hasard, les résultats sont dans « ce qui marche »
+    if ($premier) { $vs = aled08e_px_versions(); $p['variante'] = $vs[random_int(0, count($vs) - 1)]; }
     $mail = aled08e_px_mail($p, $m, $faire, $code, aled08e_px_code_fin($id));
     // l'adresse d'envoi : la plus libre aujourd'hui pour un premier mail, celle du premier mail pour une relance
     $de = function_exists('aled08e_px_exp_choisir') ? ($premier ? aled08e_px_exp_choisir() : aled08e_px_exp_de($id)) : '';
