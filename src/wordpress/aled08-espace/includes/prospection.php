@@ -163,7 +163,12 @@ function aled08e_px_recherche_reponses() {
     $q = array_values(array_unique($q));
     return (count($q) > 1 ? '{' . implode(' ', $q) . '}' : $q[0]) . ' newer_than:5d -label:LMM-traite';
 }
-function aled08e_px_remise() { return aled08e_px_offre()['remise']; }
+function aled08e_px_remise() { return isset($GLOBALS['aled08e_px_remise_force']) ? (int) $GLOBALS['aled08e_px_remise_force'] : aled08e_px_offre()['remise']; }
+/* Le test des remises (Alex, 29 novembre 2026 : « peut-être que le prix n'est pas bien optimisé… il faudrait tester plusieurs
+ * réductions ») : chaque nouvelle entreprise reçoit au hasard une des remises de aled08_px_remises_test (70, 50 ou 30 %), gardée
+ * sur sa fiche (méta « remise ») : son mail, sa relance, son code et sa commande utilisent toujours la sienne. */
+function aled08e_px_remises_test() { $l = array_values(array_filter(array_map('intval', (array) get_option('aled08_px_remises_test', [70, 50, 30])), function ($x) { return $x > 0 && $x <= 90; })); return $l; }
+function aled08e_px_remise_de($id) { $r = $id ? (int) aled08e_px_meta($id, 'remise', 0) : 0; return $r > 0 ? $r : aled08e_px_offre()['remise']; }
 /* Le prix de création du Site Essentiel (data.json), et le prix avec la remise du mail */
 function aled08e_px_prix() {
     $t = aled08e_type('une-page');
@@ -494,7 +499,7 @@ function aled08e_px_get($id) {
         'metier' => (string) $m('metier'), 'metier_page' => (string) $m('metier_page'), 'ville' => (string) $m('ville'), 'departement' => (string) $m('departement'),
         'siren' => (string) $m('siren'), 'entreprise_individuelle' => (bool) $m('ei', 0), 'email' => (string) $m('email'),
         'url_source_email' => (string) $m('url_source'), 'source' => (string) $m('source'), 'site_actuel' => (string) $m('site_actuel'), 'recherche' => (string) $m('recherche'),
-        'note' => (int) $m('note', 0), 'criteres' => (array) $m('criteres', []), 'raisons' => (string) $m('raisons'), 'date_creation' => (string) $m('creation'), 'constat' => (array) $m('constat', []), 'pays' => aled08e_px_pays((string) $m('departement')), 'domaine_libre' => (string) $m('domaine_libre'), 'site_constat' => (array) $m('site_constat', []), 'expediteur' => (string) $m('expediteur'), 'vu_sur' => (string) $m('vu_sur'), 'url_vu_sur' => (string) $m('url_vu_sur'),
+        'note' => (int) $m('note', 0), 'criteres' => (array) $m('criteres', []), 'raisons' => (string) $m('raisons'), 'date_creation' => (string) $m('creation'), 'constat' => (array) $m('constat', []), 'pays' => aled08e_px_pays((string) $m('departement')), 'remise' => aled08e_px_remise_de($id), 'domaine_libre' => (string) $m('domaine_libre'), 'site_constat' => (array) $m('site_constat', []), 'expediteur' => (string) $m('expediteur'), 'vu_sur' => (string) $m('vu_sur'), 'url_vu_sur' => (string) $m('url_vu_sur'),
         'etat' => (string) $m('etat'), 'etat_libelle' => aled08e_px_etats()[(string) $m('etat')] ?? '',
         'ajoute_le' => get_the_date('Y-m-d H:i', $p), 'verification' => (string) $m('verification'),
         'envoye_le' => $env ? wp_date('Y-m-d H:i', $env) : '', 'relance_le' => $rel ? wp_date('Y-m-d H:i', $rel) : '',
@@ -995,6 +1000,7 @@ function aled08e_px_faire(WP_REST_Request $req) {
         $mq = esc_url_raw((string) ($d['maquette'] ?? ''));
         if ($mq !== '' && wp_parse_url($mq, PHP_URL_HOST) === wp_parse_url(home_url(), PHP_URL_HOST)) $p['apercu_lien'] = $mq;
         if (($d['variante'] ?? '') === 'B') $p['variante'] = 'B'; // voir la version B du mail (le test des deux versions)
+        if (in_array((int) ($d['remise'] ?? 0), aled08e_px_remises_test(), true)) $GLOBALS['aled08e_px_remise_force'] = (int) $d['remise']; // voir une autre remise du test
         $mail = aled08e_px_mail($p, $m, $pour, $code, $fin);
         if ($faire === 'apercu') return new WP_REST_Response(['ok' => true, 'sujet' => $mail['sujet'], 'html' => $mail['html'], 'texte' => $mail['texte']], 200);
         // l'essai part chez Alex seulement, sans liens suivis ni compteur
@@ -1111,6 +1117,9 @@ function aled08e_px_faire(WP_REST_Request $req) {
     if (is_wp_error($m)) return $m;
 
     $premier = $faire === 'envoyer';
+    // la remise de cette entreprise : tirée au hasard pour un premier mail (le test des remises), la sienne ensuite
+    if ($premier && !aled08e_px_meta($id, 'remise', 0) && ($arms = aled08e_px_remises_test())) aled08e_px_set($id, 'remise', $arms[random_int(0, count($arms) - 1)]);
+    $GLOBALS['aled08e_px_remise_force'] = aled08e_px_remise_de($id);
     // un code personnel seulement quand l'offre du mail a une remise (data.json « prospection ») ; sinon le prix de lancement, sans code
     $code = $premier ? ($p['code'] ?: (aled08e_px_remise() > 0 ? aled08e_px_code_nouveau() : '')) : $p['code'];
     // les entreprises écrites avant l'offre du 28 novembre 2026 reçoivent leur code personnel avec la relance
@@ -1127,6 +1136,7 @@ function aled08e_px_faire(WP_REST_Request $req) {
     // l'adresse d'envoi : la plus libre aujourd'hui pour un premier mail, celle du premier mail pour une relance
     $de = function_exists('aled08e_px_exp_choisir') ? ($premier ? aled08e_px_exp_choisir() : aled08e_px_exp_de($id)) : '';
     $ok = aled08e_px_poster($p['email'], $mail, $id, !$premier, $de);
+    unset($GLOBALS['aled08e_px_remise_force']);
     if (!$ok) {
         if ($premier) delete_post_meta($id, '_aled08_px_envoye_le'); // rien n'est parti : le code attendra le vrai envoi
         aled08e_px_journal($id, 'Envoi impossible (wp_mail).');

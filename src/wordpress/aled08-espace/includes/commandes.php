@@ -134,7 +134,7 @@ function aled08e_code_evenement_ajax() {
     // une seule case pour le code promo et le code de parrainage : on dit seulement de quel genre il est (jamais à qui il appartient)
     if (aled08e_code_evenement_ok($code)) wp_send_json_success(['type' => 'promo', 'remise' => aled08e_remise_evenement()]);
     // le code personnel d'un mail de prospection (MAIL10-7KQ2) : sa remise, sur la création seulement, pendant 30 jours après l'envoi
-    if (function_exists('aled08e_px_code_ok') && aled08e_px_code_ok($code)) wp_send_json_success(['type' => 'mail', 'remise' => aled08e_px_remise(), 'sur' => 'creation']);
+    if (function_exists('aled08e_px_code_ok') && ($pxid = aled08e_px_code_ok($code))) wp_send_json_success(['type' => 'mail', 'remise' => aled08e_px_remise_de($pxid), 'sur' => 'creation']); // la remise de son mail (test des remises)
     // le parrainage est retiré (19 novembre 2026) : un ancien code de parrainage n'est plus reconnu
     // le code de parrainage d'un client : 6 mois de forfait Mini offerts au filleul et au parrain (includes/parrainage.php)
     $pp = aled08e_user_by_code(aled08e_clean_code($code));
@@ -410,7 +410,7 @@ function aled08e_cmd_traiter_post() {
     $cfg['remise'] = ($cfg['code_evenement'] !== '' && aled08e_code_evenement_ok($cfg['code_evenement'])) ? aled08e_remise_evenement() : 0;
     $cfg['remise_sur'] = '';
     // ou le code personnel d'un mail de prospection : -10 % sur la création seulement, accepté 30 jours après l'envoi (includes/prospection.php)
-    if (!$cfg['remise'] && $cfg['code_evenement'] !== '' && function_exists('aled08e_px_code_ok') && aled08e_px_code_ok($cfg['code_evenement'])) { $cfg['remise'] = aled08e_px_remise(); $cfg['remise_sur'] = 'creation'; }
+    if (!$cfg['remise'] && $cfg['code_evenement'] !== '' && function_exists('aled08e_px_code_ok') && ($pxid = aled08e_px_code_ok($cfg['code_evenement']))) { $cfg['remise'] = aled08e_px_remise_de($pxid); $cfg['remise_sur'] = 'creation'; }
     // ou le code du gagnant du jeu-concours : le Site Essentiel offert, et le forfait Mini offert 6 mois (includes/concours.php)
     $cfg['lot'] = false;
     if (!$cfg['remise'] && $cfg['code_evenement'] !== '' && function_exists('aled08e_concours_lot') && aled08e_concours_lot($cfg['code_evenement']) && aled08e_concours_lot_refus($cfg['code_evenement'], get_current_user_id()) === '') {

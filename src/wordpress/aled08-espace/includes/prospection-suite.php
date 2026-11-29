@@ -286,13 +286,13 @@ function aled08e_px_apprentissage() {
     if (is_array($c)) return $c;
     $ids = get_posts(['post_type' => ALED08E_CPT_PROSPECT, 'post_status' => 'private', 'numberposts' => 3000, 'fields' => 'ids', 'suppress_filters' => true, 'orderby' => 'ID', 'order' => 'DESC',
         'meta_query' => [['key' => '_aled08_px_envoye_le', 'compare' => 'EXISTS']]]);
-    $g = ['metier' => [], 'departement' => [], 'sujet' => [], 'recente' => [], 'variante' => []];
+    $g = ['metier' => [], 'departement' => [], 'sujet' => [], 'recente' => [], 'variante' => [], 'remise' => []];
     $vide = ['envois' => 0, 'clics' => 0, 'reponses' => 0, 'interesses' => 0, 'refus' => 0, 'commandes' => 0];
     foreach ($ids as $id) {
         $etat = (string) aled08e_px_meta($id, 'etat');
         $cr = (array) aled08e_px_meta($id, 'criteres', []);
         $cles = ['metier' => (string) aled08e_px_meta($id, 'metier_page', '') ?: 'autre', 'departement' => (string) aled08e_px_meta($id, 'departement', '') ?: '?',
-            'sujet' => (string) aled08e_px_meta($id, 'sujet_type', '') ?: 'non_precise', 'recente' => !empty($cr['creation_recente']) ? 'oui' : 'non', 'variante' => (string) aled08e_px_meta($id, 'variante', '') ?: 'A'];
+            'sujet' => (string) aled08e_px_meta($id, 'sujet_type', '') ?: 'non_precise', 'recente' => !empty($cr['creation_recente']) ? 'oui' : 'non', 'variante' => (string) aled08e_px_meta($id, 'variante', '') ?: 'A', 'remise' => '-' . aled08e_px_remise_de($id) . ' %'];
         $f = ['envois' => 1, 'clics' => (int) aled08e_px_meta($id, 'nb_clics', 0) > 0 ? 1 : 0, 'reponses' => aled08e_px_meta($id, 'repondu_le', 0) ? 1 : 0,
             'interesses' => aled08e_px_meta($id, 'reponse_avis') === 'interesse' ? 1 : 0, 'refus' => ($etat === 'desinscrit' || aled08e_px_meta($id, 'reponse_avis') === 'pas_interesse') ? 1 : 0,
             'commandes' => aled08e_px_meta($id, 'commande', 0) ? 1 : 0];
@@ -322,7 +322,7 @@ function aled08e_px_ce_qui_marche() {
         return $out;
     };
     $sujets = $top($a['sujet']);
-    return ['mails_comptes' => (int) $a['envois'], 'metiers' => $top($a['metier']), 'departements' => $top($a['departement']), 'types_de_sujet' => $sujets, 'entreprises_recentes' => $a['recente'], 'versions_du_mail' => $a['variante'],
+    return ['mails_comptes' => (int) $a['envois'], 'metiers' => $top($a['metier']), 'departements' => $top($a['departement']), 'types_de_sujet' => $sujets, 'entreprises_recentes' => $a['recente'], 'versions_du_mail' => $a['variante'], 'remises' => $a['remise'],
         'conseil' => $a['envois'] < 30 ? 'Pas encore assez de mails pour savoir ce qui marche : variez les types de sujet (question, constat, benefice, local).'
             : ($sujets ? 'Le type de sujet qui marche le mieux : « ' . $sujets[0]['quoi'] . ' ». Gardez-en un sur quatre d’un autre type, pour continuer d’apprendre.' : 'Donnez toujours « sujet_type » à l’envoi : c’est ce qui permet d’apprendre.')];
 }
@@ -341,6 +341,7 @@ function aled08e_px_faits() {
         'espace_client' => 'Un espace client pour tout suivre, modifier son site soi-même et demander des modifications ; des mini-tutos gratuits expliquent chaque étape.',
         'liens' => ['site' => home_url('/'), 'tarifs' => home_url('/tarifs/'), 'demo' => home_url('/mon-espace/demo/'), 'creer' => home_url('/creer-mon-site/'), 'questions' => home_url('/faq/'), 'contact' => home_url('/contact/')]];
     if (aled08e_px_remise() > 0) $f['offre_mail'] = 'Offre de lancement réservée à chaque entreprise contactée, pour nous faire connaître : -' . aled08e_px_remise() . ' % sur la création de son site avec le code personnel écrit dans le mail, soit ' . aled08e_euro_txt($prix['reduit']) . ' (' . aled08e_px_fois_agence_offre() . ' fois moins cher qu’une agence), valable un mois seulement après le mail. Elle n’est pas proposée sur le site. Le code se tape dans la case « Code promo » au moment de commander.';
+    if (function_exists('aled08e_px_remises_test') && count(aled08e_px_remises_test()) > 1) $f['offre_mail_attention'] = 'La remise n’est pas la même pour tous (test des remises : -' . implode(' %, -', aled08e_px_remises_test()) . ' %). Ne donne que celle de cette entreprise : le champ « remise » de sa fiche, renvoyée par « trouver ». Le prix réduit se calcule sur 549 €.';
     if (!empty($D['creation']['ecommerce'])) $f['boutique'] = 'Option boutique en ligne : + ' . aled08e_euro_txt((float) $D['creation']['ecommerce']) . '.';
     if ($mini) $f['forfait'] = 'Ensuite, au choix : le forfait ' . ($mini['name'] ?? 'Mini') . ' à ' . aled08e_euro_txt((float) ($mini['month'] ?? 0)) . ' par mois, sans engagement (hébergement, sécurité, sauvegardes, maintenance, modifications incluses), ou rien du tout : le client héberge son site lui-même.';
     if (!empty($D['fractionne']['fois'])) $f['paiement'] = 'Paiement possible en ' . $D['fractionne']['fois'] . ' fois' . (!empty($D['fractionne']['organismes']) ? ' avec ' . $D['fractionne']['organismes'] : '') . '.';
