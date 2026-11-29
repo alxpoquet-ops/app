@@ -283,13 +283,13 @@ function aled08e_px_apprentissage() {
     if (is_array($c)) return $c;
     $ids = get_posts(['post_type' => ALED08E_CPT_PROSPECT, 'post_status' => 'private', 'numberposts' => 3000, 'fields' => 'ids', 'suppress_filters' => true, 'orderby' => 'ID', 'order' => 'DESC',
         'meta_query' => [['key' => '_aled08_px_envoye_le', 'compare' => 'EXISTS']]]);
-    $g = ['metier' => [], 'departement' => [], 'sujet' => [], 'recente' => []];
+    $g = ['metier' => [], 'departement' => [], 'sujet' => [], 'recente' => [], 'variante' => []];
     $vide = ['envois' => 0, 'clics' => 0, 'reponses' => 0, 'interesses' => 0, 'refus' => 0, 'commandes' => 0];
     foreach ($ids as $id) {
         $etat = (string) aled08e_px_meta($id, 'etat');
         $cr = (array) aled08e_px_meta($id, 'criteres', []);
         $cles = ['metier' => (string) aled08e_px_meta($id, 'metier_page', '') ?: 'autre', 'departement' => (string) aled08e_px_meta($id, 'departement', '') ?: '?',
-            'sujet' => (string) aled08e_px_meta($id, 'sujet_type', '') ?: 'non_precise', 'recente' => !empty($cr['creation_recente']) ? 'oui' : 'non'];
+            'sujet' => (string) aled08e_px_meta($id, 'sujet_type', '') ?: 'non_precise', 'recente' => !empty($cr['creation_recente']) ? 'oui' : 'non', 'variante' => (string) aled08e_px_meta($id, 'variante', '') ?: 'A'];
         $f = ['envois' => 1, 'clics' => (int) aled08e_px_meta($id, 'nb_clics', 0) > 0 ? 1 : 0, 'reponses' => aled08e_px_meta($id, 'repondu_le', 0) ? 1 : 0,
             'interesses' => aled08e_px_meta($id, 'reponse_avis') === 'interesse' ? 1 : 0, 'refus' => ($etat === 'desinscrit' || aled08e_px_meta($id, 'reponse_avis') === 'pas_interesse') ? 1 : 0,
             'commandes' => aled08e_px_meta($id, 'commande', 0) ? 1 : 0];
@@ -319,7 +319,7 @@ function aled08e_px_ce_qui_marche() {
         return $out;
     };
     $sujets = $top($a['sujet']);
-    return ['mails_comptes' => (int) $a['envois'], 'metiers' => $top($a['metier']), 'departements' => $top($a['departement']), 'types_de_sujet' => $sujets, 'entreprises_recentes' => $a['recente'],
+    return ['mails_comptes' => (int) $a['envois'], 'metiers' => $top($a['metier']), 'departements' => $top($a['departement']), 'types_de_sujet' => $sujets, 'entreprises_recentes' => $a['recente'], 'versions_du_mail' => $a['variante'],
         'conseil' => $a['envois'] < 30 ? 'Pas encore assez de mails pour savoir ce qui marche : variez les types de sujet (question, constat, benefice, local).'
             : ($sujets ? 'Le type de sujet qui marche le mieux : « ' . $sujets[0]['quoi'] . ' ». Gardez-en un sur quatre d’un autre type, pour continuer d’apprendre.' : 'Donnez toujours « sujet_type » à l’envoi : c’est ce qui permet d’apprendre.')];
 }

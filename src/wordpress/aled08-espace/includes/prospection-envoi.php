@@ -79,7 +79,8 @@ function aled08e_px_exp_secondaires() {
     foreach (aled08e_px_exp_extras_adresses() as $a) {
         $pret = aled08e_px_exp_dns_ok($a);
         if ($pret && empty($debuts[$a])) { $debuts[$a] = time(); $chg = true; if (function_exists('aled08e_memoire_ajouter')) aled08e_memoire_ajouter('journal', 'Nouvelle adresse d’envoi : ' . $a, 'Le domaine est prêt (SPF et DKIM trouvés) : ' . $a . ' entre dans la prospection, 10 mails par jour au départ.', 0, 'claude'); }
-        $out[$a] = ['type' => 'extra', 'actif' => $pret && empty($pauses[$a]), 'debut' => (int) ($debuts[$a] ?? 0),
+        $pal = get_option('aled08_px_exp_palier', []);
+        $out[$a] = ['type' => 'extra', 'actif' => $pret && empty($pauses[$a]), 'debut' => (int) ($debuts[$a] ?? 0), 'palier' => is_array($pal) && !empty($pal[$a]) ? $pal[$a] : null,
             'raison' => !$pret ? 'pas encore prête : le domaine n’est pas encore ajouté à l’hébergement (SPF ou DKIM introuvable)' : (!empty($pauses[$a]) ? 'en pause : deux tests du soir mauvais de suite' : '')];
     }
     if ($chg) update_option('aled08_px_exp_debuts', $debuts, false);
@@ -89,6 +90,11 @@ function aled08e_px_exp_secondaires() {
 function aled08e_px_exp_quota($info, $now = null, $brut = false) {
     if (empty($info['actif']) || empty($info['debut'])) return 0;
     $q = min((int) get_option('aled08_px_exp2_max', 50), (int) get_option('aled08_px_exp2_depart', 10) + 5 * aled08e_px_exp_jours_depuis($info['debut'], $now));
+    // un domaine de prospection qui a fait ses preuves monte plus haut (Alex, 29 novembre 2026) : palier de 75 puis de 100,
+    // gagné par 14 soirs de suite de bons tests, atteint en douceur (+ 5 par jour), perdu au premier mauvais test
+    if (($info['type'] ?? '') === 'extra' && !empty($info['palier']) && (int) $info['palier']['max'] > $q) {
+        $q = min((int) $info['palier']['max'], (int) $info['palier']['avant'] + 5 * aled08e_px_exp_jours_depuis((int) $info['palier']['depuis'], $now));
+    }
     return !$brut && function_exists('aled08e_tb_facteur') ? (int) floor($q * aled08e_tb_facteur()) : $q;
 }
 function aled08e_px_exp2_actif() { $s = aled08e_px_exp_secondaires(); return !empty($s[ALED08E_PX_EXP_SITE]['actif']); }

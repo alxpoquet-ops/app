@@ -106,6 +106,18 @@ function aled08e_tb_noter($d) {
         $deux = $n >= 2 && aled08e_tb_mauvais($h[$n - 1]['resultat'] ?? '') && aled08e_tb_mauvais($h[$n - 2]['resultat'] ?? '');
         if ($deux && empty($p[$exp])) { $p[$exp] = time(); update_option('aled08_px_exp_pause', $p, false); $note = ' Deuxième soir de suite : cette adresse est en pause jusqu’à un test bon.'; }
         if (!aled08e_tb_mauvais($r) && !empty($p[$exp])) { unset($p[$exp]); update_option('aled08_px_exp_pause', $p, false); }
+        // le palier : 14 bons soirs de suite à son plafond → 25 de plus (jusqu'à 100) ; un mauvais test → 25 de moins (pas sous 50)
+        $pal = get_option('aled08_px_exp_palier', []); if (!is_array($pal)) $pal = [];
+        $actuel = !empty($pal[$exp]) ? (int) $pal[$exp]['max'] : 50;
+        $bons = 0; for ($i = $n - 1; $i >= 0 && !aled08e_tb_mauvais($h[$i]['resultat'] ?? 'x') && ($h[$i]['resultat'] ?? '') !== 'non_verifie'; $i--) $bons++;
+        $s = function_exists('aled08e_px_exp_secondaires') ? (aled08e_px_exp_secondaires()[$exp] ?? null) : null;
+        $auPlafond = $s && aled08e_px_exp_quota($s, null, true) >= $actuel;
+        if (!aled08e_tb_mauvais($r) && $auPlafond && $bons >= 14 && $actuel < 100 && (empty($pal[$exp]['depuis']) || $pal[$exp]['depuis'] < time() - 14 * DAY_IN_SECONDS)) {
+            $pal[$exp] = ['max' => $actuel + 25, 'avant' => $actuel, 'depuis' => time()]; update_option('aled08_px_exp_palier', $pal, false);
+            $note = ' 14 bons soirs de suite : cette adresse peut monter à ' . ($actuel + 25) . ' mails par jour.';
+        } elseif (aled08e_tb_mauvais($r) && $actuel > 50) {
+            $pal[$exp] = ['max' => $actuel - 25, 'avant' => $actuel - 25, 'depuis' => time()]; update_option('aled08_px_exp_palier', $pal, false);
+        }
     } elseif (aled08e_tb_mauvais($r) && !get_option('aled08_px_exp2_arret')) {
         // l'adresse du site sert aussi aux clients : au premier mauvais test, plus de prospection depuis elle (Alex, 29 novembre 2026)
         update_option('aled08_px_exp2_arret', time(), false);

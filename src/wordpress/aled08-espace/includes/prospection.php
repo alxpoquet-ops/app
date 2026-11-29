@@ -816,6 +816,21 @@ function aled08e_px_mail($p, $m, $pour, $code, $fin) {
             . $boutons
             . ($tel !== '' ? $P('Envie d’en parler&nbsp;? Appelez-nous ou laissez-nous un SMS au <a href="tel:' . esc_attr(preg_replace('/[^0-9+]/', '', $tel)) . '" style="color:#5b3fc4;font-weight:bold;text-decoration:none;white-space:nowrap;">' . esc_html($tel) . '</a>&nbsp;: on vous rappelle. Ou répondez simplement à ce mail.', '8px 0 6px')
                 : $P('Une question&nbsp;? Répondez simplement à ce mail&nbsp;: c’est nous qui vous lisons.', '8px 0 6px'));
+        // LA VERSION B, plus courte (Alex, 29 novembre 2026 : « tester deux versions du mail ») : la vidéo d'abord, l'offre,
+        // les trois arguments, les boutons. Mêmes faits, même offre, mêmes mentions ; la version validée par Alex reste la A.
+        if (($p['variante'] ?? 'A') === 'B') {
+            $corps = '<h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;color:#2e2a47;">Bonjour&nbsp;! &#128075;</h1>'
+                . $P($phraseH)
+                . ($avecApercu ? $P('Nous avons préparé ce site pour <b>' . esc_html($nom) . '</b>&nbsp;: voici sa page d’accueil en vidéo (vue ordinateur, il s’adapte aussi au téléphone). Ce n’est qu’un aperçu de la page d’accueil&nbsp;: votre site aura aussi ses autres pages, et il sera modifiable à 100 %.', '0 0 10px') . $boutonApercu : '')
+                . $constatH
+                . $P('<b>Pour vous, presque rien&nbsp;:</b> un questionnaire d’une dizaine de minutes, on écrit les textes et on s’occupe de tout. Votre site est en ligne en moins d’une semaine.', '14px 0 14px')
+                . $codeH
+                . $P('<b>Une petite famille, de vrais prix&nbsp;:</b> ' . esc_html($avecCode ? aled08e_px_fois_agence_offre() . ' fois moins cher qu’une agence' : rtrim(aled08e_px_atouts()[0][0], '.')) . ', un vrai suivi, et tout vous appartient.', '14px 0 14px')
+                . $domH
+                . $boutons
+                . ($tel !== '' ? $P('Envie d’en parler&nbsp;? Appelez-nous ou laissez-nous un SMS au <a href="tel:' . esc_attr(preg_replace('/[^0-9+]/', '', $tel)) . '" style="color:#5b3fc4;font-weight:bold;text-decoration:none;white-space:nowrap;">' . esc_html($tel) . '</a>, ou répondez simplement à ce mail.', '8px 0 6px')
+                    : $P('Une question&nbsp;? Répondez simplement à ce mail&nbsp;: c’est nous qui vous lisons.', '8px 0 6px'));
+        }
         $apercu = mb_substr($m['phrase'], 0, 110);
     }
     $html = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>' . esc_html($sujet) . '</title></head>'
@@ -845,7 +860,16 @@ function aled08e_px_mail($p, $m, $pour, $code, $fin) {
         $pt = '';
         foreach ((array) $m['points'] as $x) $pt .= '- ' . $x['titre'] . ' : ' . rtrim($x['texte'], '.') . ".\n";
         $tel = aled08e_px_telephone();
-        $texte = "Bonjour !\n\n" . $m['phrase'] . "\n\n" . ($constatT !== '' ? $constatT . "\n\n" : '')
+        if (($p['variante'] ?? 'A') === 'B') $texte = "Bonjour !\n\n" . $m['phrase'] . "\n\n"
+            . ($avecApercu ? "Nous avons préparé ce site pour " . $nom . " : voici sa page d’accueil en vidéo (vue ordinateur, il s’adapte aussi au téléphone). Ce n’est qu’un aperçu de la page d’accueil : votre site aura aussi ses autres pages, et il sera modifiable à 100 %.\nLa vidéo : " . $l['apercu'] . "\n\n" : '')
+            . ($constatT !== '' ? $constatT . "\n\n" : '')
+            . "Pour vous, presque rien : un questionnaire d’une dizaine de minutes, on écrit les textes et on s’occupe de tout. Votre site est en ligne en moins d’une semaine.\n\n"
+            . $codeT . "\n\n" . 'Une petite famille, de vrais prix : ' . ($avecCode ? aled08e_px_fois_agence_offre() . ' fois moins cher qu’une agence' : rtrim(aled08e_px_atouts()[0][0], '.')) . ", un vrai suivi, et tout vous appartient.\n\n"
+            . ($domT !== '' ? $domT . "\n\n" : '')
+            . 'Voir les sites déjà en ligne : ' . ($l['realisations'] ?? $l['site']) . "\nCréer mon site : " . ($l['creer'] ?? $l['site']) . "\n\n"
+            . ($tel !== '' ? 'Envie d’en parler ? Appelez-nous ou laissez-nous un SMS au ' . $tel . ', ou répondez simplement à ce mail.' : 'Une question ? Répondez simplement à ce mail : c’est nous qui vous lisons.')
+            . "\n\nÀ très vite,\nLa bande des Minis Monstres\n" . $hote . "\n\n--\n" . $piedT;
+        else $texte = "Bonjour !\n\n" . $m['phrase'] . "\n\n" . ($constatT !== '' ? $constatT . "\n\n" : '')
             . "UN SITE, C’EST QUOI ?\nVotre vitrine sur internet, ouverte jour et nuit : vos services, vos photos, votre numéro, et une adresse à vous" . ($dom !== '' ? ' (comme ' . $dom . ')' : '') . " à mettre sur vos cartes, votre véhicule et vos factures.\n" . $pt . "\n"
             . "ET POUR VOUS, ÇA DEMANDE QUOI ?\nPresque rien ! Un petit questionnaire d’une dizaine de minutes : votre métier, vos services, vos photos si vous en avez. On écrit les textes, on s’occupe de tout, et votre site est en ligne en moins d’une semaine.\n\n"
             . "TOUT COMPRIS DANS LE PRIX\n" . $codeT . "\n- " . implode("\n- ", aled08e_px_inclus()) . "\n\n"
@@ -936,6 +960,7 @@ function aled08e_px_faire(WP_REST_Request $req) {
         // une maquette par métier (dossier maquettes/), montrée dans l'essai : seulement une image de ce site
         $mq = esc_url_raw((string) ($d['maquette'] ?? ''));
         if ($mq !== '' && wp_parse_url($mq, PHP_URL_HOST) === wp_parse_url(home_url(), PHP_URL_HOST)) $p['apercu_lien'] = $mq;
+        if (($d['variante'] ?? '') === 'B') $p['variante'] = 'B'; // voir la version B du mail (le test des deux versions)
         $mail = aled08e_px_mail($p, $m, $pour, $code, $fin);
         if ($faire === 'apercu') return new WP_REST_Response(['ok' => true, 'sujet' => $mail['sujet'], 'html' => $mail['html'], 'texte' => $mail['texte']], 200);
         // l'essai part chez Alex seulement, sans liens suivis ni compteur
@@ -1062,6 +1087,8 @@ function aled08e_px_faire(WP_REST_Request $req) {
         $p['domaine_libre'] = function_exists('aled08e_px_domaine_trouver') ? aled08e_px_domaine_trouver($p['entreprise'], $p['ville'], $p['article']) : '';
         aled08e_px_set($id, 'domaine_libre', $p['domaine_libre']);
     }
+    // le test des deux versions du mail (Alex, 29 novembre 2026) : la moitié des premiers mails en version B, plus courte
+    if ($premier) $p['variante'] = get_option('aled08_px_ab', 1) && random_int(0, 1) ? 'B' : 'A';
     $mail = aled08e_px_mail($p, $m, $faire, $code, aled08e_px_code_fin($id));
     // l'adresse d'envoi : la plus libre aujourd'hui pour un premier mail, celle du premier mail pour une relance
     $de = function_exists('aled08e_px_exp_choisir') ? ($premier ? aled08e_px_exp_choisir() : aled08e_px_exp_de($id)) : '';
@@ -1074,6 +1101,7 @@ function aled08e_px_faire(WP_REST_Request $req) {
     aled08e_px_noter_envoi($premier);
     if ($premier) {
         if ($de !== '') { aled08e_px_set($id, 'expediteur', $de); aled08e_px_exp_noter($de); }
+        aled08e_px_set($id, 'variante', $p['variante'] ?? 'A');
         if (is_string($ok)) aled08e_px_set($id, 'msgid', $ok);
         aled08e_px_set($id, 'sujet', $mail['sujet']);
         aled08e_px_set($id, 'contenu', $mail['texte']);
