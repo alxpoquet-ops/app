@@ -546,7 +546,14 @@ function aled08e_px_jours_envoi($now = null) {
 }
 function aled08e_px_plafond_creneau($base, $now = null) {
     $nb = max(1, count(aled08e_px_creneaux()));
-    $max = (int) floor(max($base, (int) get_option('aled08_prospection_quota_max', 100)) / $nb);
+    $max = (int) floor(max($base, (int) get_option('aled08_prospection_quota_max', 150)) / $nb);
+    // au-delà de 100 par jour (Alex, 29 novembre 2026 : « oui monte », jusqu'à 150) : seulement si le dernier test du soir
+    // de l'adresse principale est bon ; sinon on reste à 100 par jour (50 par envoi), le palier d'avant
+    if ($max > 50 && function_exists('aled08e_tb_etat')) {
+        $h = array_values((array) (aled08e_tb_etat()['historique'] ?? []));
+        $dernier = $h ? (string) ($h[count($h) - 1]['resultat'] ?? '') : '';
+        if ($dernier === '' || aled08e_tb_mauvais($dernier)) $max = 50;
+    }
     $q = (int) min($max, $base + (int) get_option('aled08_px_hausse_jour', 5) * aled08e_px_jours_envoi($now));
     // la seconde adresse d'envoi ajoute sa part (prospection-envoi.php ; le ralentissement du test du soir y est déjà compté)
     $q2 = function_exists('aled08e_px_exp2_par_creneau') ? aled08e_px_exp2_par_creneau($now) : 0;

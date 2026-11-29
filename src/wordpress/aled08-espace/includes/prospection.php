@@ -28,7 +28,7 @@
  * Réglages (options) :
  *   aled08_prospection_active        '0' (défaut) ou '1' : rien ne part tant que ce n'est pas '1'
  *   aled08_prospection_quota_depart  20 : envois par jour la première semaine (les relances comptent)
- *   aled08_prospection_quota_max     100 : plafond ; le quota monte de 20 chaque semaine depuis le premier envoi
+ *   aled08_prospection_quota_max     150 : plafond (au-delà de 100, seulement si le dernier test du soir est bon) ; le quota monte de 20 chaque semaine depuis le premier envoi
  *   30 envois par heure au plus, en semaine, en deux envois (8 h à 10 h et 12 h à 14 h, 20 chacun : prospection-plus.php), et seulement quand le site et les ventes sont ouverts.
  *
  * Routes (administrateur, comme l'atelier) :
@@ -184,7 +184,7 @@ function aled08e_px_etats() {
 function aled08e_px_quota_jour($now = null) {
     $now = $now ?? time();
     $depart = max(0, (int) get_option('aled08_prospection_quota_depart', 20));
-    $max = max($depart, (int) get_option('aled08_prospection_quota_max', 100));
+    $max = max($depart, (int) get_option('aled08_prospection_quota_max', 150));
     $premier = (int) get_option('aled08_prospection_premier_envoi', 0);
     $semaines = $premier ? (int) floor(max(0, $now - $premier) / WEEK_IN_SECONDS) : 0;
     return (int) apply_filters('aled08e_px_quota_jour', (int) min($max, $depart + ALED08E_PX_PALIER * $semaines), $now);
@@ -1216,7 +1216,7 @@ function aled08e_px_resume() {
         'active' => aled08e_px_active(), 'site_et_ventes_ouverts' => aled08e_px_site_pret(), 'heure_d_envoi' => aled08e_px_heure_ok(),
         'quota_jour' => aled08e_px_quota_jour(), 'envoyes_aujourdhui' => aled08e_px_envoyes_aujourdhui(), 'quota_restant' => aled08e_px_quota_restant(),
         'envois_cette_heure' => aled08e_px_envois_heure(), 'max_par_heure' => aled08e_px_heure_max(),
-        'quota_depart' => (int) get_option('aled08_prospection_quota_depart', 20), 'quota_max' => (int) get_option('aled08_prospection_quota_max', 100),
+        'quota_depart' => (int) get_option('aled08_prospection_quota_depart', 20), 'quota_max' => (int) get_option('aled08_prospection_quota_max', 150),
         'premier_envoi' => $premier ? wp_date('Y-m-d', $premier) : '',
         'semaine' => aled08e_px_stats_sur(7), 'total' => $c['par_etat'], 'clics_total' => $c['clics'], 'liste_opposition' => $c['oppositions'],
         'offre' => aled08e_px_offre() + aled08e_px_prix() + ['en_clair' => aled08e_px_offre_txt()],
@@ -1539,7 +1539,7 @@ function aled08e_px_reglages_html() {
         . '<table class="form-table" role="presentation"><tr><th>Prospection activée</th><td><input type="hidden" name="prospection_present" value="1"><label><input type="checkbox" name="prospection_active" value="1"' . checked(aled08e_px_active(), true, false) . '> Le Repéreur cherche et le Facteur écrit</label>'
         . '<p class="description">Décoché (par défaut) : aucun prospect n’est cherché, aucun mail ne part, et les deux agents s’arrêtent tout de suite. Les codes déjà envoyés restent valables jusqu’à leur date.</p></td></tr>'
         . '<tr><th><label for="aled08e-px-dep">Envois par jour au départ</label></th><td><input type="number" min="0" max="500" id="aled08e-px-dep" name="prospection_quota_depart" value="' . (int) get_option('aled08_prospection_quota_depart', 20) . '" class="small-text"> '
-        . '<label for="aled08e-px-max">plafond</label> <input type="number" min="0" max="1000" id="aled08e-px-max" name="prospection_quota_max" value="' . (int) get_option('aled08_prospection_quota_max', 100) . '" class="small-text">'
+        . '<label for="aled08e-px-max">plafond</label> <input type="number" min="0" max="1000" id="aled08e-px-max" name="prospection_quota_max" value="' . (int) get_option('aled08_prospection_quota_max', 150) . '" class="small-text">'
         . '<p class="description">Le quota monte de ' . ALED08E_PX_PALIER . ' chaque semaine depuis le premier envoi, jusqu’au plafond. Les relances comptent. ' . ALED08E_PX_HEURE_MAX . ' envois par heure au plus, tous les jours de 8 h à 18 h.</p></td></tr>'
         . '<tr><th><label for="aled08e-px-exp">Adresse d’envoi</label></th><td><input type="email" id="aled08e-px-exp" name="prospection_expediteur" value="' . esc_attr((string) get_option('aled08_prospection_expediteur', '')) . '" class="regular-text" placeholder="' . esc_attr(aled08e_mail_from()) . '">'
         . '<p class="description">Vide : les mails partent de l’adresse du site (' . esc_html(aled08e_mail_from()) . '), la même que celle des clients. Conseillé : une adresse à part, créée chez l’hébergeur (par exemple alex@bonjour.votre-domaine.fr), pour que les mails des clients ne souffrent jamais d’un signalement.</p></td></tr>'
