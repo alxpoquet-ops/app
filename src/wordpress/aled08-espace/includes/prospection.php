@@ -137,7 +137,7 @@ function aled08e_px_telephone() {
 }
 /* D'où partent les mails, et où arrivent les réponses. Une adresse d'envoi à part protège les mails des clients :
  * si des prospects signalent nos messages, ce n'est pas l'adresse des clients qui en souffre. */
-function aled08e_px_expediteur() { $e = sanitize_email((string) get_option('aled08_prospection_expediteur', '')); return is_email($e) ? $e : aled08e_mail_from(); }
+function aled08e_px_expediteur() { $e = sanitize_email((string) get_option('aled08_prospection_expediteur', '')); return is_email($e) ? $e : 'contact@lesminismonstres.fr'; } // la principale ; les mails aux clients partent, eux, de l'adresse du site (prospection-envoi.php)
 /* L'adresse où arrivent les réponses des prospects. Une boîte Gmail reçoit à « +lmm » (Alex, 27 novembre 2026) : le Répondeur ne
  * cherche que ces réponses-là, et ne voit jamais le reste de la boîte d'Alex (banque, Urssaf, employeur…). */
 function aled08e_px_reponse() {
@@ -412,6 +412,8 @@ function aled08e_px_note($criteres, $metier_couvert) {
     if (!empty($c['activite_recente'])) $n += 20;
     if (!empty($c['independante'])) $n += 10;
     if (!empty($c['creation_recente'])) $n += 15; // créée depuis moins de 18 mois : c'est le moment où l'on a besoin d'un site
+    if (!empty($c['creation_tres_recente'])) $n += 10; // moins d'un an : en priorité (Alex, 29 novembre 2026)
+    if (!empty($c['site_verifie'])) $n += 10; // un site en mauvais état, vérifié par le site lui-même : il a déjà voulu un site
     if ($metier_couvert) $n += 10;
     return min(100, $n);
 }
@@ -462,7 +464,7 @@ function aled08e_px_get($id) {
         'metier' => (string) $m('metier'), 'metier_page' => (string) $m('metier_page'), 'ville' => (string) $m('ville'), 'departement' => (string) $m('departement'),
         'siren' => (string) $m('siren'), 'entreprise_individuelle' => (bool) $m('ei', 0), 'email' => (string) $m('email'),
         'url_source_email' => (string) $m('url_source'), 'source' => (string) $m('source'), 'site_actuel' => (string) $m('site_actuel'), 'recherche' => (string) $m('recherche'),
-        'note' => (int) $m('note', 0), 'criteres' => (array) $m('criteres', []), 'raisons' => (string) $m('raisons'), 'date_creation' => (string) $m('creation'), 'constat' => (array) $m('constat', []), 'domaine_libre' => (string) $m('domaine_libre'), 'vu_sur' => (string) $m('vu_sur'), 'url_vu_sur' => (string) $m('url_vu_sur'),
+        'note' => (int) $m('note', 0), 'criteres' => (array) $m('criteres', []), 'raisons' => (string) $m('raisons'), 'date_creation' => (string) $m('creation'), 'constat' => (array) $m('constat', []), 'domaine_libre' => (string) $m('domaine_libre'), 'site_constat' => (array) $m('site_constat', []), 'expediteur' => (string) $m('expediteur'), 'vu_sur' => (string) $m('vu_sur'), 'url_vu_sur' => (string) $m('url_vu_sur'),
         'etat' => (string) $m('etat'), 'etat_libelle' => aled08e_px_etats()[(string) $m('etat')] ?? '',
         'ajoute_le' => get_the_date('Y-m-d H:i', $p), 'verification' => (string) $m('verification'),
         'envoye_le' => $env ? wp_date('Y-m-d H:i', $env) : '', 'relance_le' => $rel ? wp_date('Y-m-d H:i', $rel) : '',
@@ -528,6 +530,7 @@ function aled08e_px_ajouter($d) {
     // l'entreprise récente n'est pas une case à cocher : c'est la date de création de l'annuaire de l'État qui le dit
     $cree = $p['date_creation'] !== '' ? strtotime($p['date_creation'] . ' 12:00:00') : 0;
     $p['criteres']['creation_recente'] = $cree && $cree <= time() && $cree > time() - 548 * DAY_IN_SECONDS;
+    $p['criteres']['creation_tres_recente'] = $cree && $cree <= time() && $cree > time() - 365 * DAY_IN_SECONDS;
     $refus = function ($r) use ($p) { return ['ok' => false, 'entreprise' => $p['entreprise'], 'email' => $p['email'], 'refus' => $r]; };
     foreach (['entreprise' => 'le nom de l’entreprise', 'metier' => 'le métier', 'ville' => 'la ville', 'raisons' => 'les raisons (ce que vous avez constaté)'] as $k => $lab) if ($p[$k] === '') return $refus('il manque ' . $lab);
     if (!aled08e_px_departement_ok($p['departement'])) return $refus('département inconnu (01 à 95, 2A, 2B, 971 à 976)');
@@ -545,6 +548,9 @@ function aled08e_px_ajouter($d) {
     if (get_user_by('email', $p['email'])) return $refus('cette adresse a déjà un compte chez nous (client ou ancien client)');
     if ($p['criteres']['site_casse'] && $p['site_actuel'] === '') return $refus('site cassé : donnez son adresse (site_actuel)');
     if ($p['criteres']['sans_site'] && $p['site_actuel'] !== '') $p['criteres']['sans_site'] = false; // un site existe : ce n'est pas « sans site »
+    // son site actuel : vérifié ici (injoignable, pas sécurisé, pas fait pour le téléphone, abandonné, domaine en vente)
+    $sv = $p['site_actuel'] !== '' && function_exists('aled08e_px_site_verifier') ? aled08e_px_site_verifier($p['site_actuel']) : null;
+    if ($sv && !empty($sv['casse'])) { $p['criteres']['site_casse'] = true; $p['criteres']['site_verifie'] = true; }
     $couvert = $p['metier_page'] !== '' && isset(aled08e_px_metiers()[$p['metier_page']]);
     if (!$couvert) $p['metier_page'] = '';
     $note = aled08e_px_note($p['criteres'], $couvert);
@@ -555,6 +561,7 @@ function aled08e_px_ajouter($d) {
         'departement' => $p['departement'], 'siren' => $p['siren'], 'ei' => $p['entreprise_individuelle'] ? 1 : 0, 'email' => $p['email'], 'url_source' => $p['url_source_email'],
         'source' => $p['source'] !== '' ? $p['source'] : aled08e_px_source_libelle($p['url_source_email']), 'site_actuel' => $p['site_actuel'], 'recherche' => $p['recherche'],
         'note' => $note, 'criteres' => $p['criteres'], 'raisons' => $p['raisons'], 'nb_clics' => 0, 'creation' => $p['date_creation'], 'vu_sur' => $p['vu_sur'], 'url_vu_sur' => $p['url_vu_sur'], 'distance_km' => $km === null ? '' : (int) $km];
+    if ($sv && empty($sv['pas_un_site'])) $metas['site_constat'] = (array) $sv['constats'];
     if ($etat === 'ecarte') $metas['ecarte_raison'] = 'Note ' . $note . ' sur 100 : sous le seuil de ' . ALED08E_PX_NOTE_MIN . '.';
     foreach ($metas as $k => $v) aled08e_px_set($id, $k, $v);
     aled08e_px_journal($id, 'Trouvé par le Repéreur (note ' . $note . ').');
@@ -851,10 +858,11 @@ function aled08e_px_mail($p, $m, $pour, $code, $fin) {
     return ['sujet' => $sujet, 'html' => $html, 'texte' => $texte];
 }
 /* L'envoi, par le site (wp_mail), depuis l'adresse des Minis Monstres ; les réponses vont chez Alex (Reply-To) */
-function aled08e_px_poster($a, $mail, $id, $relance = false) {
+function aled08e_px_poster($a, $mail, $id, $relance = false, $de = '') {
+    $de = is_email($de) ? $de : aled08e_px_expediteur(); // deux adresses d'envoi (prospection-envoi.php)
     $entetes = array_values(array_filter((array) aled08e_mail_headers('Les Minis Monstres <' . aled08e_px_reponse() . '>'), function ($e) { return stripos($e, 'content-type:') !== 0; }));
     $entetes[] = 'Content-Type: text/html; charset=UTF-8';
-    $entetes[] = 'From: "Les Minis Monstres" <' . aled08e_px_expediteur() . '>';
+    $entetes[] = 'From: "Les Minis Monstres" <' . $de . '>';
     // une adresse d'envoi à part : les retours d'adresses fausses y reviennent aussi (et pas dans la boîte des clients)
     $retour = is_email((string) get_option('aled08_prospection_expediteur', '')) ? aled08e_px_expediteur() : '';
     if ($id) {
@@ -1053,7 +1061,9 @@ function aled08e_px_faire(WP_REST_Request $req) {
         aled08e_px_set($id, 'domaine_libre', $p['domaine_libre']);
     }
     $mail = aled08e_px_mail($p, $m, $faire, $code, aled08e_px_code_fin($id));
-    $ok = aled08e_px_poster($p['email'], $mail, $id, !$premier);
+    // l'adresse d'envoi : la plus libre aujourd'hui pour un premier mail, celle du premier mail pour une relance
+    $de = function_exists('aled08e_px_exp_choisir') ? ($premier ? aled08e_px_exp_choisir() : aled08e_px_exp_de($id)) : '';
+    $ok = aled08e_px_poster($p['email'], $mail, $id, !$premier, $de);
     if (!$ok) {
         if ($premier) delete_post_meta($id, '_aled08_px_envoye_le'); // rien n'est parti : le code attendra le vrai envoi
         aled08e_px_journal($id, 'Envoi impossible (wp_mail).');
@@ -1061,6 +1071,7 @@ function aled08e_px_faire(WP_REST_Request $req) {
     }
     aled08e_px_noter_envoi($premier);
     if ($premier) {
+        if ($de !== '') { aled08e_px_set($id, 'expediteur', $de); aled08e_px_exp_noter($de); }
         if (is_string($ok)) aled08e_px_set($id, 'msgid', $ok);
         aled08e_px_set($id, 'sujet', $mail['sujet']);
         aled08e_px_set($id, 'contenu', $mail['texte']);
@@ -1117,7 +1128,7 @@ function aled08e_px_resume() {
         'premier_envoi' => $premier ? wp_date('Y-m-d', $premier) : '',
         'semaine' => aled08e_px_stats_sur(7), 'total' => $c['par_etat'], 'clics_total' => $c['clics'], 'liste_opposition' => $c['oppositions'],
         'offre' => aled08e_px_offre() + aled08e_px_prix() + ['en_clair' => aled08e_px_offre_txt()],
-        'adresse_envoi' => aled08e_px_expediteur(), 'adresse_reponses' => aled08e_px_reponse(),
+        'adresse_envoi' => aled08e_px_expediteur(), 'adresses_envoi' => function_exists('aled08e_px_exp_liste') ? aled08e_px_exp_liste() : [], 'adresse_reponses' => aled08e_px_reponse(),
     ];
 }
 function aled08e_px_liste($args = []) {

@@ -32,6 +32,12 @@ Pour chaque entreprise retenue : une recherche sur le web avec son nom (l'enseig
 - Un site correct, même simple : on passe, on ne l'ajoute pas.
 - Pas de site : `sans_site`.
 - Un site cassé, abandonné, ou illisible sur téléphone : `site_casse`, avec son adresse dans `site_actuel`, et ce qui ne va pas dans `raisons`.
+- **Un site existe : donne toujours son adresse dans `site_actuel`**, même s'il te semble correct au premier coup d'œil. Le site le vérifie lui-même à l'ajout (ne s'ouvre plus, pas de « https », pas fait pour le téléphone, bas de page vieux de 4 ans ou plus, domaine à vendre). Un défaut prouvé le classe « site en mauvais état », avec des points en plus. Un site qui passe tous les contrôles et te semble correct : on passe, comme avant.
+
+**Les priorités** (Alex, 29 novembre 2026 : « plus ciblé, avec beaucoup de chances de toucher quelqu'un ») :
+1. **Les sites en mauvais état.** Le patron a déjà voulu un site, et son adresse e-mail est presque toujours écrite sur son propre site (la page Contact ou les mentions légales comptent comme source publiée).
+2. **Les entreprises créées depuis moins d'un an** (`date_creation`) : elles cherchent justement à se faire connaître. Le site leur donne des points en plus.
+3. **Les métiers qui répondent le mieux** : quand `zone_suggeree` porte un `pourquoi`, suis-la.
 
 ## 4. Trouver une adresse e-mail publiée par l'entreprise elle-même
 

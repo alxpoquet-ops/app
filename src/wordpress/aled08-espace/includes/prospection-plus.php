@@ -456,7 +456,7 @@ function aled08e_px_repondre($id, $p, $d) {
     };
     $entetes = array_values(array_filter((array) aled08e_mail_headers('Les Minis Monstres <' . aled08e_px_reponse() . '>'), function ($e) { return stripos($e, 'content-type:') !== 0; }));
     $entetes[] = 'Content-Type: text/html; charset=UTF-8';
-    $entetes[] = 'From: "Les Minis Monstres" <' . aled08e_px_expediteur() . '>';
+    $entetes[] = 'From: "Les Minis Monstres" <' . (function_exists('aled08e_px_exp_de') ? aled08e_px_exp_de($id) : aled08e_px_expediteur()) . '>'; // la même adresse que le premier mail
     $entetes[] = 'List-Unsubscribe: <' . $stop . '>';
     add_action('phpmailer_init', $init, 20);
     $ok = wp_mail($p['email'], $sujet, $html, $entetes);
@@ -551,6 +551,9 @@ function aled08e_px_plafond_creneau($base, $now = null) {
     $nb = max(1, count(aled08e_px_creneaux()));
     $max = (int) floor(max($base, (int) get_option('aled08_prospection_quota_max', 100)) / $nb);
     $q = (int) min($max, $base + (int) get_option('aled08_px_hausse_jour', 5) * aled08e_px_jours_envoi($now));
+    // la seconde adresse d'envoi ajoute sa part (prospection-envoi.php ; le ralentissement du test du soir y est déjà compté)
+    $q2 = function_exists('aled08e_px_exp2_par_creneau') ? aled08e_px_exp2_par_creneau($now) : 0;
+    if (function_exists('aled08e_tb_facteur')) return (int) floor($q * aled08e_tb_facteur()) + $q2;
     // deux tests du soir mauvais de suite (includes/test-boite.php) : la moitié, jusqu'à un test bon
     return function_exists('aled08e_tb_facteur') ? (int) floor($q * aled08e_tb_facteur()) : $q;
 }
