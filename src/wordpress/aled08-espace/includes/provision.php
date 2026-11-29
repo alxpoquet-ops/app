@@ -526,7 +526,12 @@ function aled08e_hb_cpanel_attacher($dom) {
     if (!is_wp_error($u)) return 'domaine ' . $dom . ' ajouté (UAPI), dossier ' . $dir;
     $a = aled08e_hb_cpanel_api2('AddonDomain', 'addaddondomain', ['newdomain' => $dom, 'subdomain' => $sub, 'dir' => $dir, 'ftp_is_optional' => 1]);
     if (is_wp_error($a)) {
-        if (stripos($a->get_error_message(), 'already') !== false || stripos($a->get_error_message(), 'déjà') !== false) return 'domaine ' . $dom . ' déjà présent';
+        if (stripos($a->get_error_message(), 'already') !== false || stripos($a->get_error_message(), 'déjà') !== false) {
+            // « déjà présent » : dans CE compte, ou dans un autre compte du même serveur (le compte principal, une autre Lune) ?
+            $ici = aled08e_hb_cpanel_uapi('DomainInfo', 'single_domain_data', ['domain' => $dom]);
+            if (is_wp_error($ici) || !is_array($ici) || empty($ici['documentroot'])) return new WP_Error('aled08_cpanel', 'Le domaine ' . $dom . ' existe déjà sur le serveur, mais dans un autre compte cPanel que ' . aled08e_cp_courant()['nom'] . ' : retirez-le de l’autre compte (s’il n’y a pas de site dessus), ou imposez cet autre compte dans la fiche.');
+            return 'domaine ' . $dom . ' déjà présent dans ce compte';
+        }
         return new WP_Error('aled08_cpanel', 'Ajout du domaine refusé : ' . $a->get_error_message() . ' (UAPI : ' . $u->get_error_message() . ')');
     }
     return 'domaine ' . $dom . ' ajouté (API 2), dossier ' . $dir;
