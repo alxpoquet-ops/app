@@ -44,7 +44,7 @@ function aled08e_brief_prerempli($cmd, $cle) {
     switch ($cle) {
         case 'entreprise': return $cmd['entreprise'] ?: $nom;
         case 'raison': return $cmd['entreprise'] ?: $nom;
-        case 'domaine': return $cmd['domaine'] ?: 'À choisir avec Alex';
+        case 'domaine': return $cmd['domaine'] ?: 'À choisir avec l’équipe';
         case 'email': return $cmd['email'];
         case 'telephone': return $cmd['telephone'];
         case 'adresse_complete': return $adr;

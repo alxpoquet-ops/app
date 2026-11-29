@@ -775,7 +775,7 @@ function aled08e_outils_quotidien() {
                 . ($id1 === 'bande' ? 'Toute la bande' : ($d1['chef'] ?: 'La bande')) . ' a été ravi(e) de travailler pour vous ! Votre essai gratuit de ' . implode(' et de ', $noms) . ' se termine le ' . wp_date('l j F', $bientot[$id1]) . ".\n\n"
                 . "Rien ne sera prélevé : sans rien faire, l’outil s’arrête tout simplement, et vos réglages restent gardés.\n\n"
                 . "Il vous a plu ? Vous le gardez en un clic, sans engagement, depuis votre espace :\n" . aled08e_url(['choix' => $id1]) . "#outils\n\n"
-                . "À bientôt,\nAlex et les Minis Monstres\n";
+                . "À bientôt,\nLa bande des Minis Monstres\n";
             wp_mail($u->user_email, 'Votre essai de ' . ($id1 === 'bande' ? 'toute la bande' : $d1['nom']) . ' se termine dans 2 jours', $corps, aled08e_mail_headers('Les Minis Monstres <' . aled08e_to() . '>'));
         }
     }

@@ -163,10 +163,10 @@ function aled08e_pg_mail_client($uid, $pages) {
         . aled08e_mail_carte('beurre', '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">' . $liste . '</table>', 'etoile', aled08e_mail_etiquette($n > 1 ? 'Vos nouvelles pages' : 'Votre nouvelle page', '#9a6a00'))
         . aled08e_mail_carte('ciel', $p('<b>À quoi ' . ($n > 1 ? 'elles servent' : 'elle sert') . ' ?</b> Chaque page répond à une recherche que font vos clients sur Google. C’est une porte d’entrée de plus vers votre site. Google met en général quelques jours à quelques semaines pour ' . ($n > 1 ? 'les' : 'la') . ' prendre en compte.', 15), '', '')
         . $p('Un mot à changer ? Faites-le vous-même avec le bouton « Modifier mon site moi-même » de votre application, ou demandez-le-nous dans « Mes modifications ».', 15)
-        . '<p style="margin:16px 0 0;font-size:16px;line-height:1.6;color:#2E2A47;">À très vite,<br><b>Alex et sa petite bande</b></p>';
+        . '<p style="margin:16px 0 0;font-size:16px;line-height:1.6;color:#2E2A47;">À très vite,<br><b>La bande des Minis Monstres</b></p>';
     $txt = 'Bonjour ' . $prenom . ",\n\nLes Minis Monstres ont écrit " . ($n > 1 ? 'vos ' . $n . ' nouvelles pages' : 'votre nouvelle page') . " de visibilité Google. En ligne sur votre site :\n\n"
         . implode("\n", array_map(function ($x) { return '- ' . $x[0] . ' : ' . $x[1]; }, $pages))
-        . "\n\nChaque page répond à une recherche que font vos clients sur Google. Google met en général quelques jours à quelques semaines pour les prendre en compte.\n\nUn mot à changer ? Faites-le vous-même (« Modifier mon site moi-même ») ou demandez-le-nous dans « Mes modifications » : " . aled08e_url() . "\n\nÀ très vite,\nAlex et sa petite bande\n";
+        . "\n\nChaque page répond à une recherche que font vos clients sur Google. Google met en général quelques jours à quelques semaines pour les prendre en compte.\n\nUn mot à changer ? Faites-le vous-même (« Modifier mon site moi-même ») ou demandez-le-nous dans « Mes modifications » : " . aled08e_url() . "\n\nÀ très vite,\nLa bande des Minis Monstres\n";
     $alt = function ($m) use ($txt) { $m->AltBody = $txt; };
     add_action('phpmailer_init', $alt, 20);
     $titre = $n > 1 ? 'Vos ' . $n . ' pages Google sont en ligne' : 'Votre page Google est en ligne';

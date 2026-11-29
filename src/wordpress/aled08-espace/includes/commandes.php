@@ -664,7 +664,7 @@ function aled08e_cmd_parrainage_en_ligne($cmd) {
     }
     $corps = 'Bonjour ' . aled08e_prenom($p) . ",\n\n"
         . 'Bonne nouvelle : ' . $cmd['prenom'] . ' a créé son site grâce à vous. Vous recevez ' . aled08e_mois_txt($mois) . " d’abonnement offert, merci !\n\n"
-        . "Vos parrainages sont dans votre espace client :\n" . aled08e_url() . "#parrainage\n\nÀ bientôt,\nAlex et les Minis Monstres\n";
+        . "Vos parrainages sont dans votre espace client :\n" . aled08e_url() . "#parrainage\n\nÀ bientôt,\nLa bande des Minis Monstres\n";
     wp_mail($p->user_email, 'Votre parrainage : un mois offert', $corps, aled08e_mail_headers());
     aled08e_cmd_journal($cmd['id'], 'Parrainage : ' . aled08e_mois_txt($mois) . ' offert au parrain ' . $p->display_name . ' et au client.');
 }
@@ -697,7 +697,7 @@ function aled08e_cmd_mail_client_nouvelle($c, $compte, $stripe) {
         . "3. Remplissez votre questionnaire dans votre espace client : c’est lui qui lance la création. Je vous écris quand tout est configuré, puis quand votre site est en ligne.\n"
         . "4. Vous suivez tout dans votre espace client : " . aled08e_url() . "\n"
         . "   Connectez-vous avec l’adresse e-mail et le mot de passe choisis à la commande.\n\n"
-        . "Une question ? Répondez à cet e-mail.\n\nÀ bientôt,\nAlex et les Minis Monstres\n";
+        . "Une question ? Répondez à cet e-mail.\n\nÀ bientôt,\nLa bande des Minis Monstres\n";
     wp_mail($c['email'], 'Votre commande ' . $c['ref'] . ' est bien reçue', $corps, aled08e_mail_headers('Les Minis Monstres <' . aled08e_to() . '>'));
 }
 function aled08e_cmd_mail_client_payee($c) {
@@ -733,7 +733,7 @@ function aled08e_cmd_mail_client_payee($c) {
                 : 'À partir de vos réponses' . ($delai ? ', en ' . esc_html($delai) : '') . '. Vous recevez un e-mail dès qu’il est en ligne.'),
             'bricou', aled08e_mail_etiquette('La suite', '#5B3FC4'))
         . $p('Pour revenir dans votre espace client : votre adresse e-mail et le mot de passe choisi à la commande, sur <a href="' . esc_url(aled08e_url()) . '" style="color:#5B3FC4;">' . esc_html(preg_replace('#^https?://(www\.)?#', '', untrailingslashit(aled08e_url()))) . '</a>.', 14)
-        . $p('Une question ? Répondez simplement à cet e-mail.<br>À bientôt,<br><b style="color:#2E2A47;">Alex et les Minis Monstres</b>', 15, 0);
+        . $p('Une question ? Répondez simplement à cet e-mail.<br>À bientôt,<br><b style="color:#2E2A47;">La bande des Minis Monstres</b>', 15, 0);
     $entetes = array_merge(['Content-Type: text/html; charset=UTF-8'], array_values(array_filter((array) aled08e_mail_headers('Les Minis Monstres <' . aled08e_to() . '>'), function ($e) { return stripos($e, 'content-type') !== 0; })));
     wp_mail($c['email'], 'Merci ! Votre commande ' . $c['ref'] . ' est payée', aled08e_mail_coque('Merci, c’est payé !', $h, 'Votre site est lancé : il ne reste qu’à remplir votre questionnaire.'), $entetes);
 }
@@ -785,7 +785,7 @@ function aled08e_cmd_relancer_paiements() {
         wp_mail($c['email'], 'Votre commande ' . $c['ref'] . ' attend son paiement', 'Bonjour ' . $c['prenom'] . ",\n\n"
             . "Votre commande est bien gardée, mais le paiement n’est pas encore passé. Vous pouvez le reprendre quand vous voulez, depuis votre espace client :\n\n"
             . $lien . "\n\n"
-            . "Un souci pour payer, ou une question ? Répondez simplement à cet e-mail.\n\nÀ bientôt,\nAlex et les Minis Monstres\n", aled08e_mail_headers('Les Minis Monstres <' . aled08e_to() . '>'));
+            . "Un souci pour payer, ou une question ? Répondez simplement à cet e-mail.\n\nÀ bientôt,\nLa bande des Minis Monstres\n", aled08e_mail_headers('Les Minis Monstres <' . aled08e_to() . '>'));
         aled08e_cmd_journal($c['id'], 'Relance envoyée au client : paiement pas encore fait une heure après la commande.');
     }
 }
@@ -912,7 +912,7 @@ function aled08e_cmd_mail_client_en_ligne($c, $vers = '') {
         $h .= aled08e_mail_carte('rose', '<p style="margin:6px 0 0;font-size:15px;line-height:1.6;color:#4B4668;">' . ($solde > 0 ? 'Il reste ' . esc_html(aled08e_euro_txt($solde)) . ' pour la création : en une fois, ou ' . esc_html(aled08e_fois_txt()) . '. Votre forfait démarre à ce moment-là. ' : 'Votre création est payée, merci ! Il ne reste qu’à démarrer votre forfait, pour l’hébergement et le suivi de votre site. ') . (aled08e_stripe_ready() ? 'Tout se fait dans votre application, onglet « Ma commande ».' : 'Je vous envoie le lien de paiement dans un e-mail séparé.') . '</p>', '', aled08e_mail_etiquette($solde > 0 ? 'Le solde de la création' : 'Votre forfait'));
     }
     $h .= $p('Votre site existe en deux apparences, claire et sombre. Il s’ouvre en clair, et vos visiteurs passent en sombre d’un geste avec le petit soleil ou la lune en haut du site.', 15)
-        . '<p style="margin:16px 0 0;font-size:16px;line-height:1.6;color:#2E2A47;">Merci pour votre confiance,<br><b>Alex et sa petite bande</b></p>';
+        . '<p style="margin:16px 0 0;font-size:16px;line-height:1.6;color:#2E2A47;">Merci pour votre confiance,<br><b>La bande des Minis Monstres</b></p>';
 
     // la version texte, pour les messageries qui n'affichent pas le HTML
     $txt = 'Bonjour ' . $c['prenom'] . ",\n\nBonne nouvelle : votre site est en ligne !\n" . ($v1 ? "Voici la V1 de votre site, faite à partir de vos réponses. Un texte ou une photo à changer ? Faites-le vous-même depuis votre application (bouton « Modifier mon site moi-même »), ou demandez-le-nous dans « Mes modifications ».\n" : '') . ($site ? 'Adresse : ' . $site . "\n" : '') . "\n"
@@ -923,7 +923,7 @@ function aled08e_cmd_mail_client_en_ligne($c, $vers = '') {
         . ($res !== '' ? "Ce que contient votre site :\n" . $res . "\n\n" : '')
         . "Tout se règle depuis votre application (votre espace client) :\n" . implode("\n", array_map(function ($r) { return '- ' . $r[1] . ' (' . $r[2] . ')'; }, $reglages)) . "\n" . aled08e_url() . "\n\n"
         . ($soldeDu ? ($solde > 0 ? 'Il reste ' . aled08e_euro_txt($solde) . ' pour la création : en une fois, ou ' . aled08e_fois_txt() . ". Votre forfait démarre à ce moment-là.\n\n" : "Votre création est payée, merci ! Il ne reste qu’à démarrer votre forfait, pour l’hébergement et le suivi de votre site : dans votre application, onglet « Ma commande ».\n\n") : '')
-        . "Votre site existe en deux apparences, claire et sombre. Il s’ouvre en clair, et vos visiteurs passent en sombre avec le petit soleil ou la lune en haut du site.\n\nMerci pour votre confiance,\nAlex et sa petite bande\n";
+        . "Votre site existe en deux apparences, claire et sombre. Il s’ouvre en clair, et vos visiteurs passent en sombre avec le petit soleil ou la lune en haut du site.\n\nMerci pour votre confiance,\nLa bande des Minis Monstres\n";
     $alt = function ($m) use ($txt) { $m->AltBody = $txt; };
     add_action('phpmailer_init', $alt, 20);
     wp_mail($vers !== '' ? $vers : $c['email'], ($vers !== '' ? '[Aperçu pour ' . $c['prenom'] . '] ' : '') . 'Votre site est en ligne', aled08e_mail_coque('Votre site est en ligne', $h, 'Votre site est en ligne : voici ce qu’il contient, et comment tout régler depuis votre application.'), array_merge(['Content-Type: text/html; charset=UTF-8'], array_values(array_filter((array) aled08e_mail_headers('Les Minis Monstres <' . aled08e_to() . '>'), function ($e) { return stripos($e, 'content-type:') !== 0; }))));

@@ -82,7 +82,7 @@ function aled08e_ech_question($pid, $uid, $u, $question) {
     update_post_meta($pid, '_aled08_reponse', 'Bricou : ' . mb_substr($question, 0, 900));
     aled08e_ech_activite($pid);
     aled08e_lia_journal_add('Demande #' . $pid . ' : Bricou pose une question au client.');
-    if ($u) wp_mail($u->user_email, 'Bricou a une petite question sur votre demande', 'Bonjour ' . aled08e_prenom($u) . ",\n\nPour qu’Alex fasse exactement ce que vous voulez, j’ai une petite question :\n\n" . $question . "\n\nVous pouvez me répondre dans votre espace (et joindre une capture d’écran si c’est plus simple) :\n" . aled08e_url() . "#demandes\n\nMerci beaucoup,\nCerise, des Minis Monstres\n", aled08e_mail_headers('"Les Minis Monstres" <' . aled08e_to() . '>'));
+    if ($u) wp_mail($u->user_email, 'Bricou a une petite question sur votre demande', 'Bonjour ' . aled08e_prenom($u) . ",\n\nPour que l’équipe fasse exactement ce que vous voulez, j’ai une petite question :\n\n" . $question . "\n\nVous pouvez me répondre dans votre espace (et joindre une capture d’écran si c’est plus simple) :\n" . aled08e_url() . "#demandes\n\nMerci beaucoup,\nCerise, des Minis Monstres\n", aled08e_mail_headers('"Les Minis Monstres" <' . aled08e_to() . '>'));
 }
 
 /* Le client répond à la question de Cerise */

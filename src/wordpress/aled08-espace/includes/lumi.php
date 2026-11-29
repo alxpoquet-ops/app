@@ -48,7 +48,7 @@ function aled08e_lumi_sujets($uid, $n = 1, $idees = '') {
         'type' => 'object', 'additionalProperties' => false, 'required' => ['titre', 'recherche', 'pourquoi', 'plan'],
         'properties' => ['titre' => ['type' => 'string'], 'recherche' => ['type' => 'string'], 'pourquoi' => ['type' => 'string'], 'plan' => ['type' => 'array', 'items' => ['type' => 'string']]]]]]];
     $systeme = "Tu es Mirette, la spécialiste visibilité des Minis Monstres (une petite entreprise française qui crée et entretient des sites de commerçants, artisans et associations). "
-        . "Tu analyses le site d'un client et tu proposes à Alex les sujets de nouvelles pages qui l'aideront à être trouvé sur Google. C'est Alex qui écrira les pages : tu ne les écris pas.\n"
+        . "Tu analyses le site d'un client et tu proposes à l'équipe les sujets de nouvelles pages qui l'aideront à être trouvé sur Google. C'est l'équipe qui écrira les pages : tu ne les écris pas.\n"
         . "Pour chaque sujet : titre (le titre de la page, clair, avec la recherche visée), recherche (ce que le client tape sur Google), pourquoi (une phrase), plan (trois à cinq intertitres).\n"
         . "Règles : des sujets précis et utiles pour ce métier et cette ville (service et ville, question fréquente, guide pratique) ; jamais un sujet déjà traité par une page du site ni déjà demandé ; "
         . "si des idées du client sont données, commence par elles. Français simple, sans tiret long ni point-virgule. N'invente ni prix, ni chiffres, ni avis. "

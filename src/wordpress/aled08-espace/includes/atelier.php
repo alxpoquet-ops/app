@@ -73,7 +73,7 @@ function aled08e_feu_vert_donner($cid, $note = '') {
     if ($note !== '' && function_exists('aled08e_agent_fil_ajouter')) aled08e_agent_fil_ajouter($cid, 'alex', 'Ce qu’Alex a retenu de l’appel avec le client : ' . $note);
     if (function_exists('aled08e_cmd_journal')) aled08e_cmd_journal($cid, 'Appel avec le client fait : feu vert donné à la bande.');
     $c = function_exists('aled08e_cmd_get') ? aled08e_cmd_get($cid) : null;
-    if ($c && !empty($c['user']) && function_exists('aled08e_fil_ajouter')) aled08e_fil_ajouter((int) $c['user'], 'bricou', 'Alex a donné le feu vert : Bricou commence votre site.');
+    if ($c && !empty($c['user']) && function_exists('aled08e_fil_ajouter')) aled08e_fil_ajouter((int) $c['user'], 'bricou', 'L’équipe a donné le feu vert : Bricou commence votre site.');
 }
 /* Les commandes dont le questionnaire est reçu et qui attendent l'appel d'Alex */
 function aled08e_a_appeler() {
@@ -410,7 +410,7 @@ function aled08e_jauge_etat($cmd) {
     $r['avous'] = false; $r['bouton'] = 'Suivre ma commande';
     if (isset($infra[$s])) $r = array_merge($r, ['etape' => 2, 'pct' => $infra[$s], 'titre' => 'On prépare la maison de votre site', 'texte' => 'Votre nom de domaine et votre hébergement se mettent en place. Vous n’avez rien à faire pour cette étape.']);
     else $r = array_merge($r, ['etape' => 3, 'pct' => 70, 'titre' => 'Votre site est en cours de création', 'texte' => 'On crée vos pages avec vos textes, vos couleurs et vos photos.']);
-    if ($ch === 'a_verifier') $r = array_merge($r, ['etape' => 4, 'pct' => 90, 'titre' => 'Dernières vérifications', 'texte' => 'Votre site est presque prêt : Alex le relit et le peaufine avant de vous le présenter.']);
+    if ($ch === 'a_verifier') $r = array_merge($r, ['etape' => 4, 'pct' => 90, 'titre' => 'Dernières vérifications', 'texte' => 'Votre site est presque prêt : l’équipe le relit et le peaufine avant de vous le présenter.']);
     if (!$brief) return array_merge($r, ['etape' => 1, 'pct' => min($r['pct'], 20), 'titre' => 'À vous : remplissez votre questionnaire', 'texte' => 'C’est lui qui lance la création : vos couleurs, vos textes, vos photos. Dix minutes suffisent.', 'bouton' => 'Remplir mon questionnaire', 'avous' => true]);
     if ($ch === 'question') return array_merge($r, ['titre' => 'À vous : une question vous attend', 'texte' => 'Nous avons besoin d’une précision pour continuer votre site.', 'bouton' => 'Répondre à la question', 'avous' => true]);
     return $r;

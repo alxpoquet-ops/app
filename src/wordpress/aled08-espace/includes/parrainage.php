@@ -70,7 +70,7 @@ function aled08e_parrainage_programmer($cmd) {
         . 'Vos ' . aled08e_mois_txt($mois) . ' de forfait Mini offerts s’activeront le ' . aled08e_date_fr($le, false) . ", un mois après la mise en ligne. Vous recevrez un e-mail ce jour-là.
 
 À bientôt,
-Alex et les Minis Monstres
+La bande des Minis Monstres
 ", aled08e_mail_headers('Les Minis Monstres <' . aled08e_to() . '>'));
 }
 /* Un mois plus tard : l'avantage, si la commande est toujours là (pas annulée ni remboursée) */
@@ -107,10 +107,10 @@ function aled08e_parrainage_recompenser($cmd) {
         . 'Ça y est : le site de ' . $cmd['prenom'] . ($cmd['entreprise'] ? ' (' . $cmd['entreprise'] . ')' : '') . ', que vous avez parrainé, est en ligne depuis un mois. Merci pour votre confiance !' . "\n\n"
         . 'Vous recevez ' . aled08e_mois_txt($mois) . ' de forfait Mini offerts. ' . $txtP . "\n"
         . 'Vous avez déjà parrainé ' . $nbF . ' site' . ($nbF > 1 ? 's' : '') . '. Chaque nouveau filleul vous rapporte encore ' . aled08e_mois_txt($mois) . ".\n\n"
-        . "Votre code et votre lien de parrainage sont dans votre espace client :\n" . aled08e_url() . "\n\nÀ bientôt,\nAlex et les Minis Monstres\n", $h);
+        . "Votre code et votre lien de parrainage sont dans votre espace client :\n" . aled08e_url() . "\n\nÀ bientôt,\nLa bande des Minis Monstres\n", $h);
     if ($txtF !== '') wp_mail($cmd['email'], 'Votre parrainage : ' . aled08e_mois_txt($mois) . ' de forfait Mini offerts', 'Bonjour ' . $cmd['prenom'] . ",\n\n"
         . 'Votre site est en ligne depuis un mois, et vous êtes venu grâce à ' . aled08e_prenom($p) . ' : vous recevez ' . aled08e_mois_txt($mois) . ' de forfait Mini offerts. ' . $txtF . "\n\n"
-        . 'À votre tour : votre code de parrainage est dans votre espace client. Chaque proche qui crée son site avec lui vous rapporte ' . aled08e_mois_txt($mois) . " de forfait offerts, et à lui aussi.\n" . aled08e_url() . "\n\nÀ bientôt,\nAlex et les Minis Monstres\n", $h);
+        . 'À votre tour : votre code de parrainage est dans votre espace client. Chaque proche qui crée son site avec lui vous rapporte ' . aled08e_mois_txt($mois) . " de forfait offerts, et à lui aussi.\n" . aled08e_url() . "\n\nÀ bientôt,\nLa bande des Minis Monstres\n", $h);
     wp_mail(aled08e_to(), 'Parrainage récompensé : ' . $p->display_name . ' → ' . aled08e_cmd_nom($cmd), 'Parrain : ' . $p->display_name . ' <' . $p->user_email . ">\n" . $txtP . "\n\nFilleul : " . aled08e_cmd_nom($cmd) . ' (' . $cmd['ref'] . ")\n" . ($txtF !== '' ? $txtF : 'Pas de forfait Mini : rien pour lui.') . "\n", aled08e_mail_headers());
     if (function_exists('aled08e_memoire_ajouter')) aled08e_memoire_ajouter('journal', 'Parrainage : ' . $p->display_name . ' a parrainé ' . aled08e_cmd_nom($cmd), $txtP . ' ' . $txtF, (int) $p->ID, 'claude');
 }

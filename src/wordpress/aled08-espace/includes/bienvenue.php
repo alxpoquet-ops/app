@@ -65,12 +65,12 @@ function aled08e_bienvenue_html($u, $mdp, $clic = '') {
         . '<h2 style="margin:8px 0 12px;font-size:19px;color:#FFFFFF;">Qui fait quoi ?</h2>'
         . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;">'
         . '<tr><td style="padding:6px 0;font-size:15px;line-height:1.5;color:#CFCBEA;"><b style="color:#FFFFFF;">Cerise</b> répond à vos questions, dans la petite bulle en bas de l’écran.</td></tr>'
-        . '<tr><td style="padding:6px 0;font-size:15px;line-height:1.5;color:#CFCBEA;"><b style="color:#FFFFFF;">Bricou</b> prépare vos demandes de modification, puis Alex les fait.</td></tr>'
+        . '<tr><td style="padding:6px 0;font-size:15px;line-height:1.5;color:#CFCBEA;"><b style="color:#FFFFFF;">Bricou</b> prépare vos demandes de modification, puis l’équipe les fait.</td></tr>'
         . ($boutique ? '<tr><td style="padding:6px 0;font-size:15px;line-height:1.5;color:#CFCBEA;"><b style="color:#FFFFFF;">Mochi</b> range votre boutique : articles, catégories, commandes.</td></tr>' : '')
         . '<tr><td style="padding:6px 0;font-size:15px;line-height:1.5;color:#CFCBEA;"><b style="color:#FFFFFF;">Pépite</b> vous présente les extras, si un jour vous en avez envie.</td></tr>'
         . '</table>'
         . '<p style="margin:0 0 6px;font-size:16px;line-height:1.6;color:#CFCBEA;">Une question ? Répondez simplement à cet e-mail : on vous lit, et on vous répond.</p>'
-        . '<p style="margin:14px 0 0;font-size:16px;line-height:1.6;color:#FFFFFF;">À très vite,<br><b>Alex et les Minis Monstres</b></p>'
+        . '<p style="margin:14px 0 0;font-size:16px;line-height:1.6;color:#FFFFFF;">À très vite,<br><b>La bande des Minis Monstres</b></p>'
         . '</td></tr>'
         . '<tr><td align="center" style="padding:18px 10px 0;font-size:12px;line-height:1.5;color:#8B86B3;">Les Minis Monstres, sites internet pour artisans et commerçants.<br>Gardez cet e-mail : il contient vos identifiants.</td></tr>'
         . '</table></td></tr></table></body></html>';
@@ -83,7 +83,7 @@ function aled08e_bienvenue_texte($u, $mdp, $clic = '') {
     $f = aled08e_forfait(aled08e_meta($uid, 'forfait'));
     $dom = function_exists('aled08e_domaine_mensuel') ? (float) aled08e_domaine_mensuel($uid) : 0.0;
     return 'Bienvenue dans la famille, ' . aled08e_prenom($u) . " !\n\nVotre espace client est prêt.\nPour vous connecter en un clic (pendant 14 jours) : " . ($clic ?: aled08e_url()) . "\nEnsuite, avec vos identifiants : " . aled08e_url() . "\n\nVotre e-mail : " . $u->user_email . "\nVotre mot de passe : " . $mdp
-        . "\n\nVotre offre : " . (aled08e_est_boutique($uid) ? 'votre site avec la boutique' : 'votre site') . ', avec le forfait ' . ($f['name'] ?? 'Mini') . ', nom de domaine compris (' . aled08e_euro_txt((float) ($f['month'] ?? 10) + $dom) . " par mois, sans engagement).\n\nUne question ? Répondez à cet e-mail.\n\nÀ très vite,\nAlex et les Minis Monstres\n";
+        . "\n\nVotre offre : " . (aled08e_est_boutique($uid) ? 'votre site avec la boutique' : 'votre site') . ', avec le forfait ' . ($f['name'] ?? 'Mini') . ', nom de domaine compris (' . aled08e_euro_txt((float) ($f['month'] ?? 10) + $dom) . " par mois, sans engagement).\n\nUne question ? Répondez à cet e-mail.\n\nÀ très vite,\nLa bande des Minis Monstres\n";
 }
 
 function aled08e_bienvenue_envoyer($uid, $mdp, $vers = '') {

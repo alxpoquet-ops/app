@@ -182,7 +182,7 @@ function aled08e_agents_demande_faire(WP_REST_Request $req) {
         if ($texte === '') return new WP_Error('aled08_agents', 'Dites pourquoi ce cas est pour Alex (texte).', ['status' => 400]);
         aled08e_agent_fil_ajouter($pid, 'pour_alex', $texte);
         $set('pour_alex');
-        update_post_meta($pid, '_aled08_reponse', 'Cerise : Votre demande a besoin du regard d’Alex. Il s’en occupe et vous tient au courant.');
+        update_post_meta($pid, '_aled08_reponse', 'Cerise : Votre demande a besoin du regard de l’équipe. Nous nous en occupons et vous tenons au courant.');
         $photos = [];
         foreach (array_filter((array) get_post_meta($pid, '_aled08_photos', true)) as $id) { $url = wp_get_attachment_url((int) $id); if ($url) $photos[] = $url; }
         aled08e_agents_pour_alex('la demande', '#' . $pid . ' de ' . ($u ? $u->display_name : '?'), $texte,

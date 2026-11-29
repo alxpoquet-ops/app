@@ -99,7 +99,7 @@ function aled08e_messages($uid) {
     // Pistache : l'état du site
     $site = aled08e_meta($uid, 'site');
     if ($site !== '') {
-        $msgs[] = ['id' => 'pistache-' . wp_date('oW'), 'qui' => 'pistache', 'quand' => 'cette semaine', 'titre' => 'Je veille sur votre site', 'texte' => 'Sauvegardes, cadenas et surveillance : tout est en place. Si quelque chose ne va pas, Alex est prévenu.', 'vis' => ['type' => 'voyants', 'https' => stripos($site, 'https://') === 0]];
+        $msgs[] = ['id' => 'pistache-' . wp_date('oW'), 'qui' => 'pistache', 'quand' => 'cette semaine', 'titre' => 'Je veille sur votre site', 'texte' => 'Sauvegardes, cadenas et surveillance : tout est en place. Si quelque chose ne va pas, l’équipe est prévenue.', 'vis' => ['type' => 'voyants', 'https' => stripos($site, 'https://') === 0]];
     }
     // sans l'extra : un mot pour présenter l'analyse de Mirette
     if (!$maxi && !aled08e_sans_formule($uid)) {
@@ -246,7 +246,7 @@ function aled08e_gauge_croix_ancienne($p) {
     if (!function_exists('aled08e_annulation_possible')) return '';
     $pourquoi = aled08e_annulation_possible($p);
     if ($pourquoi === 'deja') return '';
-    if ($pourquoi !== '') return '<a class="gauge-x is-off" href="' . esc_url(home_url('/contact/')) . '" title="' . esc_attr($pourquoi === 'quota' ? 'Vos 3 annulations du mois sont utilisées : écrivez à Alex' : 'Après 24 heures, écrivez à Alex pour annuler') . '" aria-label="Annuler : écrire à Alex">' . aled08e_icon('x') . '</a>';
+    if ($pourquoi !== '') return '<a class="gauge-x is-off" href="' . esc_url(home_url('/contact/')) . '" title="' . esc_attr($pourquoi === 'quota' ? 'Vos 3 annulations du mois sont utilisées : écrivez-nous' : 'Après 24 heures, écrivez-nous pour annuler') . '" aria-label="Annuler : nous écrire">' . aled08e_icon('x') . '</a>';
     return '<form class="gauge-x-form" method="post" action="' . esc_url(aled08e_url()) . '" data-confirmer>'
         . '<input type="hidden" name="aled08e_annuler" value="' . (int) $p->ID . '">' . wp_nonce_field('aled08e_annuler_' . $p->ID, '_aled08e_annul', true, false)
         . '<button class="gauge-x" type="submit" title="Annuler cette demande" aria-label="Annuler cette demande">' . aled08e_icon('x') . '</button></form>';
@@ -371,7 +371,7 @@ function aled08e_gauge_croix($p) {
 function aled08e_gauge_html($uid) {
     $liste = aled08e_demandes_en_cours($uid);
     if (!$liste) return '';
-    $etapes = ['Demande reçue', 'Précisée avec Bricou', 'Chez Alex', 'Faite'];
+    $etapes = ['Demande reçue', 'Précisée avec Bricou', 'Chez l’équipe', 'Faite'];
     $h = '';
     foreach (array_slice($liste, 0, aled08e_demandes_max($uid)) as $p) {
         $n = aled08e_gauge_etape($p);
@@ -391,7 +391,7 @@ function aled08e_gauge_html($uid) {
             $h .= '<p class="gauge-a"><b>Bricou vous pose une question :</b> ' . esc_html(mb_substr($q, 0, 220)) . '</p><button type="button" class="btn btn-primary btn-sm gauge-btn" data-gauge-ouvrir="question-' . (int) $p->ID . '">' . aled08e_icon('message-circle') . '<span>Répondre à Bricou</span></button>';
         } elseif ($n === 3) {
             $ech = (int) get_post_meta($p->ID, '_aled08_echeance', true);
-            $h .= '<p class="gauge-a">' . (get_post_meta($p->ID, '_aled08_statut', true) === 'encours' ? 'Alex travaille sur votre demande' : 'Votre demande est chez Alex') . ($ech ? ' : c’est fait d’ici ' . esc_html(aled08e_cer_echeance_txt($ech)) . '.' : '.') . '</p>';
+            $h .= '<p class="gauge-a">' . (get_post_meta($p->ID, '_aled08_statut', true) === 'encours' ? 'L’équipe travaille sur votre demande' : 'Votre demande est entre les mains de l’équipe') . ($ech ? ' : c’est fait d’ici ' . esc_html(aled08e_cer_echeance_txt($ech)) . '.' : '.') . '</p>';
         } else $h .= '<p class="gauge-a">Bricou relit votre demande…</p>';
         $h .= '</div>';
     }

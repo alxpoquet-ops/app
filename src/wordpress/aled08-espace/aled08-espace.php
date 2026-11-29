@@ -53,7 +53,7 @@ function aled08e_forfait($id) {
     // un ancien abonnement (Maxi, 20 €) n'existe plus : ceux qui l'avaient sont au forfait Mini (19 novembre 2026)
     foreach ((array) (aled08e_data()['forfaitsAnciens'] ?? []) as $f) if ($f['id'] === $id && !empty(aled08e_data()['forfaits'][0])) return aled08e_data()['forfaits'][0];
     $all = aled08e_data()['forfaits'];
-    return $all ? $all[0] : ['id' => 'base', 'name' => 'Abonnement', 'month' => 10, 'quota' => 1, 'periode' => 'trimestre', 'jetons' => 250, 'modifs' => 'les petites retouches et les outils de la bande, et une intervention d’Alex par trimestre', 'color' => 'pink', 'tagline' => ''];
+    return $all ? $all[0] : ['id' => 'base', 'name' => 'Abonnement', 'month' => 10, 'quota' => 1, 'periode' => 'trimestre', 'jetons' => 250, 'modifs' => 'les petites retouches et les outils de la bande, et une intervention de l’équipe par trimestre', 'color' => 'pink', 'tagline' => ''];
 }
 /* Le nom de l'abonnement sur une facture ou dans un e-mail */
 function aled08e_abo_nom($f) { return 'Forfait ' . $f['name']; }
@@ -78,7 +78,7 @@ function aled08e_a_la_demande($id = null, $tous = false) {
     $all = (array) (aled08e_data()['aLaDemande'] ?? []);
     // offre du 17 novembre 2026 : plus d'extras à la demande. Les anciens restent lisibles ($tous) pour les demandes passées.
     if (!$tous) $all = array_values(array_filter($all, function ($x) { return empty($x['retire']); }));
-    if (!$all && $tous) $all = [['id' => 'alex', 'name' => 'Une intervention d’Alex en plus', 'prix' => (float) (aled08e_data()['boost'] ?? 5), 'icon' => 'user-check', 'desc' => '']];
+    if (!$all && $tous) $all = [['id' => 'alex', 'name' => 'Une intervention de l’équipe en plus', 'prix' => (float) (aled08e_data()['boost'] ?? 5), 'icon' => 'user-check', 'desc' => '']];
     if ($id === null) return $all;
     foreach ($all as $x) if ($x['id'] === $id) return $x;
     return null;
@@ -108,7 +108,7 @@ function aled08e_count_alex($uid) { return aled08e_count_month($uid, 'alex', ale
 function aled08e_alex_txt($uid, $f) {
     if (!empty($f['illimite'])) return 'modifications incluses, traitées ' . aled08e_delai_txt($f);
     $q = (int) $f['quota'];
-    return ($q === 1 ? 'une intervention' : $q . ' interventions') . ' d’Alex par ' . aled08e_alex_periode($uid);
+    return ($q === 1 ? 'une intervention' : $q . ' interventions') . ' de l’équipe par ' . aled08e_alex_periode($uid);
 }
 /* Les modifications sont incluses, sans limite (abonnements Mini et Maxi).
  * Le client écrit sa demande ; Cerise la précise avec lui et la lui fait confirmer ; Alex la reçoit et fait la modification
@@ -334,12 +334,12 @@ add_filter('wp_new_user_notification_email', function ($email, $user) {
     $email['message'] = 'Bonjour ' . aled08e_prenom($user) . ",\n\n"
         . ($ctx && !empty($ctx['ref'])
             ? 'Votre commande ' . $ctx['ref'] . ' est bien enregistrée. Votre espace client des Minis Monstres est prêt : vous y suivez votre commande, puis vous y envoyez vos demandes de modification. Vous y retrouvez aussi votre parrainage et vos factures.' . "\n\n"
-            : (get_user_meta($user->ID, 'aled08_inscrit_seul', true) ? 'Votre compte des Minis Monstres est créé, merci ! Quand vous commanderez votre site, vous y suivrez tout : la commande, vos demandes de modification aux petits monstres ou à Alex et votre parrainage.' . "\n\n"
+            : (get_user_meta($user->ID, 'aled08_inscrit_seul', true) ? 'Votre compte des Minis Monstres est créé, merci ! Quand vous commanderez votre site, vous y suivrez tout : la commande, vos demandes de modification aux petits monstres ou à l’équipe et votre parrainage.' . "\n\n"
             : 'Votre espace client des Minis Monstres est prêt. Vous y envoyez vos demandes de modification, vous suivez leur avancement, et vous retrouvez vos factures.' . "\n\n"))
         . "Pour choisir votre mot de passe, ouvrez ce lien :\n" . $link . "\n\n"
         . "Ensuite, connectez-vous ici :\n" . aled08e_url() . "\n"
         . 'Votre identifiant : ' . $user->user_login . " (ou votre adresse e-mail)\n\n"
-        . "À bientôt,\nAlex et les Minis Monstres\n";
+        . "À bientôt,\nLa bande des Minis Monstres\n";
     $email['headers'] = 'Content-Type: text/plain; charset=UTF-8';
     return $email;
 }, 10, 2);
@@ -463,7 +463,7 @@ function aled08e_annuler_demande($pid, $auto = false) {
     update_post_meta($pid, '_aled08_statut', 'annulee');
     if ($etat) update_post_meta($pid, '_aled08_lia_etat', 'annule');
     update_post_meta($pid, '_aled08_reponse', $resteEnLigne
-        ? 'Demande annulée. Ce que les petits monstres avaient publié de nouveau reste en ligne : Alex le retire à la main. ' . (aled08e_energie_on() ? 'L’énergie de cette demande reste comptée.' : 'Elle reste comptée dans vos retouches du mois.')
+        ? 'Demande annulée. Ce que les petits monstres avaient publié de nouveau reste en ligne : nous le retirons à la main. ' . (aled08e_energie_on() ? 'L’énergie de cette demande reste comptée.' : 'Elle reste comptée dans vos retouches du mois.')
         : ($auto ? 'Bricou n’a pas eu de réponse pendant 7 jours : la demande est annulée et ne compte pas. Vous pouvez la refaire quand vous voulez.' : 'Demande annulée. Rien n’a été changé sur votre site, et elle ne compte pas. Vous pouvez en faire une autre quand vous voulez.'));
     $u = get_userdata($uid);
     if (!$auto) {
@@ -496,7 +496,7 @@ function aled08e_annulation_html($p) {
     if (get_post_meta($p->ID, '_aled08_annulee_le', true)) return '';
     $pourquoi = aled08e_annulation_possible($p);
     if ($pourquoi === 'delai') return '';
-    if ($pourquoi === 'quota') return '<span class="req-annul-info">Vous avez utilisé vos 3 annulations du mois. Pour annuler celle-ci, <a href="' . esc_url(home_url('/contact/')) . '">écrivez à Alex</a>.</span>';
+    if ($pourquoi === 'quota') return '<span class="req-annul-info">Vous avez utilisé vos 3 annulations du mois. Pour annuler celle-ci, <a href="' . esc_url(home_url('/contact/')) . '">écrivez-nous</a>.</span>';
     $illim = aled08e_annul_illimite((int) $p->post_author);
     $reste = ALED08E_ANNUL_MOIS - aled08e_annulations_mois($p->post_author);
     return '<form method="post" action="' . esc_url(aled08e_url()) . '" class="req-annul" data-confirmer>'
@@ -848,7 +848,7 @@ function aled08e_profile_save($uid) {
             $m = (int) aled08e_data()['parrainageMois'];
             $corps = 'Bonjour ' . aled08e_prenom($p) . ",\n\n"
                 . 'Bonne nouvelle : ' . aled08e_prenom($u) . ' a créé son site grâce à vous. Vous recevez ' . aled08e_mois_txt($m) . " d’abonnement offert, merci !\n\n"
-                . "Vos parrainages sont dans votre espace client :\n" . aled08e_url() . "#parrainage\n\nÀ bientôt,\nAlex et les Minis Monstres\n";
+                . "Vos parrainages sont dans votre espace client :\n" . aled08e_url() . "#parrainage\n\nÀ bientôt,\nLa bande des Minis Monstres\n";
             wp_mail($p->user_email, 'Votre parrainage : un mois offert', $corps, aled08e_mail_headers());
         }
     }
@@ -1124,14 +1124,14 @@ function aled08e_dashboard() {
         'changer_ok' => ['esp-empty', 'C’est enregistré ! Un extra ajouté est actif tout de suite : la part du mois en cours est payée maintenant par carte, puis il suit votre abonnement. Un extra retiré n’est plus facturé.'],
         'changer_rien' => ['esp-empty', 'Rien n’a changé : ce sont déjà vos extras.'],
         'changer_erreur' => ['esp-warn', 'Le changement n’a pas pu se faire tout seul : nous sommes prévenus et on s’en occupe.'],
-        'boost' => ['esp-empty', 'Demande envoyée à Alex : c’est une intervention en plus, ' . $boostTxt . ' ajoutés à votre prochaine facture.'],
-        'boost_accord' => ['esp-warn', 'Votre intervention d’Alex ' . $periodeDu . ' est utilisée. Cochez la case « une intervention en plus » (' . $boostTxt . ') pour envoyer cette demande.'],
-        'urgent_ok' => ['esp-empty', 'Demande envoyée : Alex la traite sous ' . ($D['delais']['urgent'] ?? '24 heures') . ', du lundi au vendredi. Le supplément est ajouté à votre prochaine facture.'],
+        'boost' => ['esp-empty', 'Demande envoyée à l’équipe : c’est une intervention en plus, ' . $boostTxt . ' ajoutés à votre prochaine facture.'],
+        'boost_accord' => ['esp-warn', 'Votre intervention de l’équipe ' . $periodeDu . ' est utilisée. Cochez la case « une intervention en plus » (' . $boostTxt . ') pour envoyer cette demande.'],
+        'urgent_ok' => ['esp-empty', 'Demande envoyée : nous la traitons sous ' . ($D['delais']['urgent'] ?? '24 heures') . ', du lundi au vendredi. Le supplément est ajouté à votre prochaine facture.'],
         'extra_ok' => ['esp-empty', 'C’est commandé, merci ! On s’en occupe. Vous suivez l’avancement dans vos demandes.'],
         'devis_ok' => ['esp-empty', 'Votre demande de devis est partie, merci ! Vous recevez un prix très vite, sans engagement. La réponse arrive dans vos demandes.'],
         'extra_accord' => ['esp-warn', 'Cochez la case qui accepte le prix avant de commander.'],
-        'lia_epuise' => ['esp-warn', 'Il ne vous reste pas assez d’énergie pour cette demande. Raccourcissez-la, redonnez de l’énergie dans l’onglet Outils, ou choisissez Alex.'],
-        'lia_limite' => ['esp-warn', 'Vous avez utilisé vos ' . aled08e_limite('bricouMois', 8) . ' petites retouches du mois avec Bricou. Elles reviennent le 1er du mois. Pour celle-ci, choisissez Alex.'],
+        'lia_epuise' => ['esp-warn', 'Il ne vous reste pas assez d’énergie pour cette demande. Raccourcissez-la, redonnez de l’énergie dans l’onglet Outils, ou confiez-la à l’équipe.'],
+        'lia_limite' => ['esp-warn', 'Vous avez utilisé vos ' . aled08e_limite('bricouMois', 8) . ' petites retouches du mois avec Bricou. Elles reviennent le 1er du mois. Pour celle-ci, confiez-la à l’équipe.'],
         'photo' => ['esp-warn', 'Demande envoyée, mais la photo n’a pas pu être ajoutée (8 Mo au plus, format JPG, PNG ou WEBP). Réessayez avec une photo plus légère.'],
         'vide' => ['esp-warn', 'Écrivez votre demande en quelques mots avant de l’envoyer.'],
         'sans_formule' => ['esp-warn', 'Vous avez le forfait Autonome : les modifications ne sont pas comprises. Avec le forfait Mini, elles le sont : le bouton est juste en dessous.'],
@@ -1141,12 +1141,12 @@ function aled08e_dashboard() {
         'deux_max' => ['esp-warn', (aled08e_demandes_max($uid) > 1 ? 'Deux demandes sont déjà en cours' : 'Une demande est déjà en cours') . ' : c’est le maximum à la fois avec votre abonnement. Dès qu’' . (aled08e_demandes_max($uid) > 1 ? 'une' : 'elle') . ' est terminée, vous pourrez envoyer la suivante.'],
         'trop' => ['esp-warn', 'Vous avez envoyé beaucoup de demandes aujourd’hui. Écrivez-nous par le formulaire de contact si c’est pressé.'],
         'erreur' => ['esp-warn', 'L’envoi n’a pas abouti. Réessayez dans un instant.'],
-        'lia_oui' => ['esp-empty', 'Merci pour vos précisions ! Bricou a transmis votre demande à Alex. Vous suivez l’avancement dans la jauge.'],
+        'lia_oui' => ['esp-empty', 'Merci pour vos précisions ! Bricou a transmis votre demande à l’équipe. Vous suivez l’avancement dans la jauge.'],
         'annul_ok' => ['esp-empty', 'Demande annulée. Elle ne compte pas dans vos interventions.'],
         'annul_commencee' => ['esp-warn', 'Cette demande est déjà commencée : elle ne s’annule plus. Écrivez-nous si besoin, on vous répond vite.'],
         'annul_quota' => ['esp-warn', 'Les demandes lancées ne s’annulent plus.'],
         'annul_delai' => ['esp-warn', 'Les demandes lancées ne s’annulent plus.'],
-        'lia_non' => ['esp-empty', 'Merci pour vos précisions. Bricou a transmis votre demande à Alex, avec toutes vos remarques.'],
+        'lia_non' => ['esp-empty', 'Merci pour vos précisions. Bricou a transmis votre demande à l’équipe, avec toutes vos remarques.'],
         'edition_indispo' => ['esp-warn', 'Le mode modification n’a pas pu s’ouvrir : votre site ne répond pas pour le moment. Réessayez dans un instant, ou faites une demande.'],
         'lia_erreur' => ['esp-warn', 'Cette demande a déjà été confirmée. Vous suivez son avancement dans la jauge.'],
     ];
@@ -1252,7 +1252,7 @@ function aled08e_dashboard() {
           <?php if ($host && $siteOk) : ?><p class="mm-site-lien"><a class="btn btn-light btn-sm" href="<?php echo esc_url($site ?: 'https://' . $host); ?>" target="_blank" rel="noopener"><?php echo aled08e_icon('eye'); // phpcs:ignore ?><span>Voir mon site</span></a></p><?php endif; ?>
           <div class="acc-actions">
             <?php echo aled08e_edition_bouton_html($uid); // phpcs:ignore ?>
-            <button type="button" class="acc-action c-sky" data-go="demandes"><span class="acc-art" aria-hidden="true"><?php echo aled08e_monster('bricou'); // phpcs:ignore ?></span><strong>Demander une modification</strong><small>Bricou prépare, Alex modifie</small></button>
+            <button type="button" class="acc-action c-sky" data-go="demandes"><span class="acc-art" aria-hidden="true"><?php echo aled08e_monster('bricou'); // phpcs:ignore ?></span><strong>Demander une modification</strong><small>Bricou prépare, l’équipe modifie</small></button>
             <button type="button" class="acc-action c-butter" data-go="extras"><span class="acc-art" aria-hidden="true"><?php echo aled08e_monster('etoile'); // phpcs:ignore ?></span><strong>Ajouter un extra</strong><small>Pépite vous montre les petits plus</small></button>
             <button type="button" class="acc-action c-pink" data-go="vacances"><span class="acc-art" aria-hidden="true"><?php echo aled08e_monster('mochi'); // phpcs:ignore ?></span><strong>Ma boutique</strong><small><?php echo aled08e_est_boutique($uid) ? 'Articles, prix, paiements, commandes' : 'Option verrouillée : voir comment l’ouvrir'; ?></small></button>
           </div>
@@ -1466,7 +1466,7 @@ function aled08e_req_item($p, $full = true) {
     $rep = get_post_meta($p->ID, '_aled08_reponse', true);
     $thumb = $full && has_post_thumbnail($p) ? get_the_post_thumbnail($p, 'thumbnail', ['class' => 'req-thumb', 'alt' => '']) : '';
     $text = $full ? $p->post_content : $p->post_title;
-    return '<li' . ($full ? ' id="req-' . (int) $p->ID . '"' : '') . '>' . $thumb . '<span><strong>' . nl2br(esc_html(mb_strlen($text) > 220 ? mb_substr($text, 0, 217) . '…' : $text)) . '</strong><small>' . (get_post_meta($p->ID, '_aled08_par', true) === 'lia' ? 'avec Cerise, ' : 'pour Alex, ') . 'envoyée le ' . esc_html(aled08e_date($p->post_date)) . '</small>'
+    return '<li' . ($full ? ' id="req-' . (int) $p->ID . '"' : '') . '>' . $thumb . '<span><strong>' . nl2br(esc_html(mb_strlen($text) > 220 ? mb_substr($text, 0, 217) . '…' : $text)) . '</strong><small>' . (get_post_meta($p->ID, '_aled08_par', true) === 'lia' ? 'avec Cerise, ' : 'pour l’équipe, ') . 'envoyée le ' . esc_html(aled08e_date($p->post_date)) . '</small>'
         . ($full && $rep ? (preg_match('/^(Cerise|Bricou) : /u', $rep)
             ? '<span class="req-reply req-bricou">' . aled08e_monster('bricou') . '<span><b>Bricou</b>' . nl2br(esc_html(preg_replace('/^(Cerise|Bricou) : /u', '', $rep))) . '</span></span>'
             : '<span class="req-reply">' . nl2br(esc_html($rep)) . '</span>') : '') . '</span><em class="st ' . esc_attr($st[$s][1]) . '">' . esc_html($st[$s][0]) . '</em></li>';
@@ -1555,7 +1555,7 @@ function aled08e_boost_facturer($pid, $uid) {
     $prix = (float) (aled08e_data()['boost'] ?? 5);
     $cus = aled08e_meta($uid, 'stripe_customer');
     if (!function_exists('aled08e_stripe_ready') || !aled08e_stripe_ready() || $cus === '') return false;
-    $r = aled08e_stripe_request('POST', '/v1/invoiceitems', ['customer' => $cus, 'amount' => (int) round($prix * 100), 'currency' => 'eur', 'description' => 'Une intervention d’Alex en plus (demande n° ' . (int) $pid . ')'], 'boost_' . (int) $pid, true);
+    $r = aled08e_stripe_request('POST', '/v1/invoiceitems', ['customer' => $cus, 'amount' => (int) round($prix * 100), 'currency' => 'eur', 'description' => 'Une intervention de l’équipe en plus (demande n° ' . (int) $pid . ')'], 'boost_' . (int) $pid, true);
     if (is_wp_error($r) || empty($r['id'])) return false;
     update_post_meta($pid, '_aled08_boost_facture', (string) $r['id']);
     return true;
@@ -1595,7 +1595,7 @@ add_action('init', function () {
     if ($t) wp_insert_post([
         'post_type' => ALED08E_CPT_ANNONCE, 'post_status' => 'private',
         'post_title' => 'Nouveau : des extras à la demande, payés une fois',
-        'post_content' => "Vous gardez votre intervention d’Alex chaque mois, rien ne change pour vous.\n"
+        'post_content' => "Vous gardez votre intervention de l’équipe chaque mois, rien ne change pour vous.\n"
             . 'Nouveau, dans « Mes modifications » : ' . implode(', ', $t) . ". Ils s’ajoutent à votre prochaine facture, seulement si vous les commandez.",
     ]);
     update_option('aled08e_annonce_v2', '1', false);

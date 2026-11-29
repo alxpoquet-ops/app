@@ -73,7 +73,7 @@ function aled08e_demande_marquer($pid, $new, $rep = null) {
                 . "Votre demande est faite et en ligne :\n« " . $post->post_title . " »\n\n"
                 . ($rep ? $rep . "\n\n" : '')
                 . "Vous retrouvez le suivi de vos demandes dans votre espace client :\n" . aled08e_url() . "#demandes\n\n"
-                . "À bientôt,\nAlex et les Minis Monstres\n";
+                . "À bientôt,\nLa bande des Minis Monstres\n";
             wp_mail($u->user_email, 'Votre modification est en ligne', $corps, aled08e_mail_headers('Les Minis Monstres <' . aled08e_to() . '>'));
         }
     }
@@ -122,7 +122,7 @@ add_action('template_redirect', function () {
         $pid = (int) ($P['id'] ?? 0);
         $rep = trim(sanitize_textarea_field((string) ($P['reponse'] ?? '')));
         $new = sanitize_key((string) ($P['statut'] ?? ''));
-        if ($rep === '') $rep = $new === 'faite' ? 'C’est fait ! Votre modification est en ligne.' : ($new === 'encours' ? 'Alex a commencé votre demande.' : null);
+        if ($rep === '') $rep = $new === 'faite' ? 'C’est fait ! Votre modification est en ligne.' : ($new === 'encours' ? 'L’équipe a commencé votre demande.' : null);
         if ($new === 'encours') update_post_meta($pid, '_aled08_commencee_le', time());
         $ok = aled08e_demande_marquer($pid, $new, $rep);
         $back($ok ? 'demande_ok' : 'erreur');

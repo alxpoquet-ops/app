@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Les Minis Monstres : installation du Site Boutique
  * Description: À mettre sur le WordPress tout neuf d'un client. À l'activation, tout se prépare tout seul : réglages, extensions, pages, menu, lien avec l'espace client. Il ne reste que le visuel.
- * Version: 1.1.2
+ * Version: 1.1.3
  * Requires at least: 6.4
  * Requires PHP: 7.4
  * Author: Les Minis Monstres
@@ -14,7 +14,7 @@ defined('ABSPATH') || exit;
  * Une seule de ces trois extensions sert par site. */
 if (defined('MINIS_SITE_TYPE')) return;
 define('MINIS_SITE_TYPE', 'boutique');
-define('MINIS_SITE_VERSION', '1.1.2');
+define('MINIS_SITE_VERSION', '1.1.3');
 define('MINIS_SITE_FICHIER', __FILE__);
 
 require_once __DIR__ . '/contenu.php';
@@ -32,7 +32,7 @@ function minis_site_boutique() { return minis_site_type() === 'boutique'; }
 /* Les extensions prises telles quelles sur wordpress.org : on ne réinvente rien */
 function minis_site_extensions() {
     $e = [
-        'easy-mcp-ai' => ['Easy MCP AI', 'pour qu’Alex travaille sur le site avec Claude'],
+        'easy-mcp-ai' => ['Easy MCP AI', 'pour que l’équipe travaille sur le site avec Claude'],
         'seo-by-rank-math' => ['Rank Math SEO', 'pour être bien lu par Google'],
         'webp-converter-for-media' => ['Converter for Media', 'pour des images légères'],
         'contact-form-7' => ['Contact Form 7', 'pour le formulaire de contact'],

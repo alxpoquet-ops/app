@@ -142,7 +142,7 @@ add_action('wp_ajax_aled08e_ao_brique', function () {
     // un seul travail à la fois par client (le verrou tombe tout seul à la fin de la requête)
     global $wpdb;
     if ((int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 0)', 'aled08_ao_' . $wpdb->prefix . $uid)) !== 1) wp_send_json_error(['message' => 'Un petit monstre travaille déjà pour vous. Attendez sa réponse, puis relancez.'], 429);
-    if (!aled08e_jl_outils_prets()) wp_send_json_error(['message' => 'Les petits monstres ne sont pas encore branchés. Alex s’en occupe : revenez un peu plus tard.'], 400);
+    if (!aled08e_jl_outils_prets()) wp_send_json_error(['message' => 'Les petits monstres ne sont pas encore branchés. Nous nous en occupons : revenez un peu plus tard.'], 400);
     // Publier partout : seulement les réseaux possibles pour ce client
     $retirer = [];
     if ($bid === 'publier') {

@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Les Minis Monstres : connecteur
  * Description: À installer sur le site d'un client. Permet à Bricou (l'IA des Minis Monstres) de modifier et mettre à jour ce site, uniquement par des actions limitées et signées : lire les pages, changer un texte, publier une actualité, ajouter une image. Chaque changement garde une révision, pour pouvoir l'annuler.
- * Version: 2.16.4
+ * Version: 2.16.5
  * Requires PHP: 7.4
- * Author: Alex & Co
+ * Author: Les Minis Monstres
  * License: GPL-2.0-or-later
  */
 defined('ABSPATH') || exit;
 
-define('ALEXLIA_CONN_VERSION', '2.16.4');
+define('ALEXLIA_CONN_VERSION', '2.16.5');
 require_once __DIR__ . '/mcp.php'; // serveur MCP intégré : les outils de Bricou, sans rien installer d'autre
 require_once __DIR__ . '/copie.php'; // la copie du site (zip HTML et CSS, ou WordPress complet), à la demande de son propriétaire
 require_once __DIR__ . '/editeur.php'; // le mode « je clique, je modifie » ouvert depuis l'application du client
@@ -105,7 +105,7 @@ function alexlia_conn_source() {
 }
 
 add_action('admin_menu', function () {
-    add_options_page('Alex & Co', 'Alex & Co', 'manage_options', 'alexlia', 'alexlia_conn_page');
+    add_options_page('Les Minis Monstres', 'Les Minis Monstres', 'manage_options', 'alexlia', 'alexlia_conn_page');
 });
 function alexlia_conn_page() {
     if (!current_user_can('manage_options')) return;
@@ -402,7 +402,7 @@ function alexlia_conn_image($args) {
     // le site des Minis Monstres, sous son nom actuel ou son ancien nom (aled08.fr) : les photos déjà envoyées gardent leur adresse
     $src = wp_parse_url(alexlia_conn_source(), PHP_URL_HOST);
     $ok = [$src, 'aled08.fr', 'www.aled08.fr'];
-    if (!$url || !in_array(wp_parse_url($url, PHP_URL_HOST), $ok, true)) return new WP_Error('alexlia_image', 'Image refusée : elle doit venir du site Alex & Co.', ['status' => 400]);
+    if (!$url || !in_array(wp_parse_url($url, PHP_URL_HOST), $ok, true)) return new WP_Error('alexlia_image', 'Image refusée : elle doit venir du site des Minis Monstres.', ['status' => 400]);
     require_once ABSPATH . 'wp-admin/includes/file.php';
     require_once ABSPATH . 'wp-admin/includes/media.php';
     require_once ABSPATH . 'wp-admin/includes/image.php';
@@ -675,7 +675,7 @@ function alexlia_bg_paiement_regler($a) {
     $connus = alexlia_bg_gateways_connus();
     $presentes = WC()->payment_gateways() ? WC()->payment_gateways()->payment_gateways() : [];
     if (!isset($connus[$id]) && !isset($presentes[$id])) return new WP_Error('alexlia_introuvable', 'Moyen de paiement inconnu.', ['status' => 404]);
-    if (isset($connus[$id]) && $connus[$id]['plugin'] !== '' && !is_plugin_active($connus[$id]['plugin']) && !isset($presentes[$id])) return new WP_Error('alexlia_args', 'Ce moyen de paiement n’est pas encore installé sur votre site : Alex peut l’installer.', ['status' => 400]);
+    if (isset($connus[$id]) && $connus[$id]['plugin'] !== '' && !is_plugin_active($connus[$id]['plugin']) && !isset($presentes[$id])) return new WP_Error('alexlia_args', 'Ce moyen de paiement n’est pas encore installé sur votre site : nous pouvons l’installer.', ['status' => 400]);
     $cle = 'woocommerce_' . $id . '_settings';
     $set = get_option($cle, []);
     $set = is_array($set) ? $set : [];
@@ -723,7 +723,7 @@ function alexlia_bg_paiement_installer($a) {
     require_once ABSPATH . 'wp-admin/includes/misc.php';
     require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
     require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
-    if (defined('DISALLOW_FILE_MODS') && DISALLOW_FILE_MODS) return new WP_Error('alexlia_args', 'Ce site interdit l’installation d’extensions : Alex s’en occupe.', ['status' => 400]);
+    if (defined('DISALLOW_FILE_MODS') && DISALLOW_FILE_MODS) return new WP_Error('alexlia_args', 'Ce site interdit l’installation d’extensions : nous nous en occupons.', ['status' => 400]);
     if (!file_exists(WP_PLUGIN_DIR . '/' . $fichier)) {
         $api = plugins_api('plugin_information', ['slug' => $slugs[$id], 'fields' => ['sections' => false]]);
         if (is_wp_error($api) || empty($api->download_link)) return new WP_Error('alexlia_args', 'L’extension n’a pas pu être trouvée. Réessayez plus tard.', ['status' => 502]);
@@ -852,7 +852,7 @@ function alexlia_conn_article_poser($args) {
     if (is_wp_error($champs)) return $champs;
     if ($id) {
         $p = wc_get_product($id);
-        if (!$p || $p->get_type() !== 'simple' || $p->get_status() === 'trash') return new WP_Error('alexlia_introuvable', 'Ce produit ne se modifie pas ici (produit à variantes ou introuvable) : Alex s’en occupe.', ['status' => 404]);
+        if (!$p || $p->get_type() !== 'simple' || $p->get_status() === 'trash') return new WP_Error('alexlia_introuvable', 'Ce produit ne se modifie pas ici (produit à variantes ou introuvable) : nous nous en occupons.', ['status' => 404]);
     } else {
         if (function_exists('alexlia_mcp_compter') && !alexlia_mcp_compter('articles_client', 30)) return new WP_Error('alexlia_limite', 'Trop d’articles posés en une heure : réessayez plus tard.', ['status' => 429]);
         $p = new WC_Product_Simple();
@@ -1397,7 +1397,7 @@ function alexlia_bq_promo_creer($a) {
     if (!empty($a['un_par_client'])) $c->set_usage_limit_per_user(1);
     $fin = alexlia_vac_date($a['fin'] ?? '');
     if ($fin) $c->set_date_expires(strtotime($fin . ' 23:59:59'));
-    $c->set_description('Créé depuis l’espace Alex & Co');
+    $c->set_description('Créé depuis l’espace Les Minis Monstres');
     $id = $c->save();
     if (!$id) return new WP_Error('alexlia_bq', 'Le code n’a pas pu être créé.', ['status' => 500]);
     alexlia_conn_journal('Code promo ' . $code . ' créé.');

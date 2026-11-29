@@ -472,7 +472,7 @@ function aled08e_jl_json($txt) {
  * au lieu des blocs. Elle le vérifie elle-même. Un champ « stop » non vide veut dire : rien d'utilisable.
  * Rend ['blocs' => [...], 'dollars' => coût Claude] (ou ['json' => ..., 'dollars' => ...]) ou une WP_Error (son coût éventuel dans get_error_data()['dollars']). */
 function aled08e_jl_moteur($uid, $outil, $valeurs, $fichiers = [], $chef = 'Cerise') {
-    if (!aled08e_jl_outils_prets() || !aled08e_lia_sdk()) return new WP_Error('aled08_jl', 'Les petits monstres ne sont pas encore branchés. Alex s’en occupe : revenez un peu plus tard.');
+    if (!aled08e_jl_outils_prets() || !aled08e_lia_sdk()) return new WP_Error('aled08_jl', 'Les petits monstres ne sont pas encore branchés. Nous nous en occupons : revenez un peu plus tard.');
     $u = get_userdata($uid);
     $dollars = 0.0;
     $echec = function ($message) use (&$dollars) { return new WP_Error('aled08_jl', $message, ['dollars' => $dollars]); };

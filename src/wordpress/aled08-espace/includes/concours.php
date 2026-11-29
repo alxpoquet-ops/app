@@ -265,7 +265,7 @@ function aled08e_concours_mail_gagnant_client($t) {
         . "Félicitations : vous avez gagné le jeu des Rubans !\n\n"
         . "Vous avez déjà votre site chez nous : votre lot, c’est un an de forfait Mini offert. Il est déjà ajouté à votre compte, vous n’avez rien à faire.\n"
         . (!empty($t['detail']) ? $t['detail'] . "\n" : '')
-        . "\nVous les retrouvez dans votre espace client (Mon compte) :\n" . aled08e_url() . "\n\nEncore bravo, et merci de votre fidélité !\nAlex et les Minis Monstres\n";
+        . "\nVous les retrouvez dans votre espace client (Mon compte) :\n" . aled08e_url() . "\n\nEncore bravo, et merci de votre fidélité !\nLa bande des Minis Monstres\n";
     return wp_mail($t['email'], 'Félicitations : un an de forfait offert !', $corps, aled08e_mail_headers('Les Minis Monstres <' . aled08e_to() . '>'));
 }
 function aled08e_concours_mail_gagnant($t) {
@@ -284,7 +284,7 @@ function aled08e_concours_mail_gagnant($t) {
         . '2. Faites les mêmes choix qu’un client : votre nom de domaine, puis vos coordonnées. Vous ne payez rien pour le site, et le forfait Mini est offert ' . ALED08E_LOT_SITE_MOIS . " mois.\n"
         . "3. Remplissez le questionnaire de création dans votre espace : votre site est en ligne en moins d’une semaine.\n\n"
         . "Si vous ajoutez l’option e-commerce, seule cette option est à payer.\n\n"
-        . "Encore bravo, et à très vite !\nAlex et les Minis Monstres\n";
+        . "Encore bravo, et à très vite !\nLa bande des Minis Monstres\n";
     return wp_mail($t['email'], 'Félicitations : vous avez gagné un site internet !', $corps, aled08e_mail_headers('Les Minis Monstres <' . aled08e_to() . '>'));
 }
 /* Fin d'une manche : le tirage, puis la manche suivante, tout seuls. Toutes les heures (tâche WordPress) et, au plus toutes les
@@ -339,11 +339,11 @@ add_action('aled08_quotidien', function () {
         if ($fin <= time()) {
             delete_user_meta($u->ID, 'aled08_offert');
             delete_user_meta($u->ID, 'aled08_offert_fin');
-            wp_mail($u->user_email, 'Vos mois de forfait Mini offerts sont terminés', 'Bonjour ' . (function_exists('aled08e_prenom') ? aled08e_prenom($u) : $u->display_name) . ",\n\nVos mois de forfait Mini offerts (votre lot du jeu-concours) sont terminés.\n\nPour garder votre site en ligne avec nous, démarrez votre forfait dans votre espace client (Mon compte, « Mon forfait ») :\n" . aled08e_url() . "\n\nVous préférez l’héberger ailleurs ? Téléchargez-le à tout moment dans Mon site, « Télécharger » : il est à vous.\n\nÀ bientôt,\nAlex et les Minis Monstres\n", aled08e_mail_headers('Les Minis Monstres <' . aled08e_to() . '>'));
+            wp_mail($u->user_email, 'Vos mois de forfait Mini offerts sont terminés', 'Bonjour ' . (function_exists('aled08e_prenom') ? aled08e_prenom($u) : $u->display_name) . ",\n\nVos mois de forfait Mini offerts (votre lot du jeu-concours) sont terminés.\n\nPour garder votre site en ligne avec nous, démarrez votre forfait dans votre espace client (Mon compte, « Mon forfait ») :\n" . aled08e_url() . "\n\nVous préférez l’héberger ailleurs ? Téléchargez-le à tout moment dans Mon site, « Télécharger » : il est à vous.\n\nÀ bientôt,\nLa bande des Minis Monstres\n", aled08e_mail_headers('Les Minis Monstres <' . aled08e_to() . '>'));
             wp_mail(aled08e_to(), 'Fin du forfait offert : ' . $u->display_name, 'Le forfait Mini offert (lot du jeu-concours) de ' . $u->display_name . ' <' . $u->user_email . "> est terminée. Il a été invité à démarrer son forfait.\n", aled08e_mail_headers());
         } elseif ($fin - time() < 30 * DAY_IN_SECONDS && !get_user_meta($u->ID, 'aled08_offert_rappel', true)) {
             update_user_meta($u->ID, 'aled08_offert_rappel', 1);
-            wp_mail($u->user_email, 'Votre forfait Mini offert se termine le ' . aled08e_date_fr($fin, false), 'Bonjour ' . (function_exists('aled08e_prenom') ? aled08e_prenom($u) : $u->display_name) . ",\n\nPetit rappel : votre forfait Mini offert se termine le " . aled08e_date_fr($fin, false) . ".\nEnsuite, le forfait Mini continue à " . aled08e_euro_txt((float) ((aled08e_data()['forfaits'][0]['month'] ?? 10))) . " par mois, sans engagement : vous le démarrerez dans votre espace client. Vous pouvez aussi télécharger votre site (Mon site, « Télécharger ») et l’héberger où vous voulez.\n\nÀ bientôt,\nAlex et les Minis Monstres\n", aled08e_mail_headers('Les Minis Monstres <' . aled08e_to() . '>'));
+            wp_mail($u->user_email, 'Votre forfait Mini offert se termine le ' . aled08e_date_fr($fin, false), 'Bonjour ' . (function_exists('aled08e_prenom') ? aled08e_prenom($u) : $u->display_name) . ",\n\nPetit rappel : votre forfait Mini offert se termine le " . aled08e_date_fr($fin, false) . ".\nEnsuite, le forfait Mini continue à " . aled08e_euro_txt((float) ((aled08e_data()['forfaits'][0]['month'] ?? 10))) . " par mois, sans engagement : vous le démarrerez dans votre espace client. Vous pouvez aussi télécharger votre site (Mon site, « Télécharger ») et l’héberger où vous voulez.\n\nÀ bientôt,\nLa bande des Minis Monstres\n", aled08e_mail_headers('Les Minis Monstres <' . aled08e_to() . '>'));
         }
     }
 });
