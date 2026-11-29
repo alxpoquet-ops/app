@@ -75,15 +75,15 @@ function laMaisonPage() {
 
 <section class="section" id="mot-d-alex"><div class="container">
   <div class="lettre reveal">
-    <span class="lettre-art" aria-hidden="true">${C.alexPortrait({ cls: 'lettre-alex' })}</span>
+    <span class="lettre-art" aria-hidden="true">${C.imgMonstre('mascotte', 104, { cls: 'lettre-monstre' })}</span>
     <div class="lettre-txt prose">
-      <h2>Le mot d’Alex</h2>
-      <p>J’ai créé les Minis Monstres pour les artisans, les commerçants, les associations, et pour tous ceux qui démarrent avec un petit budget.</p>
+      <h2>Le mot de l’équipe</h2>
+      <p>Nous avons créé les Minis Monstres pour les artisans, les commerçants, les associations, et pour tous ceux qui démarrent avec un petit budget.</p>
       <p>Un site fait sur mesure coûte souvent plusieurs milliers d’euros. C’est le juste prix du travail fourni. Mais beaucoup d’entrepreneurs ne peuvent pas se le permettre, alors ils restent invisibles.</p>
-      <p>Je suis autodidacte : je n’ai pas suivi d’école de développeur, j’ai appris en construisant, un site après l’autre. J’ai réduit mes charges au maximum et automatisé une grande partie du travail répétitif : c’est ce qui me permet de vous proposer un prix doux, sans rien retirer au soin.</p>
-      <p>Car je tiens à faire les choses bien : chaque page est vérifiée avant la mise en ligne, et je reste là ensuite. Un prix juste, c’est aussi un prix qui me permet de vivre de mon travail, et de le faire durer.</p>
-      <p>Notre époque a quelque chose de beau : les efforts peuvent enfin être récompensés. Je voudrais que chacun en profite, pas seulement ceux qui ont un gros budget.</p>
-      <p class="lettre-signe"><strong>Alex</strong><span>Fondateur des Minis Monstres</span></p>
+      <p>Le métier, nous l’avons appris en construisant, un site après l’autre. Nos charges sont réduites au maximum et une grande partie du travail répétitif est automatisée : c’est ce qui nous permet de vous proposer un prix doux, sans rien retirer au soin.</p>
+      <p>Car nous tenons à faire les choses bien : chaque page passe sous nos yeux avant la mise en ligne, et nous restons là ensuite. Un prix juste, c’est aussi un prix qui nous permet de vivre de notre travail, et de le faire durer.</p>
+      <p>Notre époque a quelque chose de beau : les efforts peuvent enfin être récompensés. Nous voudrions que chacun en profite, pas seulement ceux qui ont un gros budget.</p>
+      <p class="lettre-signe"><strong>L’équipe des Minis Monstres</strong><span>${esc(site.address.city)}, ${esc(site.address.department)}</span></p>
     </div>
   </div>
 </div></section>
@@ -94,9 +94,9 @@ function laMaisonPage() {
   <div class="maison-bande reveal">
     <div class="maison-bande-art" aria-hidden="true">${['bricou', 'gelee', 'mochi', 'etoile', 'mascotte'].map((m) => C.imgMonstre(m, 76)).join('')}</div>
     <div class="prose">
-      <p>Les Minis Monstres ne sont pas de simples dessins. Alex a passé des mois à les programmer un par un, à leur donner un caractère et un métier, puis à leur apprendre à travailler ensemble.</p>
+      <p>Les Minis Monstres ne sont pas de simples dessins. Nous avons passé des mois à les programmer un par un, à leur donner un caractère et un métier, puis à leur apprendre à travailler ensemble.</p>
       <p>${listeEt([B('constructeur'), B('ecrivain'), B('organisateur'), B('observateur'), B('support'), B('extras')].filter((b) => b.nom).map(metierDe))} : chacun connaît sa place, et la bande avance comme une vraie équipe.</p>
-      <p>Ils prennent les tâches répétitives, et Alex garde pour lui ce qui demande du goût et de l’attention. Les faire tourner coûte aussi chaque mois, en temps comme en argent : c’est notre investissement, pour vous.</p>
+      <p>Ils prennent les tâches répétitives, et nous gardons pour nous ce qui demande du goût et de l’attention. Les faire tourner coûte aussi chaque mois, en temps comme en argent : c’est notre investissement, pour vous.</p>
     </div>
   </div>
   <p class="center more">${C.btn(sections.equipe.path, 'btn-light', sections.equipe.icon, 'Rencontrer la bande')}</p>
@@ -122,7 +122,7 @@ function laMaisonPage() {
     ${promesse('user-check', 'Une vérification, à chaque fois', 'Chaque page est vérifiée sur ordinateur et sur téléphone. Rien n’est publié sans ce contrôle.')}
     ${promesse('key-round', 'La main sur tout', 'Votre espace client liste toutes vos pages. Vous modifiez vous-même, ou vous nous le demandez.')}
     ${promesse('piggy-bank', `${marche.foisTexte} fois moins cher qu’un indépendant`, `D’après les prix publics relevés en France, et avec plus d’avantages. Le détail est sur <a href="${sections.methode.path}">notre page sur les prix</a>.`)}
-    ${promesse('heart-handshake', '« Je serai toujours là »', 'Une question, un doute, une idée pour votre site : vous écrivez, et c’est Alex qui vous répond.')}
+    ${promesse('heart-handshake', '« Nous serons toujours là »', 'Une question, un doute, une idée pour votre site : vous écrivez, et c’est l’équipe qui vous répond.')}
   </div>
 </div></section>
 
@@ -132,7 +132,7 @@ ${C.ctaBand({ title: 'Et si on commençait par votre site ?', text: `Le ${esc(ES
     color: 'lilac',
     bodyClass: 'page-maison',
     title: 'Notre concept : un site professionnel pour tous | Les Minis Monstres',
-    description: 'Pourquoi Les Minis Monstres existent : des sites professionnels soignés, à un prix juste grâce à des charges réduites au maximum, et vérifiés par Alex.',
+    description: 'Pourquoi Les Minis Monstres existent : des sites professionnels soignés, à un prix juste grâce à des charges réduites au maximum, et vérifiés par l’équipe.',
     crumbs,
     body,
     priority: 0.8,
@@ -184,7 +184,7 @@ function home() {
       <p class="hero-lead">Sans site internet, c’est une belle vitrine, mais dans une rue où personne ne passe. On crée le vôtre, et on vous rend visible.</p>
       <div class="hero-ctas">${C.btnCreer('btn-primary btn-lg')}<a class="hero-lien" href="#compris">Tout ce qui est compris${icon('arrow-right')}</a></div>
       <ul class="hero-points">
-        <li>${icon('check')}Un site soigné, suivi par Alex</li>
+        <li>${icon('check')}Un site soigné, suivi par l’équipe</li>
         <li>${icon('check')}La main sur tout</li>
         <li>${icon('check')}Sans abonnement obligatoire</li>
       </ul>
@@ -217,7 +217,7 @@ function home() {
 
 <section class="section section-soft" id="uniques"><div class="container">
   <h2 class="section-title">Ce qui nous rend <mark>uniques</mark></h2>
-  <p class="section-sub">Une personne qui vous connaît, un espace client où tout est à portée de main, et un site qui reste le vôtre.</p>
+  <p class="section-sub">Une équipe qui vous connaît, un espace client où tout est à portée de main, et un site qui reste le vôtre.</p>
   ${C.avantagesNous()}
   ${C.prixJuste()}
 </div></section>
@@ -230,13 +230,13 @@ function home() {
 </div></section>
 
 <section class="section" id="confiance"><div class="container">
-  <h2 class="section-title">Alex, toujours là</h2>
+  <h2 class="section-title">Une équipe à l’écoute</h2>
   <div class="confiance-une">
     <div class="alex-carte reveal">
-      <span class="alex-carte-art" aria-hidden="true">${C.alexPortrait({ cls: 'alex-carte-svg' })}</span>
+      <span class="alex-carte-art" aria-hidden="true">${C.imgMonstre('ravie', 96, { cls: 'alex-carte-monstre' })}</span>
       <div>
-        <p class="alex-carte-txt">Derrière chaque site, il y a Alex. Il crée votre site avec sa petite bande, et il répond quand vous lui écrivez. Chaque page est vérifiée avant la mise en ligne.</p>
-        <p class="alex-carte-bande"><span class="alex-carte-monstres" aria-hidden="true">${['bricou', 'mochi', 'gelee', 'etoile', 'mascotte'].map((m) => C.imgMonstre(m, 40)).join('')}</span><a href="${sections.equipe.path}">et sa petite bande</a></p>
+        <p class="alex-carte-txt">Derrière chaque site, il y a une vraie équipe. Nous créons votre site avec la petite bande, et nous répondons quand vous nous écrivez. Rien ne part en ligne sans notre relecture.</p>
+        <p class="alex-carte-bande"><span class="alex-carte-monstres" aria-hidden="true">${['bricou', 'mochi', 'gelee', 'etoile', 'mascotte'].map((m) => C.imgMonstre(m, 40)).join('')}</span><a href="${sections.equipe.path}">et la petite bande</a></p>
       </div>
     </div>
     <div class="confiance-reals reveal">
@@ -276,7 +276,7 @@ ${C.ctaBand({ title: 'On ouvre votre vitrine ?', text: `Le ${esc(ESS.name)} : ${
     path: '/',
     bodyClass: 'page-accueil',
     title: 'Création de site internet professionnel, soigné et suivi | Les Minis Monstres',
-    description: `Un site internet professionnel soigné, suivi par Alex et ${marche.foisTexte} fois moins cher qu’un indépendant. Votre espace client, toutes vos pages, la main sur tout.`,
+    description: `Un site internet professionnel soigné, suivi par l’équipe et ${marche.foisTexte} fois moins cher qu’un indépendant. Votre espace client, toutes vos pages, la main sur tout.`,
     crumbs: [HOME],
     body,
     priority: 1,
@@ -322,7 +322,7 @@ function ancienneCreerPage() {
   ${C.steps([
     { t: 'Vous commandez', d: `Vous payez votre site en entier, en une fois ou en ${C.lissageTxt} fois avec ${C.ORGANISMES}.` },
     { t: 'Vous répondez au questionnaire', d: 'Dans votre espace client : votre activité, vos couleurs, vos photos.' },
-    { t: 'Alex crée votre site', d: 'Dès votre questionnaire envoyé, avec vos réponses. Chaque page est vérifiée avant la mise en ligne.' },
+    { t: 'Nous créons votre site', d: 'Dès votre questionnaire envoyé, avec vos réponses. Chaque page est vérifiée avant la mise en ligne.' },
     { t: 'Votre site est en ligne', d: `En ${ESS.delai}, une première version faite avec vos réponses. Avec le forfait ${AUTO.name}, on vous remet votre site, prêt à installer chez votre hébergeur.` },
     { t: 'Vous le peaufinez', d: `Avec le forfait ${ABO.name}, vous changez vous-même un texte ou une photo, à volonté, ou vous nous demandez la modification.` },
   ])}
@@ -557,7 +557,7 @@ function comparatifPage() {
     C.deroulant('Les prix, côte à côte', md(`Un indépendant demande en général entre ${euro(marche.vitrineMin)} et ${euro(marche.vitrineMax)}. Une agence, plutôt ${euro(marche.agenceMin)} à ${euro(marche.agenceMax)}. Notre ${ESS.name}, qui contient ces mêmes parties, coûte ${euro(ESS.price)}.
 
 Ces fourchettes sont publiées par des prestataires, et chaque devis est différent. Certains indépendants vendent un site dès ${euro(C.INDEPENDANT_DES)}. L’écart est alors d’environ ${C.ecartBas} fois. Les sources sont citées sous le tableau, en haut de cette page.`), { ico: 'scale' }),
-    C.deroulant('Pourquoi ce prix ?', md(`Nous avons choisi de réduire nos charges au maximum, et nous avons automatisé une grande partie du travail répétitif : c’est ce qui rend ce prix possible. Ce que vous payez, c’est le temps qu’Alex passe sur votre site, avec vos textes, vos photos et vos couleurs.
+    C.deroulant('Pourquoi ce prix ?', md(`Nous avons choisi de réduire nos charges au maximum, et nous avons automatisé une grande partie du travail répétitif : c’est ce qui rend ce prix possible. Ce que vous payez, c’est le temps que nous passons sur votre site, avec vos textes, vos photos et vos couleurs.
 
 Le prix reste juste : assez doux pour vous, assez juste pour que nous vivions de notre travail. Le détail est sur la page [pourquoi c’est moins cher](${sections.methode.path}).`), { ico: 'piggy-bank' }),
     C.deroulant('Ce que vous avez avec votre site', md(`Votre espace client vous montre la liste de toutes vos pages, dont vos pages de visibilité Google, avec un lien pour voir ou modifier chacune.
@@ -955,7 +955,7 @@ function monEspacePage() {
     ['mascotte', 'Bienvenue dans votre espace, Lila ! Votre site est en ligne.', '3 novembre'],
   ];
   const MSGS = [
-    { m: 'bricou', qui: C.BRICOU, role: 'Le constructeur', quand: 'cette semaine', titre: 'Je veille sur votre site', texte: 'Sauvegardes, cadenas et surveillance : tout est en place. Si quelque chose ne va pas, Alex est prévenu.', vis: `<div class="msg-vis msg-voyants" aria-hidden="true"><span>${icon('check')}Sauvegarde</span><span>${icon('lock')}HTTPS</span><span>${icon('shield-check')}Surveillé</span></div>` },
+    { m: 'bricou', qui: C.BRICOU, role: 'Le constructeur', quand: 'cette semaine', titre: 'Je veille sur votre site', texte: 'Sauvegardes, cadenas et surveillance : tout est en place. Si quelque chose ne va pas, l’équipe est prévenue.', vis: `<div class="msg-vis msg-voyants" aria-hidden="true"><span>${icon('check')}Sauvegarde</span><span>${icon('lock')}HTTPS</span><span>${icon('shield-check')}Surveillé</span></div>` },
     { m: 'gelee', qui: 'Mirette', role: 'La spécialiste visibilité', quand: 'lundi', titre: 'Votre page de visibilité Google est en ligne', texte: '« Gâteau d’anniversaire à Rethel » est intégrée à votre site.', vis: `<div class="msg-vis msg-google" aria-hidden="true"><small>${DEMO.domaine} › anniversaire</small><b>Gâteau d’anniversaire à Rethel | ${DEMO.nom}</b><span>Gâteaux sur commande, à partager…</span></div>` },
   ];
   // ---- Ma boutique : les articles de la démo, en petits dessins pastel (sans image externe)
@@ -1016,10 +1016,10 @@ function monEspacePage() {
   <div class="app app-maison" data-app>
     <div hidden data-lia-chat="demo" data-prix="0" data-solde="0" data-uid="demo" data-sans-energie="1"></div>
     <div hidden data-lia-demo>
-      <p data-mots="horaire,fermé,ferme,ouvert,ouvre,hours,closed,open" data-type="demande" data-par="lia" data-cout="0" data-texte="Sur la page Contact, changer les horaires : nous serons fermés le lundi 24 novembre.">Coucou ! Pour changer tes horaires, c’est Bricou qu’il te faut : écris-lui dans « Modifications », il prépare tout pour Alex. Je t’ai mis ta phrase juste ici, c’est bien ça ?</p>
+      <p data-mots="horaire,fermé,ferme,ouvert,ouvre,hours,closed,open" data-type="demande" data-par="lia" data-cout="0" data-texte="Sur la page Contact, changer les horaires : nous serons fermés le lundi 24 novembre.">Coucou ! Pour changer tes horaires, c’est Bricou qu’il te faut : écris-lui dans « Modifications », il prépare tout pour l’équipe. Je t’ai mis ta phrase juste ici, c’est bien ça ?</p>
       <p data-mots="photo,image,picture" data-type="demande" data-par="lia" data-cout="0" data-texte="Sur la page d’accueil, remplacer la photo du haut par celle que je joins.">Avec plaisir ! Une nouvelle photo en haut de l’accueil, bonne idée. Tu peux aussi la changer toi-même : « Mon site », puis « Modifier mon site moi-même ».</p>
       <p data-mots="google,visibilité,visibilite,extra,traduction,anglais" data-type="onglet" data-onglet="extras" data-nom="Extras">Super question ! Une page de visibilité Google coûte ${euro(PRIX_PAGE)}, sans abonnement, réglée par carte. La traduction anglaise et les fonctionnalités spécifiques sont sur devis. Pépite t’attend dans « Extras » !</p>
-      <p data-mots="combien,reste,limite,modification,comment,how,limit" data-type="onglet" data-onglet="demandes" data-nom="Modifications">Avec le forfait ${esc(ABO.name)}, tes modifications sont incluses. Tu écris ce que tu veux changer, ${esc(C.BRICOU)} clarifie ta demande avec toi, puis Alex fait la modification. Une demande à la fois.</p>
+      <p data-mots="combien,reste,limite,modification,comment,how,limit" data-type="onglet" data-onglet="demandes" data-nom="Modifications">Avec le forfait ${esc(ABO.name)}, tes modifications sont incluses. Tu écris ce que tu veux changer, ${esc(C.BRICOU)} clarifie ta demande avec toi, puis l’équipe fait la modification. Une demande à la fois.</p>
       <p data-mots="boutique,vendre,panier,article,catégorie,categorie,shop,sell" data-type="onglet" data-onglet="vacances" data-nom="Ma boutique">Ta boutique est déjà là ! Dans « Ma boutique », tu ajoutes tes articles toi-même : une photo, un nom, un prix, et c’est en ligne.</p>
       <p data-defaut>Coucou ! Dans ton vrai espace, je réponds à tes questions et je te guide. Essaie par exemple : changer mes horaires.</p>
     </div>
@@ -1059,7 +1059,7 @@ function monEspacePage() {
           <p class="mm-site-lien"><button type="button" class="btn btn-light btn-sm"${demoToast(`Votre site ${DEMO.domaine} s’ouvre dans un nouvel onglet`)}>${icon('eye')}<span>Voir mon site</span></button></p>
           <div class="acc-actions">
             <div class="ed-form"><button type="button" class="acc-action c-mint" data-ed-ouvrir><span class="acc-art" aria-hidden="true">${mon('ravie')}</span><strong>Modifier mon site moi-même</strong><small>Je clique sur un texte ou une photo, je le change : c’est en ligne tout de suite</small></button></div>
-            <button type="button" class="acc-action c-sky" data-go="demandes"><span class="acc-art" aria-hidden="true">${mon('bricou')}</span><strong>Demander une modification</strong><small>${esc(C.BRICOU)} prépare, Alex modifie</small></button>
+            <button type="button" class="acc-action c-sky" data-go="demandes"><span class="acc-art" aria-hidden="true">${mon('bricou')}</span><strong>Demander une modification</strong><small>${esc(C.BRICOU)} prépare, l’équipe modifie</small></button>
             <button type="button" class="acc-action c-butter" data-go="extras"><span class="acc-art" aria-hidden="true">${mon('etoile')}</span><strong>Ajouter un extra</strong><small>${esc(C.PEPITE)} vous montre les petits plus</small></button>
             <button type="button" class="acc-action c-pink" data-go="vacances"><span class="acc-art" aria-hidden="true">${mon('mochi')}</span><strong>Ma boutique</strong><small>Articles, prix et commandes</small></button>
           </div>
@@ -1459,7 +1459,7 @@ ${themes.length ? `<section class="section tuto-themes"><div class="container">
   </section>`).join('\n  ')}
 </div></section>` : ''}
 
-${rien ? `<section class="section"><div class="container"><p class="tuto-bientot">${C.imgMonstre('mochi', 64)}<span><strong>Les premiers tutos arrivent très bientôt.</strong> En attendant, une question ? <a href="${C.contactUrl}">Écrivez-nous</a>, Alex vous répond.</span></p></div></section>` : ''}
+${rien ? `<section class="section"><div class="container"><p class="tuto-bientot">${C.imgMonstre('mochi', 64)}<span><strong>Les premiers tutos arrivent très bientôt.</strong> En attendant, une question ? <a href="${C.contactUrl}">Écrivez-nous</a>, on vous répond.</span></p></div></section>` : ''}
 
 ${G.length ? `<section class="section tuto-plus" id="guides" data-theme="guides" aria-labelledby="t-guides"><div class="container">
   <h2 class="tuto-plus-titre" id="t-guides">${icon('map')}${GUIDES_TITRE}</h2>
@@ -1468,7 +1468,7 @@ ${G.length ? `<section class="section tuto-plus" id="guides" data-theme="guides"
 </div></section>` : ''}
 </div>
 
-${C.ctaBand({ title: 'Et si on le faisait pour vous ?', text: `Le ${esc(ESS.name)}, ${euro(ESS.price)} la création. Vous répondez au questionnaire, puis Alex crée votre site.` })}`;
+${C.ctaBand({ title: 'Et si on le faisait pour vous ?', text: `Le ${esc(ESS.name)}, ${euro(ESS.price)} la création. Vous répondez au questionnaire, puis nous créons votre site.` })}`;
   return {
     path: HUB,
     color: 'lilac',
@@ -1678,21 +1678,21 @@ function equipePage() {
   const crumbs = crumb('equipe');
   const body = `${C.pageHero({
     section: 'equipe',
-    h1: 'Notre équipe : Alex et les Minis Monstres',
-    lead: `Alex conçoit votre site. Avec lui, ${NB_BANDE} petits monstres, chacun son métier. Leur but commun : vous rendre visible.`,
+    h1: 'Notre équipe : la bande des Minis Monstres',
+    lead: `Nous concevons votre site. Avec nous, ${NB_BANDE} petits monstres, chacun son métier. Leur but commun : vous rendre visible.`,
     crumbs,
   })}
 <section class="section section-bande" id="bande"><div class="container">
-  <div class="alex-bulle reveal"><span class="alex-art">${C.alexPortrait({ title: 'Alex' })}</span><p><strong>Moi, c’est Alex.</strong> Je conçois votre site pour qu’il vous rende visible, et je reste votre interlocuteur. Avec moi, les Minis Monstres : ${bande.map((b) => b.nom).join(', ').replace(/, ([^,]*)$/, ' et $1')}. Chaque page est vérifiée avant de partir en ligne.</p></div>
+  <div class="alex-bulle reveal"><span class="alex-art">${C.imgMonstre('mascotte', 132, { cls: 'alex-art-monstre' })}</span><p><strong>Bonjour, c’est l’équipe !</strong> Nous concevons votre site pour qu’il vous rende visible, et nous restons votre interlocuteur. Avec nous, les Minis Monstres : ${bande.map((b) => b.nom).join(', ').replace(/, ([^,]*)$/, ' et $1')}. Chaque page est vérifiée avant de partir en ligne.</p></div>
   ${C.bandeGrid({ complet: true })}
 </div></section>
 
 <section class="section section-soft"><div class="container">
   <h2 class="section-title">Comment on travaille</h2>
   <div class="feats feats-3">
-    <div class="feat reveal">${icon('list-checks')}<h3>Une méthode rodée</h3><p>Un questionnaire précis pour vous connaître, puis Alex crée votre site avec vos réponses. Vous le modifiez ensuite comme vous voulez.</p></div>
+    <div class="feat reveal">${icon('list-checks')}<h3>Une méthode rodée</h3><p>Un questionnaire précis pour vous connaître, puis nous créons votre site avec vos réponses. Vous le modifiez ensuite comme vous voulez.</p></div>
     <div class="feat reveal">${icon('tag')}<h3>Des prix affichés</h3><p>Les mêmes pour tout le monde, sans devis. Vous savez ce que vous payez avant de commander.</p></div>
-    <div class="feat reveal">${icon('message-circle')}<h3>Quelqu’un qui répond</h3><p>${esc(C.CERISE)} répond à vos questions, ${esc(C.BRICOU)} prépare vos demandes, et Alex fait vos modifications.</p></div>
+    <div class="feat reveal">${icon('message-circle')}<h3>Quelqu’un qui répond</h3><p>${esc(C.CERISE)} répond à vos questions, ${esc(C.BRICOU)} prépare vos demandes, et l’équipe fait vos modifications.</p></div>
   </div>
   <p class="center more">${C.btn(sections.methode.path, 'btn-light', sections.methode.icon, 'Pourquoi c’est moins cher')}</p>
 </div></section>
@@ -1705,8 +1705,8 @@ ${C.ctaBand({ title: 'On s’occupe de votre visibilité ?', text: 'Choisissez v
   return {
     path: sections.equipe.path,
     section: 'equipe',
-    title: 'Notre équipe : Alex et sa petite bande | Les Minis Monstres',
-    description: `Alex conçoit chaque site. Avec lui, ${NB_BANDE} petits monstres, chacun son métier : ${bande.map((b) => b.nom).join(', ')}. Faites connaissance.`,
+    title: 'Notre équipe et sa petite bande | Les Minis Monstres',
+    description: `Nous concevons chaque site. Avec nous, ${NB_BANDE} petits monstres, chacun son métier : ${bande.map((b) => b.nom).join(', ')}. Faites connaissance.`,
     crumbs,
     body,
     priority: 0.7,
@@ -1926,17 +1926,17 @@ ${chap('etapes', `1. Comment ça se passe`, `  <h2>De la commande à la mise en 
     <li><strong>Vous commandez votre site.</strong> Le ${esc(ESS.name)}, avec l’option ${esc(ECO.name)} si vous vendez en ligne : le prix total s’affiche avant de commander.</li>
     <li><strong>Vous réglez votre site.</strong> En une fois, ou en ${C.lissageTxt} fois avec ${C.ORGANISMES}, sur la page de paiement. C’est le signal de départ.</li>
     <li><strong>Vous remplissez le questionnaire de création.</strong> Dans votre espace client : couleurs, ambiance, photos, prix ou produits.</li>
-    <li><strong>Alex crée votre site.</strong> Dès votre questionnaire envoyé, avec vos réponses. Chaque page est vérifiée avant la mise en ligne.</li>
+    <li><strong>Nous créons votre site.</strong> Dès votre questionnaire envoyé, avec vos réponses. Chaque page est vérifiée avant la mise en ligne.</li>
     <li><strong>Votre site prend forme.</strong> Vos textes, vos photos et vos couleurs, chacun à sa place. Votre première version est en ligne en ${esc(ESS.delai)}, et vous recevez un e-mail qui vous la présente.</li>
     <li><strong>Vous le peaufinez.</strong> Rien de plus à payer pour la création. Avec le forfait ${esc(ABO.name)}, qui démarre ce jour-là, vous changez vous-même un texte ou une photo, à volonté, ou vous nous demandez la modification dans « Mes modifications ».</li>
     <li><strong>Ensuite, vous choisissez.</strong> Le forfait ${esc(ABO.name)}, ${euro(ABO.month)} par mois : on s’occupe de tout. Ou le forfait ${esc(AUTO.name)}, ${euro(AUTO.month)} : vous gérez tout vous-même.</li>
   </ol>
   <p class="doc-more">${C.btnCreer('btn-primary')}</p>`)}
 
-${chap('lia-alex', `2. Cerise et Alex`, `  <h2>Deux pour s’occuper de vos demandes</h2>
+${chap('lia-alex', `2. Cerise et l’équipe`, `  <h2>Deux pour s’occuper de vos demandes</h2>
   <div class="doc-duo-qui">
     <div class="doc-qui c-pink reveal"><span class="doc-qui-art">${monster('coucou')}</span><h3>Cerise, la secrétaire de la bande</h3><p>Elle répond à vos questions et vous aide à formuler vos demandes. Elle vous les fait relire, puis les transmet.</p></div>
-    <div class="doc-qui c-sky reveal"><span class="doc-qui-art">${C.alexPortrait({ title: 'Alex' })}</span><h3>Alex</h3><p>Il conçoit votre site, et il répond à vos questions quand Cerise ne sait pas.</p></div>
+    <div class="doc-qui c-sky reveal"><span class="doc-qui-art">${C.imgMonstre('mascotte', 44)}</span><h3>L’équipe</h3><p>Nous concevons votre site, et nous répondons à vos questions quand Cerise ne sait pas.</p></div>
   </div>
   <p class="doc-more">${C.btn(sections.equipe.path, 'btn-primary', sections.equipe.icon, 'Rencontrer la bande')} ${C.btn(sections.methode.path, 'btn-light', sections.methode.icon, 'Pourquoi c’est moins cher')}</p>`)}
 
@@ -1950,7 +1950,7 @@ ${chap('questionnaire', `3. Le questionnaire de création`, `  <h2>Ce qu’on vo
 
 ${chap('sites', `4. Votre site`, `  <div class="container-narrow">
     <h2>Un site, une option, un prix</h2>
-    <p>Votre site comprend les pages qui comptent (accueil, présentation, services et tarifs, galerie, questions fréquentes, contact), et Alex les crée avec votre contenu. Le prix est fixé dès la commande, et il ne change pas en cours de route. ${esc(C.PLUS_DE_PAGES)}</p>
+    <p>Votre site comprend les pages qui comptent (accueil, présentation, services et tarifs, galerie, questions fréquentes, contact), et nous les créons avec votre contenu. Le prix est fixé dès la commande, et il ne change pas en cours de route. ${esc(C.PLUS_DE_PAGES)}</p>
   </div>
   <div class="doc-types">
     ${typesOfferts.map((t) => `<div class="doc-type reveal"><strong>${esc(t.name)}</strong><b>${C.prixType(t)}</b><span>${icon('clock')}Prêt en ${esc(t.delai)}</span><p><strong>${esc(t.but)}.</strong> ${esc(t.pitch)}</p></div>`).join('')}

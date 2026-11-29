@@ -125,7 +125,7 @@ const SOUS_MENU = {
   },
 };
 const DESC_ATELIER = {
-  maison: 'Le concept, Alex et la bande',
+  maison: 'Le concept et la petite bande',
   sites: 'Votre site professionnel, soigné et suivi',
   ecole: 'Toutes vos questions, gratuites',
 };
@@ -255,7 +255,7 @@ function liaFlot() {
   const exemples = ['Comment demander une modification ?', 'Où sont mes factures ?', enService.outils ? 'Comment avoir plus d’avis Google ?' : 'Comment marche ma boutique ?', `Que comprend le forfait ${ABO.name} ?`];
   return `<div class="lia-flot" data-lia-flot hidden>
   <div class="lia-flot-panel" id="lia-panel" role="dialog" aria-label="Cerise, l’assistante automatique de la bande" hidden>
-    <div class="lia-tete">${monster('coucou')}<p><strong>Cerise</strong><small>L’assistante automatique de la bande. Pour parler à Alex : <a href="${C.contactUrl}">page Contact</a>.</small></p><span class="lia-jetons" data-lia-jetons hidden></span><button type="button" class="lia-flot-fermer" aria-label="Fermer la bulle de Cerise">${icon('x')}</button></div>
+    <div class="lia-tete">${monster('coucou')}<p><strong>Cerise</strong><small>L’assistante automatique de la bande. Pour parler à l’équipe : <a href="${C.contactUrl}">page Contact</a>.</small></p><span class="lia-jetons" data-lia-jetons hidden></span><button type="button" class="lia-flot-fermer" aria-label="Fermer la bulle de Cerise">${icon('x')}</button></div>
     <div class="lia-fil" data-lia-fil aria-live="polite">
       <p class="lia-msg is-lia" data-lia-accueil="site">Coucou, moi c’est Cerise, de la bande des Minis Monstres ! Ici, on est une petite famille, et on crée des sites internet pour te rendre visible. Écris-moi ta question, je te réponds tout de suite !</p>
       <p class="lia-msg is-lia" data-lia-accueil="ok" hidden>Coucou ! Une question sur ton site ou ton espace ? Je suis là. Et pour une modification, c’est Bricou qui t’attend dans l’onglet Demandes !</p>

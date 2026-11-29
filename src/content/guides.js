@@ -71,7 +71,7 @@ La bonne méthode est d'**écrire la carte en vrai texte** sur le site. Elle se 
 
 C'est la vraie difficulté pour un restaurant : le plat du jour, la carte de saison, les congés annuels. Un site qui affiche encore le menu de l'été en plein hiver donne une mauvaise image.
 
-Avec le forfait ${mini.name}, vous ne touchez jamais au site. Vous envoyez la nouvelle carte depuis votre espace client, la page privée où vous faites vos demandes. ${qui('constructeur')} de notre petite bande, vérifie avec vous ce qui change. Puis Alex met la carte à jour.
+Avec le forfait ${mini.name}, vous ne touchez jamais au site. Vous envoyez la nouvelle carte depuis votre espace client, la page privée où vous faites vos demandes. ${qui('constructeur')} de notre petite bande, vérifie avec vous ce qui change. Puis l’équipe met la carte à jour.
 
 Ces changements sont compris dans le forfait : vous envoyez votre demande, et vous êtes prévenu dès que la nouvelle carte est en ligne. Vous préférez tout gérer seul ? Le forfait ${AUTO} existe aussi. Les deux sont présentées sur la page [tarifs](/tarifs/).
 
@@ -252,7 +252,7 @@ Chez nous, tout est affiché avant la commande, toujours dans le même ordre.
 
 ### 1. La création du site
 
-- **${ESS.name}, ${eur(ESS.price)} €** : votre site, créé par Alex avec vos textes, vos photos et vos couleurs.
+- **${ESS.name}, ${eur(ESS.price)} €** : votre site, créé par l’équipe avec vos textes, vos photos et vos couleurs.
 - **Option ${eco}, ${eur(ECO.prix)} € de plus** : une boutique complète, pour vendre sur internet, soit ${eur(BOU.price)} € en tout.
 - **Pages de visibilité Google, ${prixPage} € la page** : plus tard, depuis votre espace client, pour être trouvé sur plus de recherches.
 
@@ -290,7 +290,7 @@ Les années suivantes, il ne reste que l'abonnement : ${eur(mini.month)} € par
 
 Chez un indépendant, un site vitrine de ${marche.pagesCompare} pages se paie en général entre ${mille(marche.vitrineMin)} et ${mille(marche.vitrineMax)} €. Notre ${ESS.name}, à ${eur(ESS.price)} €, avec les mêmes parties (accueil, présentation, services, photos, contact), coûte donc ${marche.foisTexte} fois moins.
 
-La différence tient d’abord aux charges : nous les avons réduites au maximum, et ces économies vont dans votre poche. Votre site, Alex le crée avec vos réponses : pas de réunion à caler, pas de devis à attendre. Et vous gagnez en plus un espace client où vous voyez toutes vos pages, et où vous modifiez vous-même avec le forfait ${mini.name}.
+La différence tient d’abord aux charges : nous les avons réduites au maximum, et ces économies vont dans votre poche. Votre site, nous le créons avec vos réponses : pas de réunion à caler, pas de devis à attendre. Et vous gagnez en plus un espace client où vous voyez toutes vos pages, et où vous modifiez vous-même avec le forfait ${mini.name}.
 
 Ces chiffres viennent de prestataires, et chaque devis est différent. Certains indépendants vendent un site dès ${eur(INDEPENDANT_DES)} €, et l’écart devient alors très faible. La page [pourquoi moins cher](/pourquoi-moins-cher/) détaille tout, sources comprises.
 
@@ -427,7 +427,7 @@ Notre service est né de ce constat. Vous ne construisez rien vous-même, mais v
 - Le prix est fixe et connu d’avance : ${eur(ESS.price)} € la création du site, ou ${eur(BOU.price)} € avec l’option ${eco}.
 - Vous aimez quand même bricoler ? Avec le forfait ${AUTO}, vous recevez l’export du site (une copie complète) et vous l’installez chez votre hébergeur, sans abonnement.
 - Vous préférez ne rien gérer ? Avec le forfait ${mini.name}, à ${eur(mini.month)} € par mois, vous demandez vos changements en une phrase depuis votre espace client, une page privée rien qu’à vous.
-- ${qui('constructeur')} de notre petite bande, clarifie chaque changement avec vous, puis l’envoie à Alex.
+- ${qui('constructeur')} de notre petite bande, clarifie chaque changement avec vous, puis le transmet à l’équipe.
 - Les modifications sont alors incluses, une demande à la fois.
 - L'abonnement est sans engagement.
 

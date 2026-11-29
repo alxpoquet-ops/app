@@ -50,7 +50,7 @@ Le menu de votre espace tient en peu d’onglets :
 - **Mon site** : l’adresse de votre site, votre forfait, et le bouton pour changer vous-même un texte ou une photo. Juste dessous se rangent « Ma commande », « Modifications », « Extras » et « Ma boutique ».
 - **Mon compte** : vos informations, votre mot de passe, votre abonnement et vos factures.
 
-En bas de l’écran, une petite bulle vous attend : c’est ${CERISE}, la secrétaire de la bande. Une question sur votre espace ? Écrivez-lui, elle vous oriente vers le bon onglet. Pour parler à Alex, la page Contact reste ouverte.
+En bas de l’écran, une petite bulle vous attend : c’est ${CERISE}, la secrétaire de la bande. Une question sur votre espace ? Écrivez-lui, elle vous oriente vers le bon onglet. Pour parler à l’équipe, la page Contact reste ouverte.
 
 > Bon à savoir : tant que votre site est en création, les modifications, les extras et la boutique restent fermés. Tout s’ouvre le jour où votre site est en ligne.
 
@@ -72,7 +72,7 @@ Pour partir, le lien **« Me déconnecter »** se trouve sous le menu. C’est u
     title: 'Identifiants et mot de passe oublié | Les Minis Monstres',
     description: 'Votre identifiant, c’est votre adresse e-mail. Mot de passe oublié, nouveau mot de passe, e-mail à changer : chaque étape de votre espace client, clairement.',
     lead: 'Pour vous connecter, il vous faut deux choses : votre adresse e-mail et votre mot de passe. Vous avez perdu le second ? Il se remplace en deux minutes.',
-    body: `Votre identifiant, c’est **l’adresse e-mail** donnée à la commande. L’e-mail de bienvenue vous indique aussi un identifiant court, tiré de cette adresse : les deux marchent dans la case « E-mail ou identifiant ». Le mot de passe, c’est vous qui l’avez choisi. Personne chez nous ne le connaît, Alex non plus.
+    body: `Votre identifiant, c’est **l’adresse e-mail** donnée à la commande. L’e-mail de bienvenue vous indique aussi un identifiant court, tiré de cette adresse : les deux marchent dans la case « E-mail ou identifiant ». Le mot de passe, c’est vous qui l’avez choisi. Personne chez nous ne le connaît.
 
 ## J’ai oublié mon mot de passe
 
@@ -103,7 +103,7 @@ Au même endroit, vous mettez aussi à jour votre prénom, votre nom, votre entr
 
 Gardez vos identifiants pour vous. Un doute sur une connexion que vous n’avez pas faite ? Changez votre mot de passe tout de suite, puis écrivez-nous.`,
     faq: [
-      { q: 'Alex peut-il me redonner mon mot de passe ?', a: 'Non, et c’est voulu : personne ne le voit. Le lien « Mot de passe oublié ? » vous en fait choisir un nouveau, en toute sécurité.' },
+      { q: 'L’équipe peut-elle me redonner mon mot de passe ?', a: 'Non, et c’est voulu : personne ne le voit. Le lien « Mot de passe oublié ? » vous en fait choisir un nouveau, en toute sécurité.' },
     ],
     voir: ['acceder-a-mon-espace-client', 'mes-factures-mon-forfait-et-la-resiliation'],
   },
@@ -147,7 +147,7 @@ Pour modifier une autre page, passez par le menu de votre site, comme un visiteu
 
 Un texte ne peut pas rester vide : pour supprimer un passage entier, ajouter une section ou une page, faites plutôt une demande à la bande. Quelques textes viennent de la mise en page du site, comme certains blocs de l’accueil : un message vous le dit, et ils passent aussi par une demande. Les articles d’une boutique se gèrent, eux, dans « Ma boutique ».
 
-Le mode reste ouvert deux heures dans ce navigateur. Au-delà, rouvrez-le depuis votre espace. Vous ne voyez pas le bouton ? Votre site n’a pas encore ce mode : écrivez simplement votre changement dans « Modifications », Alex et la bande s’en chargent.`,
+Le mode reste ouvert deux heures dans ce navigateur. Au-delà, rouvrez-le depuis votre espace. Vous ne voyez pas le bouton ? Votre site n’a pas encore ce mode : écrivez simplement votre changement dans « Modifications », nous nous en chargeons avec la bande.`,
     faq: [
       { q: 'Est-ce que je risque de casser mon site ?', a: 'Non. Seuls les textes et les photos du contenu se changent, pas la mise en page. Et « Annuler la dernière » revient en arrière en un geste.' },
       { q: 'Faut-il un mot de passe en plus ?', a: 'Non. Le bouton de votre espace vous ouvre le mode modification directement, sans autre compte.' },
@@ -179,8 +179,8 @@ Le mode reste ouvert deux heures dans ce navigateur. Au-delà, rouvrez-le depuis
 
 1. **Demande reçue** : ${BRICOU} relit votre demande, avec votre site sous les yeux.
 2. **Une question ?** S’il manque un détail, il vous le demande. Le bouton « Répondre à ${BRICOU} » s’affiche dans la jauge : écrivez votre réponse, joignez une capture d’écran si ça aide.
-3. **Précisée avec ${BRICOU}** : vous recevez un e-mail « Votre demande est prête à vérifier ». Touchez « Vérifier ma demande », lisez le résumé, puis « Oui, c’est bien ça : transmettre à Alex ». Ce n’est pas ça ? « Non, je corrige », et on reprend avec vos remarques.
-4. **Chez Alex** : la jauge affiche la date à laquelle ce sera fait. La bande réalise la modification, une seconde vérification passe derrière, et Alex traite lui-même les cas délicats.
+3. **Précisée avec ${BRICOU}** : vous recevez un e-mail « Votre demande est prête à vérifier ». Touchez « Vérifier ma demande », lisez le résumé, puis « Oui, c’est bien ça : transmettre à l’équipe ». Ce n’est pas ça ? « Non, je corrige », et on reprend avec vos remarques.
+4. **Chez l’équipe** : la jauge affiche la date à laquelle ce sera fait. La bande réalise la modification, une seconde vérification passe derrière, et nous traitons nous-mêmes les cas délicats.
 5. **Faite** : un e-mail « Votre modification est en ligne » vous prévient, et la demande rejoint votre historique.
 
 > Bon à savoir : vous changez d’avis ? La petite croix de la jauge, « Annuler cette demande », reste là tant que le travail n’a pas commencé. Rien n’est changé sur votre site, et elle ne compte pas.
@@ -191,7 +191,7 @@ Avec votre abonnement, une demande avance à la fois. La suivante peut partir d�
 
 Si ${BRICOU} attend votre réponse pendant sept jours, la demande s’annule toute seule pour libérer votre place. Vous pouvez la refaire quand vous voulez.`,
     faq: [
-      { q: 'Comment bien écrire ma demande ?', a: 'Dites où (la page, l’endroit) et quoi (le texte exact, le prix, la photo). Une demande précise part plus vite chez Alex.' },
+      { q: 'Comment bien écrire ma demande ?', a: 'Dites où (la page, l’endroit) et quoi (le texte exact, le prix, la photo). Une demande précise nous parvient plus vite.' },
     ],
     voir: ['combien-de-temps-prend-une-modification', 'modifier-mon-site-moi-meme', 'suivre-ma-commande-et-mes-demandes'],
   },
@@ -216,9 +216,9 @@ Si ${BRICOU} attend votre réponse pendant sept jours, la demande s’annule tou
 ## Lire la jauge de ma demande
 
 1. Ouvrez **« Mon site »**, puis **« Modifications »**.
-2. En haut, la jauge de votre demande montre quatre étapes : **Demande reçue**, **Précisée avec ${BRICOU}**, **Chez Alex**, **Faite**.
+2. En haut, la jauge de votre demande montre quatre étapes : **Demande reçue**, **Précisée avec ${BRICOU}**, **Chez l’équipe**, **Faite**.
 3. Un bouton apparaît sous la jauge ? C’est à vous de jouer : « Vérifier ma demande » ou « Répondre à ${BRICOU} ».
-4. À l’étape « Chez Alex », une phrase vous dit d’ici quel jour ce sera fait, avec l’heure quand c’est proche.
+4. À l’étape « Chez l’équipe », une phrase vous dit d’ici quel jour ce sera fait, avec l’heure quand c’est proche.
 5. À « Faite », vous êtes prévenu. La jauge se libère pour votre demande suivante.
 
 La page se met à jour seule, sans recharger : vous pouvez la laisser ouverte.
@@ -233,7 +233,7 @@ La page se met à jour seule, sans recharger : vous pouvez la laisser ouverte.
 
 Une nouvelle page, une fonction en plus ou une traduction ne sont pas des modifications ordinaires. Elles passent par l’onglet « Extras ». Une page de visibilité Google est écrite puis mise en ligne pour vous : un e-mail vous prévient dès qu’elle est visible. Une demande sur devis suit le délai écrit dans le devis.
 
-> Bon à savoir : le délai affiché est un délai habituel, pas une garantie, comme le disent nos conditions générales. Une demande délicate peut prendre un peu plus : Alex la traite alors lui-même, avec soin.
+> Bon à savoir : le délai affiché est un délai habituel, pas une garantie, comme le disent nos conditions générales. Une demande délicate peut prendre un peu plus : nous la traitons alors nous-mêmes, avec soin.
 
 Et sans réponse de votre part pendant sept jours, quand ${BRICOU} vous attend, la demande s’annule seule. Rien n’est perdu : vous la renvoyez quand vous êtes prêt.`,
     faq: [
@@ -286,7 +286,7 @@ Dans l’onglet **« Mon site »**, le bloc **« Mes pages »** réunit toutes l
 
 ## Et si quelque chose coince ?
 
-Un paiement en attente, un questionnaire oublié : votre espace vous le signale dès l’accueil. Pour tout le reste, ${CERISE} répond dans sa bulle, et Alex sur la page Contact.`,
+Un paiement en attente, un questionnaire oublié : votre espace vous le signale dès l’accueil. Pour tout le reste, ${CERISE} répond dans sa bulle, et l’équipe sur la page Contact.`,
     voir: ['acceder-a-mon-espace-client', 'combien-de-temps-prend-une-modification'],
   },
   {
@@ -335,7 +335,7 @@ La page ne s’ouvre pas ? Votre demande est quand même enregistrée, et un e-m
 
 > Bon à savoir : à la fin du forfait, vous recevez l’export de votre site, prêt à installer ailleurs. Votre nom de domaine vous appartient. L’hébergement chez nous s’arrête 30 jours après la fin de l’abonnement.
 
-Une question sur une facture ? Écrivez à Alex : il vous répond lui-même.`,
+Une question sur une facture ? Écrivez-nous, nous vous répondons nous-mêmes.`,
     faq: [
       { q: 'Mes coordonnées bancaires sont-elles chez vous ?', a: 'Non. Les paiements passent par une page sécurisée : nous ne voyons jamais votre numéro de carte.' },
     ],

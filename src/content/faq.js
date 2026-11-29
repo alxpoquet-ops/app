@@ -48,7 +48,7 @@ const mochi = monstre('organisateur').nom;
 // Ce que fait chacun, en quelques mots (écrit ici pour la FAQ, différent des phrases de config.js).
 const MISSION = {
   support: 'répond à vos questions',
-  constructeur: 'prépare vos demandes de modification pour Alex',
+  constructeur: 'prépare vos demandes de modification pour l’équipe',
   ecrivain: 'aide à écrire vos textes',
   observateur: 'prépare vos pages pour Google',
   organisateur: 'range vos pages, vos produits et vos commandes',
@@ -70,7 +70,7 @@ const exempleLimite = publier ? `${publier.limite} ${publier.unite} pour ${publi
 
 module.exports = {
   creation: [
-    { q: 'Quel site proposez-vous, et à quel prix ?', a: `Un seul, le ${ESS.name}, à ${eur(ESS.price)} € la création. Il comprend les pages essentielles (accueil, présentation, services et tarifs, galerie, questions fréquentes, contact), et Alex le crée avec vos réponses : vos textes, vos photos, vos couleurs. Pour vendre en ligne, l’option ${minus(ECO.name)} ajoute ${eur(ECO.prix)} €, soit ${eur(BOU.price)} € en tout.` },
+    { q: 'Quel site proposez-vous, et à quel prix ?', a: `Un seul, le ${ESS.name}, à ${eur(ESS.price)} € la création. Il comprend les pages essentielles (accueil, présentation, services et tarifs, galerie, questions fréquentes, contact), et nous le créons avec vos réponses : vos textes, vos photos, vos couleurs. Pour vendre en ligne, l’option ${minus(ECO.name)} ajoute ${eur(ECO.prix)} €, soit ${eur(BOU.price)} € en tout.` },
     { q: 'Comment un site aussi soigné peut-il coûter moins cher ?', a: `Parce que nous avons réduit nos charges au maximum et automatisé une grande partie du travail répétitif, et que ces économies vous reviennent. Le soin, lui, reste entier : votre site est prêt en ${ESS.delai} une fois votre contenu reçu.` },
     { q: 'Puis-je modifier mon site moi-même ?', a: `Oui. À la livraison, vous recevez une première version de votre site. Avec le forfait ${mini.name}, le bouton « Modifier mon site moi-même » de votre espace client vous permet de cliquer sur un texte ou une photo et de le changer, en direct. Vous préférez nous le confier ? Envoyez-nous une demande.` },
     { q: 'Je n’ai ni textes ni photos, c’est un problème ?', a: `Non. Vous nous racontez votre métier, et ${plume}, la rédactrice de la bande, aide à en tirer des textes clairs. Pour les photos, nous choisissons des images libres de droits, que vous remplacerez par les vôtres quand vous voudrez.` },
@@ -101,7 +101,7 @@ module.exports = {
     { q: 'Y a-t-il des frais cachés ?', a: `Non. Le récapitulatif de commande montre tout : le site choisi, et le forfait ${mini.name} si vous le prenez. Un devis n’arrive que si vous le demandez, et vous l’acceptez ou non avant le début du travail.` },
   ],
   espace: [
-    { q: 'Comment se passe une modification ?', a: `Vous écrivez votre demande dans votre espace client. ${bricou}, le constructeur de la bande, la clarifie avec vous et l’envoie à Alex, qui fait la modification. Vous êtes prévenu quand c’est en ligne.` },
+    { q: 'Comment se passe une modification ?', a: `Vous écrivez votre demande dans votre espace client. ${bricou}, le constructeur de la bande, la clarifie avec vous, puis l’équipe fait la modification. Vous êtes prévenu quand c’est en ligne.` },
     { q: 'Comment suivre ma demande ?', a: `Vous la suivez dans votre espace client, étape par étape, et vous êtes prévenu dès qu’elle est faite. Vous avez une seule demande en cours à la fois : dès qu’elle est terminée, vous envoyez la suivante.` },
     { q: 'Puis-je annuler une demande ?', a: 'Oui, tant qu’elle n’est pas commencée : un bouton Annuler s’affiche à côté de la demande. Une fois le travail lancé, écrivez-nous.' },
     { q: 'Que trouve-t-on dans l’espace client ?', a: `La liste de toutes les pages de votre site, dont vos pages de visibilité Google, avec un lien pour voir ou modifier chacune. Vous y suivez votre commande, vous demandez vos modifications, vous commandez un extra et vous retrouvez vos factures. Avec le forfait ${mini.name}, le bouton « Modifier mon site moi-même » change un texte ou une photo en direct, et l’option ${minus(ECO.name)} ajoute Ma boutique. ${cerise} vous y répond aussi dans la bulle en bas de l’écran, jusqu’à ${limites.bulleJour} messages par jour.` },
@@ -117,7 +117,7 @@ module.exports = {
   ],
   methode: [
     { q: 'Qui sont les petits monstres ?', a: `Ce sont les six personnages de notre petite bande, chacun avec son rôle. ${bandeComprise}.` },
-    { q: 'Qui construit mon site ?', a: `Alex, la personne derrière les Minis Monstres. Il crée votre site à partir de votre questionnaire, et votre site est relu en entier avant sa mise en ligne. Ensuite, les petits monstres veillent dessus : ils le sauvegardent, le tiennent à jour et relèvent vos visites pour votre espace client, et ${bricou} prépare vos demandes de modification pour Alex. Rien ne part en ligne sans vérification.` },
+    { q: 'Qui construit mon site ?', a: `L’équipe des Minis Monstres. Nous créons votre site à partir de votre questionnaire, et votre site est relu en entier avant sa mise en ligne. Ensuite, les petits monstres veillent dessus : ils le sauvegardent, le tiennent à jour et relèvent vos visites pour votre espace client, et ${bricou} prépare vos demandes de modification pour l’équipe. Rien ne part en ligne sans vérification.` },
     { q: 'Mes clients verront-ils comment mon site a été fait ?', a: 'Non, rien ne le signale sur votre site. Ils voient un site propre et rapide, à votre nom. De notre côté, nous préférons vous dire comment nous travaillons : vous savez ce que vous achetez.' },
   ],
   comparatif: [

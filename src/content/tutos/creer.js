@@ -41,7 +41,7 @@ module.exports = [
 3. **Vous donnez vos coordonnées**, et vous choisissez le mot de passe de votre espace client.
 4. **Vous payez** sur la page de paiement sécurisée, d’un seul coup ou en ${FOIS} fois avec ${ORG}.
 5. **Vous répondez au questionnaire de création**, depuis votre espace client. Comptez une dizaine de minutes. Son envoi lance la création.
-6. **Alex crée votre site** avec vos réponses. Il est vérifié page par page avant la mise en ligne.
+6. **Nous créons votre site** avec vos réponses. Il est vérifié page par page avant la mise en ligne.
 7. **Votre site est en ligne**, en ${DELAI} après l’envoi de votre questionnaire. Un e-mail vous donne le lien.
 
 ## Ce que vous n’avez pas à faire
@@ -57,7 +57,7 @@ Inutile de savoir coder ou de connaître les mots du web. Avec le forfait ${mini
 
 > Bon à savoir : votre site est construit avec vos réponses, sans rien inventer. Et il est vérifié avant d’arriver chez vous.
 
-Une question avant de vous lancer ? Écrivez-nous par le [formulaire de contact](/contact/) : c’est Alex qui lit et qui répond.`,
+Une question avant de vous lancer ? Écrivez-nous par le [formulaire de contact](/contact/) : c’est l’équipe qui lit et qui répond.`,
     faq: [
       { q: 'Faut-il prendre rendez-vous avant de commander ?', a: 'Non. Vous commandez directement en ligne, puis vous remplissez le questionnaire. C’est son envoi qui lance la création de votre site.' },
       { q: 'Puis-je changer d’avis pendant la commande ?', a: 'Oui. Tant que vous n’avez pas payé, cochez ou décochez ce que vous voulez : le prix se met à jour tout de suite.' },
@@ -264,7 +264,7 @@ Pas de frais cachés : le montant affiché avant de payer est celui de votre sit
 3. **Commandez.** Le nom est réservé à votre nom après le paiement, s’il est toujours libre à ce moment-là.
 4. **Laissez-nous faire le reste** : l’hébergement et le cadenas de sécurité se préparent ensuite, automatiquement.
 
-Pas d’idée de nom ? Laissez la case vide : Alex le choisit avec vous. Les autres extensions, et les noms vendus plus cher par les registres, se font sur devis.
+Pas d’idée de nom ? Laissez la case vide : nous le choisissons avec vous. Les autres extensions, et les noms vendus plus cher par les registres, se font sur devis.
 
 ## Vous avez déjà votre nom de domaine
 
@@ -324,6 +324,6 @@ Une fois votre site validé, il vous est remis en entier, fichiers et sauvegarde
     faq: [
       { q: 'Combien de modifications puis-je demander ?', a: `Autant que vous voulez avec le forfait ${mini.name}, une à la fois. Dès qu’une demande est terminée, vous pouvez envoyer la suivante.` },
     ],
-    voir: ['creer-mon-site-avec-nous', 'alex-sera-toujours-la', 'nom-de-domaine-le-mien-ou-le-votre'],
+    voir: ['creer-mon-site-avec-nous', 'nous-serons-toujours-la', 'nom-de-domaine-le-mien-ou-le-votre'],
   },
 ];

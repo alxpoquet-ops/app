@@ -108,7 +108,7 @@ Dans votre espace, l’onglet « Ma boutique » vous donne six rubriques : **Mes
 1. **Vous commandez votre site ?** Cochez la case « E-commerce » au moment de la commande. La boutique est créée avec le reste.
 2. **Votre site est déjà en ligne ?** Ouvrez « Mon site », puis **« Ma boutique »**. Sans boutique, la rubrique s’affiche avec un cadenas, « Option verrouillée ».
 3. Touchez **« Débloquer ma boutique : demander le prix »**. Votre demande part, gratuite et sans engagement.
-4. Alex vous répond avec le prix pour votre site : vous le lisez dans l’historique de « Modifications ».
+4. Nous vous répondons avec le prix pour votre site : vous le lisez dans l’historique de « Modifications ».
 5. Vous dites oui ? La boutique est mise en place, puis l’onglet s’ouvre pour vous.
 
 > Bon à savoir : rien n’est payé tant que vous n’avez pas accepté le prix. Et vous pouvez présenter un article sans le vendre, avec « Je ne mets pas de prix ».
@@ -180,7 +180,7 @@ Une question avant de demander ? ${PEPITE} s’occupe des extras et des devis : 
     title: 'Une fonctionnalité sur mesure, sur devis | Les Minis Monstres',
     description: 'Prise de rendez-vous, galerie, espace réservé à vos clients : décrivez votre besoin dans votre espace, et recevez un devis gratuit, sans engagement.',
     lead: 'Votre métier a ses habitudes, et votre site peut les suivre. Un besoin qui sort de l’ordinaire ? Dites-le, on vous répond avec un prix.',
-    body: `La fonctionnalité spécifique, c’est **tout ce que votre site ne fait pas encore** et qui vous serait utile. Vous la décrivez depuis votre espace, avec vos mots, et Alex vous envoie un devis. C’est gratuit, et vous décidez ensuite.
+    body: `La fonctionnalité spécifique, c’est **tout ce que votre site ne fait pas encore** et qui vous serait utile. Vous la décrivez depuis votre espace, avec vos mots, et nous vous envoyons un devis. C’est gratuit, et vous décidez ensuite.
 
 ## Quelques idées
 
@@ -204,7 +204,7 @@ Vous ne savez pas comment l’appeler ? Ce n’est pas grave. Expliquez ce que v
 
 ## Pour une demande claire
 
-Trois choses aident Alex à vous répondre juste : un exemple d’un site que vous aimez, le nombre de personnes concernées, et ce que vous faites aujourd’hui sans le site. Plus c’est concret, plus le prix est précis.`,
+Trois choses nous aident à vous répondre juste : un exemple d’un site que vous aimez, le nombre de personnes concernées, et ce que vous faites aujourd’hui sans le site. Plus c’est concret, plus le prix est précis.`,
     voir: ['quel-extra-choisir-selon-mon-metier', 'traduction-anglaise'],
   },
   {
@@ -249,7 +249,7 @@ Les pages de visibilité Google font connaître vos activités aux habitants du 
 
 > Bon à savoir : on peut commencer petit. Une seule page Google, un devis pour voir : rien ne vous engage, et tout se prend depuis l’onglet « Extras » de votre espace, au moment qui vous va.
 
-Vous hésitez encore ? ${PEPITE} présente les extras, et Alex vous conseille volontiers. Écrivez-nous, on regarde votre site avec vous.`,
+Vous hésitez encore ? ${PEPITE} présente les extras, et l’équipe vous conseille volontiers. Écrivez-nous, on regarde votre site avec vous.`,
     voir: ['page-de-visibilite-google', 'boutique-en-ligne-e-commerce', 'traduction-anglaise'],
   },
 ];

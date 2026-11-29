@@ -52,9 +52,9 @@
     'Ensuite, chaque mois': 'Then, every month',
     'rien': 'nothing',
     ' fois': ' instalments',
-    'Alex s’en occupe': 'Alex is on it',
+    'L’équipe s’en occupe': 'The team is on it',
     'En savoir plus': 'Learn more',
-    'Alex a fait votre modification, elle est en ligne (démo)': 'Alex made your change, it is live (demo)',
+    'L’équipe a fait votre modification, elle est en ligne (démo)': 'The team made your change, it is live (demo)',
     ", sans frais en plus.": ", with no extra fees.",
     'Votre site, avec boutique en ligne': 'Your website, with an online shop',
     'Votre site': 'Your website',
@@ -64,8 +64,8 @@
     'Votre demande pour Bricou': 'Your request for Bricou',
     'Les petits monstres': 'The little monsters',
     'Environ ': 'About ',
-    '. C’est Alex qui fera la modification.': '. Alex will make the change.',
-    'C’est bien ça ? Alex fera la modification lui-même.': 'Is that right? Alex will make the change himself.',
+    '. C’est l’équipe qui fera la modification.': '. The team will make the change.',
+    'C’est bien ça ? L’équipe fera la modification elle-même.': 'Is that right? The team will make the change itself.',
     'Oui, c’est bien ça': 'Yes, that’s right',
     'Outil : ': 'Tool: ',
     ' à chaque lancement.': ' each time you use it.',
@@ -75,7 +75,7 @@
     'Y aller': 'Go there',
     'Je corrige': 'Let me fix it',
     'Pas de souci ! Dites-moi ce qu’il faut changer, et je reformule votre demande.': 'No problem! Tell me what to change and I will rephrase your request.',
-    'Merci pour vos précisions ! Votre demande est prête dans « Modifications ». Ajoutez une photo si vous voulez, puis envoyez : je transmets à Bricou !': 'Thank you for the details! Your request is ready in “My requests”. Add a photo if you like, then send it: I will pass it on to Alex!',
+    'Merci pour vos précisions ! Votre demande est prête dans « Modifications ». Ajoutez une photo si vous voulez, puis envoyez : je transmets à Bricou !': 'Thank you for the details! Your request is ready in “My requests”. Add a photo if you like, then send it: I will pass it on to Bricou!',
     'Dans votre vrai espace, je vous réponds ici.': 'In your real client area, I answer you here.',
     'Cerise n’a pas pu répondre. Réessayez dans un instant.': 'Cerise couldn’t answer. Try again in a moment.',
     'La connexion a coupé. Réessayez dans un instant.': 'The connection dropped. Try again in a moment.',
@@ -104,8 +104,8 @@
     'La photo dépasse 8 Mo : choisissez-en une plus légère': 'The photo is over 8 MB: please choose a lighter one',
     'Envoi en cours…': 'Sending…', 'Nouvelle étape': 'New step', 'QR code vers votre site': 'QR code to your website', 'QR code téléchargé': 'QR code downloaded',
     'Vos modifications du mois sont utilisées : je vous recontacte pour en parler (démo)': 'You have used this month’s changes: I will get back to you to talk about it (demo)',
-    'envoyée à l’instant': 'sent just now', 'Transmise à Alex': 'Sent to Alex', 'Ajouter une photo (facultatif)': 'Add a photo (optional)',
-    'Demande envoyée : je m’en occupe (démo)': 'Request sent: I am on it (demo)', 'Demande envoyée': 'Request sent', 'Merci pour vos précisions, je transmets à Bricou ! (démo)': 'Thank you for the details, I am passing it on to Alex! (demo)', 'Vous avez utilisé vos petites retouches du mois (démo)': 'You have used your small edits for this month (demo)', 'd’énergie (démo)': 'energy (demo)', 'Il ne vous reste pas assez d’énergie pour cette demande (démo)': 'You do not have enough energy left for this request (demo)', 'En cours': 'In progress', 'Faite': 'Done',
+    'envoyée à l’instant': 'sent just now', 'Transmise à l’équipe': 'Sent to the team', 'Ajouter une photo (facultatif)': 'Add a photo (optional)',
+    'Demande envoyée : je m’en occupe (démo)': 'Request sent: I am on it (demo)', 'Demande envoyée': 'Request sent', 'Merci pour vos précisions, je transmets à Bricou ! (démo)': 'Thank you for the details, I am passing it on to Bricou! (demo)', 'Vous avez utilisé vos petites retouches du mois (démo)': 'You have used your small edits for this month (demo)', 'd’énergie (démo)': 'energy (demo)', 'Il ne vous reste pas assez d’énergie pour cette demande (démo)': 'You do not have enough energy left for this request (demo)', 'En cours': 'In progress', 'Faite': 'Done',
     'Votre modification est en ligne (démo)': 'Your change is live (demo)', ' choisi, à partir du mois prochain (démo)': ' chosen, from next month (demo)',
     'Option ajoutée': 'Option added', 'Option retirée': 'Option removed', ' (démo)': ' (demo)', 'à l’instant': 'just now',
     'Je souhaite payer le site en ': 'I would like to pay for the website in ', ' fois.': ' instalments.', 'Options choisies : ': 'Chosen options: ',
@@ -1278,8 +1278,8 @@
       txt.value = ''; if (file) file.value = ''; if (fileName) fileName.textContent = fileTxt;
       toast(tr('Merci ! Bricou a bien reçu votre demande (démo)'));
       var st = li.querySelector('.st');
-      setTimeout(function () { st.className = 'st st-doing'; st.textContent = tr('Alex s’en occupe'); }, 2000);
-      setTimeout(function () { st.className = 'st st-done'; st.textContent = tr('Faite'); toast(tr('Alex a fait votre modification, elle est en ligne (démo)')); }, 4500);
+      setTimeout(function () { st.className = 'st st-doing'; st.textContent = tr('L’équipe s’en occupe'); }, 2000);
+      setTimeout(function () { st.className = 'st st-done'; st.textContent = tr('Faite'); toast(tr('L’équipe a fait votre modification, elle est en ligne (démo)')); }, 4500);
     });
   }
 
@@ -1343,7 +1343,7 @@
         var parLia = a.par === 'lia';
         titre = tr('Votre demande pour Bricou');
         detail = a.texte || '';
-        petit = parLia && !sansEnergie ? tr('Environ ') + jetonsTxt(a.jetons || 0) + tr('. C’est Alex qui fera la modification.') : tr('C’est bien ça ? Alex fera la modification lui-même.');
+        petit = parLia && !sansEnergie ? tr('Environ ') + jetonsTxt(a.jetons || 0) + tr('. C’est l’équipe qui fera la modification.') : tr('C’est bien ça ? L’équipe fera la modification elle-même.');
         oui = tr('Oui, c’est bien ça');
       } else if (a.type === 'outil') {
         titre = tr('Outil : ') + tr(a.nom || '');

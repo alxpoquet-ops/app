@@ -100,7 +100,7 @@ Le site fait équipe avec votre [fiche Google](/guides/fiche-google-entreprise/)
 
 Vous n’avez ni le temps ni l’envie de gérer un site le soir, et c’est normal. Nous écrivons les textes à partir de vos réponses au questionnaire, puis nous mettons tout en ligne.
 
-Un tarif change, une nouvelle photo arrive ? Avec le forfait ${mini.name}, envoyez le changement depuis votre téléphone, dans votre espace client. ${qui('constructeur')} de notre petite bande, clarifie votre demande avec vous, puis l’envoie à Alex, qui fait la modification. Elle est incluse.
+Un tarif change, une nouvelle photo arrive ? Avec le forfait ${mini.name}, envoyez le changement depuis votre téléphone, dans votre espace client. ${qui('constructeur')} de notre petite bande, clarifie votre demande avec vous, puis l’envoie à l’équipe, qui fait la modification. Elle est incluse.
 
 ## Combien ça coûte
 
@@ -336,7 +336,7 @@ Publiez seulement de vrais commentaires de vos hôtes, avec leur accord, ou renv
 - **Le site** : ${prix} € pour le ${ESS.name}, qui présente votre hébergement, vos chambres et vos tarifs. Chaque page de visibilité Google ajoutée ensuite coûte ${prixPage} €.
 - **Ensuite** : avec le forfait ${AUTO}, vous faites vos changements vous-même. Avec le forfait ${mini.name}, au mois et sans engagement, ils sont faits pour vous.
 
-Un tarif d’été ou une date de fermeture ? Avec le forfait ${mini.name}, vous le demandez à ${B('constructeur').nom}, qui prépare votre demande pour Alex. Ce genre de modification est inclus.`,
+Un tarif d’été ou une date de fermeture ? Avec le forfait ${mini.name}, vous le demandez à ${B('constructeur').nom}, qui prépare votre demande pour l’équipe. Ce genre de modification est inclus.`,
     faq: [
       { q: 'Le site peut-il afficher mes disponibilités ?', a: 'Si vous tenez déjà un calendrier en ligne, le site peut y renvoyer. Sinon, la demande de séjour suffit souvent : vous gardez la main sur votre planning.' },
       { q: 'J’ai deux gîtes sur le même terrain, faut-il deux sites ?', a: 'Non. Un seul site présente les deux, chacun sur sa page, avec ses photos et ses tarifs. Vous n’avez qu’un site à faire vivre.' },
@@ -404,7 +404,7 @@ Commencez petit, avec vos produits les plus demandés. Vous complétez ensuite v
 
 Horaires d’été, fermeture en août, nouvelle gamme, marché de Noël : un commerce bouge tout le temps. Un site qui affiche encore les horaires de l’an dernier déçoit.
 
-Avec le forfait ${mini.name}, ces changements ne vous demandent qu’un message dans votre espace client. Ce sont des modifications incluses : ${B('constructeur').nom} prépare votre demande, et Alex s’en charge.
+Avec le forfait ${mini.name}, ces changements ne vous demandent qu’un message dans votre espace client. Ce sont des modifications incluses : ${B('constructeur').nom} prépare votre demande, et l’équipe s’en charge.
 
 ## Combien ça coûte
 
@@ -537,7 +537,7 @@ Vos habitués vous connaissent. Mais le nouvel arrivant du village, le vacancier
 
 ## Les parties qui servent
 
-Votre ${ESS.name}, Alex le crée avec vos réponses et vos photos. Pour une boulangerie, l’accueil montre les horaires et le numéro. La page services et tarifs présente la gamme. La galerie fait saliver, et les questions fréquentes répondent aux classiques : « faites-vous du sans gluten ? », « livrez-vous les mariages ? ».
+Votre ${ESS.name}, nous le créons avec vos réponses et vos photos. Pour une boulangerie, l’accueil montre les horaires et le numéro. La page services et tarifs présente la gamme. La galerie fait saliver, et les questions fréquentes répondent aux classiques : « faites-vous du sans gluten ? », « livrez-vous les mariages ? ».
 
 ## Les commandes de fêtes, sans carnet ni coup de fil
 
@@ -559,7 +559,7 @@ La [fiche Google](/guides/fiche-google-entreprise/) vous met sur la carte. Le si
 
 ## Comment on s’y prend
 
-Vous commandez en ligne, puis vous remplissez un questionnaire précis : horaires, gamme, commandes spéciales, photos. Son envoi suffit à lancer le travail. Alex crée le site, chaque page est vérifiée, puis tout part en ligne. Une nouvelle spécialité plus tard ? Votre site s’améliore à tout moment.
+Vous commandez en ligne, puis vous remplissez un questionnaire précis : horaires, gamme, commandes spéciales, photos. Son envoi suffit à lancer le travail. Nous créons le site, chaque page est vérifiée, puis tout part en ligne. Une nouvelle spécialité plus tard ? Votre site s’améliore à tout moment.
 
 ## Les tarifs
 
@@ -638,7 +638,7 @@ Reliez aussi le site à votre [fiche Google](/guides/fiche-google-entreprise/), 
 
 ## De la commande à la mise en ligne
 
-La commande se passe en ligne. Un questionnaire précis vous demande vos spécialités, vos formules et vos meilleures séries. Vos réponses suffisent pour saisir votre style. Alex crée le site, il est vérifié image par image, puis publié. Une nouvelle série ensuite ? Le site évolue avec vous.
+La commande se passe en ligne. Un questionnaire précis vous demande vos spécialités, vos formules et vos meilleures séries. Vos réponses suffisent pour saisir votre style. Nous créons le site, il est vérifié image par image, puis publié. Une nouvelle série ensuite ? Le site évolue avec vous.
 
 ## Le budget
 
@@ -711,14 +711,14 @@ Vous avez plusieurs cordes, comme le renforcement, la course et le yoga ? Chaque
 
 ## Votre site, étape par étape
 
-Vous passez commande. Un questionnaire précis recueille vos formules, vos lieux, vos diplômes et vos photos. Dès l’envoi, la création démarre. Alex crée le site, qui est contrôlé en entier avant la mise en ligne, et vous pourrez l’améliorer à tout moment, au fil de vos nouvelles séances.
+Vous passez commande. Un questionnaire précis recueille vos formules, vos lieux, vos diplômes et vos photos. Dès l’envoi, la création démarre. Nous créons le site, qui est contrôlé en entier avant la mise en ligne, et vous pourrez l’améliorer à tout moment, au fil de vos nouvelles séances.
 
 ## Le prix
 
 - **La création** : ${prix} € pour le ${ESS.name}. Avec l’option ${eco}, pour vendre vos carnets en ligne, le total monte à ${prixBoutique} €.
 - **Le suivi** : le forfait ${AUTO}, sans frais mensuels, ou le forfait ${mini.name}, ${eur(mini.month)} € par mois, arrêtable à tout moment.
 
-Planning d’été, nouveau créneau de groupe : avec le forfait ${mini.name}, ${B('constructeur').nom} prend votre demande et Alex la met en ligne.`,
+Planning d’été, nouveau créneau de groupe : avec le forfait ${mini.name}, ${B('constructeur').nom} prend votre demande et l’équipe la met en ligne.`,
     faq: [
       { q: 'Je n’ai pas de salle, ai-je vraiment besoin d’un site ?', a: 'Oui, peut-être même davantage. Sans vitrine physique, votre site et votre fiche Google sont les seuls endroits où l’on vous découvre en dehors du bouche-à-oreille.' },
       { q: 'Puis-je afficher les résultats de mes clients ?', a: 'Avec leur accord écrit, et sans en faire une promesse. Un témoignage réel sur le plaisir de bouger vaut mieux qu’un avant-après spectaculaire.' },
@@ -789,7 +789,7 @@ Pour aller plus loin, une page de visibilité Google peut parler d’une commune
 
 ## Comment se fait votre site
 
-Commande en ligne, puis un questionnaire précis : votre tournée, votre carte, vos photos. Un détail reste flou ? La bande vous pose la question par e-mail. Alex crée le site, chaque détail en est contrôlé, et c’est en ligne. Votre carte change avec les saisons ? Le site suit, à tout moment.
+Commande en ligne, puis un questionnaire précis : votre tournée, votre carte, vos photos. Un détail reste flou ? La bande vous pose la question par e-mail. Nous créons le site, chaque détail en est contrôlé, et c’est en ligne. Votre carte change avec les saisons ? Le site suit, à tout moment.
 
 ## Combien ça coûte
 
@@ -864,7 +864,7 @@ Votre [fiche Google](/guides/fiche-google-entreprise/) complète le tout : la ca
 
 ## De votre commande au site en ligne
 
-Vous commandez en ligne. Un questionnaire précis vous fait détailler vos occasions, votre zone, vos tarifs. Pas de rendez-vous à caler : vos réponses lancent la création. Alex crée le site, relu en entier avant sa publication. Vous pourrez ensuite l’enrichir quand vous voulez.
+Vous commandez en ligne. Un questionnaire précis vous fait détailler vos occasions, votre zone, vos tarifs. Pas de rendez-vous à caler : vos réponses lancent la création. Nous créons le site, relu en entier avant sa publication. Vous pourrez ensuite l’enrichir quand vous voulez.
 
 ## Le prix
 
@@ -938,14 +938,14 @@ Votre [fiche Google](/guides/fiche-google-entreprise/) vous place sur la carte e
 
 ## Le chemin jusqu’à la mise en ligne
 
-Après votre commande, vous répondez à un questionnaire précis : prestations, marques, tarifs, horaires, photos. C’est tout ce qu’il faut pour commencer. Alex crée le site, il est vérifié de la première à la dernière page, puis mis en ligne. Un nouveau service, comme l’entretien des voitures électriques, s’ajoute ensuite à tout moment.
+Après votre commande, vous répondez à un questionnaire précis : prestations, marques, tarifs, horaires, photos. C’est tout ce qu’il faut pour commencer. Nous créons le site, il est vérifié de la première à la dernière page, puis mis en ligne. Un nouveau service, comme l’entretien des voitures électriques, s’ajoute ensuite à tout moment.
 
 ## Combien prévoir
 
 - **La création** : ${prix} € pour le ${ESS.name}, payés à la commande, d’un coup ou ${EN_FOIS}.
 - **Ensuite** : le forfait ${AUTO}, sans abonnement, ou le forfait ${mini.name}, ${eur(mini.month)} € par mois, pour un site entretenu comme une voiture bien suivie.
 
-Changement de taux horaire, fermeture pour congés : avec le forfait ${mini.name}, ${B('constructeur').nom} recueille votre demande et Alex fait la modification.`,
+Changement de taux horaire, fermeture pour congés : avec le forfait ${mini.name}, ${B('constructeur').nom} recueille votre demande et l’équipe fait la modification.`,
     faq: [
       { q: 'Puis-je montrer les voitures d’occasion que je vends ?', a: 'Oui, dans une galerie avec une photo, le modèle, l’année, le kilométrage et le prix. Quand une voiture est vendue, une modification la retire.' },
       { q: 'Faut-il afficher les prix de toutes les réparations ?', a: 'Non. Affichez votre taux horaire et vos forfaits courants. Pour une réparation complexe, le site invite à demander un devis, qui reste la règle.' },
@@ -1015,7 +1015,7 @@ Votre [fiche Google](/guides/fiche-google-entreprise/) place la ferme sur la car
 
 ## Comment on avance ensemble
 
-La commande se fait en ligne. Vous remplissez ensuite un questionnaire précis : vos produits, vos saisons, vos points de vente, vos photos de la ferme. Vos réponses décrivent votre organisation, sans rendez-vous à prendre. Alex crée le site, le tout est vérifié, puis c’est en ligne. À la saison suivante, le site s’améliore avec vous.
+La commande se fait en ligne. Vous remplissez ensuite un questionnaire précis : vos produits, vos saisons, vos points de vente, vos photos de la ferme. Vos réponses décrivent votre organisation, sans rendez-vous à prendre. Nous créons le site, le tout est vérifié, puis c’est en ligne. À la saison suivante, le site s’améliore avec vous.
 
 ## Le budget
 
@@ -1086,7 +1086,7 @@ Chaque spécialité peut aussi avoir sa page : le toilettage des chats, les race
 
 ## De la commande au site publié
 
-Vous commandez, puis un questionnaire précis vous demande vos prestations, vos grilles de prix et vos meilleures photos. L’envoi lance aussitôt la création. Alex crée le site, chaque page passe au contrôle, et c’est en ligne. Une nouvelle prestation plus tard ? Le site s’enrichit quand vous voulez.
+Vous commandez, puis un questionnaire précis vous demande vos prestations, vos grilles de prix et vos meilleures photos. L’envoi lance aussitôt la création. Nous créons le site, chaque page passe au contrôle, et c’est en ligne. Une nouvelle prestation plus tard ? Le site s’enrichit quand vous voulez.
 
 ## Combien ça coûte
 
@@ -1157,14 +1157,14 @@ Citez vos communes sur le site, et réglez la même zone sur votre [fiche Google
 
 ## Votre site, sans y passer vos soirées
 
-Vous passez commande en ligne. Un questionnaire précis recueille vos services, votre zone, vos tarifs et votre statut. Un point délicat, comme le crédit d’impôt ? Notez-le dans vos réponses, ou écrivez-nous. Alex crée le site, il est vérifié de bout en bout, puis publié. Il reste améliorable à tout moment.
+Vous passez commande en ligne. Un questionnaire précis recueille vos services, votre zone, vos tarifs et votre statut. Un point délicat, comme le crédit d’impôt ? Notez-le dans vos réponses, ou écrivez-nous. Nous créons le site, il est vérifié de bout en bout, puis publié. Il reste améliorable à tout moment.
 
 ## Le prix
 
 - **Le site** : ${prix} € la création du ${ESS.name}, réglable en une fois ou ${EN_FOIS}.
 - **Ensuite** : le forfait ${AUTO}, si vous préférez être indépendant, ou le forfait ${mini.name}, ${eur(mini.month)} € par mois, pour un site entretenu à votre place.
 
-Avec le forfait ${mini.name}, vos demandes passent par ${B('constructeur').nom}, qui les clarifie avant qu’Alex fasse la modification.`,
+Avec le forfait ${mini.name}, vos demandes passent par ${B('constructeur').nom}, qui les clarifie avant que nous fassions la modification.`,
     faq: [
       { q: 'Je suis auto-entrepreneur, puis-je proposer le crédit d’impôt ?', a: 'Oui, si votre activité est déclarée comme service à la personne et remplit les conditions prévues. Les démarches sont expliquées sur service-public.fr. Le site n’en parle qu’une fois la déclaration faite.' },
       { q: 'Puis-je regrouper ménage et jardinage sur le même site ?', a: 'Oui. Chaque service a sa partie, avec ses tarifs et ses règles. Une seule adresse, plus simple à retenir pour vos clients.' },
@@ -1232,7 +1232,7 @@ Les mariages se réservent longtemps à l’avance, les repas de fin d’année 
 
 ## De la commande à la mise en ligne
 
-Vous commandez sur notre site. Un questionnaire précis vous fait lister vos formules, vos prix, votre zone et vos photos. Une précision manque ? On vous écrit. Alex crée votre site, il est relu en entier, puis publié. Votre carte de printemps arrive ? Le site s’améliore à tout moment.
+Vous commandez sur notre site. Un questionnaire précis vous fait lister vos formules, vos prix, votre zone et vos photos. Une précision manque ? On vous écrit. Nous créons votre site, il est relu en entier, puis publié. Votre carte de printemps arrive ? Le site s’améliore à tout moment.
 
 ## Combien ça coûte
 

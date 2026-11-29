@@ -389,7 +389,7 @@ Ces règles ne retirent rien au droit de rétractation tel que prévu à l’art
 1. Le client fait sa demande dans son espace client.
 2. ${monstre('constructeur').nom}, un petit monstre de la bande (article 15), l’aide à la formuler clairement et lui pose les questions utiles.
 3. Le client confirme la demande résumée par ${monstre('constructeur').nom}.
-4. Les Minis Monstres réalisent la modification. Elle est relue par un second outil avant que le client soit prévenu, et Alexandre Poquet traite lui-même les demandes délicates.
+4. Les Minis Monstres réalisent la modification. Elle est relue par un second outil avant que le client soit prévenu, et le prestataire traite lui-même les demandes délicates.
 5. Le client reçoit un e-mail dès qu’elle est en ligne.
 
 Le client peut annuler une demande tant qu’elle n’est pas commencée.
@@ -416,13 +416,13 @@ Le client garantit qu’il a le droit d’utiliser les textes, images, logos et 
 
 Avec le forfait ${mini.name}, chaque version du site est conservée et peut être restaurée sur demande.
 
-Alex a conçu la méthode de création et en reste responsable. Le travail est fait par des outils qu’il a mis au point, présentés sur le site comme une petite bande de six Minis Monstres :
+Le prestataire a conçu la méthode de création et en reste responsable. Le travail est fait par des outils qu’il a mis au point, présentés sur le site comme une petite bande de six Minis Monstres :
 
 ${laBande}
 
 Dans cet article, « les petits monstres » désigne l’ensemble de ces outils, bulle d’aide comprise${AVEC_OUTILS ? ', ainsi que les outils au mois de l’article 20' : ''}.
 
-Les petits monstres sont des outils automatisés, dont certains reposent sur un système d’intelligence artificielle, qui peuvent se tromper. Chaque site est relu par un autre outil avant d’être livré au client. Les modifications et les pages de visibilité Google sont relues par un autre outil avant d’être mises en ligne, selon les règles écrites par Alex, qui traite lui-même les cas délicats (réclamation, remboursement, demande hors forfait). Le site est livré en première version, que le client fait ensuite ajuster (articles 11 et 12). Les textes et les conseils que donnent les outils sont des propositions : le client les relit et reste responsable de ce qu’il publie. Ces outils ne donnent pas de conseil juridique, médical ou comptable.
+Les petits monstres sont des outils automatisés, dont certains reposent sur un système d’intelligence artificielle, qui peuvent se tromper. Chaque site est relu par un autre outil avant d’être livré au client. Les modifications et les pages de visibilité Google sont relues par un autre outil avant d’être mises en ligne, selon les règles écrites par le prestataire, qui traite lui-même les cas délicats (réclamation, remboursement, demande hors forfait). Le site est livré en première version, que le client fait ensuite ajuster (articles 11 et 12). Les textes et les conseils que donnent les outils sont des propositions : le client les relit et reste responsable de ce qu’il publie. Ces outils ne donnent pas de conseil juridique, médical ou comptable.
 
 ## 16. Visibilité Google (référencement)
 

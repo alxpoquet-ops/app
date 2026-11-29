@@ -329,7 +329,7 @@ function aled08e_gestion($u) {
           $etats = [
               'en_attente' => ['Cerise relit la demande', 'st-doing'], 'en_cours' => ['Cerise relit la demande', 'st-doing'],
               'question' => ['Cerise attend une réponse du client', 'st-new'], 'a_confirmer' => ['Le client doit confirmer', 'st-new'],
-              'transmise' => ['Transmise à Alex', 'st-doing'], 'annule' => ['Annulée', 'esp-st-off'],
+              'transmise' => ['Transmise à l’équipe', 'st-doing'], 'annule' => ['Annulée', 'esp-st-off'],
           ];
           $nFaites = 0; $nAlex = 0; $nCerise = 0; $cout = 0.0; $delais = [];
           foreach ($toutes as $d) {

@@ -1172,7 +1172,7 @@ Une créatrice de bijoux lance sa boutique en ligne et recopie les mentions lég
 
 ## Chez les Minis Monstres
 
-Nous prévoyons une page de mentions légales sur chaque site et nous vous indiquons les informations à fournir. Le contenu juridique reste sous votre responsabilité. Quand il faut modifier ce type de texte, Alex s'en occupe lui-même. Pour les données de vos visiteurs, voyez la page [RGPD et cookies](/lexique/rgpd-cookies/).`,
+Nous prévoyons une page de mentions légales sur chaque site et nous vous indiquons les informations à fournir. Le contenu juridique reste sous votre responsabilité. Quand il faut modifier ce type de texte, l'équipe s'en occupe elle-même. Pour les données de vos visiteurs, voyez la page [RGPD et cookies](/lexique/rgpd-cookies/).`,
     faq: [
       { q: 'Que risque-t-on sans mentions légales ?', a: 'L’absence de mentions légales sur un site professionnel est un manquement qui peut être sanctionné. Surtout, c’est un signal négatif pour les visiteurs qui cherchent à vous identifier.' },
       { q: 'Où placer le lien vers les mentions légales ?', a: 'En bas de chaque page, dans le pied de site. Il doit être facile à trouver depuis n’importe quel endroit du site.' },

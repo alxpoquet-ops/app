@@ -41,7 +41,7 @@ const nomRole = (b) => `${b.nom}, ${minus(b.role)}`;
 const DIT = {
   support: 'vous répond dans la petite bulle, vous aide à formuler chaque demande et la transmet.',
   constructeur: 'monte vos pages et s’assure que tout fonctionne, sur téléphone comme sur ordinateur.',
-  ecrivain: 'propose une première version de vos textes, qu’Alex reprend avec vous.',
+  ecrivain: 'propose une première version de vos textes, que nous reprenons avec vous.',
   observateur: 'prépare les pages qui vous feront trouver sur Google, près de chez vous.',
   organisateur: 'classe vos pages et vos contenus, pour que vos visiteurs trouvent vite leur chemin.',
   extras: 'vous présente les trois extras et prépare votre devis quand il en faut un.',
@@ -111,11 +111,11 @@ Un site internet, c’est surtout du temps : la maquette, la mise en page de cha
 
 D’après des repères publics relevés en France, un site vitrine de ${marche.pagesCompare} pages fait par un indépendant coûte en général entre ${mille(marche.vitrineMin)} et ${mille(marche.vitrineMax)} €. Son entretien revient souvent entre ${mille(marche.entretienMin)} et ${mille(marche.entretienMax)} € par mois. Ces prix ne sont pas exagérés : ils correspondent au travail fourni, et aux frais de chacun.
 
-## Alex crée votre site avec vos réponses
+## Nous créons votre site avec vos réponses
 
 Un site est fait de parties qui reviennent presque toujours : l’accueil, la présentation, les services et les tarifs, la galerie, les questions fréquentes, le contact, et parfois la boutique. Ce qui change d’une activité à l’autre, c’est ce qu’on y met.
 
-Votre questionnaire donne à Alex tout ce qu’il lui faut : vos textes, vos photos, vos couleurs. Il crée chaque partie avec, soignée, rapide et lisible sur téléphone, et vous pourrez ensuite la modifier à part.
+Votre questionnaire nous donne tout ce qu’il nous faut : vos textes, vos photos, vos couleurs. Nous créons chaque partie avec, soignée, rapide et lisible sur téléphone, et vous pourrez ensuite la modifier à part.
 
 ## Une base commune, des sites tous différents
 
@@ -133,7 +133,7 @@ D’un site à l’autre, beaucoup de tâches reviennent : préparer les pages, 
 
 ## Ce qui est fait pour chaque site
 
-Alex, qui a créé les Minis Monstres, crée votre site à partir de vos réponses, puis il reste là pour vos messages et pour les cas délicats. Les Minis Monstres prennent le relais ensuite : ils sauvegardent votre site, le tiennent à jour et relèvent ses chiffres de visite pour votre espace client.
+Nous créons votre site à partir de vos réponses, puis nous restons là pour vos messages et pour les cas délicats. Les Minis Monstres prennent le relais ensuite : ils sauvegardent votre site, le tiennent à jour et relèvent ses chiffres de visite pour votre espace client.
 
 - **Un questionnaire qui lance tout** : une fois vos réponses envoyées, la création de votre site commence, sans rendez-vous à prendre.
 - **Une dernière relecture, complète** : chaque page, chaque texte, chaque horaire, chaque prix affiché.
@@ -179,13 +179,13 @@ Votre espace client vous donne la main sur votre site, du premier jour au dernie
 - **La qualité** : un site moderne, clair et rapide, lisible sur téléphone comme sur ordinateur.
 - **La sécurité** : avec le forfait ${mini.name}, le cadenas dans la barre d’adresse, la maintenance technique et les sauvegardes automatiques.
 - **La visibilité** : chaque page est écrite et réglée pour que Google comprenne votre activité.
-- **Une vraie personne** : quand vous écrivez, Alex vous répond, en général dans la journée.
+- **Une vraie équipe** : quand vous écrivez, nous vous répondons, en général dans la journée.
 - **Votre liberté** : le nom de domaine (l’adresse de votre site) est à votre nom, et l’abonnement n’est pas imposé.
 
 Votre projet dépasse ce que nous savons bien faire, comme une application sur mesure ou un catalogue de milliers de produits ? Nous vous le disons dès le premier échange.`,
     faq: [
       { q: 'Moins cher, ça veut dire moins bien ?', a: 'Non. Le prix baisse parce que nous avons réduit nos charges au maximum, pas parce que nous sautons des étapes. Chaque site est relu, testé sur téléphone et vérifié avant d’être publié.' },
-      { q: 'Mon site est-il fait à la chaîne ?', a: 'Non. Alex conçoit votre site à partir de vos choix : l’ambiance, les couleurs, les mots. Rien n’est publié sans vérification, et vous l’ajustez ensuite à votre goût.' },
+      { q: 'Mon site est-il fait à la chaîne ?', a: 'Non. Nous concevons votre site à partir de vos choix : l’ambiance, les couleurs, les mots. Rien n’est publié sans vérification, et vous l’ajustez ensuite à votre goût.' },
       { q: 'Y a-t-il des frais en plus du prix affiché ?', a: `Non. Vous payez le site choisi, puis ${eur(mini.month)} € par mois seulement si vous prenez le forfait ${mini.name}. Les extras sont facultatifs, et leur prix est affiché.` },
       { q: 'Pourquoi n’y a-t-il pas de devis ?', a: 'Parce que la plupart des sites d’artisans, de commerces ou d’associations se construisent de la même façon. Un prix fixe est plus simple pour tout le monde.' },
     ],
@@ -351,12 +351,12 @@ Méfiez-vous des raccourcis : pages copiées, mots répétés à l’excès, lie
     icon: 'heart-handshake',
     color: 'pink',
     title: 'Pourquoi choisir les Minis Monstres : nos engagements | Les Minis Monstres',
-    description: 'Notre métier : rendre votre activité visible sur internet. Alex conçoit votre site, six Minis Monstres l’aident, les prix sont affichés et rien ne vous retient.',
+    description: 'Notre métier : rendre votre activité visible sur internet. Nous concevons votre site, six Minis Monstres nous aident, les prix sont affichés et rien ne vous retient.',
     h1: 'Pourquoi choisir les Minis Monstres ?',
-    lead: 'Parce que notre métier tient en une phrase : rendre votre activité visible sur internet, simplement. Derrière ce site, il y a Alex, qui conçoit votre site et vous répond, et une petite bande de six monstres qui l’aide.',
-    resume: 'Une vraie personne, des engagements écrits.',
+    lead: 'Parce que notre métier tient en une phrase : rendre votre activité visible sur internet, simplement. Derrière ce site, il y a une vraie équipe, qui conçoit votre site et vous répond, et une petite bande de six monstres qui l’aide.',
+    resume: 'Une vraie équipe, des engagements écrits.',
     points: [
-      { icon: 'user', t: 'Une vraie personne', d: 'Alex lit vos messages et vous répond.' },
+      { icon: 'user', t: 'Une vraie équipe', d: 'Nous lisons vos messages et nous vous répondons.' },
       { icon: 'tag', t: 'Un prix affiché', d: 'Le même pour tous, sans devis et sans surprise.' },
       { icon: 'lock', t: 'Rien ne vous retient', d: 'Aucun abonnement imposé, et l’adresse de votre site reste à votre nom.' },
       { icon: 'piggy-bank', t: 'Des charges au plus bas', d: 'Nous dépensons peu pour faire tourner la maison, et vos tarifs restent doux.' },
@@ -367,18 +367,18 @@ Vous avez un savoir-faire, des clients contents, une belle activité. Il manque 
 
 C’est ce que nous apportons. Un site internet clair, à votre nom, prêt pour Google, à un prix que les petites structures peuvent se permettre.
 
-## Alex, la personne derrière les Minis Monstres
+## L’équipe derrière les Minis Monstres
 
-Alex crée des sites internet pour des indépendants, des artisans, des commerces et des associations. Il est installé à ${ville}, dans les ${dept}, et travaille à distance pour toute la France.
+Nous créons des sites internet pour des indépendants, des artisans, des commerces et des associations. Nous sommes installés à ${ville}, dans les ${dept}, et nous travaillons à distance pour toute la France.
 
-Quand vous écrivez, c’est lui qui lit. Quand votre site est en ligne, c’est lui qui en répond. Vous n’avez pas un standard en face de vous, mais quelqu’un qui connaît votre site.
+Quand vous écrivez, c’est nous qui lisons. Quand votre site est en ligne, c’est nous qui en répondons. Vous n’avez pas un standard en face de vous, mais une équipe qui connaît votre site.
 
 Vos questions avant la commande ne vous engagent à rien. Si notre offre ne correspond pas à votre besoin, nous vous le disons franchement.
 
 ## Notre méthode, en quatre temps
 
 1. **Vous nous racontez votre activité** : dans le questionnaire de votre espace client, précis, pour que l’on comprenne bien ce que vous attendez du site.
-2. **Alex conçoit votre site** : la structure, les pages, le style, avec le même soin pour chaque client.
+2. **Nous concevons votre site** : la structure, les pages, le style, avec le même soin pour chaque client.
 3. **Tout est vérifié** : chaque page est relue et testée sur plusieurs appareils, puis votre première version part en ligne.
 4. **Vous le peaufinez** : avec le forfait ${mini.name}, nous l’hébergeons et vous le modifiez à volonté, vous-même ou avec nous. Avec le forfait ${AUTO}, vous recevez l’export du site, une copie complète prête à installer.
 
@@ -393,11 +393,11 @@ Vos questions avant la commande ne vous engagent à rien. Si notre offre ne corr
 
 ## La petite bande
 
-D’un site à l’autre, beaucoup de choses se ressemblent. Pour ces tâches répétitives, Alex s’appuie sur six compagnons, dessinés en petits monstres. Lui garde le reste : l’écoute, le design, les mots justes et les règles du contrôle.
+D’un site à l’autre, beaucoup de choses se ressemblent. Pour ces tâches répétitives, nous nous appuyons sur six compagnons, dessinés en petits monstres. Nous gardons le reste : l’écoute, le design, les mots justes et les règles du contrôle.
 
 ${bande.map((b) => `- **${nomRole(b)}**, ${DIT[b.id] || `${minus(b.court)}`}`).join('\n')}
 
-Ils ne décident pas à votre place, et ils ne remplacent pas Alex : il leur a écrit des règles précises, et les cas délicats lui reviennent. Faites leur connaissance sur la page [notre équipe](/notre-equipe/).
+Ils ne décident pas à votre place, et ils ne remplacent pas l’équipe : nous leur avons écrit des règles précises, et les cas délicats nous reviennent. Faites leur connaissance sur la page [notre équipe](/notre-equipe/).
 
 ## Ce que nous faisons bien, et le reste
 
@@ -407,13 +407,13 @@ Pour une application sur mesure, un logiciel métier ou un catalogue de milliers
 
 Nos charges restent au strict minimum, et nos tarifs suivent. Pour comprendre d’où viennent nos prix, lisez [pourquoi moins cher](/pourquoi-moins-cher/).`,
     faq: [
-      { q: 'Est-ce que je parle à une vraie personne ?', a: `Oui. Les messages du formulaire de contact arrivent chez Alex, et c’est lui qui répond. Dans votre espace client, ${B('constructeur').nom} prépare vos demandes de modification avec vous, et c’est encore Alex qui les fait.` },
-      { q: 'Et si un petit monstre se trompe ?', a: `Cela peut arriver, comme avec tout outil. C’est pour cela qu’un second petit monstre relit le travail du premier avant toute livraison. ${B('constructeur').nom} vous relit aussi votre demande avant de l’envoyer à Alex, et vous la confirmez.` },
+      { q: 'Est-ce que je parle à une vraie personne ?', a: `Oui. Les messages du formulaire de contact arrivent chez nous, et c’est l’équipe qui répond. Dans votre espace client, ${B('constructeur').nom} prépare vos demandes de modification avec vous, et c’est encore l’équipe qui les fait.` },
+      { q: 'Et si un petit monstre se trompe ?', a: `Cela peut arriver, comme avec tout outil. C’est pour cela qu’un second petit monstre relit le travail du premier avant toute livraison. ${B('constructeur').nom} vous relit aussi votre demande avant de nous l’envoyer, et vous la confirmez.` },
       { q: 'Et si je veux partir un jour ?', a: 'Vous partez librement. Le nom de domaine est déjà à votre nom, et vous recevez l’export de votre site pour le faire héberger ailleurs.' },
       { q: 'Faut-il habiter près de chez vous ?', a: `Non. Tout peut se faire à distance, par e-mail, au téléphone ou en visio, partout en France. Si vous êtes dans les ${dept}, on peut aussi se rencontrer.` },
     ],
     voir: ['/pourquoi-moins-cher/', '/realisations/', '/accompagnement/'],
-    cta: { titre: 'Parlons de votre projet', texte: 'Écrivez-nous : Alex vous répond personnellement.' },
+    cta: { titre: 'Parlons de votre projet', texte: 'Écrivez-nous : nous vous répondons personnellement.' },
   },
 
   // ------------------------------------------------------------------ accompagnement
@@ -429,7 +429,7 @@ Nos charges restent au strict minimum, et nos tarifs suivent. Pour comprendre d�
     resume: 'Chaque mois, votre site entretenu et suivi.',
     points: [
       { icon: 'shield-check', t: 'Votre site entretenu', d: 'Hébergement, sauvegardes automatiques, sécurité et maintenance technique : tout est fait pour vous.' },
-      { icon: 'pencil', t: 'Des modifications incluses', d: `Vous demandez, ${B('constructeur').nom} clarifie avec vous, et Alex fait la modification.` },
+      { icon: 'pencil', t: 'Des modifications incluses', d: `Vous demandez, ${B('constructeur').nom} clarifie avec vous, et l’équipe fait la modification.` },
       { icon: 'search-check', t: 'Trois extras, pas plus', d: 'Une page de visibilité Google, une traduction anglaise, une fonctionnalité spécifique : seulement si vous en avez besoin.' },
       { icon: 'handshake', t: 'Sans engagement', d: 'Vous arrêtez quand vous voulez et vous gardez votre adresse.' },
     ],
@@ -459,8 +459,8 @@ Un horaire qui change, une nouvelle photo, un texte à ajouter : tout part de vo
 
 1. **Vous faites votre demande** en quelques mots, avec une photo si besoin.
 2. **${B('constructeur').nom} la clarifie avec vous**, puis vous la résume.
-3. **Vous confirmez**, et il l’envoie à Alex.
-4. **Alex fait la modification**, et vous êtes prévenu.
+3. **Vous confirmez**, et il nous l’envoie.
+4. **Nous faisons la modification**, et vous êtes prévenu.
 
 Tant que le travail n’a pas commencé, vous pouvez annuler votre demande. Seule une refonte complète, ou l’ajout d’une fonction nouvelle, passe par un devis.
 
@@ -517,7 +517,7 @@ Vous revenez pour un deuxième site ? Il profite de ${fidelite.remiseSecondSite}
     ],
     body: `## Des sites internet créés dans les Ardennes
 
-Alex crée des sites internet depuis ${ville} (${site.address.postalCode}), avec sa petite bande de Minis Monstres. Nous travaillons pour toute la France, et les ${dept}, c’est chez nous.
+Nous créons des sites internet depuis ${ville} (${site.address.postalCode}), avec notre petite bande de Minis Monstres. Nous travaillons pour toute la France, et les ${dept}, c’est chez nous.
 
 Artisans, commerçants, gîtes, associations : beaucoup d’activités d’ici font du très bon travail sans que personne ne les trouve sur internet. C’est ce que nous changeons : un site soigné, suivi de près, à un prix affiché et le même pour tous.
 

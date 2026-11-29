@@ -340,12 +340,12 @@ function modulesSite({ titre = 'Comment est fait votre site', id = 'comment' } =
   const MOCHI = (bande.find((b) => b.id === 'organisateur') || { nom: 'Mochi' }).nom;
   return `<section class="section section-soft" id="${id}"><div class="container">
   <h2 class="section-title">${esc(titre)}</h2>
-  <p class="section-sub">Alex le crée avec vos réponses : vos textes, vos photos, vos couleurs.</p>
-  <!--commun-->${presente('mochi', `<strong>Un site, chez nous, se compose de quelques parties.</strong> Chacune a son rôle, et Alex les écrit pour vous avec ce que vous lui confiez. ${esc(MOCHI)}, lui, adore quand chaque chose est à sa place.`, { humeur: 'ravi' })}
+  <p class="section-sub">Nous le créons avec vos réponses : vos textes, vos photos, vos couleurs.</p>
+  <!--commun-->${presente('mochi', `<strong>Un site, chez nous, se compose de quelques parties.</strong> Chacune a son rôle, et nous les écrivons pour vous avec ce que vous nous confiez. ${esc(MOCHI)}, lui, adore quand chaque chose est à sa place.`, { humeur: 'ravi' })}
   <ul class="modules reveal">${modules.map((m) => `<li class="${m.option ? 'is-option' : ''}">${icon(m.icon)}<span><strong>${esc(m.nom)}</strong>${m.option ? `<em>Option ${esc(ECOMMERCE.name)}</em>` : ''}<small>${esc(m.d)}</small></span></li>`).join('')}</ul>
   ${steps([
     { t: 'Solide dès le premier jour', d: 'Rapide, lisible sur téléphone, sécurisé et compris par Google : chaque site part sur de bonnes bases.' },
-    { t: 'Fait avec votre contenu', d: `Vos informations, vos textes et vos photos : Alex crée votre site avec, sans rendez-vous à caler. Il est prêt en ${ESSENTIEL.delai}, dès que nous avons tout reçu, sans que le soin en pâtisse.` },
+    { t: 'Fait avec votre contenu', d: `Vos informations, vos textes et vos photos : nous créons votre site avec, sans rendez-vous à caler. Il est prêt en ${ESSENTIEL.delai}, dès que nous avons tout reçu, sans que le soin en pâtisse.` },
     { t: 'Vous le mettez à votre goût', d: `Avec le forfait ${ABO.name}, vous le modifiez vous-même, à volonté : un texte ou une photo se change en direct, depuis votre espace client. Pour le reste, vous nous le demandez dans « Mes modifications ».` },
   ])}
   <div class="preconf reveal">${icon('sparkles')}<div><strong>Chaque site a sa propre personnalité.</strong><p>Ce qui ne se voit pas suit les mêmes exigences pour tous : le code qui travaille derrière vos textes et vos images pour que le site soit rapide, sûr et bien vu de Google. Ce qui se voit est à vous : vos couleurs, vos polices, vos photos, vos mots.</p></div></div><!--/commun-->
@@ -396,7 +396,7 @@ function economie() {
 // comparaison : ce que le client a chez nous, dit simplement. La seule comparaison chiffrée vit sur la page Comparatif (avec ses sources).
 // court : quatre cartes (pages métier). Bloc commun, repris tel quel sur plusieurs pages.
 const AVANTAGES = [
-  { ico: 'heart-handshake', c: 'lilac', t: 'Alex, toujours là', d: 'Il crée votre site et répond à vos messages. Chaque page est vérifiée avant la mise en ligne.', court: true },
+  { ico: 'heart-handshake', c: 'lilac', t: 'Une équipe, toujours là', d: 'Nous créons votre site et répondons à vos messages. Chaque page est vérifiée par l’équipe avant la mise en ligne.', court: true },
   { ico: 'chart-line', c: 'sky', t: 'Des Minis Monstres qui veillent', d: `Avec le forfait ${ABO.name}, ils sauvegardent votre site, le tiennent à jour et relèvent vos visites, que vous retrouvez dans votre espace client.`, court: true },
   { ico: 'list-checks', c: 'peach', t: 'Toutes vos pages sous les yeux', d: 'Votre espace client liste chaque page de votre site, pages de visibilité Google comprises, avec un lien pour la voir et un autre pour la modifier.', court: true },
   { ico: 'pencil', c: 'pink', t: 'Vous modifiez quand vous voulez', d: `Avec le forfait ${ABO.name}, un texte ou une photo se change en direct, depuis le bouton « Modifier mon site moi-même ».`, court: true },
@@ -497,7 +497,7 @@ const PEPITE = (bande.find((b) => b.id === 'extras') || { nom: 'Pépite' }).nom;
 const ETAPES_MODIF = [
   ['message-circle', 'Vous écrivez votre demande', 'Dans votre espace client, avec vos mots, et une photo si besoin.'],
   ['list-checks', `${BRICOU} la clarifie avec vous`, 'Il pose les bonnes questions, vous la résume, et vous dites oui.'],
-  ['wrench', 'Alex fait la modification', 'Bricou lui envoie votre demande, bien claire. Vos visiteurs voient ensuite la nouvelle version.'],
+  ['wrench', 'L’équipe fait la modification', 'Bricou nous envoie votre demande, bien claire. Vos visiteurs voient ensuite la nouvelle version.'],
 ];
 // Un petit monstre qui présente un bloc (Pépite et les extras, Bricou et les modifications)
 function presente(monstre, html, { humeur } = {}) {
@@ -681,7 +681,7 @@ function configurator() {
   return `<div class="builder cf" data-builder="${priceData()}" data-billing-scope>
   <form class="cf-form" data-builder-form>
     ${partie('butter', 'La création de votre site', `Ou en ${lissageTxt} fois avec ${ORGANISMES}, si vous préférez.`)}
-    ${etape('Votre site', `Le ${esc(ESSENTIEL.name)}, créé par Alex avec vos réponses. Vous voulez vendre en ligne ? Cochez l’option ${esc(ECOMMERCE.name)}.`, `${siteCarte()}<p class="cf-info c-butter">${icon('info')}<span>${esc(revisionsNote)}</span></p>`)}
+    ${etape('Votre site', `Le ${esc(ESSENTIEL.name)}, créé par l’équipe avec vos réponses. Vous voulez vendre en ligne ? Cochez l’option ${esc(ECOMMERCE.name)}.`, `${siteCarte()}<p class="cf-info c-butter">${icon('info')}<span>${esc(revisionsNote)}</span></p>`)}
     ${partie('lilac', `Ensuite, le forfait ${esc(creationSeule.name)} ou le forfait ${esc(ABO.name)}`, 'Aucune obligation d’abonnement : c’est vous qui choisissez.')}
     ${etape('Qui s’occupe de votre site ?', 'L’hébergement, le nom de domaine, les sauvegardes et les mises à jour : on s’en charge, ou vous le faites vous-même.', gestionChoix())}
     ${etape('Votre nom de domaine', `C’est l’adresse de votre site, par exemple mon-entreprise.fr. Vous en avez déjà une ? Cochez la case : ${euro(ABO.month)} par mois. Sinon, on vous la fournit, à votre nom : ${euro(ABO.month + DOM)} par mois.`, domainBox(), ' data-avec-formule')}
@@ -800,7 +800,7 @@ function comparatifLignes() {
       ['À votre rythme', 'le temps de tout construire'],
     ] },
     { id: 'qui', l: 'Qui fait le travail', c: [
-      ['Alex et sa petite bande', 'à partir de votre questionnaire'],
+      ['Notre équipe et la petite bande', 'à partir de votre questionnaire'],
       ['Une personne', 'qui fait tout, du dessin à la mise en ligne'],
       ['Une équipe', 'chef de projet, graphiste, développeur'],
       ['Vous-même', 'avec des modèles à remplir'],
@@ -856,8 +856,8 @@ function comparatifTable({ court = false, sources = true } = {}) {
 // Des réponses vraies, courtes, avec un lien pour en savoir plus. Bloc commun (repris tel quel sur plusieurs pages).
 function objections() {
   const Q = [
-    { ico: 'badge-check', c: 'mint', q: 'Moins cher, ce n’est pas bâclé ?', r: `Non. Nous avons simplement réduit nos charges au strict nécessaire. Alex crée votre site avec vos textes, vos photos et vos couleurs, et chaque page est vérifiée avant la mise en ligne. Le prix baisse, le soin reste entier.`, href: sections.methode.path, lien: 'Pourquoi c’est moins cher' },
-    { ico: 'user-check', c: 'sky', q: 'Qui est derrière ?', r: `Alex, depuis ${site.address.city}, dans les Ardennes. Il crée votre site et il répond quand vous écrivez. Chaque page est vérifiée avant la mise en ligne.`, href: sections.equipe.path, lien: 'Rencontrer l’équipe' },
+    { ico: 'badge-check', c: 'mint', q: 'Moins cher, ce n’est pas bâclé ?', r: `Non. Nous avons simplement réduit nos charges au strict nécessaire. Nous créons votre site avec vos textes, vos photos et vos couleurs, et chaque page est vérifiée avant la mise en ligne. Le prix baisse, le soin reste entier.`, href: sections.methode.path, lien: 'Pourquoi c’est moins cher' },
+    { ico: 'user-check', c: 'sky', q: 'Qui est derrière ?', r: `Notre équipe, depuis ${site.address.city}, dans les Ardennes. Nous créons votre site et nous répondons quand vous écrivez. Chaque page est vérifiée avant la mise en ligne.`, href: sections.equipe.path, lien: 'Rencontrer l’équipe' },
     { ico: 'pencil', c: 'lilac', q: 'Et si je veux changer quelque chose ?', r: `Avec le forfait ${ABO.name}, ${euro(ABO.month)} par mois sans engagement, vous changez vous-même vos textes et vos photos, à volonté. Le reste, vous nous le demandez depuis votre espace client : c’est compris.`, href: site.espaceClient && site.espaceClient.demo ? site.espaceClient.demo : sections.monespace.path, lien: 'Essayer l’espace client' },
     { ico: 'heart-handshake', c: 'pink', q: 'Et si le résultat ne me plaît pas ?', r: `On part de votre questionnaire, précis, pour éviter les surprises. Une fois en ligne, votre site s’ajuste : vous le modifiez, ou vous nous dites quoi changer. Et la loi vous donne 14 jours pour vous rétracter.`, href: '/conditions-generales/#9-droit-de-retractation', lien: 'Le droit de rétractation' },
   ];
@@ -877,7 +877,7 @@ function objections() {
 const DEROULEMENT = [
   { id: 'commande', icon: 'shopping-bag', monstre: 'mochi', color: 'mint', titre: 'Vous commandez', court: `En ligne, en deux minutes. Vous voyez le prix avant de payer, et vous pouvez régler en ${lissageTxt} fois.`, bulle: `Vous choisissez votre site sur la page Créer mon site, vous payez en ligne, et votre espace client est prêt tout de suite. ${(bande.find((b) => b.id === 'organisateur') || { nom: 'Mochi' }).nom} range votre commande.`, cle: /^creer-mon-site|command|deroulement|achat/ },
   { id: 'questionnaire', icon: 'list-checks', monstre: 'mascotte', color: 'lilac', titre: 'Le questionnaire', court: 'Un formulaire précis dans votre espace client : votre activité, vos couleurs, vos photos. Son envoi lance la création.', bulle: `Des questions claires sur votre activité, vos services, vos couleurs et vos photos. C’est la base de votre site : rien n’est laissé au hasard, pas de mauvaise surprise à l’arrivée.`, cle: /questionnaire/ },
-  { id: 'creation', icon: 'wand-sparkles', monstre: 'alex', color: 'peach', titre: 'Alex crée votre site', court: `À partir de vos réponses, en ${offreSite.site.delai}.`, bulle: `Alex crée votre site avec vos réponses : vos textes, vos photos, vos couleurs. Comptez ${offreSite.site.delai} après l’envoi de votre questionnaire.`, cle: /combien-de-temps|delai|fabrique/ },
+  { id: 'creation', icon: 'wand-sparkles', monstre: 'alex', color: 'peach', titre: 'Nous créons votre site', court: `À partir de vos réponses, en ${offreSite.site.delai}.`, bulle: `Nous créons votre site avec vos réponses : vos textes, vos photos, vos couleurs. Comptez ${offreSite.site.delai} après l’envoi de votre questionnaire.`, cle: /combien-de-temps|delai|fabrique/ },
   { id: 'verification', icon: 'user-check', monstre: 'bricou', color: 'butter', titre: 'Tout est vérifié', court: 'Chaque page, chaque texte, chaque prix, sur ordinateur et sur téléphone, avant la mise en ligne.', bulle: 'Les liens, le formulaire, les textes, les horaires, les prix, la vitesse, l’affichage sur téléphone : votre site est vérifié page par page avant que vous le découvriez.', cle: /verif|controle/ },
   { id: 'en-ligne', icon: 'rocket', monstre: 'ravie', color: 'pink', titre: 'Votre site en ligne', court: 'Vous êtes prévenu, vous le découvrez et vous le partagez.', bulle: `Votre site est publié à son adresse, et vous êtes prévenu. Avec le forfait ${creationSeule.name}, on vous le remet, prêt à installer chez votre hébergeur.`, cle: /mise-en-ligne|en-ligne|livraison/ },
   { id: 'ameliorer', icon: 'sparkles', monstre: 'etoile', color: 'mint', titre: 'Les Minis Monstres veillent', court: `Avec le forfait ${forfaits[0].name}, ils sauvegardent votre site, le tiennent à jour et relèvent vos visites pour votre espace client.`, bulle: `Avec le forfait ${forfaits[0].name}, les Minis Monstres sauvegardent votre site, le tiennent à jour et relèvent ses chiffres (visites, apparitions sur Google, vitesse), que vous retrouvez dans votre espace client. Et votre site reste améliorable à tout moment : un texte, une photo, une page de plus.`, cle: /modif|amelior|changer/ },
