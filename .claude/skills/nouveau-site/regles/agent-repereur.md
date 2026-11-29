@@ -49,7 +49,7 @@ Sur sa fiche Google, sa page Facebook ou Instagram, ou un annuaire qu'elle a rem
 
 ## 4 bis. Belgique et Luxembourg
 
-Alex, 29 novembre 2026 : « dans d'autres pays, ça serait top ». Un passage sur deux, ton poste peut te donner `zone_suggeree.departement` = `BE` (Belgique) ou `LU` (Luxembourg). Tout est en français, rien ne change au mail. Ce qui change :
+Alex, 29 novembre 2026 : « dans d'autres pays, ça serait top ». Deux passages sur trois (Alex, 29 novembre 2026 : « autant de France que de Luxembourg que de Belges » : les passages tournent France, Belgique, Luxembourg), ton poste te donne `zone_suggeree.departement` = `BE` (Belgique) ou `LU` (Luxembourg). Tout est en français, rien ne change au mail. Ce qui change :
 
 - **Belgique : seulement la Wallonie et Bruxelles**, les communes où l'on parle français. Jamais la Flandre (on n'y écrit pas en néerlandais). **Luxembourg** : tout le pays.
 - **L'annuaire** : l'API française ne couvre pas ces pays. Cherche les entreprises sur le web (fiche Google, Facebook, annuaires professionnels du pays), puis vérifie chacune dans le registre officiel : la **Banque-Carrefour des Entreprises** (kbopub.economie.fgov.be, numéro d'entreprise à 10 chiffres, « active ») pour la Belgique, le **Registre de commerce** (lbr.lu, numéro RCS comme B123456) pour le Luxembourg. Pas de numéro vérifié : on passe.

@@ -1260,15 +1260,22 @@ function aled08e_px_zone_suivante() {
         if (!empty($m['naf'])) $x['naf'] = $m['naf'];
         return ['departement' => $dep, 'metier' => $x] + ($pourquoi !== '' ? ['pourquoi' => $pourquoi] : []);
     };
-    // ce qui marche passe devant : deux zones sur trois vont au métier qui répond le mieux, la troisième suit la tournée
-    // normale pour continuer d'essayer les autres (includes/prospection-suite.php)
+    $tour = (int) get_option('aled08_prospection_tour', 0);
     $mieux = function_exists('aled08e_px_meilleur_metier') ? aled08e_px_meilleur_metier() : '';
-    if ($mieux !== '' && isset($metiers[$mieux]) && (int) get_option('aled08_prospection_tour', 0) % 3 !== 2) {
-        foreach (aled08e_px_departements() as $dep) if ((int) ($t[$dep . '|' . $mieux] ?? 0) <= $limite) return $zone($dep, $mieux, 'C’est le métier qui répond le mieux à nos mails en ce moment.');
+    // autant de France que de Belgique que de Luxembourg (Alex, 29 novembre 2026) : les passages du Repéreur tournent
+    // France, Belgique, Luxembourg ; le métier qui répond le mieux passe d'abord dans chaque pays
+    $pays = get_option('aled08_px_etranger_on', 1) ? ['FR', 'BE', 'LU'][$tour % 3] : 'FR';
+    if ($pays !== 'FR') {
+        $ordre = $metiers; if ($mieux !== '' && isset($metiers[$mieux])) $ordre = [$mieux => $metiers[$mieux]] + $metiers;
+        foreach ($ordre as $slug => $m) {
+            if ((int) ($t[$pays . '|' . $slug] ?? 0) > $limite) continue;
+            return $zone($pays, $slug, $pays === 'BE' ? 'Belgique francophone (Wallonie et Bruxelles) : voir la partie « Belgique et Luxembourg » de ta fiche.' : 'Luxembourg : voir la partie « Belgique et Luxembourg » de ta fiche.');
+        }
     }
-    if ((int) get_option('aled08_prospection_tour', 0) % 2 === 1 && get_option('aled08_px_etranger_on', 1)) foreach (aled08e_px_pays_etrangers() as $dep) foreach ($metiers as $slug => $m) {
-        if ((int) ($t[$dep . '|' . $slug] ?? 0) > $limite) continue;
-        return $zone($dep, $slug, $dep === 'BE' ? 'Belgique francophone (Wallonie et Bruxelles) : voir la partie « Belgique et Luxembourg » de ta fiche.' : 'Luxembourg : voir la partie « Belgique et Luxembourg » de ta fiche.');
+    // en France : deux passages sur trois vont au métier qui répond le mieux, le troisième suit la tournée normale pour
+    // continuer d'essayer les autres (includes/prospection-suite.php)
+    if ($mieux !== '' && isset($metiers[$mieux]) && intdiv($tour, 3) % 3 !== 2) {
+        foreach (aled08e_px_departements() as $dep) if ((int) ($t[$dep . '|' . $mieux] ?? 0) <= $limite) return $zone($dep, $mieux, 'C’est le métier qui répond le mieux à nos mails en ce moment.');
     }
     foreach (aled08e_px_departements() as $dep) foreach ($metiers as $slug => $m) {
         if ((int) ($t[$dep . '|' . $slug] ?? 0) > $limite) continue;
@@ -1312,11 +1319,17 @@ function aled08e_px_poste($agent) {
         $relancer = array_slice($relancer, 0, 100); // les relances passent en plus du plafond des nouvelles entreprises
         // un mail ne part jamais sans vidéo (Alex, 28 novembre 2026) : on ne donne au Facteur que ceux dont le métier a sa vidéo ;
         // les autres attendent, et le Facteur sait quelles maquettes manquent (le Monteur fait ensuite les vidéos)
-        $aEcrire = []; $sansMaquette = []; $attendent = 0;
-        if ($r['active']) foreach (aled08e_px_liste(['etat' => ['a_ecrire'], 'limite' => 100, 'meta_key' => '_aled08_px_note', 'order' => 'DESC']) as $p) {
-            if (!function_exists('aled08e_mq_prete') || aled08e_mq_prete((string) $p['metier']) !== '') { if (count($aEcrire) < max(1, min(50, $restant))) $aEcrire[] = $p; continue; }
+        $aEcrire = []; $sansMaquette = []; $attendent = 0; $parPays = ['FR' => [], 'BE' => [], 'LU' => []];
+        if ($r['active']) foreach (aled08e_px_liste(['etat' => ['a_ecrire'], 'limite' => 150, 'meta_key' => '_aled08_px_note', 'order' => 'DESC']) as $p) {
+            if (!function_exists('aled08e_mq_prete') || aled08e_mq_prete((string) $p['metier']) !== '') { $parPays[aled08e_px_pays((string) ($p['departement'] ?? ''))][] = $p; continue; }
             $attendent++;
             if (aled08e_mq_pour((string) $p['metier']) === '') $sansMaquette[sanitize_title((string) $p['metier'])] = (string) $p['metier'];
+        }
+        // autant de France que de Belgique que de Luxembourg (Alex, 29 novembre 2026) : un de chaque pays à tour de rôle,
+        // les mieux notés d'abord dans chaque pays ; un pays qui n'a plus personne laisse sa place aux autres
+        $n = max(1, min(50, $restant));
+        for ($i = 0; count($aEcrire) < $n && ($parPays['FR'] || $parPays['BE'] || $parPays['LU']); $i++) {
+            foreach (['FR', 'BE', 'LU'] as $pp) if ($parPays[$pp] && count($aEcrire) < $n) $aEcrire[] = array_shift($parPays[$pp]);
         }
         $out['travail'] = [
             'a_verifier' => $r['active'] ? aled08e_px_liste(['etat' => ['nouveau'], 'limite' => 30, 'orderby' => 'date', 'order' => 'ASC']) : [],
