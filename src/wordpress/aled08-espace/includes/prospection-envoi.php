@@ -22,23 +22,86 @@ const ALED08E_PX_EXP_SITE = 'contact@les-minis-monstres.fr';
 add_filter('aled08e_bienvenue_from', function ($f) { $o = sanitize_email((string) get_option('aled08_mail_clients', '')); return is_email($o) ? $o : ALED08E_PX_EXP_SITE; });
 
 /* ---------- 1. les adresses d'envoi ---------- */
-function aled08e_px_exp2_actif() { return !get_option('aled08_px_exp2_arret') && get_option('aled08_px_exp2_on', 1); }
-/* Le nombre de jours d'envoi (tous les jours depuis le 30 novembre 2026) depuis le démarrage de la seconde adresse */
-function aled08e_px_exp2_jours($now = null) {
-    $debut = (int) get_option('aled08_px_exp2_debut', 0);
-    if (!$debut) { $debut = time(); update_option('aled08_px_exp2_debut', $debut, false); }
-    $d = new DateTime('@' . $debut); $d->setTimezone(wp_timezone()); $d->setTime(0, 0, 0);
+/* Les domaines de prospection en plus (Alex, 29 novembre 2026 : « je vais prendre lesminismonstres.com, et aussi avec les
+ * tirets ») : chacun entre tout seul dans les envois dès que son domaine est prêt sur l'hébergement (SPF et signature DKIM
+ * trouvés dans le DNS), avec sa propre montée (10 par jour, + 5 par jour d'envoi, 50 au plus) et son test du soir. */
+function aled08e_px_exp_extras_adresses() {
+    $l = get_option('aled08_px_exp_extras', ['contact@lesminismonstres.com', 'contact@les-minis-monstres.com']);
+    return array_values(array_filter(array_map('sanitize_email', (array) $l), 'is_email'));
+}
+/* Le domaine est-il prêt à envoyer ? (SPF et DKIM « default » publiés : ce que l'hébergement pose quand on y ajoute le domaine) */
+function aled08e_px_exp_dns_ok($adresse) {
+    $dom = strtolower((string) substr(strrchr((string) $adresse, '@'), 1));
+    if ($dom === '' || !function_exists('dns_get_record')) return false;
+    $cle = 'aled08_px_dns_' . md5($dom);
+    $c = get_transient($cle);
+    if ($c === 'oui' || $c === 'non') return $c === 'oui';
+    // les enregistrements TXT du domaine : par le DNS du serveur, sinon par le service DNS public de Google
+    $txt = function ($nom) {
+        $l = [];
+        foreach ((array) @dns_get_record($nom, DNS_TXT) as $r) $l[] = (string) ($r['txt'] ?? '');
+        if (!$l) {
+            $r = wp_remote_get('https://dns.google/resolve?type=TXT&name=' . rawurlencode($nom), ['timeout' => 8]);
+            $j = is_wp_error($r) ? null : json_decode((string) wp_remote_retrieve_body($r), true);
+            foreach ((array) ($j['Answer'] ?? []) as $x) $l[] = trim(str_replace('" "', '', (string) ($x['data'] ?? '')), '"');
+        }
+        return $l;
+    };
+    $spf = false; $dkim = false;
+    foreach ($txt($dom) as $t) if (stripos($t, 'v=spf1') === 0) $spf = true;
+    foreach ($txt('default._domainkey.' . $dom) as $t) if (stripos($t, 'v=DKIM1') !== false) $dkim = true;
+    $ok = $spf && $dkim;
+    set_transient($cle, $ok ? 'oui' : 'non', $ok ? 6 * HOUR_IN_SECONDS : HOUR_IN_SECONDS);
+    return $ok;
+}
+/* Le nombre de jours d'envoi depuis une date (tous les jours depuis le 30 novembre 2026) */
+function aled08e_px_exp_jours_depuis($debut, $now = null) {
+    $d = new DateTime('@' . (int) $debut); $d->setTimezone(wp_timezone()); $d->setTime(0, 0, 0);
     $fin = new DateTime('@' . (int) ($now ?? time())); $fin->setTimezone(wp_timezone()); $fin->setTime(0, 0, 0);
     $n = 0;
     $we = (int) get_option('aled08_px_weekend_depuis', 1795993200); // depuis le 30 novembre 2026, le week-end est un jour d'envoi
     while ($d < $fin) { $d->modify('+1 day'); if ((int) $d->format('N') <= 5 || $d->getTimestamp() >= $we) $n++; }
     return $n;
 }
-/* Ce que la seconde adresse peut envoyer aujourd'hui (premiers mails) : 10, + 5 par jour d'envoi, 50 au plus */
+/* Les adresses d'envoi en plus de la principale : l'adresse du site, puis les domaines de prospection.
+ * [adresse => ['type' => site|extra, 'actif' => bool, 'raison' => '', 'debut' => timestamp]] */
+function aled08e_px_exp_secondaires() {
+    $out = [];
+    // l'adresse du site : arrêtée au premier mauvais test, ou à la retraite quand les domaines .com ont pris le relais
+    $arret = get_option('aled08_px_exp2_arret'); $retraite = get_option('aled08_px_exp2_retraite');
+    $deb = (int) get_option('aled08_px_exp2_debut', 0);
+    if (!$deb) { $deb = time(); update_option('aled08_px_exp2_debut', $deb, false); }
+    $out[ALED08E_PX_EXP_SITE] = ['type' => 'site', 'actif' => !$arret && !$retraite && (bool) get_option('aled08_px_exp2_on', 1), 'debut' => $deb,
+        'raison' => $arret ? 'arrêtée après un test du soir mauvais' : ($retraite ? 'retirée de la prospection : les domaines .com ont pris le relais' : '')];
+    $debuts = get_option('aled08_px_exp_debuts', []); if (!is_array($debuts)) $debuts = [];
+    $pauses = get_option('aled08_px_exp_pause', []); if (!is_array($pauses)) $pauses = [];
+    $chg = false;
+    foreach (aled08e_px_exp_extras_adresses() as $a) {
+        $pret = aled08e_px_exp_dns_ok($a);
+        if ($pret && empty($debuts[$a])) { $debuts[$a] = time(); $chg = true; if (function_exists('aled08e_memoire_ajouter')) aled08e_memoire_ajouter('journal', 'Nouvelle adresse d’envoi : ' . $a, 'Le domaine est prêt (SPF et DKIM trouvés) : ' . $a . ' entre dans la prospection, 10 mails par jour au départ.', 0, 'claude'); }
+        $out[$a] = ['type' => 'extra', 'actif' => $pret && empty($pauses[$a]), 'debut' => (int) ($debuts[$a] ?? 0),
+            'raison' => !$pret ? 'pas encore prête : le domaine n’est pas encore ajouté à l’hébergement (SPF ou DKIM introuvable)' : (!empty($pauses[$a]) ? 'en pause : deux tests du soir mauvais de suite' : '')];
+    }
+    if ($chg) update_option('aled08_px_exp_debuts', $debuts, false);
+    return $out;
+}
+/* Ce qu'une adresse en plus peut envoyer aujourd'hui (premiers mails) : 10, + 5 par jour d'envoi, 50 au plus */
+function aled08e_px_exp_quota($info, $now = null, $brut = false) {
+    if (empty($info['actif']) || empty($info['debut'])) return 0;
+    $q = min((int) get_option('aled08_px_exp2_max', 50), (int) get_option('aled08_px_exp2_depart', 10) + 5 * aled08e_px_exp_jours_depuis($info['debut'], $now));
+    return !$brut && function_exists('aled08e_tb_facteur') ? (int) floor($q * aled08e_tb_facteur()) : $q;
+}
+function aled08e_px_exp2_actif() { $s = aled08e_px_exp_secondaires(); return !empty($s[ALED08E_PX_EXP_SITE]['actif']); }
+/* Toutes les adresses en plus, ensemble, aujourd'hui. Et la retraite de l'adresse du site : dès que les domaines de
+ * prospection peuvent envoyer 50 mails par jour à eux seuls, l'adresse du site ne sert plus qu'aux clients (sans risque). */
 function aled08e_px_exp2_quota_jour($now = null) {
-    if (!aled08e_px_exp2_actif()) return 0;
-    $q = min((int) get_option('aled08_px_exp2_max', 50), (int) get_option('aled08_px_exp2_depart', 10) + 5 * aled08e_px_exp2_jours($now));
-    return function_exists('aled08e_tb_facteur') ? (int) floor($q * aled08e_tb_facteur()) : $q;
+    $t = 0; $extras = 0;
+    foreach (aled08e_px_exp_secondaires() as $a => $i) { $t += aled08e_px_exp_quota($i, $now); if ($i['type'] === 'extra') $extras += aled08e_px_exp_quota($i, $now, true); }
+    if ($extras >= 50 && !get_option('aled08_px_exp2_retraite')) {
+        update_option('aled08_px_exp2_retraite', time(), false);
+        if (function_exists('aled08e_memoire_ajouter')) aled08e_memoire_ajouter('journal', 'L’adresse du site sort de la prospection', 'Les domaines .com envoient maintenant 50 mails par jour à eux seuls : contact@les-minis-monstres.fr ne sert plus qu’aux mails des clients, comme prévu avec Alex le 29 novembre 2026.', 0, 'claude');
+    }
+    return $t;
 }
 /* Les premiers mails partis de chaque adresse, aujourd'hui */
 function aled08e_px_exp_compte() {
@@ -54,16 +117,19 @@ function aled08e_px_exp_noter($adresse) {
     $c[$j][$adresse] = (int) ($c[$j][$adresse] ?? 0) + 1;
     update_option('aled08_px_envois_exp', $c, false);
 }
-/* L'adresse d'un premier mail : la seconde tant qu'elle est moins avancée que la principale dans sa journée */
+/* L'adresse d'un premier mail : celle qui est la moins avancée dans sa journée, parmi celles qui ont encore de la place */
 function aled08e_px_exp_choisir() {
-    if (!aled08e_px_exp2_actif()) return ALED08E_PX_EXP_PRINCIPAL;
-    $q2 = aled08e_px_exp2_quota_jour();
-    if ($q2 <= 0) return ALED08E_PX_EXP_PRINCIPAL;
     $c = aled08e_px_exp_compte();
-    $n1 = (int) ($c[ALED08E_PX_EXP_PRINCIPAL] ?? 0); $n2 = (int) ($c[ALED08E_PX_EXP_SITE] ?? 0);
-    if ($n2 >= $q2) return ALED08E_PX_EXP_PRINCIPAL;
-    $q1 = max(1, (int) aled08e_px_quota_jour() - $q2);
-    return $n2 / $q2 < $n1 / $q1 ? ALED08E_PX_EXP_SITE : ALED08E_PX_EXP_PRINCIPAL;
+    $quotas = [];
+    foreach (aled08e_px_exp_secondaires() as $a => $i) { $q = aled08e_px_exp_quota($i); if ($q > 0) $quotas[$a] = $q; }
+    $quotas[ALED08E_PX_EXP_PRINCIPAL] = max(1, (int) aled08e_px_quota_jour() - array_sum($quotas));
+    $choix = ALED08E_PX_EXP_PRINCIPAL; $mieux = INF;
+    foreach ($quotas as $a => $q) {
+        $n = (int) ($c[$a] ?? 0);
+        if ($n >= $q && $a !== ALED08E_PX_EXP_PRINCIPAL) continue;
+        if ($n / $q < $mieux) { $mieux = $n / $q; $choix = $a; }
+    }
+    return $choix;
 }
 /* L'adresse d'un prospect déjà écrit (relance, réponse du Répondeur) : celle de son premier mail */
 function aled08e_px_exp_de($id) {
@@ -72,13 +138,20 @@ function aled08e_px_exp_de($id) {
 }
 function aled08e_px_exp_liste() {
     $l = [ALED08E_PX_EXP_PRINCIPAL => 'principale'];
-    if (aled08e_px_exp2_actif()) $l[ALED08E_PX_EXP_SITE] = 'adresse du site';
+    foreach (aled08e_px_exp_secondaires() as $a => $i) if ($i['actif']) $l[$a] = $i['type'] === 'site' ? 'adresse du site' : 'domaine de prospection';
     return $l;
 }
-/* La part de la seconde adresse s'ajoute au plafond de chaque envoi (prospection-plus.php) */
+/* La part des adresses en plus s'ajoute au plafond de chaque envoi (prospection-plus.php) */
 function aled08e_px_exp2_par_creneau($now = null) {
     $nb = max(1, count(aled08e_px_creneaux()));
     return (int) ceil(aled08e_px_exp2_quota_jour($now) / $nb);
+}
+/* Pour le bilan du soir : où en est chaque adresse d'envoi */
+function aled08e_px_exp_bilan_lignes() {
+    $c = aled08e_px_exp_compte();
+    $l = ['Adresses d’envoi : ' . ALED08E_PX_EXP_PRINCIPAL . ' (principale, ' . (int) ($c[ALED08E_PX_EXP_PRINCIPAL] ?? 0) . ' aujourd’hui)'];
+    foreach (aled08e_px_exp_secondaires() as $a => $i) $l[] = '  ' . $a . ' : ' . ($i['actif'] ? (int) ($c[$a] ?? 0) . ' aujourd’hui sur ' . aled08e_px_exp_quota($i) . ' permis' : $i['raison']) . '.';
+    return $l;
 }
 
 /* ---------- 3. le site actuel est-il en mauvais état ? (vérifié ici : jamais deviné) ---------- */

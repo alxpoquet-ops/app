@@ -26,6 +26,8 @@ function aled08e_tb_adresse() {
 function aled08e_tb_expediteurs() {
     $l = ['contact@lesminismonstres.fr'];
     if (defined('ALED08E_PX_EXP_SITE')) $l[] = ALED08E_PX_EXP_SITE;
+    // les domaines de prospection en plus (.com), dès qu'ils sont prêts, même en pause (le test dit quand ils vont mieux)
+    if (function_exists('aled08e_px_exp_extras_adresses')) foreach (aled08e_px_exp_extras_adresses() as $a) if (aled08e_px_exp_dns_ok($a)) $l[] = $a;
     return $l;
 }
 function aled08e_tb_principal($exp) { return strcasecmp($exp, 'contact@lesminismonstres.fr') === 0; }
@@ -98,6 +100,12 @@ function aled08e_tb_noter($d) {
         if ($ralentir && !get_option('aled08_px_ralenti')) update_option('aled08_px_ralenti', time(), false);
         if (!aled08e_tb_mauvais($r) && get_option('aled08_px_ralenti')) delete_option('aled08_px_ralenti');
         if ($ralentir) $note = ' Deuxième soir de suite : les envois sont ralentis (moitié du quota) jusqu’à un test bon.';
+    } elseif (defined('ALED08E_PX_EXP_SITE') && strcasecmp($exp, ALED08E_PX_EXP_SITE) !== 0) {
+        // un domaine de prospection (.com) : deux mauvais tests de suite → en pause, jusqu'au prochain bon test
+        $p = get_option('aled08_px_exp_pause', []); if (!is_array($p)) $p = [];
+        $deux = $n >= 2 && aled08e_tb_mauvais($h[$n - 1]['resultat'] ?? '') && aled08e_tb_mauvais($h[$n - 2]['resultat'] ?? '');
+        if ($deux && empty($p[$exp])) { $p[$exp] = time(); update_option('aled08_px_exp_pause', $p, false); $note = ' Deuxième soir de suite : cette adresse est en pause jusqu’à un test bon.'; }
+        if (!aled08e_tb_mauvais($r) && !empty($p[$exp])) { unset($p[$exp]); update_option('aled08_px_exp_pause', $p, false); }
     } elseif (aled08e_tb_mauvais($r) && !get_option('aled08_px_exp2_arret')) {
         // l'adresse du site sert aussi aux clients : au premier mauvais test, plus de prospection depuis elle (Alex, 29 novembre 2026)
         update_option('aled08_px_exp2_arret', time(), false);
@@ -115,15 +123,17 @@ function aled08e_tb_bilan() {
     $lignes = []; $alertes = [];
     foreach (aled08e_tb_expediteurs() as $exp) {
         $e = aled08e_tb_etat($exp);
-        $qui = aled08e_tb_principal($exp) ? $exp : $exp . ' (l’adresse du site)';
+        $qui = (aled08e_tb_principal($exp) || !defined('ALED08E_PX_EXP_SITE') || strcasecmp($exp, ALED08E_PX_EXP_SITE) !== 0) ? $exp : $exp . ' (l’adresse du site)';
         if (!$e['envoye_le'] || time() - (int) $e['envoye_le'] > 20 * HOUR_IN_SECONDS) { $lignes[] = 'Test de la boîte, ' . $qui . ' : pas de mail de test ce soir' . ($e['details'] !== '' ? ' (' . $e['details'] . ')' : '') . '.'; continue; }
         if ($e['resultat'] === '') { $lignes[] = 'Test de la boîte, ' . $qui . ' : le mail de test est parti à ' . wp_date('G \h i', (int) $e['envoye_le']) . ', mais le Répondeur n’a pas encore regardé où il est arrivé.'; continue; }
         $lignes[] = 'Test de la boîte, ' . $qui . ' : ' . $lib[$e['resultat']] . '.';
         if (aled08e_tb_mauvais($e['resultat'])) {
             if (aled08e_tb_principal($exp)) $alertes[] = 'Le mail de test de ce soir, envoyé depuis ' . $exp . ', est ' . $lib[$e['resultat']] . '.' . (get_option('aled08_px_ralenti') ? ' C’est le deuxième soir de suite : les envois sont ralentis tout seuls (moitié du quota) jusqu’à un test bon.' : ' Si demain c’est pareil, les envois seront ralentis tout seuls.');
-            else $alertes[] = 'Le mail de test de ce soir, envoyé depuis l’adresse du site (' . $exp . '), est ' . $lib[$e['resultat']] . '. La prospection depuis cette adresse est arrêtée : elle ne sert plus qu’aux clients (pour la rallumer, il faut votre accord).';
+            elseif (defined('ALED08E_PX_EXP_SITE') && strcasecmp($exp, ALED08E_PX_EXP_SITE) === 0) $alertes[] = 'Le mail de test de ce soir, envoyé depuis l’adresse du site (' . $exp . '), est ' . $lib[$e['resultat']] . '. La prospection depuis cette adresse est arrêtée : elle ne sert plus qu’aux clients (pour la rallumer, il faut votre accord).';
+            else $alertes[] = 'Le mail de test de ce soir, envoyé depuis ' . $exp . ', est ' . $lib[$e['resultat']] . '.' . (!empty(((array) get_option('aled08_px_exp_pause', []))[$exp]) ? ' C’est le deuxième soir de suite : cette adresse est en pause jusqu’à un test bon (les autres continuent).' : ' Si demain c’est pareil, elle sera mise en pause toute seule.');
         }
     }
+    if (function_exists('aled08e_px_exp_bilan_lignes')) foreach (aled08e_px_exp_bilan_lignes() as $x) $lignes[] = $x;
     if (get_option('aled08_px_exp2_arret') && !$alertes) $lignes[] = 'La prospection depuis l’adresse du site est arrêtée depuis le ' . wp_date('j F', (int) get_option('aled08_px_exp2_arret')) . ' (un test mauvais) : elle ne sert plus qu’aux clients.';
     return ['ligne' => implode("\n", $lignes), 'alerte' => implode("\n- ", $alertes)];
 }
