@@ -743,21 +743,18 @@ function aled08e_px_mail($p, $m, $pour, $code, $fin) {
     if ($dom !== '' && (!function_exists('aled08e_px_domaine_fidele') || !aled08e_px_domaine_fidele($dom, (string) ($p['entreprise'] ?? '')))) $dom = '';
     $adresseH = 'Et c’est une adresse à vous' . ($dom !== '' ? ', comme <b>' . esc_html($dom) . '</b>,' : ',') . ' à mettre sur vos cartes de visite, votre vitrine et vos factures : vos clients retrouvent tout au même endroit.';
     $adresseT = 'Et c’est une adresse à vous' . ($dom !== '' ? ', comme ' . $dom . ',' : ',') . ' à mettre sur vos cartes de visite, votre vitrine et vos factures : vos clients retrouvent tout au même endroit.';
+    // en Belgique et au Luxembourg, deux choix : le .be ou le .lu, et le .com du même nom (Alex, 29 novembre 2026)
+    $dom2 = $dom !== '' && function_exists('aled08e_px_domaine_com') ? aled08e_px_domaine_com($dom) : '';
     $domH = $dom !== '' ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;"><tr><td style="background:#fff0f6;border-radius:16px;padding:14px 16px;font-size:15px;line-height:1.55;color:#2e2a47;">'
         . '<span style="display:block;font-size:12.5px;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;color:#a3305f;margin-bottom:4px;">Bonne nouvelle</span>'
-        . 'Nous avons vérifié : l’adresse <b style="font-size:17px;">' . esc_html($dom) . '</b> est libre aujourd’hui. Nous pouvons créer votre site à cette adresse, enregistrée à votre nom, en ligne en moins d’une semaine.</td></tr></table>' : '';
-    // l'étude officielle, et sa source juste en dessous (data.json « prospection.etude »)
-    $et = (array) ((aled08e_data()['prospection'] ?? [])['etude'] ?? []);
-    $etudeH = ''; $etudeT = '';
-    if (!empty($et['siteInternet']) && !empty($et['clientsInternet']) && !empty($et['source']) && aled08e_px_pays($p['departement'] ?? '') === 'FR') { // une étude française : pas en Belgique ni au Luxembourg
-        $etudeTxt = 'En France, ' . (int) $et['siteInternet'] . ' % des petites entreprises ont déjà un site internet. Et près d’une sur deux (' . (int) $et['clientsInternet'] . ' %) dit qu’au moins 5 % de ses clients viennent d’internet.';
-        $etudeH = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;"><tr><td style="background:#f6f3ff;border-radius:16px;padding:14px 16px;font-size:15px;line-height:1.55;color:#2e2a47;">'
-            . '<span style="display:block;font-size:12.5px;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;color:#5b3fc4;margin-bottom:4px;">Ce que disent les chiffres</span>'
-            . 'En France, <b>' . (int) $et['siteInternet'] . ' % des petites entreprises ont déjà un site internet.</b> Et près d’une sur deux (<b>' . (int) $et['clientsInternet'] . ' %</b>) dit qu’au moins 5 % de ses clients viennent d’internet.'
-            . '<span style="display:block;margin-top:8px;font-size:12px;line-height:1.45;color:#6b6789;">Source : ' . (!empty($et['lien']) ? '<a href="' . esc_url($et['lien']) . '" style="color:#6a5bd6;">' . esc_html($et['source']) . '</a>' : esc_html($et['source'])) . '.</span></td></tr></table>';
-        $etudeT = $etudeTxt . "\nSource : " . $et['source'] . (!empty($et['lien']) ? ' (' . $et['lien'] . ')' : '') . '.';
-    }
-    $domT = $dom !== '' ? 'Bonne nouvelle : nous avons vérifié, l’adresse ' . $dom . ' est libre aujourd’hui. Nous pouvons créer votre site à cette adresse, enregistrée à votre nom, en ligne en moins d’une semaine.' : '';
+        . ($dom2 !== ''
+            ? 'Nous avons vérifié : les adresses <b style="font-size:17px;">' . esc_html($dom) . '</b> et <b style="font-size:17px;">' . esc_html($dom2) . '</b> sont libres aujourd’hui. Vous avez le choix : nous pouvons créer votre site à l’une ou à l’autre, enregistrée à votre nom, en ligne en moins d’une semaine.'
+            : 'Nous avons vérifié : l’adresse <b style="font-size:17px;">' . esc_html($dom) . '</b> est libre aujourd’hui. Nous pouvons créer votre site à cette adresse, enregistrée à votre nom, en ligne en moins d’une semaine.')
+        . '</td></tr></table>' : '';
+    // plus d'étude française dans les mails (Alex, 29 novembre 2026 : « retire l'étude française partout »)
+    $domT = $dom === '' ? '' : ($dom2 !== ''
+        ? 'Bonne nouvelle : nous avons vérifié, les adresses ' . $dom . ' et ' . $dom2 . ' sont libres aujourd’hui. Vous avez le choix : nous pouvons créer votre site à l’une ou à l’autre, enregistrée à votre nom, en ligne en moins d’une semaine.'
+        : 'Bonne nouvelle : nous avons vérifié, l’adresse ' . $dom . ' est libre aujourd’hui. Nous pouvons créer votre site à cette adresse, enregistrée à votre nom, en ligne en moins d’une semaine.');
     $rappel = 'Pour rappel : ' . mb_strtolower(mb_substr($atouts[0][0], 0, 1)) . rtrim(mb_substr($atouts[0][0], 1), '.') . ', un vrai suivi, et un site qui vous appartient.';
     $boutonApercu = $avecApercu ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 6px;width:100%;max-width:420px;">' . $bouton($l['apercu'], 'Voir la maquette de votre site', true) . '</table>' : '';
     // la vidéo de la maquette (Alex, 28 novembre 2026 : « j'aime bien la vidéo, insère ça aux futurs mails ») : une image animée

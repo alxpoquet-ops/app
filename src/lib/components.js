@@ -657,7 +657,7 @@ function domainBox({ prefix = 'b', ownName = '' } = {}) {
           <span class="domain-www">www.</span>
           <input id="${prefix}-domain" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="mon-entreprise" maxlength="63" data-domain-name>
           <label class="sr-only" for="${prefix}-tld">Extension</label>
-          <select id="${prefix}-tld" data-domain-tld><option>.fr</option><option>.com</option><option>.net</option><option>.org</option></select>
+          <select id="${prefix}-tld" data-domain-tld>${['.fr', '.com', '.be', '.lu', '.eu', '.net', '.org', '.info', '.pro'].map((x) => `<option>${x}</option>`).join('')}</select>
           <button type="button" class="btn btn-primary" data-domain-check>${icon('search')}<span>Vérifier</span></button>
         </div>
         <p class="domain-result" data-domain-result aria-live="polite"></p>

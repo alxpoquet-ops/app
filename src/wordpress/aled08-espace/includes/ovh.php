@@ -109,13 +109,22 @@ function aled08e_ovh_contact_pour($c) {
     $cid = $c['user'] ? (string) get_user_meta($c['user'], 'aled08_ovh_contact', true) : '';
     if ($cid !== '') return $cid;
     $tel = preg_replace('/[^0-9+]/', '', (string) $c['telephone']);
-    if (strpos($tel, '0') === 0) $tel = '+33.' . substr($tel, 1);
-    elseif (strpos($tel, '+33') === 0) $tel = '+33.' . ltrim(substr($tel, 3), '0');
-    elseif (strpos($tel, '+') === 0 && strpos($tel, '.') === false) $tel = substr($tel, 0, 3) . '.' . substr($tel, 3);
+    // le pays du client (Alex, 29 novembre 2026 : des clients belges et luxembourgeois) : par son téléphone, son nom de domaine
+    // ou son code postal (4 chiffres en Belgique et au Luxembourg, « L-1234 » au Luxembourg) ; la France par défaut
+    $dom = strtolower((string) ($c['domaine'] ?? '')); $cp = strtoupper(trim((string) $c['code_postal']));
+    $pays = 'FR';
+    if (strpos($tel, '+352') === 0 || strpos($tel, '00352') === 0 || preg_match('/\.lu$/', $dom) || preg_match('/^L-?\d{4}$/', $cp)) $pays = 'LU';
+    elseif (strpos($tel, '+32') === 0 || strpos($tel, '0032') === 0 || preg_match('/\.be$/', $dom) || preg_match('/^\d{4}$/', $cp)) $pays = 'BE';
+    $ind = ['FR' => '33', 'BE' => '32', 'LU' => '352'][$pays];
+    if (strpos($tel, '00') === 0) $tel = '+' . substr($tel, 2);
+    if (strpos($tel, '+') === 0) {
+        foreach (['352', '33', '32'] as $x) if (strpos($tel, '+' . $x) === 0) { $tel = '+' . $x . '.' . ltrim(substr($tel, strlen($x) + 1), '0'); break; }
+        if (strpos($tel, '.') === false) $tel = substr($tel, 0, 3) . '.' . substr($tel, 3);
+    } elseif ($tel !== '') $tel = '+' . $ind . '.' . ltrim($tel, '0');
     $body = [
         'firstName' => $c['prenom'], 'lastName' => $c['nom'], 'email' => $c['email'], 'phone' => $tel,
         'legalForm' => $c['entreprise'] ? 'corporation' : 'individual', 'language' => 'fr_FR',
-        'address' => ['line1' => $c['adresse'], 'zip' => $c['code_postal'], 'city' => $c['ville'], 'country' => 'FR'],
+        'address' => ['line1' => $c['adresse'], 'zip' => preg_replace('/^L-/i', '', (string) $c['code_postal']), 'city' => $c['ville'], 'country' => $pays],
     ];
     if ($c['entreprise']) $body['organisationName'] = $c['entreprise'];
     $r = aled08e_ovh_request('POST', '/me/contact', $body);
@@ -201,6 +210,22 @@ function aled08e_ovh_payer_commande($orderId) {
     $body = ['paymentMean' => $mean];
     if (!empty($m[0]['paymentMeanId'])) $body['paymentMeanId'] = (int) $m[0]['paymentMeanId'];
     return aled08e_ovh_request('POST', '/me/order/' . rawurlencode($orderId) . '/payWithRegisteredPaymentMean', $body);
+}
+/* Un nom est-il libre ? (pour le .be et le .lu, qui n'ont pas de RDAP public) : 'libre', 'pris' ou 'inconnu'. Un panier OVH
+ * sans achat, gardé une heure et réutilisé ; rien n'est commandé. */
+function aled08e_ovh_domaine_libre($dom) {
+    if (!aled08e_ovh_ready()) return 'inconnu';
+    $cartId = (string) get_transient('aled08_ovh_panier_dispo');
+    if ($cartId === '') {
+        $cart = aled08e_ovh_request('POST', '/order/cart', ['ovhSubsidiary' => 'FR', 'description' => 'Vérification de noms libres'], true);
+        if (is_wp_error($cart) || empty($cart['cartId'])) return 'inconnu';
+        $cartId = (string) $cart['cartId'];
+        set_transient('aled08_ovh_panier_dispo', $cartId, HOUR_IN_SECONDS);
+    }
+    $infos = aled08e_ovh_request('GET', '/order/cart/' . rawurlencode($cartId) . '/domain?domain=' . rawurlencode($dom), null, true);
+    if (is_wp_error($infos)) { delete_transient('aled08_ovh_panier_dispo'); return 'inconnu'; }
+    foreach ((array) $infos as $i) if (!empty($i['orderable']) && ($i['action'] ?? '') === 'create' && in_array((string) ($i['pricingMode'] ?? ''), ['create-default', 'default'], true)) return 'libre';
+    return is_array($infos) && $infos ? 'pris' : 'inconnu';
 }
 function aled08e_ovh_domaine_existe($dom) {
     $d = aled08e_ovh_request('GET', '/domain/' . rawurlencode($dom), null, true);

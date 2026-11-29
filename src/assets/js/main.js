@@ -438,8 +438,12 @@
     '.fr': 'https://rdap.nic.fr/domain/',
     '.com': 'https://rdap.verisign.com/com/v1/domain/',
     '.net': 'https://rdap.verisign.com/net/v1/domain/',
-    '.org': 'https://rdap.publicinterestregistry.org/rdap/domain/'
+    '.org': 'https://rdap.publicinterestregistry.org/rdap/domain/',
+    '.info': 'https://rdap.identitydigital.services/rdap/domain/',
+    '.pro': 'https://rdap.identitydigital.services/rdap/domain/'
   };
+  // le .be, le .lu et le .eu n'ont pas de service public : le site demande à son registraire (OVH) si le nom est libre
+  var DOMAINE_SITE = '/wp-json/aled08/v1/domaine-libre?d=';
   var ICO = {
     ok: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>',
     no: '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>',
@@ -455,13 +459,13 @@
       v = (v || '').toLowerCase().trim();
       if (v.normalize) v = v.normalize('NFD').replace(/[̀-ͯ]/g, '');
       v = v.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');
-      var m = v.match(/\.(fr|com|net|org)$/);
+      var m = v.match(/\.(fr|com|be|lu|eu|net|org|info|pro)$/);
       if (m) { tld.value = '.' + m[1]; v = v.slice(0, -m[0].length); }
       return v.replace(/[^a-z0-9-]+/g, '-').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '').slice(0, 63);
     };
     var show = function (cls, html) { out.innerHTML = '<span class="d-pill ' + cls + '">' + html + '</span>'; };
     var suggest = function (name, ext) {
-      var other = ext === '.fr' ? '.com' : '.fr';
+      var other = ext === '.com' ? '.fr' : '.com';
       var list = [[name + '-08', ext], ['mon-' + name, ext], [name, other]];
       var wrap = d.createElement('div');
       wrap.className = 'd-sugg';
@@ -486,7 +490,13 @@
       show('d-wait', ICO.wait + tr('Je regarde si ') + full + tr(' est libre…'));
       var ctrl = window.AbortController ? new AbortController() : null;
       var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 8000);
-      fetch(RDAP[tld.value] + encodeURIComponent(full), { headers: { Accept: 'application/rdap+json' }, signal: ctrl ? ctrl.signal : undefined })
+      var viaSite = !RDAP[tld.value];
+      fetch(viaSite ? DOMAINE_SITE + encodeURIComponent(full) : RDAP[tld.value] + encodeURIComponent(full), { headers: { Accept: viaSite ? 'application/json' : 'application/rdap+json' }, signal: ctrl ? ctrl.signal : undefined })
+        .then(function (res) {
+          if (!viaSite) return res;
+          // la réponse du site : { statut: libre | pris | inconnu }, traduite comme une réponse RDAP
+          return res.json().then(function (j) { var s = j && j.statut; return { status: s === 'libre' ? 404 : (s === 'pris' ? 200 : 503), ok: s === 'pris' }; });
+        })
         .then(function (res) {
           if (res.status === 404) {
             dom.status = 'libre';

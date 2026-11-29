@@ -335,8 +335,15 @@ function aled08e_rdap_statut($domaine) {
         'com' => 'https://rdap.verisign.com/com/v1/domain/',
         'net' => 'https://rdap.verisign.com/net/v1/domain/',
         'org' => 'https://rdap.publicinterestregistry.org/rdap/domain/',
+        'info' => 'https://rdap.identitydigital.services/rdap/domain/',
+        'pro' => 'https://rdap.identitydigital.services/rdap/domain/',
     ];
-    if (!isset($bases[$tld])) return 'inconnu';
+    if (!isset($bases[$tld])) {
+        // le .be et le .lu n'ont pas de service RDAP public : on demande à OVH si le nom est commandable (Alex, 29 novembre 2026)
+        $res = in_array($tld, ['be', 'lu', 'eu'], true) && function_exists('aled08e_ovh_domaine_libre') ? aled08e_ovh_domaine_libre($domaine) : 'inconnu';
+        if ($res !== 'inconnu') set_transient($key, $res, 10 * MINUTE_IN_SECONDS);
+        return $res;
+    }
     $r = wp_remote_get($bases[$tld] . rawurlencode($domaine), ['timeout' => 8, 'headers' => ['Accept' => 'application/rdap+json']]);
     if (is_wp_error($r)) return 'inconnu';
     $code = (int) wp_remote_retrieve_response_code($r);
@@ -344,6 +351,21 @@ function aled08e_rdap_statut($domaine) {
     if ($res !== 'inconnu') set_transient($key, $res, 10 * MINUTE_IN_SECONDS);
     return $res;
 }
+
+/* La vérification d'un nom pour le formulaire « Votre nom de domaine » (Alex, 29 novembre 2026 : « donner plus de choix,
+ * autant qu'on peut vérifier ») : pour les extensions sans service public (.be, .lu, .eu), le site demande à OVH.
+ * Publique, limitée à 30 questions par 10 minutes et par visiteur ; ne renvoie que libre, pris ou inconnu. */
+add_action('rest_api_init', function () {
+    register_rest_route('aled08/v1', '/domaine-libre', ['methods' => 'GET', 'permission_callback' => '__return_true', 'callback' => function (WP_REST_Request $r) {
+        $d = aled08e_cmd_nettoyer_domaine((string) $r->get_param('d'));
+        if (!aled08e_cmd_domaine_valide($d) || !preg_match('/\.(fr|com|be|lu|eu|net|org|info|pro)$/', $d)) return new WP_REST_Response(['statut' => 'inconnu'], 200);
+        $ip = md5((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+        $n = (int) get_transient('aled08_dom_q_' . $ip);
+        if ($n >= 30) return new WP_REST_Response(['statut' => 'inconnu'], 200);
+        set_transient('aled08_dom_q_' . $ip, $n + 1, 10 * MINUTE_IN_SECONDS);
+        return new WP_REST_Response(['statut' => aled08e_rdap_statut($d)], 200);
+    }]);
+});
 
 /* Adresse de retour vers /commander/ avec la configuration conservée */
 function aled08e_cmd_url_commander($cfg, $extra = []) {

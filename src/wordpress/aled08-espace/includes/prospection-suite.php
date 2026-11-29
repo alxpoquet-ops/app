@@ -245,7 +245,7 @@ function aled08e_px_domaine_mots($t, $nom = true) {
 function aled08e_px_domaine_fidele($domaine, $nom) {
     $m = aled08e_px_domaine_mots($nom);
     if (!$m) return false;
-    $label = str_replace('-', '', strtolower(preg_replace('/\.(fr|com)$/', '', (string) $domaine)));
+    $label = str_replace('-', '', strtolower(preg_replace('/\.(fr|com|be|lu)$/', '', (string) $domaine)));
     return strpos($label, implode('', $m)) !== false;
 }
 function aled08e_px_domaine_candidats($nom, $ville = '', $article = '') {
@@ -272,10 +272,22 @@ function aled08e_px_domaine_candidats($nom, $ville = '', $article = '') {
 function aled08e_px_domaine_trouver($nom, $ville = '', $article = '', $pays = 'FR') {
     if (!function_exists('aled08e_rdap_statut')) return '';
     $c = aled08e_px_domaine_candidats($nom, $ville, $article);
-    // en Belgique et au Luxembourg, un .fr n'a pas de sens : seulement le .com (le .be et le .lu ne se vérifient pas d'ici)
-    if ($pays !== 'FR') $c = array_values(array_unique(array_map(function ($d) { return preg_replace('/\.fr$/', '.com', $d); }, $c)));
+    // en Belgique et au Luxembourg (Alex, 29 novembre 2026) : le .be ou le .lu d'abord (vérifié par OVH), sinon le .com ;
+    // le .com du même nom est proposé en second choix dans le mail (aled08e_px_domaine_com)
+    if ($pays !== 'FR') {
+        $ext = strtolower($pays);
+        foreach (array_slice($c, 0, 5) as $d) { $l = preg_replace('/\.fr$/', '.' . $ext, $d); if (aled08e_rdap_statut($l) === 'libre') return $l; }
+        $c = array_values(array_unique(array_map(function ($d) { return preg_replace('/\.fr$/', '.com', $d); }, $c)));
+    }
     foreach (array_slice($c, 0, 5) as $d) if (aled08e_rdap_statut($d) === 'libre') return $d;
     return '';
+}
+
+/* Le second choix pour la Belgique et le Luxembourg : le même nom en .com, s'il est libre ('' sinon) */
+function aled08e_px_domaine_com($dom) {
+    if (!preg_match('/\.(be|lu)$/', (string) $dom) || !function_exists('aled08e_rdap_statut')) return '';
+    $c = preg_replace('/\.(be|lu)$/', '.com', (string) $dom);
+    return aled08e_rdap_statut($c) === 'libre' ? $c : '';
 }
 
 /* ====================================================================== 2. ce qui marche */
