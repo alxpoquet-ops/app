@@ -70,7 +70,7 @@ process.stdout.write(
     optimisation: cfg.optimisation || null,
     // 21 novembre 2026 : une seule offre (Site Essentiel 400 €, option e-commerce + 200 € = type 'boutique'). Le Site Visibilité
     // ('vitrine') est gardé pour les anciennes commandes, avec retire: true : l'extension ne doit plus le proposer.
-    types: types.map((t) => ({ id: t.id, name: t.name, label: t.label, price: t.price, delai: t.delai, but: t.but || '', inclus: t.inclus || [], retire: !!t.retire })),
+    types: types.map((t) => ({ id: t.id, name: t.name, label: t.label, price: t.price, delai: t.delai, but: t.but || '', inclus: t.inclus || [], retire: !!t.retire, horsOffre: !!t.horsOffre })),
     // l'option e-commerce, cochée sous le Site Essentiel (son prix : creation.ecommerce)
     ecommerce: cfg.offreSite ? { name: cfg.offreSite.option.name, prix: cfg.offreSite.option.prix, inclus: cfg.offreSite.option.inclus } : null,
     // quand : 'creation' (payée une fois, à la commande) ou 'mois' (extra de l'abonnement, à ajouter ou retirer)

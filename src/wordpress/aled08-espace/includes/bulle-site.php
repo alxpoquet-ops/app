@@ -32,7 +32,9 @@ function aled08e_bsite_faits() {
     $f = [];
     $f[] = 'Les Minis Monstres : un petit studio français qui crée des sites internet pour les commerçants, artisans et associations. C’est l’équipe qui conçoit les sites et qui les met en ligne. La bande : Cerise la secrétaire, Bricou le constructeur, Plume la rédactrice, Mirette la spécialiste visibilité, Mochi l’organisateur.';
     $f[] = 'Phrase clé : avoir une activité sans site internet, c’est comme posséder une magnifique vitrine dans une rue où personne ne passe.';
-    foreach ((array) ($D['types'] ?? []) as $t) if (empty($t['retire'])) $f[] = $t['name'] . ' : ' . aled08e_euro_txt($t['price']) . ' la création, sans abonnement' . (!empty($t['but']) ? ' (pour ' . mb_strtolower($t['but']) . ')' : '') . '. Il comprend : ' . implode(', ', (array) ($t['inclus'] ?? [])) . '.';
+    foreach ((array) ($D['types'] ?? []) as $t) if (empty($t['retire']) && empty($t['horsOffre'])) $f[] = $t['name'] . ' : ' . aled08e_euro_txt($t['price']) . ' la création, sans abonnement' . (!empty($t['but']) ? ' (pour ' . mb_strtolower($t['but']) . ')' : '') . '. Il comprend : ' . implode(', ', (array) ($t['inclus'] ?? [])) . '.';
+    // Le transfert d'un site WordPress existant (30 novembre 2026)
+    if ($trf = aled08e_type('transfert')) $f[] = 'Déjà un site WordPress qui plaît ? On le transfère chez nous tel qu’il est pour ' . aled08e_euro_txt($trf['price']) . ' une fois, puis le forfait Mini (10 € par mois, sans engagement). WordPress seulement. Page : ' . home_url('/transfert-de-site/');
     // Le parrainage (25 novembre 2026)
     $pm = (int) ($D['parrainageMois'] ?? 3);
     $f[] = 'Parrainage : chaque client a un code dans son espace client. Un nouveau client qui le tape dans « Code promo ou parrainage » en commandant son site reçoit ' . $pm . ' mois de forfait Mini offerts un mois après la mise en ligne de son site, et son parrain aussi ' . $pm . ' mois, pour chaque filleul, sans limite. Tout est expliqué sur la page /parrainage/.';

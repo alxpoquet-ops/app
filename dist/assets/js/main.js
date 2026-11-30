@@ -1683,6 +1683,48 @@
     }).observe(ctas);
   })();
 
+  /* ---------- page Transférer mon site : le formulaire de commande court (le serveur recalcule tout) ---------- */
+  $$('form[data-transfert-form]').forEach(function (f) {
+    var t0 = f.querySelector('input[name="_t"]'); if (t0) t0.value = Date.now();
+    var box = $('[data-order-error]', f), tpl = $('template[data-order-errors]', f);
+    var montrer = function (code, el) {
+      if (!box || !tpl) return;
+      var p = tpl.content.querySelector('[data-code="' + code + '"]') || tpl.content.querySelector('[data-code="inconnu"]');
+      box.textContent = p ? p.textContent : ''; box.hidden = false;
+      box.scrollIntoView({ block: 'center' }); box.focus();
+      if (el && el.setAttribute) el.setAttribute('aria-invalid', 'true');
+    };
+    var erreur = new URLSearchParams(location.search).get('erreur');
+    if (erreur) montrer(erreur.replace(/[^a-z_]/g, ''));
+    // déjà connecté : la commande va sur ce compte, sans mot de passe à taper
+    if (window.fetch) {
+      fetch((window.aled08Ajax || '/wp-admin/admin-ajax.php') + '?action=aled08e_moi', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
+        if (!j || !j.success || !j.data || !j.data.connecte) return;
+        var mdp = $('[data-order-mdp]', f); if (mdp) { mdp.hidden = true; var i = $('input', mdp); if (i) { i.required = false; i.disabled = true; } }
+        ['prenom', 'nom', 'telephone', 'entreprise', 'adresse', 'code_postal', 'ville', 'email'].forEach(function (k) {
+          var el = f.querySelector('[name="' + k + '"]'); if (el && !el.value && j.data[k]) el.value = j.data[k];
+        });
+      }).catch(function () {});
+    }
+    f.addEventListener('submit', function (e) {
+      if (!f.checkValidity()) {
+        e.preventDefault();
+        var bad = $$('input, textarea', f).filter(function (el) { return !el.disabled && !el.checkValidity(); })[0];
+        var code = 'champs';
+        if (bad) {
+          if (bad.name === 'domaine') code = 'domaine';
+          else if (bad.type === 'email' && bad.value) code = 'email';
+          else if (bad.name === 'cgv' || bad.name === 'demarrage' || bad.name === 'mot_de_passe') code = bad.name;
+        }
+        montrer(code, bad);
+        return;
+      }
+      var t = f.querySelector('input[name="_t"]'); if (t && !t.value) t.value = Date.now();
+      var b = f.querySelector('button[type="submit"]');
+      if (b) { b.disabled = true; b.querySelector('span').textContent = tr('Un instant, je prépare le paiement…'); }
+    });
+  });
+
   /* ---------- formulaire de contact ---------- */
   $$('form[data-form]').forEach(function (f) {
     var t = f.querySelector('input[name="_t"]'); if (t) t.value = Date.now();

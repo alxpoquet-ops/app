@@ -26,6 +26,7 @@ const minus = (t) => t.charAt(0).toLowerCase() + t.slice(1);
 const liste = (l, mot = 'et') => (l.length > 1 ? `${l.slice(0, -1).join(', ')} ${mot} ${l[l.length - 1]}` : l.join(''));
 const EN_FOIS = `en ${fractionne.fois} fois avec ${fractionne.organismes}`; // par un organisme externe, sur la page de paiement
 const EN_FOIS_MAJ = EN_FOIS.charAt(0).toUpperCase() + EN_FOIS.slice(1);
+const TRF = cfg.types.find((t) => t.id === 'transfert') || { price: 49 }; // le transfert d'un site WordPress (30 novembre 2026)
 const ESS = cfg.offreSite.site, BOU = cfg.offreSite.avecBoutique, ECO = cfg.offreSite.option; // le site, le site avec l'option, l'option
 const mini = forfaits.find((f) => f.id === 'base') || forfaits[0];
 const dom = mini.domaine || 2; // le nom de domaine fourni par nos soins : en plus, par mois
@@ -361,6 +362,8 @@ Le nom de domaine est l’adresse du site sur internet. Le client en est le titu
 Le nom de domaine n’est pas compris dans le prix du forfait ${mini.name}. Si le client n’en possède pas, les Minis Monstres lui fournissent un nom de domaine standard en .fr, .com, .net ou .org, enregistré à son nom, pour ${eur(dom)} € de plus par mois, soit ${eur(avecDom)} € par mois au total. Ce supplément couvre le renouvellement annuel du nom tant que l’abonnement est actif. Si le client utilise son propre nom de domaine, le forfait reste à ${eur(mini.month)} € par mois. Les autres extensions et les noms dits « premium », vendus plus cher par les registres (les organismes qui gèrent chaque extension), font l’objet d’un devis.
 
 Si le client possède déjà un nom de domaine, il peut le transférer vers les Minis Monstres ou le garder chez son prestataire et le faire pointer vers le site. Les Minis Monstres lui envoient les réglages à faire. Avec le forfait ${AUTO}, le client gère son nom de domaine sans les Minis Monstres (article 3).
+
+**Le transfert d’un site WordPress existant.** Le client qui a déjà un site WordPress chez un autre hébergeur peut le transférer chez les Minis Monstres pour ${eur(TRF.price)} € (une fois), avec le forfait ${mini.name} ensuite. Le client installe le connecteur des Minis Monstres sur son site actuel et le relie à son espace client ; le site est alors copié tel quel (fichiers et base de données) sur l’hébergement des Minis Monstres, puis le client fait pointer son nom de domaine vers ce nouvel hébergement. Rien n’est effacé chez l’ancien hébergeur : c’est au client de résilier son ancien contrat s’il le souhaite. Seuls les sites WordPress se transfèrent ; un site trop lourd ou qui ne se copie pas correctement est signalé au client, et le prix du transfert lui est remboursé si le transfert n’a pas pu se faire.
 
 ## 11. Création du site, première version et délais
 

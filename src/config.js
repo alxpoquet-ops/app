@@ -83,6 +83,7 @@ const sections = {
   // Hors du menu principal
   comparatif: { path: '/comparatif/', label: 'Comparatif', color: 'butter', icon: 'scale' },
   fidelite: { path: '/parrainage/', label: 'Parrainage', color: 'pink', icon: 'gift' }, // 25 novembre 2026 : la page Fidélité devient le Parrainage (/fidelite/ redirige ici)
+  transfert: { path: '/transfert-de-site/', label: 'Transférer mon site', color: 'mint', icon: 'package' }, // 30 novembre 2026 : un beau site WordPress déjà fait vient chez nous (49 € + forfait Mini)
   methode: { path: '/pourquoi-moins-cher/', label: 'Pourquoi moins cher', color: 'lilac', icon: 'piggy-bank' },
   monespace: { path: '/mon-espace/', label: 'Mon espace', color: 'sky', icon: 'circle-user' },
   // Parcours de commande (pages noindex, hors menu et hors plan du site)
@@ -241,9 +242,30 @@ const types = [
     pourQui: 'Pour vous si vous proposez plusieurs services, ou si vous voulez être trouvé sur Google.',
     inclus: ['Tout le contenu du Site Essentiel', 'Jusqu’à 15 pages', 'Pages de visibilité Google intégrées', 'Référencement local renforcé', 'Structure optimisée pour Google', 'FAQ personnalisée', 'Export du site possible'],
   },
+  {
+    // Le transfert d'un site WordPress existant chez nous (Alex, 30 novembre 2026) : 49 € une fois, puis le forfait Mini.
+    // horsOffre : il n'apparaît pas dans les grilles de prix, seulement sur sa page /transfert-de-site/.
+    id: 'transfert',
+    horsOffre: true,
+    name: 'Transfert de votre site WordPress',
+    label: 'Transfert de site',
+    emoji: '📦',
+    but: 'Garder votre site, avec notre suivi',
+    color: 'mint',
+    icon: 'package',
+    monstre: 'bricou',
+    price: 49,
+    prixNormal: 49,
+    delai: 'quelques jours',
+    pitch: 'Votre site WordPress déménage chez nous, tel qu’il est, et vous profitez de notre hébergement et de notre suivi.',
+    qui: 'Pour les entreprises qui ont déjà un beau site WordPress et veulent un hébergement simple et suivi.',
+    ideal: 'idéal si votre site vous plaît déjà',
+    pourQui: 'Pour toute entreprise qui a un site WordPress qui lui plaît, et qui veut un hébergement suivi, des sauvegardes et une équipe qui répond.',
+    inclus: ['Le transfert complet de votre site WordPress (pages, images, réglages)', 'Votre site reste en ligne pendant le transfert', 'Votre espace client relié à votre site', 'Puis le forfait Mini : hébergement, sécurité, sauvegardes et suivi'],
+  },
 ];
-// Les sites proposés aujourd'hui (sans les retirés) : le Site Essentiel, et le Site Essentiel + e-commerce.
-const typesOfferts = types.filter((t) => !t.retire);
+// Les sites proposés aujourd'hui (sans les retirés ni le transfert, qui a sa propre page) : le Site Essentiel, et le Site Essentiel + e-commerce.
+const typesOfferts = types.filter((t) => !t.retire && !t.horsOffre);
 // L'offre, en un objet : le site, l'option e-commerce et ce qu'elle ajoute. Lu par les composants, les pages et les contenus.
 const offreSite = {
   site: types[0],

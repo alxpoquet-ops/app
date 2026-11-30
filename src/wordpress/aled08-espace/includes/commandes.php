@@ -375,6 +375,8 @@ function aled08e_cmd_url_commander($cfg, $extra = []) {
         'domaine_statut' => !empty($cfg['domaine_mien']) ? 'mien' : '', 'options' => implode(',', (array) ($cfg['options'] ?? [])), 'pages_plus' => !empty($cfg['pages_plus']) ? (string) (int) $cfg['pages_plus'] : '', 'parrain' => $cfg['parrain'] ?? '', 'code' => $cfg['code_evenement'] ?? '',
     ];
     $q = array_filter($q, function ($v) { return (string) $v !== ''; });
+    // le transfert a sa propre page : on y revient avec le message d'erreur
+    if (($cfg['type'] ?? '') === 'transfert') return home_url('/transfert-de-site/') . (isset($extra['erreur']) ? '?erreur=' . rawurlencode((string) $extra['erreur']) : '') . '#commander-transfert';
     return home_url('/commander/') . ($q ? '?' . http_build_query($q, '', '&', PHP_QUERY_RFC3986) : '');
 }
 function aled08e_cmd_redirect_erreur($code, $cfg) {
@@ -477,7 +479,14 @@ function aled08e_cmd_traiter_post() {
     ];
     foreach (['prenom', 'nom', 'adresse', 'code_postal', 'ville', 'telephone'] as $k) if ($c[$k] === '') $err('champs');
     if (!is_email($c['email'])) $err('email');
-    if (!preg_match('/^[0-9]{5}$/', $c['code_postal'])) $err('champs');
+    // France : 5 chiffres ; Belgique : 4 chiffres ; Luxembourg : 4 chiffres, avec ou sans « L- » (Alex, 29 novembre 2026)
+    if (!preg_match('/^([0-9]{5}|[0-9]{4}|L-?[0-9]{4})$/i', $c['code_postal'])) $err('champs');
+    // le transfert d'un site WordPress (30 novembre 2026) : l'adresse du site actuel est obligatoire, et elle reste au client
+    if ($cfg['type'] === 'transfert') {
+        if ($cfg['domaine'] === '') $err('domaine');
+        $cfg['domaine_mien'] = true; $cfg['options'] = []; $cfg['pages_plus'] = 0; $cfg['lissage'] = 0;
+        if (aled08e_est_seule($cfg['forfait'])) $err('champs'); // le transfert va toujours avec le forfait Mini
+    }
     if (!preg_match('/^\+?[0-9][0-9 .()-]{5,19}$/', $c['telephone'])) $err('champs');
     $message = mb_substr(sanitize_textarea_field((string) ($P['message'] ?? '')), 0, 3000);
 

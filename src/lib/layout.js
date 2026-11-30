@@ -29,7 +29,7 @@ function setAssetVersion(v) { Object.assign(assetsVersion, v); }
 // ---------------------------------------------------------------- schema.org
 function businessSchema() {
   const offers = [
-    ...types.filter((t) => !t.retire).map((t) => ({
+    ...types.filter((t) => !t.retire && !t.horsOffre).map((t) => ({
       '@type': 'Offer',
       name: t.name + ' : ' + t.but.toLowerCase(),
       price: t.price,

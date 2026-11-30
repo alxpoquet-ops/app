@@ -380,6 +380,7 @@ ${C.modulesSite({ titre: 'Pourquoi ce prix : comment est fait votre site', id: '
     C.deroulant(`L’option ${esc(ECO.name)}, pour vendre sur internet`, C.optionsCompact(), { id: 'boutique', ico: 'shopping-bag' }),
     C.deroulant('Les pages de visibilité Google, pour grandir sur Google', `<p>${esc(C.PLUS_DE_PAGES)}</p><p>Chaque page répond à une recherche que font vos clients : un service et une ville, une question fréquente, votre métier, un petit guide. Elle s’ajoute à votre site, sans rien changer au reste.</p>`, { id: 'pages-google-detail', ico: 'search-check' }),
     C.deroulant('Comment payer ?', C.payBox(), { id: 'payer', ico: 'calendar-check' }),
+    C.deroulant('Vous avez déjà un site WordPress qui vous plaît ?', `<p>On peut le transférer chez nous tel qu’il est, pour ${euro(T('transfert').price)} une fois, puis le forfait ${esc(ABO.name)}. Il reste en ligne pendant le transfert.</p><p><a href="${sections.transfert.path}">Tout savoir sur le transfert de votre site</a></p>`, { id: 'transfert', ico: 'package' }),
     C.deroulant(`Et si vous arrêtez le forfait ${esc(ABO.name)} ?`, `<ul class="list-check">
       <li><strong>Quand vous voulez</strong> : un message suffit, ou le bouton de votre espace client. Le forfait ${esc(ABO.name)} s’arrête à la fin de la période déjà payée.</li>
       <li><strong>Votre nom de domaine reste à vous</strong> : il est à votre nom, et vous le transférez où vous voulez.</li>
@@ -759,6 +760,126 @@ function commanderPage({ creer = false } = {}) {
     description: `Vérifiez votre site, choisissez le forfait Autonome ou le forfait Mini, donnez vos coordonnées et payez en ligne en toute sécurité. Vous réglez votre site en une fois, ou en ${C.lissageTxt} fois avec ${C.ORGANISMES}.`,
     crumbs,
     body,
+  };
+}
+
+// ====================================================================== TRANSFÉRER MON SITE
+// Alex, 30 novembre 2026 : « propose notre hébergement… installation sur notre serveur, hébergement pas cher car on trouve déjà un
+// beau site ». Un site WordPress déjà fait vient chez nous : 49 € une fois (frais de transfert), puis le forfait Mini.
+// Le formulaire est un formulaire de commande comme celui de /commander/ (aled08_order), en plus court : le serveur recalcule tout.
+function transfertPage() {
+  const S = sections.transfert;
+  const TRF = T('transfert');
+  const crumbs = crumb('transfert');
+  const field = (name, label, attrs, { req = true, hint = '' } = {}) =>
+    `<div class="field"><label for="t-${name}">${label} ${req ? '<span class="req">*</span>' : '<span class="opt">(facultatif)</span>'}</label><input id="t-${name}" name="${name}" ${attrs}${req ? ' required' : ''}>${hint ? `<small class="field-hint">${hint}</small>` : ''}</div>`;
+  const erreurs = { ...ORDER_ERRORS, domaine: 'Indiquez l’adresse de votre site actuel, par exemple monentreprise.fr.', demarrage: 'Choisissez quand le transfert doit commencer : maintenant, ou après les 14 jours.' };
+  const etapes = [
+    { t: 'Vous commandez', d: `${euro(TRF.price)} une fois, payés en ligne. Votre espace client est prêt tout de suite.` },
+    { t: 'Vous ajoutez notre petite extension', d: 'Un fichier à installer dans votre WordPress, en trois clics. Votre espace client vous montre comment, pas à pas.' },
+    { t: 'On copie votre site chez nous', d: 'Les pages, les images, les réglages et la base de données. On vérifie que tout s’affiche comme avant.' },
+    { t: 'Vous changez l’adresse de votre site', d: 'Deux réglages là où votre nom de domaine est géré. On vous dit exactement lesquels, et on vérifie avec vous.' },
+    { t: 'Votre site tourne chez nous', d: `Le forfait ${esc(ABO.name)} démarre à ce moment-là. Rien n’est effacé chez votre ancien hébergeur : vous le quittez quand vous voulez.` },
+  ];
+  const items = [
+    { q: 'Mon site va-t-il changer ?', a: 'Non. On le transfère tel qu’il est : mêmes pages, même design, même adresse. Si vous voulez des changements ensuite, vous les demandez dans votre espace client, comme nos autres clients.' },
+    { q: 'Mon site sera-t-il coupé pendant le transfert ?', a: 'Non. Il reste en ligne chez votre hébergeur actuel pendant qu’on le copie. Il ne passe chez nous qu’au moment où vous changez l’adresse, une fois la copie vérifiée.' },
+    { q: 'Et mes adresses e-mail ?', a: 'On ne touche qu’à l’adresse du site. Vos boîtes e-mail restent là où elles sont, chez votre fournisseur actuel.' },
+    { q: 'Quels sites pouvez-vous transférer ?', a: 'Les sites faits avec WordPress, dont vous avez l’accès administrateur. Un site fait avec un autre outil (Wix, Jimdo…) ne se transfère pas : pour ceux-là, on vous propose plutôt notre Site Essentiel.' },
+    { q: 'Et si le transfert ne marche pas ?', a: `Si on n’arrive pas à transférer votre site, on vous rembourse les ${euro(TRF.price)} et votre site reste où il est. C’est écrit dans nos conditions générales de vente.` },
+    { q: 'Le forfait Mini m’engage-t-il ?', a: `Non. ${euro(ABO.month)} par mois, sans engagement, à partir du moment où votre site tourne chez nous. Vous gardez votre nom de domaine : rien de plus à payer pour lui.` },
+  ];
+  const f = C.faq(items, 'Vos questions sur le transfert', 'faq-transfert');
+  const body = `${C.pageHero({
+    section: 'transfert',
+    h1: 'Votre site WordPress vous plaît ? Gardez-le, on s’en occupe',
+    lead: `On le transfère chez nous pour ${euro(TRF.price)}, une fois. Ensuite, le forfait ${esc(ABO.name)} à ${euro(ABO.month)} par mois : hébergement, sauvegardes, sécurité et une équipe qui répond.`,
+    crumbs,
+  })}
+<section class="section"><div class="container container-narrow">
+  <h2 class="section-title">Ce qui est compris</h2>
+  <ul class="list-check">${TRF.inclus.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+  <p class="b-hint">Ce qu’il vous faut : un site fait avec WordPress, son accès administrateur, et l’accès à l’endroit où votre nom de domaine est géré (OVH, IONOS, Gandi…).</p>
+</div></section>
+<section class="section section-soft c-mint"><div class="container container-narrow">
+  <h2 class="section-title">Comment ça se passe</h2>
+  ${C.steps(etapes)}
+</div></section>
+<section class="section section-order" id="commander-transfert"><div class="container container-narrow">
+  <h2 class="section-title">Commander le transfert</h2>
+  <form class="o-form" method="post" action="${S.path}" data-transfert-form novalidate>
+    <input type="hidden" name="aled08_order" value="1">
+    ${formHidden()}
+    <input type="hidden" name="type" value="transfert">
+    <input type="hidden" name="forfait" value="${esc(ABO.id)}">
+    <input type="hidden" name="periode" value="mois">
+    <input type="hidden" name="domaine_mien" value="1">
+    <div class="form-alert o-alert" data-order-error hidden role="alert" tabindex="-1"></div>
+    ${commun(`<template data-order-errors>${Object.entries(erreurs).map(([k, v]) => `<p data-code="${k}">${v}</p>`).join('')}</template>`)}
+
+    <fieldset class="o-card">
+      <legend><span class="b-n">1</span><span class="b-t">Votre site actuel</span></legend>
+      <div class="o-in">
+      ${field('domaine', 'Adresse de votre site', 'type="text" inputmode="url" autocomplete="url" maxlength="253" placeholder="monentreprise.fr"', { hint: 'Son nom de domaine, sans « https:// ». Il reste à votre nom.' })}
+      </div>
+    </fieldset>
+
+    <fieldset class="o-card">
+      <legend><span class="b-n">2</span><span class="b-t">Vos coordonnées</span></legend>
+      <div class="o-in">
+      <div class="form-row">
+        ${field('prenom', 'Prénom', 'type="text" autocomplete="given-name" maxlength="80"')}
+        ${field('nom', 'Nom', 'type="text" autocomplete="family-name" maxlength="80"')}
+      </div>
+      <p class="o-connecte" data-order-moi hidden></p>
+      <div class="form-row">
+        ${field('email', 'E-mail', 'type="email" autocomplete="email" maxlength="150" inputmode="email"')}
+        ${field('telephone', 'Téléphone', 'type="tel" autocomplete="tel" maxlength="30" inputmode="tel"')}
+      </div>
+      <div class="field o-mdp" data-order-mdp><label for="t-mot_de_passe">Mot de passe de votre espace client <span class="req">*</span></label><input id="t-mot_de_passe" name="mot_de_passe" type="password" autocomplete="new-password" minlength="8" maxlength="200" required><small class="field-hint">${commun('Nouveau client : choisissez-le, 8 caractères minimum. Déjà client : votre mot de passe habituel (<a href="/mon-espace/">mot de passe oublié ?</a>).')}</small></div>
+      ${field('entreprise', 'Nom de votre activité', 'type="text" autocomplete="organization" maxlength="120"', { req: false })}
+      ${field('adresse', 'Adresse', 'type="text" autocomplete="street-address" maxlength="200"')}
+      <div class="form-row">
+        ${field('code_postal', 'Code postal', 'type="text" autocomplete="postal-code" maxlength="10"')}
+        ${field('ville', 'Ville', 'type="text" autocomplete="address-level2" maxlength="100"')}
+      </div>
+      <div class="field"><label for="t-message">Un mot sur votre site <span class="opt">(facultatif)</span></label><textarea id="t-message" name="message" maxlength="3000" placeholder="Votre hébergeur actuel, une extension importante, une question…"></textarea></div>
+      </div>
+    </fieldset>
+
+    <fieldset class="o-card">
+      <legend><span class="b-n">3</span><span class="b-t">Paiement sécurisé</span></legend>
+      <div class="o-in">
+      <label class="check"><input type="checkbox" name="cgv" value="oui" required><span>J’accepte les <a href="/conditions-generales/" target="_blank" rel="noopener">conditions générales de vente</a>, dont le paragraphe sur le transfert d’un site WordPress existant. <span class="req">*</span></span></label>
+      <fieldset class="o-depart">
+        <legend>Quand voulez-vous que le transfert commence ? <span class="req">*</span></legend>
+        <label class="check"><input type="radio" name="demarrage" value="oui" required><span><strong>Commencer maintenant.</strong> Je demande expressément que le transfert commence tout de suite, avant la fin du délai de rétractation de 14 jours. Je reconnais que je perds mon droit de rétractation une fois mon site entièrement transféré.</span></label>
+        <label class="check"><input type="radio" name="demarrage" value="attendre" required><span><strong>Attendre 14 jours.</strong> Le transfert commence à la fin du délai de rétractation. Je garde ce droit jusque-là.</span></label>
+      </fieldset>
+      <div class="o-pay">
+        <p class="o-pay-today"><span>Aujourd’hui vous payez</span><b>${euro(TRF.price)}</b></p>
+        <p class="o-pay-next"><span>Dès que votre site tourne chez nous : le forfait ${esc(ABO.name)}</span><b>${euro(ABO.month)}/mois</b></p>
+        <p class="o-pay-note">Sans engagement. Vous enregistrez votre carte au moment où votre site passe chez nous.</p>
+      </div>
+      <button class="btn btn-primary btn-lg btn-block btn-flaque" type="submit">${icon('lock')}<span>Commander et payer <b>${euro(TRF.price)}</b></span></button>
+      <p class="o-trust">${icon('shield-check')}<span>Paiement sécurisé par Stripe. Vous recevez vos factures par e-mail.</span></p>
+      </div>
+    </fieldset>
+  </form>
+  <p class="o-help">Votre site n’est pas fait avec WordPress ? <a href="${sections.creer.path}">Découvrez notre Site Essentiel</a>.</p>
+</div></section>
+${f.html}`;
+  return {
+    path: S.path,
+    section: 'transfert',
+    bodyClass: 'page-commander page-transfert',
+    noMobileBar: true,
+    title: 'Transférer mon site WordPress : hébergement et suivi | Les Minis Monstres',
+    description: `Votre site WordPress vous plaît ? On le transfère chez nous pour ${TRF.price} €, puis le forfait ${ABO.name} à ${ABO.month} € par mois : hébergement, sauvegardes, sécurité et suivi.`,
+    crumbs,
+    body,
+    schema: [f.schema],
+    priority: 0.6,
   };
 }
 
@@ -2182,7 +2303,7 @@ function notFound() {
 
 function build() {
   return [
-    home(), creerPage(), commanderPage(), confirmationPage(), forfaitsPage(), espacePage(), monEspacePage(), seoPage(), comparatifPage(), fidelitePage(), contactPage(), faqPage(),
+    home(), creerPage(), commanderPage(), transfertPage(), confirmationPage(), forfaitsPage(), espacePage(), monEspacePage(), seoPage(), comparatifPage(), fidelitePage(), contactPage(), faqPage(),
     confiancePage(),
     equipePage(),
     // V2 : pages métier, réassurance, guides de fond, page locale (remplacent /methode/ et /lia-et-alex/)
