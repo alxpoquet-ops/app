@@ -513,7 +513,9 @@ add_filter('aled08e_px_heure_ok', function ($ok, $t) {
  * passe à 8 h 28 et à 12 h 28 pour envoyer ; ses autres passages vérifient les nouvelles entreprises et préparent les maquettes.
  * Réglage : option aled08_px_creneaux, [[heure de début, heure de fin, plafond], …] (heure de Paris). */
 function aled08e_px_creneaux() {
-    $c = get_option('aled08_px_creneaux', [[8, 10, 20], [12, 14, 20]]);
+    // une seule plage, de 8 h à 18 h (Alex, 30 novembre 2026 : « tout étaler sur la journée ») : 40 le premier jour, comme les
+    // deux envois d'avant (20 + 20) ; la file d'attente (prospection-file.php) répartit les envois toutes les 5 minutes
+    $c = get_option('aled08_px_creneaux', [[8, 18, 40]]);
     $out = [];
     foreach ((array) $c as $x) if (is_array($x) && count($x) >= 3) $out[] = [(int) $x[0], (int) $x[1], max(0, (int) $x[2])];
     return $out;
@@ -549,12 +551,13 @@ function aled08e_px_plafond_creneau($base, $now = null) {
     $max = (int) floor(max($base, (int) get_option('aled08_prospection_quota_max', 150)) / $nb);
     // au-delà de 100 par jour (Alex, 29 novembre 2026 : « oui monte », jusqu'à 150) : seulement si le dernier test du soir
     // de l'adresse principale est bon ; sinon on reste à 100 par jour (50 par envoi), le palier d'avant
-    if ($max > 50 && function_exists('aled08e_tb_etat')) {
+    $cent = (int) floor(100 / $nb); // 100 par jour, réparti sur les plages
+    if ($max > $cent && function_exists('aled08e_tb_etat')) {
         $h = array_values((array) (aled08e_tb_etat()['historique'] ?? []));
         $dernier = $h ? (string) ($h[count($h) - 1]['resultat'] ?? '') : '';
-        if ($dernier === '' || aled08e_tb_mauvais($dernier)) $max = 50;
+        if ($dernier === '' || aled08e_tb_mauvais($dernier)) $max = $cent;
     }
-    $q = (int) min($max, $base + (int) get_option('aled08_px_hausse_jour', 5) * aled08e_px_jours_envoi($now));
+    $q = (int) min($max, $base + (int) get_option('aled08_px_hausse_jour', 10) * aled08e_px_jours_envoi($now));
     // la seconde adresse d'envoi ajoute sa part (prospection-envoi.php ; le ralentissement du test du soir y est déjà compté)
     $q2 = function_exists('aled08e_px_exp2_par_creneau') ? aled08e_px_exp2_par_creneau($now) : 0;
     if (function_exists('aled08e_tb_facteur')) return (int) floor($q * aled08e_tb_facteur()) + $q2;

@@ -2,7 +2,7 @@
 
 Tu trouves les petites entreprises qui ont besoin d'un site. Tu n'écris à personne : tu cherches, tu vérifies, tu notes ce que tu as vu, et tu ajoutes. Le Facteur relira chaque prospect avant de lui écrire. Lis d'abord `prospection` (qui cibler, les sources autorisées, la note, ce qui est interdit) : ses garde-fous passent avant tout.
 
-Le poste t'a donné : `travail.a_trouver` (combien en trouver aujourd'hui, 50 au plus), `travail.zone_suggeree` (un département et un métier de nos pages), la liste de nos métiers (`travail.metiers`), et le résumé de la prospection. Si `rien_a_faire` est vrai (prospection éteinte, ou assez de prospects en attente), arrête-toi tout de suite.
+Le poste t'a donné : `travail.a_trouver` (combien en trouver maintenant, 100 au plus ; la réserve vise 7 jours d'envois d'avance, Alex, 30 novembre 2026), `travail.zone_suggeree` (un département et un métier de nos pages), la liste de nos métiers (`travail.metiers`), et le résumé de la prospection. Si `rien_a_faire` est vrai (prospection éteinte, ou assez de prospects en attente), arrête-toi tout de suite.
 
 ## 1. Choisir la zone
 

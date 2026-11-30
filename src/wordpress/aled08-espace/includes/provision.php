@@ -190,7 +190,7 @@ function aled08e_prov_etape_domaine($c) {
         return aled08e_prov_set($cid, 'domaine_attribue', 'déjà dans le compte OVH') ? 'ok' : 'erreur';
     }
     // hébergement o2switch (cPanel ou manuel) : le domaine acheté chez OVH pointe tout de suite vers o2switch
-    $dns = aled08e_hebergeur() !== 'ovh' ? 'ns1.o2switch.net;ns2.o2switch.net' : '';
+    $dns = aled08e_hebergeur() !== 'ovh' ? implode(';', aled08e_prov_ns_o2switch()) : '';
     $valide = (bool) get_post_meta($cid, '_aled08_ovh_valide', true);
     $r = aled08e_ovh_commander_domaine($c, $valide, $dns);
     if (is_wp_error($r)) return $r;
@@ -337,6 +337,58 @@ function aled08e_prov_dns_ns_o2switch($dom) {
     foreach ($recs as $r) if (stripos((string) ($r['target'] ?? ''), 'o2switch') !== false) return true;
     return false;
 }
+/* Les serveurs DNS d'o2switch (les mêmes que ceux donnés à l'achat d'un domaine chez OVH) */
+function aled08e_prov_ns_o2switch() { return ['ns1.o2switch.net', 'ns2.o2switch.net']; }
+
+/* « Faire pointer chez nous » : le client a déjà son domaine, il est dans le compte OVH relié au site, et l'étape
+ * hébergement (cPanel) attend les serveurs DNS d'o2switch. On les change nous-mêmes chez OVH, puis on relance l'automate.
+ * Bouton de la fiche (includes/admin.php) et POST /aled08/v1/atelier/dns-o2switch { "commande": ID } (administrateur).
+ * Rend ['ok' => bool, 'domaine' => …, 'message' => …] ; aucun secret dans le message ni dans le journal. */
+function aled08e_prov_dns_o2switch($cid) {
+    $c = aled08e_cmd_get((int) $cid);
+    if (!$c) return ['ok' => false, 'domaine' => '', 'message' => 'Commande introuvable.'];
+    $dom = strtolower(trim((string) $c['domaine']));
+    $non = function ($m) use ($dom) { return ['ok' => false, 'domaine' => $dom, 'message' => $m]; };
+    if ($dom === '') return $non('Cette commande n’a pas de nom de domaine.');
+    if (in_array($c['statut'], ['annulee'], true)) return $non('Cette commande est annulée.');
+    if (aled08e_hebergeur() !== 'cpanel') return $non('L’hébergeur n’est pas « o2switch cPanel » : rien à changer.');
+    if (!aled08e_ovh_ready()) return $non('Les clés OVH ne sont pas renseignées dans les réglages.');
+    $hosts = aled08e_prov_ns_o2switch();
+    $relancer = function () use ($cid, $c) {
+        if (!in_array($c['statut'], aled08e_prov_etapes_auto(), true)) return '';
+        delete_post_meta($cid, '_aled08_intervention'); delete_post_meta($cid, '_aled08_intervention_msg'); delete_post_meta($cid, '_aled08_etape_tentatives');
+        $r = aled08e_prov_avancer($cid, true);
+        $c2 = aled08e_cmd_get($cid);
+        return ' Automate relancé : ' . $r . ($c2 ? ', étape « ' . aled08e_cmd_statuts()[$c2['statut']][0] . ' »' : '') . '.';
+    };
+    if (aled08e_prov_dns_ns_o2switch($dom)) return ['ok' => true, 'domaine' => $dom, 'message' => $dom . ' mène déjà chez o2switch : rien à changer chez OVH.' . $relancer()];
+    // 1. le domaine est-il dans le compte OVH relié ? (on distingue « absent » d'« OVH ne répond pas »)
+    $d = aled08e_ovh_request('GET', '/domain/' . rawurlencode($dom), null, true);
+    if (is_wp_error($d)) {
+        $code = (int) (($d->get_error_data()['code'] ?? 0));
+        if (in_array($code, [403, 404], true)) return $non('Ce domaine n’est pas dans le compte OVH relié au site : il faut le faire depuis le compte où il a été acheté (ou demander au client). Rien n’a changé.');
+        return $non('OVH n’a pas pu dire si ' . $dom . ' est dans le compte relié (' . $d->get_error_message() . '). Rien n’a changé, réessayez plus tard.');
+    }
+    // 2. le changement des serveurs DNS
+    $r = aled08e_ovh_domaine_dns($dom, $hosts);
+    if (is_wp_error($r)) {
+        aled08e_cmd_journal($cid, 'Serveurs DNS de ' . $dom . ' : OVH a refusé le changement vers ' . implode(' et ', $hosts) . ' (' . $r->get_error_message() . ').');
+        return $non('OVH a refusé le changement des serveurs DNS : ' . $r->get_error_message() . '. Rien n’a changé.');
+    }
+    $tache = is_array($r) && !empty($r['id']) ? ' (tâche OVH n° ' . (int) $r['id'] . ')' : '';
+    // 3. le journal de la commande
+    aled08e_cmd_journal($cid, 'Serveurs DNS de ' . $dom . ' changés chez OVH pour ' . implode(' et ', $hosts) . $tache . ', depuis l’administration. La propagation prend de quelques minutes à 24 heures.');
+    // 4. l'automate : il passera l'étape hébergement dès que les nouveaux serveurs répondent
+    return ['ok' => true, 'domaine' => $dom, 'message' => 'Serveurs DNS de ' . $dom . ' changés chez OVH pour ' . implode(' et ', $hosts) . $tache . '. La propagation prend de quelques minutes à 24 heures.' . $relancer()];
+}
+add_action('rest_api_init', function () {
+    register_rest_route('aled08/v1', '/atelier/dns-o2switch', ['methods' => 'POST', 'permission_callback' => function () { return current_user_can('manage_options'); }, 'callback' => function (WP_REST_Request $r) {
+        $p = (array) $r->get_json_params();
+        $cid = (int) ($p['commande'] ?? $r->get_param('commande'));
+        if ($cid <= 0) return new WP_REST_Response(['ok' => false, 'domaine' => '', 'message' => 'Il manque le numéro de la commande (« commande »).'], 400);
+        return new WP_REST_Response(aled08e_prov_dns_o2switch($cid), 200);
+    }]);
+});
 function aled08e_prov_https_ok($dom) {
     $r = wp_remote_head('https://' . $dom . '/', ['timeout' => 15, 'sslverify' => true, 'redirection' => 3]);
     if (is_wp_error($r)) return false;

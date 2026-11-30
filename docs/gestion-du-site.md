@@ -92,6 +92,8 @@ Dès que la commande est payée, l'automate enchaîne tout seul, une étape tout
 
 Le client voit chaque étape dans son espace, onglet « Ma commande », avec Cerise qui avance sur la frise. Le texte dit « en général une heure environ, jusqu'à 24 heures pour certains noms de domaine ». La page se met à jour toute seule.
 
+**Le client a déjà son nom de domaine** (hébergeur o2switch cPanel) : l'étape hébergement attend que ses serveurs DNS soient ceux d'o2switch (ns1.o2switch.net et ns2.o2switch.net). Si le domaine est chez OVH dans le compte relié au site (clés OVH des réglages), la fiche de la commande montre le bouton **« Faire pointer chez nous »** : après confirmation, le site vérifie que le domaine est bien dans ce compte, change ses serveurs DNS chez OVH, l'écrit dans le journal et relance l'automate (il passe l'étape dès que les nouveaux serveurs répondent, de quelques minutes à 24 heures). Attention : l'ancien site du domaine et ses adresses e-mail cessent de répondre jusqu'à ce que le nouveau site soit posé. Si le domaine est dans un autre compte OVH ou chez un autre registrar, rien ne change : il faut le faire depuis le compte où il a été acheté (ou le demander au client). Pour les agents : `POST /aled08/v1/atelier/dns-o2switch` avec `{ "commande": ID }` (administrateur), réponse `{ ok, domaine, message }`.
+
 Si une étape échoue trois fois ou dure trop longtemps, vous recevez un e-mail « Intervention nécessaire » avec l'erreur exacte. Le client voit seulement « je m'en occupe personnellement ». Dans la fiche : « Réessayer maintenant », « Passer l'étape » (si vous l'avez faite à la main) ou « Tout est prêt (forcer) ».
 
 ### Régler OVH, pas à pas

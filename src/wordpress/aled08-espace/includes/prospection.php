@@ -1104,7 +1104,12 @@ function aled08e_px_faire(WP_REST_Request $req) {
     // ----- envoyer, relancer : tous les garde-fous
     if (!aled08e_px_active()) return $err('La prospection est éteinte (option aled08_prospection_active). Rien n’est envoyé.', 403);
     if (!aled08e_px_site_pret()) return $err('Le site ou les ventes ne sont pas ouverts : on n’envoie pas une offre qu’on ne pourrait pas honorer.', 409);
-    if (!aled08e_px_heure_ok()) return $err('Les envois se font tous les jours, en deux fois : le matin (8 h à 10 h) et à midi (12 h à 14 h), heure de Paris. Revenez à ce moment-là.', 409);
+    // la file d'attente (includes/prospection-file.php, Alex, 30 novembre 2026) : le Facteur écrit quand il veut, le site envoie
+    // par petits paquets de 8 h à 18 h ; un mail qui vient de la file passe ici une seconde fois, pour de vrai
+    $deLaFile = !empty($GLOBALS['aled08e_px_de_la_file']);
+    $enFile = !$deLaFile && function_exists('aled08e_px_file_on') && aled08e_px_file_on();
+    if (!$enFile && !aled08e_px_heure_ok()) return $err('Les envois se font tous les jours de 8 h à 18 h, heure de Paris. Revenez à ce moment-là.', 409);
+    if ($enFile && aled08e_px_en_file($id)) return $err('Ce mail est déjà dans la file d’attente : il partira dans la journée. Passez au suivant.');
     if (aled08e_px_oppose($p['email'], $p['siren'])) { if ($etat !== 'desinscrit') $set('desinscrit'); return $err('Ce prospect est sur la liste d’opposition : on ne lui écrit jamais.'); }
     if ($faire === 'envoyer') {
         if ($etat !== 'a_ecrire') return $err('On n’écrit qu’à un prospect « a_ecrire » (il est « ' . $etat . ' »)' . ($etat === 'nouveau' ? ' : revérifiez-le d’abord, puis « retenir ».' : '.'));
@@ -1122,6 +1127,14 @@ function aled08e_px_faire(WP_REST_Request $req) {
         $g = aled08e_mq_attente_noter($id, (string) $p['metier']);
         if ((int) aled08e_px_meta($id, 'attente_video', 0) < time() - DAY_IN_SECONDS) { aled08e_px_set($id, 'attente_video', time()); aled08e_px_journal($id, 'Mail en attente : ' . ($g === '' ? 'pas encore de maquette pour son métier.' : 'la vidéo de la maquette « ' . $g . ' » n’est pas encore faite.')); }
         return $err($g === '' ? 'Pas encore de maquette pour le métier « ' . $p['metier'] . ' » : faites-la d’abord (POST /aled08/v1/atelier/maquettes). Le Monteur fera sa vidéo, puis le mail partira. Rien n’est envoyé.' : 'La vidéo de la maquette « ' . $g . ' » n’est pas encore faite : le mail attend (le Monteur la fait). Rien n’est envoyé, passez au suivant.', 409, ['attente_video' => true, 'groupe' => $g]);
+    }
+    if ($enFile) {
+        $m = aled08e_px_morceaux($d, $faire);
+        if (is_wp_error($m)) return $m;
+        // une réserve de deux jours d'envois au plus dans la file : au-delà, on attend que la file se vide
+        if ($faire === 'envoyer' && aled08e_px_file_compte('envoyer') >= 2 * max(1, aled08e_px_quota_jour())) return $err('La file d’attente est pleine (deux jours d’envois prêts). Revenez demain.', 429);
+        aled08e_px_file_mettre($id, $faire, $d);
+        return new WP_REST_Response(['ok' => true, 'etat' => 'en_file', 'message' => 'Mail prêt, dans la file d’attente : le site l’envoie dans la journée, par petits paquets, de 8 h à 18 h.', 'dans_la_file' => aled08e_px_file_compte($faire)], 200);
     }
     // le plafond ne compte que les premiers mails (Alex, 26 novembre 2026 : « 20 clients différents le matin et 20 autres à midi », les relances en plus)
     if ($faire === 'envoyer' && aled08e_px_quota_restant() <= 0) return $err('Le plafond de cet envoi est atteint (nouvelles entreprises). La suite au prochain envoi.', 429);
@@ -1295,10 +1308,11 @@ function aled08e_px_poste($agent) {
     $pourquoi = '';
     if (!$r['active']) $pourquoi = 'La prospection est éteinte : rien à faire.';
     if ($agent === 'repereur') {
-        // pas plus de trois jours d'envois d'avance : on ne garde pas des données dont on ne se sert pas
+        // une grosse réserve (Alex, 30 novembre 2026 : « pouvoir en envoyer quand on veut ») : 7 jours d'envois d'avance au plus
+        // (aled08_px_reserve_jours), pas davantage : on ne garde pas des données dont on ne se sert pas
         $stock = (int) $r['total']['nouveau'] + (int) $r['total']['a_ecrire'];
-        $max = 3 * max(ALED08E_PX_PALIER, (int) $r['quota_jour']);
-        $aTrouver = max(0, min(50, $max - $stock));
+        $max = max(1, min(30, (int) get_option('aled08_px_reserve_jours', 7))) * max(ALED08E_PX_PALIER, (int) $r['quota_jour']);
+        $aTrouver = max(0, min(100, $max - $stock));
         if ($pourquoi === '' && $aTrouver <= 0) $pourquoi = 'Assez de prospects en attente (' . $stock . ') : le Facteur doit d’abord avancer.';
         $out['travail'] = ['a_trouver' => $aTrouver, 'en_attente' => $stock, 'zone_suggeree' => aled08e_px_zone_suivante(),
             'metiers' => array_values(aled08e_px_metiers_tournee()),
@@ -1308,6 +1322,7 @@ function aled08e_px_poste($agent) {
         $restant = (int) $r['quota_restant'];
         $relancer = [];
         if ($r['active']) foreach (aled08e_px_liste(['etat' => ['envoye'], 'limite' => 100, 'orderby' => 'date', 'order' => 'ASC']) as $p) {
+            if (function_exists('aled08e_px_en_file') && aled08e_px_en_file($p['prospect'])) continue; // déjà prête, dans la file
             $q = aled08e_px_relance_quand($p['prospect']);
             if (time() >= $q && time() <= aled08e_px_code_fin($p['prospect'])) $relancer[] = $p + ['sujet_envoye' => $p['sujet'], 'a_clique' => $p['clics'] > 0];
         }
@@ -1317,14 +1332,19 @@ function aled08e_px_poste($agent) {
         // un mail ne part jamais sans vidéo (Alex, 28 novembre 2026) : on ne donne au Facteur que ceux dont le métier a sa vidéo ;
         // les autres attendent, et le Facteur sait quelles maquettes manquent (le Monteur fait ensuite les vidéos)
         $aEcrire = []; $sansMaquette = []; $attendent = 0; $parPays = ['FR' => [], 'BE' => [], 'LU' => []];
-        if ($r['active']) foreach (aled08e_px_liste(['etat' => ['a_ecrire'], 'limite' => 150, 'meta_key' => '_aled08_px_note', 'order' => 'DESC']) as $p) {
+        if ($r['active']) foreach (aled08e_px_liste(['etat' => ['a_ecrire'], 'limite' => 300, 'meta_key' => '_aled08_px_note', 'order' => 'DESC']) as $p) {
+            if (function_exists('aled08e_px_en_file') && aled08e_px_en_file($p['prospect'])) continue; // déjà écrit, dans la file
             if (!function_exists('aled08e_mq_prete') || aled08e_mq_prete((string) $p['metier']) !== '') { $parPays[aled08e_px_pays((string) ($p['departement'] ?? ''))][] = $p; continue; }
             $attendent++;
             if (aled08e_mq_pour((string) $p['metier']) === '') $sansMaquette[sanitize_title((string) $p['metier'])] = (string) $p['metier'];
         }
         // autant de France que de Belgique que de Luxembourg (Alex, 29 novembre 2026) : un de chaque pays à tour de rôle,
         // les mieux notés d'abord dans chaque pays ; un pays qui n'a plus personne laisse sa place aux autres
-        $n = max(1, min(50, $restant));
+        // avec la file d'attente : de quoi remplir ce qui reste d'aujourd'hui et toute la journée de demain, moins ce qui attend déjà
+        $fileOn = function_exists('aled08e_px_file_on') && aled08e_px_file_on();
+        $enFile = $fileOn ? aled08e_px_file_compte('envoyer') : 0;
+        $aPreparer = $fileOn ? max(0, $restant + (int) $r['quota_jour'] - $enFile) : $restant;
+        $n = max(1, min(100, $aPreparer));
         for ($i = 0; count($aEcrire) < $n && ($parPays['FR'] || $parPays['BE'] || $parPays['LU']); $i++) {
             foreach (['FR', 'BE', 'LU'] as $pp) if ($parPays[$pp] && count($aEcrire) < $n) $aEcrire[] = array_shift($parPays[$pp]);
         }
@@ -1334,12 +1354,13 @@ function aled08e_px_poste($agent) {
             'attendent_leur_video' => $attendent,
             'metiers_sans_maquette' => array_values($sansMaquette),
             'a_relancer' => $relancer,
+            'file_d_attente' => $fileOn ? ['premiers' => $enFile, 'relances' => aled08e_px_file_compte('relancer'), 'a_preparer' => $aPreparer, 'explication' => 'Tes mails ne partent pas tout de suite : ils entrent dans la file, et le site les envoie par petits paquets de 8 h à 18 h. Tu peux écrire à toute heure.'] : null,
             'quota' => ['jour' => $r['quota_jour'], 'restant' => $restant, 'cette_heure' => $r['envois_cette_heure'], 'max_par_heure' => aled08e_px_heure_max(), 'attendre_minutes' => aled08e_px_attente_minutes()],
         ];
-        $peutEnvoyer = $r['site_et_ventes_ouverts'] && $r['heure_d_envoi'] && ($restant > 0 || $relancer);
+        $peutEnvoyer = $r['site_et_ventes_ouverts'] && ($fileOn || $r['heure_d_envoi']) && (($fileOn ? $aPreparer : $restant) > 0 || $relancer);
         $w = $out['travail'];
         if ($pourquoi === '' && !$w['a_verifier'] && !$w['metiers_sans_maquette'] && (!$peutEnvoyer || (!$w['a_ecrire'] && !$w['a_relancer']))) {
-            $pourquoi = !$r['site_et_ventes_ouverts'] ? 'Le site ou les ventes ne sont pas ouverts : aucun envoi.' : (!$r['heure_d_envoi'] ? 'Hors des deux envois du jour (tous les jours, 8 h à 10 h et 12 h à 14 h) : vérifie seulement les nouveaux prospects et prépare les maquettes.' : ($restant <= 0 ? 'Quota du jour atteint.' : 'Personne à vérifier, à écrire ni à relancer.'));
+            $pourquoi = !$r['site_et_ventes_ouverts'] ? 'Le site ou les ventes ne sont pas ouverts : aucun envoi.' : (!$fileOn && !$r['heure_d_envoi'] ? 'Hors des heures d’envoi (8 h à 18 h) : vérifie seulement les nouveaux prospects et prépare les maquettes.' : (($fileOn ? $aPreparer : $restant) <= 0 ? 'La file d’attente a déjà de quoi envoyer aujourd’hui et demain.' : 'Personne à vérifier, à écrire ni à relancer.'));
         }
         $out['travail']['peut_envoyer'] = $peutEnvoyer;
         $out['travail']['offre'] = aled08e_px_offre_txt();

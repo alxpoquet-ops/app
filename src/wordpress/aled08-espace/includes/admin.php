@@ -314,6 +314,11 @@ function aled08e_cmd_box_actions($post) {
         echo aled08e_cmd_bouton($post->ID, 'solde_paye', 'Reste payé (hors Stripe)', 'button', 'Le solde de ' . aled08e_euro_txt($c['montants']['solde']) . ' a été payé autrement ?');
         if ($stripe) echo aled08e_cmd_bouton($post->ID, 'lien_solde', 'Copier un lien de paiement du reste (en une fois, avec l’abonnement)');
     }
+    // le client a déjà son domaine chez OVH, dans le compte relié : on fait pointer ses serveurs DNS vers o2switch nous-mêmes
+    if ($c['domaine'] && $s !== 'annulee' && aled08e_hebergeur() === 'cpanel' && aled08e_ovh_ready() && !aled08e_prov_dns_ns_o2switch($c['domaine'])) {
+        echo aled08e_cmd_bouton($post->ID, 'dns_o2switch', 'Faire pointer chez nous', 'button', 'Changer les serveurs DNS de ' . $c['domaine'] . ' chez OVH pour ceux d’o2switch ? Le site actuel du domaine, s’il y en a un, et ses adresses e-mail cesseront de répondre le temps que le nouveau site soit posé.');
+        echo '<p class="description">Le domaine ne mène pas encore chez o2switch. S’il est dans le compte OVH relié au site, ce bouton change ses serveurs DNS (' . esc_html(implode(', ', aled08e_prov_ns_o2switch())) . ') et relance l’automate.</p>';
+    }
     if ($c['user']) echo aled08e_cmd_bouton($post->ID, 'renvoyer_acces', 'Renvoyer l’e-mail d’accès à l’espace');
     if (function_exists('aled08e_cp_fiche_html') && (aled08e_hebergeur() === 'cpanel' || aled08e_cpanel_ok())) aled08e_cp_fiche_html($post->ID, $c, $s);
     if (aled08e_cpanel_ok() && $c['domaine'] && in_array($s, aled08e_cmd_statuts_en_cours(), true) && aled08e_hebergeur() !== 'cpanel') {
@@ -441,6 +446,11 @@ add_action('admin_post_aled08e_cmd', function () {
             set_transient('aled08e_msg_' . get_current_user_id(), is_wp_error($res) ? 'cPanel : ' . $res->get_error_message() : $res, 300);
             if (is_wp_error($res)) $msg = 'erreur';
             break;
+        case 'dns_o2switch':
+            $res = aled08e_prov_dns_o2switch($cid);
+            $msg = $res['ok'] ? 'dns_o2switch' : 'erreur';
+            set_transient('aled08e_msg_' . get_current_user_id(), $res['message'], 300);
+            break;
         case 'note':
             update_post_meta($cid, '_aled08_note', sanitize_textarea_field(wp_unslash($_POST['note'] ?? '')));
             break;
@@ -456,7 +466,7 @@ add_action('admin_notices', function () {
         'payee' => 'Commande marquée payée. Le client a reçu un e-mail. S’il paie hors Stripe, son compte est noté « abonnement actif hors Stripe » (fiche client).', 'domaine_reserve' => 'Nom de domaine noté comme réservé : l’automate continue.', 'en_creation' => 'Création en cours.',
         'hebergement_ok' => 'Domaine noté comme ajouté sur l’hébergement : l’automate attend le certificat HTTPS.', 'avancer' => 'Automate relancé.', 'passer' => 'Étape passée.', 'pret' => 'Hébergement marqué prêt : le client a reçu l’e-mail.', 'ovh_confirmer' => 'Achat OVH confirmé.', 'test_ovh' => 'Test OVH :', 'test_cpanel' => 'Test cPanel :',
         'en_ligne' => 'Site en ligne : le client a reçu l’e-mail.', 'solde_paye' => 'Solde noté comme payé.', 'annuler' => 'Commande annulée.', 'renvoyer_acces' => 'E-mail d’accès renvoyé au client.',
-        'lien_solde' => 'Lien de paiement créé (valable 24 heures). Copiez-le et envoyez-le au client :', 'cpanel' => 'Réponse du cPanel (à tester une fois sur un domaine de test) :', 'note' => 'Note enregistrée.',
+        'lien_solde' => 'Lien de paiement créé (valable 24 heures). Copiez-le et envoyez-le au client :', 'cpanel' => 'Réponse du cPanel (à tester une fois sur un domaine de test) :', 'note' => 'Note enregistrée.', 'dns_o2switch' => 'Faire pointer chez nous :',
         'reglages' => 'Réglages enregistrés.', 'bande' => 'La bande :', 'test_lia' => 'Test de la clé Claude :', 'lia_ok' => 'Demande notée comme vérifiée.', 'lia_annule' => 'Changements de Bricou annulés :', 'lia_relance' => 'Cerise est relancée sur cette demande.', 'test' => 'Test de connexion Stripe :', 'erreur' => 'L’action n’a pas abouti.',
     ];
     if (!isset($lib[$m])) return;

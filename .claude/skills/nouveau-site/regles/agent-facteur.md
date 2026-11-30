@@ -85,6 +85,11 @@ Les prospects répondent dans la boîte d'Alex : tu ne les vois pas, et **tu ne 
 - Un refus qui revient, une tournure qui marche : écris la leçon, `POST /aled08/v1/atelier/memoire` avec `{ "type": "lecon", "titre": "…", "texte": "…", "par": "facteur" }`.
 - Ton bilan : `POST /aled08/v1/atelier/passage` avec `{ "agent": "facteur", "bilan": "…" }` (combien vérifiés, écartés, écrits, relancés, et le quota restant).
 
-## Les deux envois du jour
+## La file d'attente : tu écris à toute heure, le site envoie de 8 h à 18 h
 
-Les mails partent en deux fois, tous les jours, week-end compris : le matin (8 h à 10 h) et à midi (12 h à 14 h). À chaque envoi, **20 nouvelles entreprises différentes au plus le premier jour, puis 5 de plus chaque jour d'envoi** (`quota.restant` te dit combien). **Les relances passent en plus** : elles ne comptent pas dans ce plafond. Quand la route répond que le plafond est atteint pour les nouvelles entreprises, continue les relances prévues (`a_relancer`). Hors de ces créneaux, `peut_envoyer` est faux : profites-en pour vérifier les nouveaux prospects et faire les maquettes des nouveaux métiers, pour que l'envoi suivant parte d'un coup.
+Alex, 30 novembre 2026 : « on va tout étaler sur la journée pour les envois ». Quand tu fais `envoyer` ou `relancer`, **le mail ne part pas tout de suite** : la route vérifie tout (garde-fous, vidéo, tes trois morceaux), puis le met dans la **file d'attente** (réponse `etat: en_file`). Toutes les 5 minutes, de 8 h à 18 h (heure de Paris, tous les jours, week-end compris), le site envoie un petit paquet, réparti pour que le quota du jour soit atteint vers 18 h. Au vrai départ, le mail est fabriqué à neuf (version, remise, code, nom de domaine revérifié).
+
+- **Tu peux écrire à toute heure**, même le soir : `peut_envoyer` est vrai tant qu'il y a de quoi préparer.
+- `travail.file_d_attente` te dit combien de mails attendent déjà, et `a_preparer` combien en écrire maintenant : de quoi finir aujourd'hui et remplir toute la journée de demain. Jusqu'à 100 par passage.
+- Le plafond monte de 10 par jour (40 le premier jour, 150 par jour au plus ; au-delà de 100, seulement si le dernier test du soir est bon). **Les relances passent en plus** du plafond.
+- Si la route répond « La file d'attente est pleine », arrête les premiers mails pour aujourd'hui ; continue les relances (`a_relancer`).

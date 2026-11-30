@@ -298,13 +298,13 @@ function aled08e_px_apprentissage() {
     if (is_array($c)) return $c;
     $ids = get_posts(['post_type' => ALED08E_CPT_PROSPECT, 'post_status' => 'private', 'numberposts' => 3000, 'fields' => 'ids', 'suppress_filters' => true, 'orderby' => 'ID', 'order' => 'DESC',
         'meta_query' => [['key' => '_aled08_px_envoye_le', 'compare' => 'EXISTS']]]);
-    $g = ['metier' => [], 'departement' => [], 'sujet' => [], 'recente' => [], 'variante' => [], 'remise' => []];
+    $g = ['metier' => [], 'departement' => [], 'sujet' => [], 'recente' => [], 'variante' => [], 'remise' => [], 'pays' => []];
     $vide = ['envois' => 0, 'clics' => 0, 'reponses' => 0, 'interesses' => 0, 'refus' => 0, 'commandes' => 0];
     foreach ($ids as $id) {
         $etat = (string) aled08e_px_meta($id, 'etat');
         $cr = (array) aled08e_px_meta($id, 'criteres', []);
         $cles = ['metier' => (string) aled08e_px_meta($id, 'metier_page', '') ?: 'autre', 'departement' => (string) aled08e_px_meta($id, 'departement', '') ?: '?',
-            'sujet' => (string) aled08e_px_meta($id, 'sujet_type', '') ?: 'non_precise', 'recente' => !empty($cr['creation_recente']) ? 'oui' : 'non', 'variante' => (string) aled08e_px_meta($id, 'variante', '') ?: 'A', 'remise' => '-' . aled08e_px_remise_de($id) . ' %'];
+            'sujet' => (string) aled08e_px_meta($id, 'sujet_type', '') ?: 'non_precise', 'recente' => !empty($cr['creation_recente']) ? 'oui' : 'non', 'variante' => (string) aled08e_px_meta($id, 'variante', '') ?: 'A', 'remise' => '-' . aled08e_px_remise_de($id) . ' %', 'pays' => aled08e_px_pays((string) aled08e_px_meta($id, 'departement', ''))];
         $f = ['envois' => 1, 'clics' => (int) aled08e_px_meta($id, 'nb_clics', 0) > 0 ? 1 : 0, 'reponses' => aled08e_px_meta($id, 'repondu_le', 0) ? 1 : 0,
             'interesses' => aled08e_px_meta($id, 'reponse_avis') === 'interesse' ? 1 : 0, 'refus' => ($etat === 'desinscrit' || aled08e_px_meta($id, 'reponse_avis') === 'pas_interesse') ? 1 : 0,
             'commandes' => aled08e_px_meta($id, 'commande', 0) ? 1 : 0];
@@ -334,9 +334,36 @@ function aled08e_px_ce_qui_marche() {
         return $out;
     };
     $sujets = $top($a['sujet']);
-    return ['mails_comptes' => (int) $a['envois'], 'metiers' => $top($a['metier']), 'departements' => $top($a['departement']), 'types_de_sujet' => $sujets, 'entreprises_recentes' => $a['recente'], 'versions_du_mail' => $a['variante'], 'remises' => $a['remise'],
+    return ['mails_comptes' => (int) $a['envois'], 'metiers' => $top($a['metier']), 'departements' => $top($a['departement']), 'types_de_sujet' => $sujets, 'entreprises_recentes' => $a['recente'], 'versions_du_mail' => $a['variante'], 'remises' => $a['remise'], 'pays' => $a['pays'] ?? [],
         'conseil' => $a['envois'] < 30 ? 'Pas encore assez de mails pour savoir ce qui marche : variez les types de sujet (question, constat, benefice, local).'
             : ($sujets ? 'Le type de sujet qui marche le mieux : « ' . $sujets[0]['quoi'] . ' ». Gardez-en un sur quatre d’un autre type, pour continuer d’apprendre.' : 'Donnez toujours « sujet_type » à l’envoi : c’est ce qui permet d’apprendre.')];
+}
+
+/* Le tableau des tests pour le bilan du soir (Alex, 30 novembre 2026, point 4 validé) : les 4 versions du mail, les 3 remises et
+ * les 3 pays côte à côte (mails, clics, réponses, intéressés, commandes), et le signal quand une version gagne nettement. */
+function aled08e_px_tests_lignes() {
+    $a = aled08e_px_apprentissage();
+    $noms = ['variante' => ['Versions du mail', ['A' => 'A (validée)', 'B' => 'B (courte)', 'C' => 'C (notre objectif)', 'D' => 'D (sans vidéo)']],
+        'remise' => ['Remises', []], 'pays' => ['Pays', ['FR' => 'France', 'BE' => 'Belgique', 'LU' => 'Luxembourg']]];
+    $l = []; $signaux = [];
+    foreach ($noms as $axe => $info) {
+        $g = (array) ($a[$axe] ?? []);
+        if (!$g) continue;
+        ksort($g);
+        $l[] = '- ' . $info[0] . ' :';
+        foreach ($g as $k => $x) {
+            $l[] = '    ' . ($info[1][$k] ?? $k) . ' : ' . (int) $x['envois'] . ' mails, ' . (int) $x['clics'] . ' clics, ' . (int) $x['reponses'] . ' réponses (' . (int) $x['interesses'] . ' intéressés), ' . (int) $x['commandes'] . ' commandes'
+                . ($x['note'] !== null ? ', note ' . (int) $x['note'] : '');
+        }
+        // une gagnante nette : au moins 50 mails chacune, la meilleure note au moins le double de la deuxième, et au moins 2 commandes ou 5 intéressés
+        $notes = array_filter($g, function ($x) { return $x['note'] !== null && (int) $x['envois'] >= 50; });
+        if (count($notes) >= 2) {
+            uasort($notes, function ($x, $y) { return $y['note'] <=> $x['note']; });
+            $k = array_keys($notes); $p = $notes[$k[0]]; $d = $notes[$k[1]];
+            if ($p['note'] > 0 && $p['note'] >= 2 * max(1, $d['note']) && ((int) $p['commandes'] >= 2 || (int) $p['interesses'] >= 5)) $signaux[] = $info[0] . ' : « ' . ($info[1][$k[0]] ?? $k[0]) . ' » gagne nettement (note ' . (int) $p['note'] . ' contre ' . (int) $d['note'] . ' pour la suivante). À vous de décider si on la garde seule.';
+        }
+    }
+    return ['lignes' => $l, 'signaux' => $signaux];
 }
 
 /* ====================================================================== 3. le poste du Répondeur */
@@ -403,7 +430,8 @@ function aled08e_px_debrief_texte() {
     $l[] = 'Le bilan du ' . wp_date('l j F') . '.';
     $site = function_exists('aled08e_px_bilan_site_lignes') ? aled08e_px_bilan_site_lignes() : ['lignes' => [], 'alertes' => []];
     $tb = function_exists('aled08e_tb_bilan') ? aled08e_tb_bilan() : ['ligne' => '', 'alerte' => ''];
-    $alertes = array_merge($site['alertes'], (array) (aled08e_px_jarvis_alertes()));
+    $tests = function_exists('aled08e_px_tests_lignes') ? aled08e_px_tests_lignes() : ['lignes' => [], 'signaux' => []];
+    $alertes = array_merge($site['alertes'], (array) (aled08e_px_jarvis_alertes()), $tests['signaux']);
     if ($tb['alerte'] !== '') array_unshift($alertes, $tb['alerte']);
     if ($alertes) { $l[] = ''; $l[] = 'IMPORTANT :'; foreach ($alertes as $a) $l[] = '- ' . $a; }
     $l[] = '';
@@ -428,6 +456,9 @@ function aled08e_px_debrief_texte() {
         . ' (' . $n($s['interesses'], 'intéressé', 'intéressés') . '), ' . (int) $s['desinscrits'] . ' refus, ' . $n($s['rebonds'], 'adresse fausse', 'adresses fausses') . ', ' . $n($s['commandes'], 'commande', 'commandes') . '.';
     $l[] = 'En attente : ' . $n($t['nouveau'], 'entreprise', 'entreprises') . ' à vérifier, ' . (int) $t['a_ecrire'] . ' à qui écrire. Demain : jusqu’à ' . aled08e_px_quota_jour(time() + DAY_IN_SECONDS) . ' mails.';
     if ($tb['ligne'] !== '') $l[] = $tb['ligne'];
+    if (function_exists('aled08e_px_file_bilan_ligne')) $l[] = aled08e_px_file_bilan_ligne();
+    // les tests en cours, côte à côte (versions du mail, remises, pays)
+    if ($tests['lignes']) { $l[] = ''; $l[] = 'LES TESTS EN COURS (depuis le début) :'; foreach ($tests['lignes'] as $x) $l[] = $x; }
     // un mail ne part jamais sans vidéo (Alex, 28 novembre 2026) : ce qui attend sa maquette ou sa vidéo
     if (function_exists('aled08e_mq_attente') && ($att = aled08e_mq_attente())) {
         $noms = []; $nb = 0;
