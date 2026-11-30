@@ -65,6 +65,27 @@ function aled08e_pxf_message($p, $phrase, $code, $fin) {
     return $t;
 }
 
+/* Le message « transfert » (Alex, 30 novembre 2026 : « propose notre hébergement… on trouve déjà un beau site ») : pour une
+   entreprise dont le site WordPress est déjà réussi, on ne propose pas un nouveau site, mais de l'héberger et de le suivre.
+   Éteint tant que le transfert n'a pas réussi sur un vrai site (option aled08_transfert_on, mise à 1 par Alex) :
+   on n'envoie pas une offre qu'on ne pourrait pas honorer. */
+function aled08e_pxf_transfert_on() { return get_option('aled08_transfert_on', '0') === '1' && aled08e_type('transfert'); }
+function aled08e_pxf_message_transfert($p, $phrase) {
+    $id = (int) $p['prospect'];
+    $l = aled08e_px_liens($id);
+    $trf = aled08e_type('transfert');
+    $mini = aled08e_forfait('base');
+    $tel = aled08e_px_telephone();
+    $t = "Bonjour,\n\n" . trim($phrase) . "\n\n";
+    $t .= 'Nous sommes Les Minis Monstres, une petite équipe des Ardennes qui s’occupe des sites internet des artisans, des commerçants et des associations. Votre site est fait avec WordPress : nous pouvons le transférer chez nous tel qu’il est, sans rien changer, pour ' . aled08e_euro_txt($trf['price']) . ' une fois.' . "\n\n";
+    $t .= 'Ensuite, ' . aled08e_euro_txt($mini['month']) . ' par mois, sans engagement : l’hébergement, les sauvegardes, la sécurité, les mises à jour, et une équipe qui répond quand vous voulez changer quelque chose. Votre site reste en ligne pendant le transfert, et vos boîtes e-mail ne bougent pas.' . "\n\n";
+    $t .= 'Tout est expliqué ici : ' . home_url('/transfert-de-site/') . "\n";
+    $t .= 'Pour nous répondre : ' . aled08e_pxf_adresse($id) . ($tel !== '' ? ' ou ' . $tel : '') . "\n\n";
+    $t .= "La bande des Minis Monstres\n\n";
+    $t .= 'Vous préférez ne plus avoir de nos nouvelles ? Un clic suffit : ' . $l['stop'];
+    return $t;
+}
+
 /* Les deux actions, appelées par la route /aled08/v1/atelier/prospect (aled08e_px_faire) */
 function aled08e_pxf_faire($id, $p, $d, $faire) {
     $err = function ($msg, $st = 409) { return new WP_Error('aled08_pxf', $msg, ['status' => $st]); };
@@ -80,10 +101,23 @@ function aled08e_pxf_faire($id, $p, $d, $faire) {
     if ($faire === 'formulaire_preparer') {
         if (!aled08e_pxf_heure_ok()) return $err('Les formulaires se remplissent de 7 h à 21 h, heure de Paris.');
         if (aled08e_pxf_faits_aujourdhui() >= aled08e_pxf_max_jour()) return $err('Plafond du jour atteint pour les formulaires. La suite demain.', 429);
-        if (function_exists('aled08e_mq_prete') && aled08e_mq_prete((string) $p['metier']) === '') return $err('La vidéo de son métier n’est pas encore prête : passez au suivant.');
+        $transfert = sanitize_key((string) ($d['offre'] ?? '')) === 'transfert';
+        if ($transfert && !aled08e_pxf_transfert_on()) return $err('L’offre de transfert n’est pas encore ouverte (option aled08_transfert_on) : écrivez le message habituel, sans « offre ».', 409);
+        if (!$transfert && function_exists('aled08e_mq_prete') && aled08e_mq_prete((string) $p['metier']) === '') return $err('La vidéo de son métier n’est pas encore prête : passez au suivant.');
         $phrase = aled08e_px_texte($d['phrase'] ?? '', 400);
         if (mb_strlen($phrase) < 40) return $err('La phrase vraie manque (40 à 400 caractères) : ce que vous avez constaté sur cette entreprise.', 400);
         if (($x = aled08e_px_interdits($phrase)) !== '') return $err('Phrase refusée : ' . $x . '.', 400);
+        if ($transfert) {
+            $texte = aled08e_pxf_message_transfert($p, $phrase);
+            aled08e_px_set($id, 'formulaire_texte', $texte);
+            aled08e_px_set($id, 'formulaire_phrase', $phrase);
+            aled08e_px_set($id, 'formulaire_offre', 'transfert');
+            return new WP_REST_Response(['ok' => true, 'offre' => 'transfert', 'a_remplir' => [
+                'nom' => 'La bande des Minis Monstres', 'prenom' => 'Les Minis Monstres', 'entreprise' => 'Les Minis Monstres',
+                'email' => aled08e_pxf_adresse($id), 'telephone' => aled08e_px_telephone(), 'objet' => 'L’hébergement de votre site, ' . $p['entreprise'],
+                'message' => $texte,
+            ], 'consignes' => 'Remplissez seulement les champs du formulaire avec ces valeurs (laissez vides les champs facultatifs que nous n’avons pas). Ne cochez jamais une case d’inscription à une lettre d’information. Captcha, ou formulaire qui refuse les sollicitations : n’envoyez rien.'], 200);
+        }
         // la remise et le code, comme pour un premier mail (le test des remises)
         if (!aled08e_px_meta($id, 'remise', 0) && ($arms = aled08e_px_remises_test())) aled08e_px_set($id, 'remise', $arms[random_int(0, count($arms) - 1)]);
         $GLOBALS['aled08e_px_remise_force'] = aled08e_px_remise_de($id);
@@ -153,7 +187,7 @@ function aled08e_pxf_poste() {
         foreach ($liste as $x) update_post_meta((int) $x['prospect'], '_aled08_px_lot', time());
         if (!$liste) $pourquoi = 'Aucune entreprise avec un site à contacter pour l’instant.';
     }
-    $out['travail'] = ['a_contacter' => $liste, 'restant_aujourdhui' => $restant, 'faits_aujourdhui' => aled08e_pxf_faits_aujourdhui()];
+    $out['travail'] = ['a_contacter' => $liste, 'restant_aujourdhui' => $restant, 'faits_aujourdhui' => aled08e_pxf_faits_aujourdhui(), 'offre_transfert' => (bool) aled08e_pxf_transfert_on()];
     $out['rien_a_faire'] = $pourquoi !== '';
     if ($pourquoi !== '') $out['pourquoi'] = $pourquoi;
     else $out['fiche_de_poste'] = aled08e_regles_texte('agent-formulaire');
