@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Les Minis Monstres Espace client
  * Description: L'espace client des Minis Monstres sur la page /mon-espace/ et la gestion du site : commandes passées sur /commander/, paiement Stripe, comptes clients automatiques, demandes de modification, parrainage, tableau de bord.
- * Version: 2.13.1
+ * Version: 2.14.0
  * Requires PHP: 7.4
  * Author: Les Minis Monstres
  * License: GPL-2.0-or-later
  */
 defined('ABSPATH') || exit;
 
-define('ALED08E_VERSION', '2.13.1');
+define('ALED08E_VERSION', '2.14.0');
 define('ALED08E_FILE', __FILE__);
 define('ALED08E_ROLE', 'aled08_client');
 define('ALED08E_CPT', 'aled08_demande');
@@ -207,6 +207,7 @@ require_once __DIR__ . '/includes/paiement-direct.php';
 require_once __DIR__ . '/includes/bienvenue.php';
 require_once __DIR__ . '/includes/relier.php';
 require_once __DIR__ . '/includes/pose.php';
+require_once __DIR__ . '/includes/transfert.php'; // le transfert d'un site WordPress de chez un autre hébergeur (commande « transfert »)
 require_once __DIR__ . '/includes/ouverture.php';
 require_once __DIR__ . '/includes/atelier.php';
 require_once __DIR__ . '/includes/delai.php';
@@ -961,7 +962,7 @@ function aled08e_panel_commande($cmd, $u, $D) {
           <?php echo aled08e_aide_html('commande'); // phpcs:ignore ?>
           <?php echo $flash; // phpcs:ignore ?>
           <div class="esp-order">
-            <p class="esp-order-head"><span>Référence <b><?php echo esc_html($cmd['ref']); ?></b></span><em class="st <?php echo esc_attr(aled08e_cmd_statuts()[$s][1] ?? 'st-new'); ?>"><?php echo esc_html(aled08e_cmd_libelle_client($s)); ?></em></p>
+            <p class="esp-order-head"><span>Référence <b><?php echo esc_html($cmd['ref']); ?></b></span><em class="st <?php echo esc_attr(aled08e_cmd_statuts()[$s][1] ?? 'st-new'); ?>"><?php echo esc_html(($cmd['type'] ?? '') === 'transfert' && function_exists('aled08e_tr_libelle') ? aled08e_tr_libelle($s) : aled08e_cmd_libelle_client($s)); ?></em></p>
             <?php echo $frise; // phpcs:ignore ?>
             <?php if (function_exists('aled08e_demarrer_html')) echo aled08e_demarrer_html($cmd); // phpcs:ignore -- « Je ne veux plus attendre » (includes/demarrer.php) ?>
             <?php if ($s === 'attente_paiement' && $cmd['paiement_en_cours']) : ?>

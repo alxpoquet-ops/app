@@ -76,7 +76,8 @@ function aled08e_prov_avancer($cid, $force = false) {
     if (!$force && get_post_meta($cid, '_aled08_intervention', true)) { delete_transient($lock); return 'intervention'; }
     $res = null;
     try {
-        switch ($c['statut']) {
+        if ($c['type'] === 'transfert' && function_exists('aled08e_tr_avancer')) $res = aled08e_tr_avancer($c); // transfert d'un site WordPress (includes/transfert.php)
+        else switch ($c['statut']) {
             case 'payee': $res = aled08e_prov_etape_domaine($c); break;
             case 'domaine_commande': $res = aled08e_prov_etape_suivi_domaine($c); break;
             case 'domaine_attribue': $res = aled08e_prov_etape_hebergement($c); break;
@@ -96,7 +97,7 @@ function aled08e_prov_avancer($cid, $force = false) {
     }
     // étape trop longue sans erreur ?
     $depuis = (int) get_post_meta($cid, '_aled08_etape_depuis', true);
-    $lim = aled08e_prov_limites()[$c['statut']] ?? DAY_IN_SECONDS;
+    $lim = ($c['type'] === 'transfert' && function_exists('aled08e_tr_limites') ? aled08e_tr_limites() : aled08e_prov_limites())[$c['statut']] ?? DAY_IN_SECONDS;
     $c2 = aled08e_cmd_get($cid);
     $patiente = function_exists('aled08e_cmd_attente_fin') && aled08e_cmd_attente_fin($cid) > time(); // le client attend ses 14 jours : ce n'est pas une lenteur
     if ($c2 && $c2['statut'] === $c['statut'] && $depuis && !$patiente && time() - $depuis > $lim && !get_post_meta($cid, '_aled08_lenteur_prevenu', true)) {
@@ -658,6 +659,7 @@ function aled08e_prov_mail_client_dns($c) {
  *  Espace client : frise et texte d'attente, état en direct (REST)
  * ========================================================================= */
 function aled08e_prov_etapes_client($c) {
+    if ($c['type'] === 'transfert' && function_exists('aled08e_tr_etapes_client')) return aled08e_tr_etapes_client($c);
     $dom = $c['domaine'] && !$c['domaine_mien'];
     return [
         ['id' => 'commande', 'label' => 'Commande reçue', 'icon' => 'clipboard-check', 'statuts' => []],
@@ -702,6 +704,7 @@ function aled08e_prov_etat_client($c) {
     }
     if ($inter) $texte = 'Une petite vérification est nécessaire : je m’en occupe personnellement, et je vous préviens par e-mail dès que c’est réglé.';
     elseif ($long) $texte .= ' Ça prend un peu plus de temps que prévu, c’est normal pour certains noms de domaine.';
+    if ($c['type'] === 'transfert' && function_exists('aled08e_tr_texte_client')) $texte = aled08e_tr_texte_client($c, $inter); // au « nous », sans les délais d'un nom de domaine
     $pct = (int) round($idx / 6 * 100);
     $auto = in_array($s, aled08e_prov_etapes_auto(), true);
     return ['idx' => $idx, 'pct' => $pct, 'texte' => $texte, 'auto' => $auto, 'intervention' => $inter, 'etapes' => $etapes];
@@ -723,13 +726,14 @@ function aled08e_prov_frise_html($c) {
     $et = aled08e_prov_etat_client($c);
     $s = $c['statut'];
     $dates = aled08e_prov_dates($c);
-    $libStatut = aled08e_cmd_libelle_client($s);
+    $tr = $c['type'] === 'transfert' && function_exists('aled08e_tr_libelle');
+    $libStatut = $tr ? aled08e_tr_libelle($s) : aled08e_cmd_libelle_client($s);
     $out = '';
     if ($s !== 'annulee' && $s !== 'en_ligne' && $s !== 'attente_paiement') {
         $out .= '<div class="esp-wait' . ($et['intervention'] ? ' is-hold' : '') . '">'
             . '<span class="esp-wait-art">' . aled08e_monster('mascotte') . '</span>'
             . '<div class="esp-wait-txt"><p class="esp-wait-title">' . esc_html($libStatut) . '</p><p>' . esc_html($et['texte']) . '</p>'
-            . ($et['auto'] && !$et['intervention'] ? '<p class="esp-wait-note">En général, tout est prêt en une heure environ. Pour certains noms de domaine, ça peut prendre jusqu’à 24 heures. Vous pouvez fermer cette page : je vous préviens par e-mail.</p>' : '')
+            . ($et['auto'] && !$et['intervention'] && !$tr ? '<p class="esp-wait-note">En général, tout est prêt en une heure environ. Pour certains noms de domaine, ça peut prendre jusqu’à 24 heures. Vous pouvez fermer cette page : je vous préviens par e-mail.</p>' : '')
             . '</div>'
             . '<div class="esp-wait-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' . (int) $et['pct'] . '" aria-label="Avancement"><i style="width:' . (int) $et['pct'] . '%"></i></div>'
             . '</div>';
@@ -746,6 +750,7 @@ function aled08e_prov_frise_html($c) {
             if ($i === 3) $d = $dates['ssl'] ?? '';
             if ($i === 4) $d = $dates['pret'] ?? '';
             if ($i === 6) $d = $dates['en_ligne'] ?? '';
+            if (isset($e['date'])) $d = $dates[$e['date']] ?? ''; // les étapes du transfert disent elles-mêmes leur date
             if ($d) $when = '<small>' . esc_html(wp_date('j M, H:i', strtotime(get_gmt_from_date($d) . ' UTC'))) . '</small>';
         } elseif ($cls === 'is-now' && $et['auto'] && !$et['intervention']) {
             $when = '<small>en cours</small>';
@@ -753,6 +758,7 @@ function aled08e_prov_frise_html($c) {
         $out .= '<li class="' . $cls . '"><span class="esp-tl-ico">' . aled08e_icon($cls === 'is-done' ? 'check' : $e['icon']) . '</span><span class="esp-tl-txt">' . esc_html($e['label']) . $when . '</span></li>';
     }
     $out .= '</ol>';
+    if ($tr && function_exists('aled08e_tr_consigne_html')) $out .= aled08e_tr_consigne_html($c); // le connecteur et sa clé, puis les réglages DNS
     return $out;
 }
 /* Route REST : état de la commande du client connecté (rafraîchissement sans recharger la page) */

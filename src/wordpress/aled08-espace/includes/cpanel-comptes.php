@@ -187,6 +187,7 @@ function aled08e_cp_bilan() {
     }
     if (!aled08e_cp_clients_regles()) $alertes[] = 'Aucun sous-compte clients n’est réglé : les nouveaux sites clients s’installent encore dans le compte de les-minis-monstres.fr. Ouvrez une « Lune » chez o2switch et ajoutez-la dans les réglages (Sous-comptes clients).';
     $p = get_option('aled08_cp_plein');
+    if (function_exists('aled08e_tr_bilan_alertes')) $alertes = array_merge($alertes, aled08e_tr_bilan_alertes()); // les transferts arrêtés (includes/transfert.php)
     if (is_array($p) && (int) $p['le'] > time() - DAY_IN_SECONDS) $alertes[] = 'Une commande attend son hébergement : plus de place dans les sous-comptes clients. Ouvrez un nouveau sous-compte chez o2switch. (' . $p['msg'] . ')';
     return ['lignes' => $lignes, 'alertes' => array_values(array_unique($alertes))];
 }

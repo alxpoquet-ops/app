@@ -133,6 +133,7 @@ function aled08e_pose_appel($dom, $jeton) {
 function aled08e_pose_avancer($c) {
     $cid = $c['id'];
     if (!aled08e_pose_auto() || aled08e_hebergeur() !== 'cpanel' || !$c['domaine']) return 'fini';
+    if ($c['type'] === 'transfert') return 'fini'; // un site transféré garde son WordPress : rien à poser (includes/transfert.php)
     if (get_post_meta($cid, '_aled08_pose_fin', true)) return 'fini';
     $g = aled08e_cp_entrer(aled08e_cp_de_commande($cid)); // base, PHP, fichier de pose : sur le compte cPanel du site
     @set_time_limit(300);

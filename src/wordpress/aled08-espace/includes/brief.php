@@ -231,7 +231,7 @@ add_action('template_redirect', function () {
 
 /* ---------- le formulaire dans l'onglet « Ma commande » ---------- */
 function aled08e_brief_html($cmd) {
-    if ($cmd['statut'] === 'annulee') return '';
+    if ($cmd['statut'] === 'annulee' || $cmd['type'] === 'transfert') return ''; // un transfert n'a pas de questionnaire
     $cid = (int) $cmd['id'];
     $rep = aled08e_brief_get($cid);
     $le = aled08e_brief_le($cid);

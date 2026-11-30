@@ -532,6 +532,33 @@ Chaque zip contient un `LISEZ-MOI.txt` qui explique quoi en faire.
 
 **Si le connecteur d'un site est plus ancien que 2.15.0**, Alex reçoit un e-mail et le client voit « nous vous l'envoyons par e-mail ». Il faut alors mettre le connecteur à jour sur ce site. Flore et Chenilles est passé en 2.15.0 le 25 novembre 2026.
 
+## Transfert d'un site WordPress
+
+Décision d'Alex (30 novembre 2026) : une entreprise qui a déjà un beau site **WordPress** chez un autre hébergeur le transfère chez nous, pour **49 € une fois**, puis le forfait Mini. Type de commande : `transfert`. Tout est automatique, et **rien n'est coupé ni effacé chez l'ancien hébergeur** : tant que le domaine mène là-bas, l'ancien site continue de marcher. Code : `src/wordpress/aled08-espace/includes/transfert.php` et le script `pose/minis-restaure.php`.
+
+**Le déroulé (l'automate passe toutes les 5 minutes) :**
+1. **Payée** : le client reçoit l'e-mail « Transfert de votre site : la première étape » (au « nous », signé « La bande des Minis Monstres ») avec le lien du connecteur (`pkg/alexlia-connecteur.zip`). Il l'installe sur son WordPress actuel, puis colle sa clé dans Réglages › Les Minis Monstres. **La clé n'est jamais envoyée par e-mail** : elle s'affiche dans son espace, onglet « Ma commande », sous la frise, avec un bouton « Copier la clé ». L'automate vérifie que le connecteur répond avec cette clé (la vérification de `relier.php`), puis relie le site à la fiche du client. Relances au client au bout de 2 et 5 jours.
+2. **Copie chez nous** : une Lune est choisie (`aled08e_cp_choisir_pour`), le domaine additionnel y est créé. Son dossier est joignable tout de suite par le sous-domaine que cPanel crée avec lui (vérifié avec `DomainInfo`) ; les appels partent directement à l'IP de la Lune. Le connecteur fabrique la copie « WordPress complet », une base est créée (`aled08e_pose_base`), puis `minis-restaure.php` est déposé et appelé plusieurs fois : il télécharge le zip par morceaux, le déplie, importe la base, écrit un `wp-config.php` neuf (nouvelle base, nouvelles clés, **même préfixe de tables**, lu dans le SQL), repose la clé du connecteur (elle n'est jamais dans la copie), met en commentaire les réglages PHP de l'ancien hébergeur (`.htaccess`, `.user.ini`, cache d'objets), vérifie, puis s'efface avec tout ce qu'il a téléchargé. On vérifie ensuite : nombre de tables, `wp-load.php`, préfixe, thème actif présent, clé reposée.
+3. **Vos réglages DNS** : e-mail « Votre site est prêt chez nous : le dernier réglage ». On demande **seulement les enregistrements A** (le domaine et www, ou www en CNAME) vers l'IP de la Lune, lue sur le compte. **Jamais les serveurs DNS** : ils déplaceraient aussi les MX et couperaient les boîtes e-mail du client. Les mêmes réglages s'affichent dans « Ma commande ». L'automate attend que le domaine (et www, s'il existe) mène vraiment chez nous (résolution DNS). Relances au bout de 3 et 7 jours ; sans bascule au bout de 7 jours (`aled08_transfert_rafraichir_jours`), la copie est refaite, pour que le site reste à jour.
+4. **Sécurité (SSL)** : certificat AutoSSL (redemandé toutes les 3 heures s'il tarde), le site répond en HTTPS, le connecteur répond toujours avec sa clé (sinon la clé est reposée et, s'il manque, le connecteur est remis comme avec `aled08e_pose_connecteur`). Puis **En ligne** : e-mail « Votre site est chez nous », le forfait Mini démarre comme d'habitude. Un site transféré n'apparaît pas dans « Nos réalisations » (ce n'est pas notre création).
+
+Pour un transfert, **ni questionnaire, ni constructeur, ni pose de WordPress** : la bande n'y touche pas.
+
+**Les garde-fous :**
+- seulement des sites WordPress (le connecteur ne s'installe que là ; s'il n'y a aucun signe de WordPress au départ, Alex est prévenu) ;
+- taille maximale du zip : `aled08_transfert_max_mo` (2 000 Mo par défaut) ; place libre sur la Lune : environ trois fois la taille du zip ;
+- une seule commande à la fois par domaine ; le compte du client ne doit pas déjà être relié à un autre site ;
+- au moindre arrêt : journal de la commande, « Intervention nécessaire » (e-mail à Alex, le client lit « l'équipe s'en occupe ») et une ligne dans le bilan du soir. Une erreur passagère est réessayée trois fois avant. Dans la fiche : « Réessayer ». **Si le transfert est abandonné, le remboursement des 49 € (CGV) se fait à la main** : rien n'est remboursé automatiquement ;
+- aucun mot de passe, aucune clé ni aucun jeton dans un journal ou un e-mail. Les secrets arrivent au script par POST, ils ne sont pas écrits dans le fichier déposé.
+
+**Bon à savoir :** pendant la bascule des DNS (jusqu'à 24 heures), les deux sites tournent : une commande ou un message reçu sur l'ancien pendant ce temps reste là-bas. Le site garde la version de PHP par défaut de la Lune : un très vieux site peut demander une version plus ancienne (cPanel › MultiPHP).
+
+**Tester sans vrai client** (administrateur, avec un site déjà relié à l'espace client) :
+- `POST /aled08/v1/atelier/transfert-essai {"source": "https://un-site-relie.fr", "vers": "essai-transfert.<domaine principal d'une Lune>"}` : copie le site (rien n'est touché dessus), crée le sous-domaine de test sur la Lune, restaure. La réponse donne les étapes, et `"essai"` avec `"suite": true` tant que ce n'est pas fini ;
+- `{"essai": "<id>"}` : la suite (une passe dure 100 secondes au plus) ;
+- `{"essai": "<id>", "faire": "nettoyer"}` : retire la base et le sous-domaine de test (les fichiers restent, à effacer dans le gestionnaire de fichiers de la Lune).
+La copie d'essai a l'adresse du sous-domaine, reste fermée aux moteurs de recherche, n'envoie aucun e-mail et n'a pas de tâches planifiées. Son connecteur n'a pas de clé.
+
 ## Le parrainage : 3 mois offerts pour le parrain et pour le filleul
 
 Alex, 26 novembre 2026 : « 6 mois c'est trop, on baisse à 3 mois chacun » (`fidelite.parrainageMois`).

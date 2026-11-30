@@ -1581,3 +1581,11 @@ a.st2-p-titre { text-decoration: underline; text-decoration-thickness: 1.5px; te
 .pr-mo, .mo-offerts { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; padding: 10px 14px; border-radius: 14px; background: var(--mint); color: var(--ink); font-weight: 700; line-height: 1.4; }
 .pr-mo svg, .mo-offerts svg { flex: none; width: 20px; height: 20px; margin-top: 1px; }
 .mo-offerts { margin: 0 0 14px; }
+
+/* Transfert d'un site WordPress (30 novembre 2026) : la consigne sous la frise */
+.esp-transfert { margin: 16px 0 0; padding: 16px 18px; border-radius: 20px; background: var(--soft, #F4F1FF); }
+.esp-transfert p { margin: 0 0 10px; line-height: 1.55; }
+.esp-transfert-etapes { margin: 8px 0 12px; padding-left: 22px; display: grid; gap: 10px; line-height: 1.55; }
+.esp-transfert-etapes .btn { margin-top: 6px; }
+.esp-transfert-cle { width: 100%; max-width: 420px; margin: 8px 8px 0 0; padding: 10px 12px; border: 2px solid var(--line, #DDD6F3); border-radius: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .9rem; background: #fff; color: #2E2A47; }
+.esp-note { font-size: .88rem; color: var(--muted); }

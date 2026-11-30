@@ -254,7 +254,7 @@ function aled08e_fil_demandes_noter() {
 add_action('aled08e_statut_change', function ($cid, $statut, $old) {
     $c = function_exists('aled08e_cmd_get') ? aled08e_cmd_get($cid) : null;
     if (!$c || empty($c['user'])) return;
-    if ($statut === 'payee' && $old === 'attente_paiement') aled08e_fil_ajouter($c['user'], 'bricou', 'Bricou a bien reçu votre commande ' . $c['ref'] . ' : il prépare votre site.');
+    if ($statut === 'payee' && $old === 'attente_paiement') aled08e_fil_ajouter($c['user'], 'bricou', 'Bricou a bien reçu votre commande ' . $c['ref'] . ($c['type'] === 'transfert' ? ' : il prépare l’arrivée de votre site chez nous.' : ' : il prépare votre site.'));
     if ($statut === 'en_ligne') aled08e_fil_ajouter($c['user'], 'bricou', 'Bricou a mis votre site en ligne' . (!empty($c['domaine']) ? ' : ' . $c['domaine'] : '') . '. Bravo !');
 }, 20, 3);
 

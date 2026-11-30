@@ -111,7 +111,7 @@ function aled08e_chantiers_liste(WP_REST_Request $req) {
     $out = [];
     foreach ($ids as $cid) {
         $c = aled08e_cmd_get($cid);
-        if (!$c) continue;
+        if (!$c || $c['type'] === 'transfert') continue; // un transfert n'est pas un site à créer : la bande n'y touche pas (includes/transfert.php)
         $etat = aled08e_chantier_etat($cid);
         $brief = aled08e_brief_le($cid) !== '' && !get_post_meta($cid, '_aled08_brief_brouillon', true);
         $pose = (bool) get_post_meta($cid, '_aled08_pose_fin', true);
@@ -417,6 +417,7 @@ function aled08e_jauge_etat($cmd) {
 }
 function aled08e_jauge_html($cmd) {
     if (!aled08e_jauge_active($cmd)) return '';
+    if ($cmd['type'] === 'transfert' && function_exists('aled08e_tr_jauge_html')) return aled08e_tr_jauge_html($cmd); // ni questionnaire ni création
     $e = aled08e_jauge_etat($cmd);
     $etapes = ['Paiement', 'Questionnaire', 'Domaine et hébergement', 'Création', 'Vérification', 'En ligne'];
     $h = '<section class="esp-jauge' . ($e['avous'] ? ' is-avous' : '') . '" id="jauge-creation" aria-label="Avancement de la création de votre site">'

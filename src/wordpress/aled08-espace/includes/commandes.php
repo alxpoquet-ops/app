@@ -644,7 +644,7 @@ function aled08e_cmd_set_statut($id, $statut, $note = '') {
     if ($statut === 'en_ligne') {
         if ($cmd['domaine'] && !$cmd['domaine_mien'] && $cmd['domaine_statut'] !== 'client') { update_post_meta($id, '_aled08_domaine_statut', 'en_ligne'); $cmd['domaine_statut'] = 'en_ligne'; }
         if ($cmd['user'] && $cmd['domaine'] && aled08e_meta($cmd['user'], 'site') === '') update_user_meta($cmd['user'], 'aled08_site', 'https://' . $cmd['domaine']);
-        aled08e_cmd_mail_client_en_ligne($cmd);
+        if ($cmd['type'] !== 'transfert') aled08e_cmd_mail_client_en_ligne($cmd); // le transfert envoie son propre e-mail (includes/transfert.php)
         aled08e_cmd_parrainage_en_ligne($cmd);
     }
     return true;
@@ -732,19 +732,26 @@ function aled08e_cmd_mail_client_payee($c) {
         . '<td style="vertical-align:top;"><p style="margin:2px 0 2px;font-size:16px;font-weight:bold;color:#2E2A47;">' . $titre . '</p><p style="margin:0;font-size:15px;line-height:1.55;color:#4B4668;">' . $texte . '</p></td></tr></table>'; };
     $h = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:0 0 6px;">' . aled08e_mail_monstre('ravie', 100) . '</td></tr></table>'
         . '<h1 style="margin:0 0 10px;font-size:26px;line-height:1.2;color:#2E2A47;text-align:center;">Merci, c’est payé !</h1>'
-        . $p('Bonjour ' . esc_html($c['prenom']) . ', votre paiement est bien reçu. Votre site est lancé, et toute la petite bande s’y met.')
+        . $p('Bonjour ' . esc_html($c['prenom']) . ', votre paiement est bien reçu. ' . ($c['type'] === 'transfert' ? 'Le transfert de votre site commence.' : 'Votre site est lancé, et toute la petite bande s’y met.'))
         . aled08e_mail_carte('menthe', $recap, 'mochi', aled08e_mail_etiquette('Votre commande', '#176A4C'))
-        . aled08e_mail_carte('lilas',
+        . ($c['type'] === 'transfert' ? aled08e_mail_carte('lilas',
+            $etape(1, 'Ajoutez notre petite extension à votre WordPress', 'Nous vous envoyons la marche à suivre dans un e-mail à part. Votre clé personnelle est dans votre espace client, onglet « Ma commande » : elle n’est jamais envoyée par e-mail.')
+            . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">' . aled08e_mail_bouton($lien, 'Ouvrir mon espace client') . '</td></tr></table>'
+            . $etape(2, $attente > time() ? 'Le transfert commence le ' . esc_html(wp_date('j F Y', $attente)) : 'On copie votre site chez nous', $attente > time()
+                ? 'Comme vous l’avez choisi, après votre délai de rétractation. Vous pouvez le lancer plus tôt à tout moment depuis votre espace client (onglet « Ma commande »).'
+                : 'Votre site reste en ligne pendant la copie. Ensuite, on vous dit exactement quels réglages changer pour qu’il passe chez nous.'),
+            'bricou', aled08e_mail_etiquette('La suite', '#5B3FC4'))
+        : aled08e_mail_carte('lilas',
             $etape(1, 'Remplissez votre questionnaire', 'Une dizaine de minutes, dans votre espace client : vos couleurs, vos photos, vos prix ou vos produits. C’est lui qui lance la création.')
             . '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">' . aled08e_mail_bouton($lien, 'Remplir mon questionnaire') . '</td></tr></table>'
             . $etape(2, $attente > time() ? 'La création commence le ' . esc_html(wp_date('j F Y', $attente)) : 'Votre site est créé', $attente > time()
                 ? 'Comme vous l’avez choisi, après votre délai de rétractation. Vous pouvez déjà remplir le questionnaire, et lancer votre site plus tôt à tout moment depuis votre espace client (onglet « Ma commande »).' . ($c['domaine'] && !$c['domaine_mien'] ? ' Votre nom de domaine ' . esc_html($c['domaine']) . ' sera réservé à cette date, s’il est encore libre : il peut être pris par quelqu’un d’autre d’ici là, sans que nous en soyons responsables. Nous prendrions alors la forme la plus proche encore disponible.' : '')
                 : 'À partir de vos réponses' . ($delai ? ', en ' . esc_html($delai) : '') . '. Vous recevez un e-mail dès qu’il est en ligne.'),
-            'bricou', aled08e_mail_etiquette('La suite', '#5B3FC4'))
+            'bricou', aled08e_mail_etiquette('La suite', '#5B3FC4')))
         . $p('Pour revenir dans votre espace client : votre adresse e-mail et le mot de passe choisi à la commande, sur <a href="' . esc_url(aled08e_url()) . '" style="color:#5B3FC4;">' . esc_html(preg_replace('#^https?://(www\.)?#', '', untrailingslashit(aled08e_url()))) . '</a>.', 14)
         . $p('Une question ? Répondez simplement à cet e-mail.<br>À bientôt,<br><b style="color:#2E2A47;">La bande des Minis Monstres</b>', 15, 0);
     $entetes = array_merge(['Content-Type: text/html; charset=UTF-8'], array_values(array_filter((array) aled08e_mail_headers('Les Minis Monstres <' . aled08e_to() . '>'), function ($e) { return stripos($e, 'content-type') !== 0; })));
-    wp_mail($c['email'], 'Merci ! Votre commande ' . $c['ref'] . ' est payée', aled08e_mail_coque('Merci, c’est payé !', $h, 'Votre site est lancé : il ne reste qu’à remplir votre questionnaire.'), $entetes);
+    wp_mail($c['email'], 'Merci ! Votre commande ' . $c['ref'] . ' est payée', aled08e_mail_coque('Merci, c’est payé !', $h, $c['type'] === 'transfert' ? 'Le transfert de votre site commence : la marche à suivre arrive dans un instant.' : 'Votre site est lancé : il ne reste qu’à remplir votre questionnaire.'), $entetes);
 }
 /* Annuler une commande pas encore payée (essais, commandes abandonnées), sans e-mail au client.
    POST /aled08/v1/admin/commande-annuler { "commande": ID } (administrateur). Une commande payée s'annule dans sa fiche. */
