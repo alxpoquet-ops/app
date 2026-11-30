@@ -152,8 +152,17 @@ function aled08e_px_reponse() {
     return $e;
 }
 /* La recherche Gmail des réponses : l'adresse « +lmm », plus, pendant 45 jours, les adresses des prospects écrits avant elle */
+/* Les adresses données dans les formulaires de contact, une par domaine, à tour de rôle (Alex, 30 novembre 2026 : « réparti sur
+ * les 4 domaines, ça sera plus transparent »). Chacune renvoie vers la boîte des réponses (renvoi cPanel). Sur
+ * les-minis-monstres.fr, une adresse à part (bonjour@) : contact@ reste celle des clients, que le Répondeur ne lit jamais. */
+function aled08e_px_adresses_formulaire() {
+    $l = get_option('aled08_pxf_adresses', ['contact@lesminismonstres.fr', 'contact@lesminismonstres.com', 'contact@les-minis-monstres.com', 'bonjour@les-minis-monstres.fr']);
+    $l = array_values(array_filter(array_map('sanitize_email', (array) $l), 'is_email'));
+    return $l ?: [aled08e_px_reponse()];
+}
 function aled08e_px_recherche_reponses() {
     $q = ['to:' . aled08e_px_reponse()];
+    foreach (aled08e_px_adresses_formulaire() as $a) $q[] = 'to:' . $a; // les réponses aux formulaires arrivent par ces adresses
     $depuis = (int) get_option('aled08_px_alias_depuis', 0);
     if ($depuis > 0 && $depuis > time() - 45 * DAY_IN_SECONDS) {
         $ids = get_posts(['post_type' => ALED08E_CPT_PROSPECT, 'post_status' => 'private', 'numberposts' => 400, 'fields' => 'ids', 'suppress_filters' => true,

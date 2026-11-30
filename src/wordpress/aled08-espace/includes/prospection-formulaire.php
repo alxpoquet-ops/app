@@ -31,6 +31,16 @@ function aled08e_pxf_reserve($p) {
     return (int) get_post_time('U', true, $id) > time() - 2 * DAY_IN_SECONDS;
 }
 
+/* L'adresse de réponse de ce prospect : une des 4 adresses des domaines, à tour de rôle, gardée sur sa fiche */
+function aled08e_pxf_adresse($id) {
+    $a = sanitize_email((string) aled08e_px_meta((int) $id, 'formulaire_adresse', ''));
+    if (is_email($a)) return $a;
+    $l = aled08e_px_adresses_formulaire();
+    $a = $l[(int) $id % count($l)];
+    aled08e_px_set((int) $id, 'formulaire_adresse', $a);
+    return $a;
+}
+
 /* Le message du formulaire, en texte simple (pas de HTML), court */
 function aled08e_pxf_message($p, $phrase, $code, $fin) {
     $id = (int) $p['prospect'];
@@ -49,7 +59,7 @@ function aled08e_pxf_message($p, $phrase, $code, $fin) {
     elseif (function_exists('aled08e_px_lancement') && ($lanc = aled08e_px_lancement())) $t .= 'Offre de lancement : ' . aled08e_euro_txt($prix['prix']) . ' la création de votre site (possible en 4 fois), jusqu’au ' . $lanc['jusquau'] . ".\n\n";
     if ($dom !== '') $t .= ($dom2 !== '' ? 'Bonne nouvelle : les adresses ' . $dom . ' et ' . $dom2 . ' sont libres aujourd’hui.' : 'Bonne nouvelle : l’adresse ' . $dom . ' est libre aujourd’hui.') . "\n\n";
     $t .= 'Nos sites déjà en ligne : ' . $l['realisations'] . "\n";
-    $t .= 'Pour nous répondre : ' . aled08e_px_reponse() . ($tel !== '' ? ' ou ' . $tel : '') . "\n\n";
+    $t .= 'Pour nous répondre : ' . aled08e_pxf_adresse($id) . ($tel !== '' ? ' ou ' . $tel : '') . "\n\n";
     $t .= "La bande des Minis Monstres\n\n";
     $t .= 'Vous préférez ne plus avoir de nos nouvelles ? Un clic suffit : ' . $l['stop'];
     return $t;
@@ -86,7 +96,7 @@ function aled08e_pxf_faire($id, $p, $d, $faire) {
         aled08e_px_set($id, 'formulaire_phrase', $phrase);
         return new WP_REST_Response(['ok' => true, 'a_remplir' => [
             'nom' => 'La bande des Minis Monstres', 'prenom' => 'Les Minis Monstres', 'entreprise' => 'Les Minis Monstres',
-            'email' => aled08e_px_reponse(), 'telephone' => aled08e_px_telephone(), 'objet' => 'Un site internet pour ' . $p['entreprise'],
+            'email' => aled08e_pxf_adresse($id), 'telephone' => aled08e_px_telephone(), 'objet' => 'Un site internet pour ' . $p['entreprise'],
             'message' => $texte,
         ], 'consignes' => 'Remplissez seulement les champs du formulaire avec ces valeurs (laissez vides les champs facultatifs que nous n’avons pas). Ne cochez jamais une case d’inscription à une lettre d’information. Captcha, ou formulaire qui refuse les sollicitations commerciales : n’envoyez rien et répondez « captcha » ou « refuse ». Ensuite : faire = formulaire_fait.'], 200);
     }
