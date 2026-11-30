@@ -1098,6 +1098,8 @@ function aled08e_px_faire(WP_REST_Request $req) {
     }
     // le Répondeur répond lui-même, ou laisse le cas à Alex pour le bilan du soir (prospection-plus.php, 26 novembre 2026)
     if ($faire === 'repondre' && function_exists('aled08e_px_repondre')) return aled08e_px_repondre($id, $p, $d);
+    // les formulaires de contact (includes/prospection-formulaire.php, Alex, 30 novembre 2026)
+    if (($faire === 'formulaire_preparer' || $faire === 'formulaire_fait') && function_exists('aled08e_pxf_faire')) return aled08e_pxf_faire($id, $p, $d, $faire);
     if ($faire === 'pour_alex' && function_exists('aled08e_px_pour_alex')) return aled08e_px_pour_alex($id, $p, $d);
     if ($faire !== 'envoyer' && $faire !== 'relancer') return $err('À faire inconnu (retenir, envoyer, relancer, ecarter, repondu, rebond, desinscrire, trouver, apercu, essai).', 400);
 
@@ -1117,6 +1119,7 @@ function aled08e_px_faire(WP_REST_Request $req) {
     } else {
         if ($etat !== 'envoye') return $err('Une relance ne part qu’à un prospect « envoye » (il est « ' . $etat . ' ») : une seule relance, puis plus rien.');
         if (aled08e_px_meta($id, 'relance_le', 0)) return $err('Il a déjà été relancé : plus rien.');
+        if (aled08e_px_meta($id, 'canal', '') === 'formulaire') return $err('Contactée par son formulaire de contact : pas de relance.');
         $quand = aled08e_px_relance_quand($id);
         if (time() < $quand) return $err('Trop tôt : la relance est possible à partir du ' . wp_date('j F Y à H:i', $quand) . '.');
         if (time() > aled08e_px_code_fin($id)) return $err('Plus de ' . aled08e_px_offre()['jours'] . ' jours depuis le premier mail : pas de relance.');
@@ -1294,6 +1297,7 @@ function aled08e_px_zone_suivante() {
     return null; // toute la France faite, tous métiers : la tournée recommence 120 jours après
 }
 function aled08e_px_poste($agent) {
+    if ($agent === 'formulaire') return function_exists('aled08e_pxf_poste') ? aled08e_pxf_poste() : ['agent' => $agent, 'rien_a_faire' => true];
     if ($agent === 'repondeur') return function_exists('aled08e_px_poste_repondeur') ? aled08e_px_poste_repondeur() : ['agent' => $agent, 'rien_a_faire' => true];
     // le Monteur : les vidéos des maquettes, avant tout mail (Alex, 28 novembre 2026 : « un mail ne part jamais sans vidéo »)
     if ($agent === 'monteur') {
@@ -1323,6 +1327,7 @@ function aled08e_px_poste($agent) {
         $relancer = [];
         if ($r['active']) foreach (aled08e_px_liste(['etat' => ['envoye'], 'limite' => 100, 'orderby' => 'date', 'order' => 'ASC']) as $p) {
             if (function_exists('aled08e_px_en_file') && aled08e_px_en_file($p['prospect'])) continue; // déjà prête, dans la file
+            if (aled08e_px_meta($p['prospect'], 'canal', '') === 'formulaire') continue; // contactée par formulaire : pas de relance
             $q = aled08e_px_relance_quand($p['prospect']);
             if (time() >= $q && time() <= aled08e_px_code_fin($p['prospect'])) $relancer[] = $p + ['sujet_envoye' => $p['sujet'], 'a_clique' => $p['clics'] > 0];
         }
@@ -1334,6 +1339,7 @@ function aled08e_px_poste($agent) {
         $aEcrire = []; $sansMaquette = []; $attendent = 0; $parPays = ['FR' => [], 'BE' => [], 'LU' => []];
         if ($r['active']) foreach (aled08e_px_liste(['etat' => ['a_ecrire'], 'limite' => 300, 'meta_key' => '_aled08_px_note', 'order' => 'DESC']) as $p) {
             if (function_exists('aled08e_px_en_file') && aled08e_px_en_file($p['prospect'])) continue; // déjà écrit, dans la file
+            if (function_exists('aled08e_pxf_reserve') && aled08e_pxf_reserve($p)) continue; // elle a un site : d'abord son formulaire de contact (2 jours)
             if (!function_exists('aled08e_mq_prete') || aled08e_mq_prete((string) $p['metier']) !== '') { $parPays[aled08e_px_pays((string) ($p['departement'] ?? ''))][] = $p; continue; }
             $attendent++;
             if (aled08e_mq_pour((string) $p['metier']) === '') $sansMaquette[sanitize_title((string) $p['metier'])] = (string) $p['metier'];

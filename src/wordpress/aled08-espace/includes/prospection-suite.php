@@ -457,6 +457,7 @@ function aled08e_px_debrief_texte() {
     $l[] = 'En attente : ' . $n($t['nouveau'], 'entreprise', 'entreprises') . ' à vérifier, ' . (int) $t['a_ecrire'] . ' à qui écrire. Demain : jusqu’à ' . aled08e_px_quota_jour(time() + DAY_IN_SECONDS) . ' mails.';
     if ($tb['ligne'] !== '') $l[] = $tb['ligne'];
     if (function_exists('aled08e_px_file_bilan_ligne')) $l[] = aled08e_px_file_bilan_ligne();
+    if (function_exists('aled08e_pxf_bilan_ligne')) $l[] = aled08e_pxf_bilan_ligne();
     // les tests en cours, côte à côte (versions du mail, remises, pays)
     if ($tests['lignes']) { $l[] = ''; $l[] = 'LES TESTS EN COURS (depuis le début) :'; foreach ($tests['lignes'] as $x) $l[] = $x; }
     // un mail ne part jamais sans vidéo (Alex, 28 novembre 2026) : ce qui attend sa maquette ou sa vidéo

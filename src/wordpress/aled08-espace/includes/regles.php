@@ -27,6 +27,7 @@ function aled08e_regles_liste() {
         'agent-facteur' => ['Fiche de poste du Facteur (prospection : vérifier, écrire, relancer une fois)', ['poste', 'prospection']],
         'agent-repondeur' => ['Fiche de poste du Répondeur (prospection : lire les réponses, désinscrire, préparer les réponses d’Alex)', ['poste', 'prospection']],
         'agent-monteur' => ['Fiche de poste du Monteur (prospection : la vidéo de chaque maquette, avant tout mail)', ['poste', 'prospection']],
+        'agent-formulaire' => ['Fiche de poste de l’agent des formulaires de contact (prospection : un message dans le formulaire du site de l’entreprise, jamais de captcha contourné)', ['poste', 'prospection']],
         'prospection' => ['La prospection par e-mail : qui cibler, la note, les sources, ce qui est interdit', ['prospection']],
         'travail-en-parallele' => ['Beaucoup de travail : l’ordre, et les sous-agents en parallèle', ['poste']],
         'offre' => ['L’offre, les prix, les mots à employer', ['site']],

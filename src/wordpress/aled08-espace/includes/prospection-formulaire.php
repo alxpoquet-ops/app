@@ -1,0 +1,154 @@
+<?php
+/**
+ * Les Minis Monstres : la prospection par les formulaires de contact (Alex, 30 novembre 2026 : « mets en place les formulaires ;
+ * en contrepartie des mails pas envoyés, on va faire énormément de demandes par formulaires directs »).
+ *
+ * Pourquoi : un message laissé dans le formulaire « Contactez-nous » du site d'une entreprise part de SON site vers SA boîte.
+ * Rien ne passe par nos serveurs d'envoi : o2switch n'envoie rien, et ne risque rien.
+ *
+ *  - Le poste « formulaire » (GET /aled08/v1/atelier/poste?agent=formulaire) donne les entreprises vérifiées qui ont un site,
+ *    un de chaque pays à tour de rôle (France, Belgique, Luxembourg), seulement quand la vidéo de leur métier est prête.
+ *  - L'agent écrit la phrase vraie, puis POST /aled08/v1/atelier/prospect { faire: formulaire_preparer, prospect, phrase } :
+ *    le site rend le message complet (vidéo, offre, code, nom de domaine libre, désinscription), le nom et l'adresse à mettre.
+ *  - L'agent remplit le formulaire, puis { faire: formulaire_fait, prospect, resultat: envoye | captcha | pas_de_formulaire |
+ *    refuse | erreur, url }. Envoyé : l'entreprise est « écrite » (une seule fois, pas de relance). Sinon : elle reste pour le
+ *    mail, comme avant.
+ *  - Jamais de captcha contourné, jamais un formulaire qui dit refuser les sollicitations, jamais deux messages à la même
+ *    entreprise. Même offre et mêmes garde-fous que les mails (Belgique et Luxembourg : sociétés seulement).
+ */
+defined('ABSPATH') || exit;
+
+function aled08e_pxf_on() { return get_option('aled08_pxf_on', '1') === '1'; }
+function aled08e_pxf_max_jour() { return max(0, min(1000, (int) get_option('aled08_pxf_max_jour', 300))); }
+function aled08e_pxf_faits_aujourdhui() { $c = aled08e_px_stats_sur(1); return (int) ($c['formulaires'] ?? 0); }
+/* Des heures polies : de 7 h à 21 h, heure de Paris, tous les jours */
+function aled08e_pxf_heure_ok() { $h = (int) wp_date('G'); return $h >= 7 && $h < 21; }
+/* Un prospect qui attend encore sa chance par formulaire (le Facteur ne lui écrit pas pendant 2 jours) */
+function aled08e_pxf_reserve($p) {
+    if (!aled08e_pxf_on() || trim((string) ($p['site_actuel'] ?? '')) === '') return false;
+    $id = (int) ($p['prospect'] ?? 0);
+    if ((string) aled08e_px_meta($id, 'formulaire_statut', '') !== '') return false;
+    return (int) get_post_time('U', true, $id) > time() - 2 * DAY_IN_SECONDS;
+}
+
+/* Le message du formulaire, en texte simple (pas de HTML), court */
+function aled08e_pxf_message($p, $phrase, $code, $fin) {
+    $id = (int) $p['prospect'];
+    $l = aled08e_px_liens($id);
+    $nom = (string) $p['entreprise'];
+    $prix = aled08e_px_prix();
+    $r = aled08e_px_remise();
+    $tel = aled08e_px_telephone();
+    $dom = (string) ($p['domaine_libre'] ?? '');
+    if ($dom !== '' && function_exists('aled08e_px_domaine_fidele') && !aled08e_px_domaine_fidele($dom, $nom)) $dom = '';
+    $dom2 = $dom !== '' && function_exists('aled08e_px_domaine_com') ? aled08e_px_domaine_com($dom) : '';
+    $t = "Bonjour,\n\n" . trim($phrase) . "\n\n";
+    if (!empty($l['apercu'])) $t .= 'Nous avons préparé une page d’accueil pour ' . $nom . ' : la voici en vidéo (quelques secondes, vue ordinateur) : ' . $l['apercu'] . "\n\n";
+    $t .= 'Nous sommes Les Minis Monstres, une petite équipe des Ardennes qui crée des sites internet pour les artisans, les commerçants et les associations. On écrit les textes, on s’occupe de tout, et le site est en ligne en moins d’une semaine. Il vous appartient.' . "\n\n";
+    if ($r > 0 && $code !== '') $t .= 'Offre réservée à ' . $nom . ' : -' . $r . ' % sur la création de votre site, soit ' . aled08e_euro_txt($prix['reduit']) . ', avec le code ' . $code . ', jusqu’au ' . wp_date('j F Y', $fin) . " (possible en 4 fois).\n\n";
+    elseif (function_exists('aled08e_px_lancement') && ($lanc = aled08e_px_lancement())) $t .= 'Offre de lancement : ' . aled08e_euro_txt($prix['prix']) . ' la création de votre site (possible en 4 fois), jusqu’au ' . $lanc['jusquau'] . ".\n\n";
+    if ($dom !== '') $t .= ($dom2 !== '' ? 'Bonne nouvelle : les adresses ' . $dom . ' et ' . $dom2 . ' sont libres aujourd’hui.' : 'Bonne nouvelle : l’adresse ' . $dom . ' est libre aujourd’hui.') . "\n\n";
+    $t .= 'Nos sites déjà en ligne : ' . $l['realisations'] . "\n";
+    $t .= 'Pour nous répondre : ' . aled08e_px_reponse() . ($tel !== '' ? ' ou ' . $tel : '') . "\n\n";
+    $t .= "La bande des Minis Monstres\n\n";
+    $t .= 'Vous préférez ne plus avoir de nos nouvelles ? Un clic suffit : ' . $l['stop'];
+    return $t;
+}
+
+/* Les deux actions, appelées par la route /aled08/v1/atelier/prospect (aled08e_px_faire) */
+function aled08e_pxf_faire($id, $p, $d, $faire) {
+    $err = function ($msg, $st = 409) { return new WP_Error('aled08_pxf', $msg, ['status' => $st]); };
+    if (!aled08e_pxf_on()) return $err('Les formulaires de contact sont éteints (option aled08_pxf_on).', 403);
+    if (!aled08e_px_active()) return $err('La prospection est éteinte : rien n’est envoyé.', 403);
+    if (!aled08e_px_site_pret()) return $err('Le site ou les ventes ne sont pas ouverts : on n’envoie pas une offre qu’on ne pourrait pas honorer.', 409);
+    if (aled08e_px_oppose($p['email'], $p['siren'])) return $err('Cette entreprise est sur la liste d’opposition : on ne la contacte jamais.');
+    if ($p['etat'] !== 'a_ecrire') return $err('On ne contacte qu’une entreprise « a_ecrire » (elle est « ' . $p['etat'] . ' »).');
+    if (trim((string) $p['site_actuel']) === '') return $err('Pas de site connu pour cette entreprise : elle reste pour le mail.');
+    $statut = (string) aled08e_px_meta($id, 'formulaire_statut', '');
+    if ($statut === 'envoye') return $err('Déjà contactée par formulaire : jamais deux fois.');
+
+    if ($faire === 'formulaire_preparer') {
+        if (!aled08e_pxf_heure_ok()) return $err('Les formulaires se remplissent de 7 h à 21 h, heure de Paris.');
+        if (aled08e_pxf_faits_aujourdhui() >= aled08e_pxf_max_jour()) return $err('Plafond du jour atteint pour les formulaires. La suite demain.', 429);
+        if (function_exists('aled08e_mq_prete') && aled08e_mq_prete((string) $p['metier']) === '') return $err('La vidéo de son métier n’est pas encore prête : passez au suivant.');
+        $phrase = aled08e_px_texte($d['phrase'] ?? '', 400);
+        if (mb_strlen($phrase) < 40) return $err('La phrase vraie manque (40 à 400 caractères) : ce que vous avez constaté sur cette entreprise.', 400);
+        if (($x = aled08e_px_interdits($phrase)) !== '') return $err('Phrase refusée : ' . $x . '.', 400);
+        // la remise et le code, comme pour un premier mail (le test des remises)
+        if (!aled08e_px_meta($id, 'remise', 0) && ($arms = aled08e_px_remises_test())) aled08e_px_set($id, 'remise', $arms[random_int(0, count($arms) - 1)]);
+        $GLOBALS['aled08e_px_remise_force'] = aled08e_px_remise_de($id);
+        $code = $p['code'] ?: (aled08e_px_remise() > 0 ? aled08e_px_code_nouveau() : '');
+        if ($code !== '') aled08e_px_set($id, 'code', $code);
+        $fin = time() + aled08e_px_offre()['jours'] * DAY_IN_SECONDS;
+        $texte = aled08e_pxf_message($p, $phrase, $code, $fin);
+        unset($GLOBALS['aled08e_px_remise_force']);
+        aled08e_px_set($id, 'formulaire_texte', $texte);
+        aled08e_px_set($id, 'formulaire_phrase', $phrase);
+        return new WP_REST_Response(['ok' => true, 'a_remplir' => [
+            'nom' => 'La bande des Minis Monstres', 'prenom' => 'Les Minis Monstres', 'entreprise' => 'Les Minis Monstres',
+            'email' => aled08e_px_reponse(), 'telephone' => aled08e_px_telephone(), 'objet' => 'Un site internet pour ' . $p['entreprise'],
+            'message' => $texte,
+        ], 'consignes' => 'Remplissez seulement les champs du formulaire avec ces valeurs (laissez vides les champs facultatifs que nous n’avons pas). Ne cochez jamais une case d’inscription à une lettre d’information. Captcha, ou formulaire qui refuse les sollicitations commerciales : n’envoyez rien et répondez « captcha » ou « refuse ». Ensuite : faire = formulaire_fait.'], 200);
+    }
+
+    // formulaire_fait
+    $res = sanitize_key((string) ($d['resultat'] ?? ''));
+    if (!in_array($res, ['envoye', 'captcha', 'pas_de_formulaire', 'refuse', 'erreur'], true)) return $err('resultat : envoye, captcha, pas_de_formulaire, refuse ou erreur.', 400);
+    $url = esc_url_raw((string) ($d['url'] ?? ''));
+    $texte = (string) aled08e_px_meta($id, 'formulaire_texte', '');
+    if ($res === 'envoye' && $texte === '') return $err('Préparez d’abord le message (faire = formulaire_preparer).');
+    aled08e_px_set($id, 'formulaire_statut', $res);
+    aled08e_px_set($id, 'formulaire_le', time());
+    if ($url !== '') aled08e_px_set($id, 'formulaire_url', $url);
+    if ($res !== 'envoye') {
+        aled08e_px_stat('formulaires_sautes');
+        aled08e_px_journal($id, 'Formulaire de contact : ' . ['captcha' => 'captcha, rien envoyé', 'pas_de_formulaire' => 'pas de formulaire trouvé', 'refuse' => 'le formulaire refuse les sollicitations, rien envoyé', 'erreur' => 'le formulaire n’a pas marché'][$res] . ($url !== '' ? ' (' . $url . ')' : '') . '. L’entreprise reste pour le mail.');
+        return new WP_REST_Response(['ok' => true, 'etat' => 'a_ecrire', 'message' => 'Noté. Elle reste pour le mail.'], 200);
+    }
+    aled08e_px_set($id, 'envoye_le', time());
+    aled08e_px_set($id, 'canal', 'formulaire');
+    aled08e_px_set($id, 'variante', 'F');
+    aled08e_px_set($id, 'sujet', 'Formulaire de contact');
+    aled08e_px_set($id, 'contenu', $texte);
+    update_post_meta($id, '_aled08_px_etat', 'envoye');
+    aled08e_px_stat('formulaires');
+    delete_transient('aled08e_px_appr');
+    aled08e_px_journal($id, 'Message laissé dans son formulaire de contact' . ($url !== '' ? ' (' . $url . ')' : '') . '. Pas de relance.');
+    return new WP_REST_Response(['ok' => true, 'etat' => 'envoye', 'faits_aujourdhui' => aled08e_pxf_faits_aujourdhui(), 'plafond' => aled08e_pxf_max_jour()], 200);
+}
+
+/* Le poste de l'agent « formulaire » */
+function aled08e_pxf_poste() {
+    $out = ['agent' => 'formulaire'];
+    $pourquoi = '';
+    if (!aled08e_pxf_on()) $pourquoi = 'Les formulaires de contact sont éteints.';
+    elseif (!aled08e_px_active() || !aled08e_px_site_pret()) $pourquoi = 'La prospection est éteinte, ou le site et les ventes sont fermés.';
+    elseif (!aled08e_pxf_heure_ok()) $pourquoi = 'Hors des heures (7 h à 21 h).';
+    $restant = max(0, aled08e_pxf_max_jour() - aled08e_pxf_faits_aujourdhui());
+    if ($pourquoi === '' && $restant <= 0) $pourquoi = 'Plafond du jour atteint pour les formulaires.';
+    $liste = [];
+    if ($pourquoi === '') {
+        $parPays = ['FR' => [], 'BE' => [], 'LU' => []];
+        foreach (aled08e_px_liste(['etat' => ['a_ecrire'], 'limite' => 400, 'meta_key' => '_aled08_px_note', 'order' => 'DESC']) as $p) {
+            if (trim((string) $p['site_actuel']) === '' || (string) aled08e_px_meta($p['prospect'], 'formulaire_statut', '') !== '') continue;
+            if (function_exists('aled08e_px_en_file') && aled08e_px_en_file($p['prospect'])) continue;
+            if (function_exists('aled08e_mq_prete') && aled08e_mq_prete((string) $p['metier']) === '') continue;
+            $parPays[aled08e_px_pays((string) ($p['departement'] ?? ''))][] = ['prospect' => $p['prospect'], 'entreprise' => $p['entreprise'], 'metier' => $p['metier'], 'ville' => $p['ville'],
+                'pays' => aled08e_px_pays((string) ($p['departement'] ?? '')), 'site_actuel' => $p['site_actuel'], 'raisons' => $p['raisons'], 'constat' => $p['constat'], 'site_constat' => $p['site_constat'] ?? null];
+        }
+        $n = min(40, $restant);
+        while (count($liste) < $n && ($parPays['FR'] || $parPays['BE'] || $parPays['LU'])) foreach (['FR', 'BE', 'LU'] as $pp) if ($parPays[$pp] && count($liste) < $n) $liste[] = array_shift($parPays[$pp]);
+        if (!$liste) $pourquoi = 'Aucune entreprise avec un site à contacter pour l’instant.';
+    }
+    $out['travail'] = ['a_contacter' => $liste, 'restant_aujourdhui' => $restant, 'faits_aujourdhui' => aled08e_pxf_faits_aujourdhui()];
+    $out['rien_a_faire'] = $pourquoi !== '';
+    if ($pourquoi !== '') $out['pourquoi'] = $pourquoi;
+    else $out['fiche_de_poste'] = aled08e_regles_texte('agent-formulaire');
+    return $out;
+}
+
+/* La ligne du bilan du soir */
+function aled08e_pxf_bilan_ligne() {
+    $c = aled08e_px_stats_sur(1);
+    return '- Formulaires de contact : ' . (int) ($c['formulaires'] ?? 0) . ' messages laissés aujourd’hui (plafond ' . aled08e_pxf_max_jour() . '), ' . (int) ($c['formulaires_sautes'] ?? 0) . ' sautés (captcha, pas de formulaire, refus des sollicitations).';
+}

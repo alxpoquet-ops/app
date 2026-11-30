@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Les Minis Monstres Espace client
  * Description: L'espace client des Minis Monstres sur la page /mon-espace/ et la gestion du site : commandes passées sur /commander/, paiement Stripe, comptes clients automatiques, demandes de modification, parrainage, tableau de bord.
- * Version: 2.11.0
+ * Version: 2.12.0
  * Requires PHP: 7.4
  * Author: Les Minis Monstres
  * License: GPL-2.0-or-later
  */
 defined('ABSPATH') || exit;
 
-define('ALED08E_VERSION', '2.11.0');
+define('ALED08E_VERSION', '2.12.0');
 define('ALED08E_FILE', __FILE__);
 define('ALED08E_ROLE', 'aled08_client');
 define('ALED08E_CPT', 'aled08_demande');
@@ -226,7 +226,8 @@ require_once __DIR__ . '/includes/prospection.php'; // la prospection par e-mail
 require_once __DIR__ . '/includes/prospection-suite.php'; // l'aperçu personnalisé, ce qui marche, le Répondeur, le débrief du soir, la pause automatique
 require_once __DIR__ . '/includes/prospection-plus.php';
 require_once __DIR__ . '/includes/prospection-envoi.php'; // Alex, 29 novembre 2026 : deux adresses d'envoi, les mails clients depuis l'adresse du site, les sites en mauvais état vérifiés
-require_once __DIR__ . '/includes/prospection-file.php'; // Alex, 30 novembre 2026 : la file d'attente, les envois étalés de 8 h à 18 h, la grosse réserve
+require_once __DIR__ . '/includes/prospection-file.php';
+require_once __DIR__ . '/includes/prospection-formulaire.php'; // Alex, 30 novembre 2026 : la prospection par les formulaires de contact des entreprises // Alex, 30 novembre 2026 : la file d'attente, les envois étalés de 8 h à 18 h, la grosse réserve
 require_once __DIR__ . '/includes/test-boite.php'; // Alex, 28 novembre 2026 : chaque soir, le mail de prospection arrive-t-il en boîte de réception ou en indésirables ? // Alex, 26 novembre 2026 : 40 km au moins, une maquette par métier, le bilan du soir (hébergement)
 require_once __DIR__ . '/includes/reseaux-lmm.php'; // Alex, 26 novembre 2026 : la publication du jour des Minis Monstres (Instagram, Facebook, TikTok en un clic)
 require_once __DIR__ . '/includes/mirette.php';
