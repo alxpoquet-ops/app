@@ -585,8 +585,16 @@ function aled08e_px_ajouter($d) {
     if ($pays !== 'FR') {
         if (!aled08e_px_numero_ok($d['numero_entreprise'] ?? $d['siren'] ?? '', $pays)) return $refus($pays === 'BE' ? 'numéro d’entreprise BCE absent ou faux (10 chiffres, vérifié sur kbopub.economie.fgov.be)' : 'numéro RCS absent ou faux (une lettre et des chiffres, B123456, vérifié sur lbr.lu)');
         $p['siren'] = $pays . aled08e_px_norm_siren($d['numero_entreprise'] ?? $d['siren'] ?? '');
-        if (($rp = aled08e_px_refus_pays($pays, $p['email'], $p['entreprise_individuelle'])) !== '') return $refus($rp);
+        if ($p['email'] !== '' && ($rp = aled08e_px_refus_pays($pays, $p['email'], $p['entreprise_individuelle'])) !== '') return $refus($rp);
+        if ($p['email'] === '' && $p['entreprise_individuelle']) return $refus('en ' . ($pays === 'BE' ? 'Belgique' : 'Luxembourg') . ', seulement des sociétés, jamais une entreprise individuelle');
     }
+    // une entreprise sans e-mail publié mais avec un site : elle peut être contactée par son formulaire de contact (Alex, 30 novembre 2026)
+    $formSeul = $p['email'] === '' && $p['site_actuel'] !== '' && function_exists('aled08e_pxf_on') && aled08e_pxf_on();
+    if ($formSeul) {
+        if (aled08e_px_oppose('', $p['siren'])) return $refus('cette entreprise a demandé à ne plus rien recevoir (liste d’opposition)');
+        $hote = preg_replace('/^www\./', '', strtolower((string) wp_parse_url($p['site_actuel'], PHP_URL_HOST)));
+        if (($x = aled08e_px_cherche('siren', $p['siren'])) || ($hote !== '' && ($x = aled08e_px_cherche('site_hote', $hote)))) return $refus('déjà dans la liste (prospect ' . $x . ')');
+    } else {
     if ($p['url_source_email'] === '') return $refus('il manque l’adresse de la page où l’entreprise publie elle-même son e-mail (url_source_email)');
     if ($p['vu_sur'] !== '' && $p['url_vu_sur'] === '') return $refus('« vu_sur » sans preuve : donnez l’adresse de la page (url_vu_sur), la liste des exposants ou le profil');
     if (preg_match('/(^|\.)allovoisins?\.(com|fr)$/', strtolower((string) wp_parse_url($p['url_source_email'], PHP_URL_HOST)))) return $refus('AlloVoisins cache les coordonnées de ses membres : l’e-mail doit venir d’une page où l’artisan le publie lui-même');
@@ -596,6 +604,7 @@ function aled08e_px_ajouter($d) {
     if (aled08e_px_oppose($p['email'], $p['siren'])) return $refus('cette entreprise ou cette adresse a demandé à ne plus rien recevoir (liste d’opposition)');
     if (($x = aled08e_px_cherche('email', $p['email'])) || ($x = aled08e_px_cherche('siren', $p['siren']))) return $refus('déjà dans la liste (prospect ' . $x . ', ' . (aled08e_px_etats()[aled08e_px_meta($x, 'etat')] ?? '') . ')');
     if (get_user_by('email', $p['email'])) return $refus('cette adresse a déjà un compte chez nous (client ou ancien client)');
+    }
     if ($p['criteres']['site_casse'] && $p['site_actuel'] === '') return $refus('site cassé : donnez son adresse (site_actuel)');
     if ($p['criteres']['sans_site'] && $p['site_actuel'] !== '') $p['criteres']['sans_site'] = false; // un site existe : ce n'est pas « sans site »
     // son site actuel : vérifié ici (injoignable, pas sécurisé, pas fait pour le téléphone, abandonné, domaine en vente)
@@ -612,6 +621,7 @@ function aled08e_px_ajouter($d) {
         'source' => $p['source'] !== '' ? $p['source'] : aled08e_px_source_libelle($p['url_source_email']), 'site_actuel' => $p['site_actuel'], 'recherche' => $p['recherche'],
         'note' => $note, 'criteres' => $p['criteres'], 'raisons' => $p['raisons'], 'nb_clics' => 0, 'creation' => $p['date_creation'], 'vu_sur' => $p['vu_sur'], 'url_vu_sur' => $p['url_vu_sur'], 'distance_km' => $km === null ? '' : (int) $km];
     if ($sv && empty($sv['pas_un_site'])) $metas['site_constat'] = (array) $sv['constats'];
+    if ($p['site_actuel'] !== '') $metas['site_hote'] = preg_replace('/^www\./', '', strtolower((string) wp_parse_url($p['site_actuel'], PHP_URL_HOST))); // pour ne jamais ajouter deux fois le même site
     if ($etat === 'ecarte') $metas['ecarte_raison'] = 'Note ' . $note . ' sur 100 : sous le seuil de ' . ALED08E_PX_NOTE_MIN . '.';
     foreach ($metas as $k => $v) aled08e_px_set($id, $k, $v);
     aled08e_px_journal($id, 'Trouvé par le Repéreur (note ' . $note . ').');
@@ -1247,13 +1257,16 @@ function aled08e_px_resume() {
 }
 function aled08e_px_liste($args = []) {
     $etats = array_values(array_intersect((array) ($args['etat'] ?? []), array_keys(aled08e_px_etats())));
-    $q = ['post_type' => ALED08E_CPT_PROSPECT, 'post_status' => 'private', 'numberposts' => max(1, min(100, (int) ($args['limite'] ?? 50))), 'paged' => max(1, (int) ($args['page'] ?? 1)),
+    $q = ['post_type' => ALED08E_CPT_PROSPECT, 'post_status' => 'private', 'numberposts' => max(1, min(600, (int) ($args['limite'] ?? 50))), 'paged' => max(1, (int) ($args['page'] ?? 1)),
         'orderby' => $args['orderby'] ?? 'date', 'order' => $args['order'] ?? 'DESC', 'fields' => 'ids', 'suppress_filters' => true,
         'meta_query' => [$etats ? ['key' => '_aled08_px_etat', 'value' => $etats, 'compare' => 'IN'] : ['key' => '_aled08_px_etat', 'compare' => 'EXISTS']]];
     if (!empty($args['meta_key'])) { $q['meta_key'] = $args['meta_key']; $q['orderby'] = 'meta_value_num'; }
     if (!empty($args['q'])) $q['s'] = sanitize_text_field((string) $args['q']);
     $out = [];
-    foreach (get_posts($q) as $pid) { $p = aled08e_px_get($pid); if ($p) { if (empty($args['detail'])) unset($p['contenu_envoye'], $p['contenu_relance'], $p['journal'], $p['clics_detail']); $out[] = $p; } }
+    foreach (get_posts($q) as $pid) {
+        // un lot déjà réservé par un autre sous-agent (moins de 2 heures) : on ne le donne pas deux fois
+        if (!empty($args['sans_lot']) && (int) get_post_meta($pid, '_aled08_px_lot', true) > time() - 2 * HOUR_IN_SECONDS) continue;
+        $p = aled08e_px_get($pid); if ($p) { if (empty($args['detail'])) unset($p['contenu_envoye'], $p['contenu_relance'], $p['journal'], $p['clics_detail']); $out[] = $p; } }
     return $out;
 }
 
@@ -1306,6 +1319,7 @@ function aled08e_px_zone_suivante() {
     return null; // toute la France faite, tous métiers : la tournée recommence 120 jours après
 }
 function aled08e_px_poste($agent) {
+    if ($agent === 'verification') return function_exists('aled08e_pxf_poste_verification') ? aled08e_pxf_poste_verification() : ['agent' => $agent, 'rien_a_faire' => true];
     if ($agent === 'formulaire') return function_exists('aled08e_pxf_poste') ? aled08e_pxf_poste() : ['agent' => $agent, 'rien_a_faire' => true];
     if ($agent === 'repondeur') return function_exists('aled08e_px_poste_repondeur') ? aled08e_px_poste_repondeur() : ['agent' => $agent, 'rien_a_faire' => true];
     // le Monteur : les vidéos des maquettes, avant tout mail (Alex, 28 novembre 2026 : « un mail ne part jamais sans vidéo »)
@@ -1325,9 +1339,12 @@ function aled08e_px_poste($agent) {
         // (aled08_px_reserve_jours), pas davantage : on ne garde pas des données dont on ne se sert pas
         $stock = (int) $r['total']['nouveau'] + (int) $r['total']['a_ecrire'];
         $max = max(1, min(30, (int) get_option('aled08_px_reserve_jours', 7))) * max(ALED08E_PX_PALIER, (int) $r['quota_jour']);
-        $aTrouver = max(0, min(100, $max - $stock));
+        // les formulaires de contact (Alex, 30 novembre 2026 : jusqu'à 800 par jour) : deux jours d'avance en plus
+        if (function_exists('aled08e_pxf_on') && aled08e_pxf_on()) $max += 2 * aled08e_pxf_max_jour();
+        $aTrouver = max(0, min(300, $max - $stock));
         if ($pourquoi === '' && $aTrouver <= 0) $pourquoi = 'Assez de prospects en attente (' . $stock . ') : le Facteur doit d’abord avancer.';
         $out['travail'] = ['a_trouver' => $aTrouver, 'en_attente' => $stock, 'zone_suggeree' => aled08e_px_zone_suivante(),
+            'zones_pour_sous_agents' => function_exists('aled08e_pxf_zones') ? aled08e_pxf_zones(6) : [],
             'metiers' => array_values(aled08e_px_metiers_tournee()),
             'chercher_aussi' => aled08e_px_sources_petits(),
             'zones_faites_120_jours' => count(array_filter(aled08e_px_tournee(), function ($x) { return (int) $x > time() - 120 * DAY_IN_SECONDS; }))];
@@ -1348,7 +1365,8 @@ function aled08e_px_poste($agent) {
         $aEcrire = []; $sansMaquette = []; $attendent = 0; $parPays = ['FR' => [], 'BE' => [], 'LU' => []];
         if ($r['active']) foreach (aled08e_px_liste(['etat' => ['a_ecrire'], 'limite' => 300, 'meta_key' => '_aled08_px_note', 'order' => 'DESC']) as $p) {
             if (function_exists('aled08e_px_en_file') && aled08e_px_en_file($p['prospect'])) continue; // déjà écrit, dans la file
-            if (function_exists('aled08e_pxf_reserve') && aled08e_pxf_reserve($p)) continue; // elle a un site : d'abord son formulaire de contact (2 jours)
+            if (function_exists('aled08e_pxf_reserve') && aled08e_pxf_reserve($p)) continue;
+            if (trim((string) $p['email']) === '') continue; // sans e-mail : seulement le formulaire de contact // elle a un site : d'abord son formulaire de contact (2 jours)
             if (!function_exists('aled08e_mq_prete') || aled08e_mq_prete((string) $p['metier']) !== '') { $parPays[aled08e_px_pays((string) ($p['departement'] ?? ''))][] = $p; continue; }
             $attendent++;
             if (aled08e_mq_pour((string) $p['metier']) === '') $sansMaquette[sanitize_title((string) $p['metier'])] = (string) $p['metier'];
@@ -1364,7 +1382,7 @@ function aled08e_px_poste($agent) {
             foreach (['FR', 'BE', 'LU'] as $pp) if ($parPays[$pp] && count($aEcrire) < $n) $aEcrire[] = array_shift($parPays[$pp]);
         }
         $out['travail'] = [
-            'a_verifier' => $r['active'] ? aled08e_px_liste(['etat' => ['nouveau'], 'limite' => 30, 'orderby' => 'date', 'order' => 'ASC']) : [],
+            'a_verifier' => $r['active'] ? aled08e_px_liste(['etat' => ['nouveau'], 'limite' => 30, 'sans_lot' => true, 'orderby' => 'date', 'order' => 'ASC']) : [],
             'a_ecrire' => $aEcrire,
             'attendent_leur_video' => $attendent,
             'metiers_sans_maquette' => array_values($sansMaquette),

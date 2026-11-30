@@ -25,9 +25,9 @@
 defined('ABSPATH') || exit;
 
 define('ALED08E_CPT_NOTE', 'aled08_note');
-define('ALED08E_AGENTS', ['constructeur', 'controleur', 'jarvis', 'repereur', 'facteur', 'repondeur', 'monteur', 'formulaire']);
+define('ALED08E_AGENTS', ['constructeur', 'controleur', 'jarvis', 'repereur', 'facteur', 'repondeur', 'monteur', 'formulaire', 'verification']);
 /* Les agents de la prospection par e-mail (includes/prospection.php) */
-define('ALED08E_AGENTS_PROSPECTION', ['repereur', 'facteur', 'repondeur', 'monteur', 'formulaire']);
+define('ALED08E_AGENTS_PROSPECTION', ['repereur', 'facteur', 'repondeur', 'monteur', 'formulaire', 'verification']);
 
 /* Les agents font-ils les modifications des clients ? ('0' : tout revient chez Alex, comme avant) */
 function aled08e_agents_actifs() { return get_option('aled08_agents', '1') === '1'; }
@@ -234,12 +234,14 @@ add_action('rest_api_init', function () {
     $perm = function () { return current_user_can('manage_options'); };
     register_rest_route('aled08/v1', '/atelier/poste', ['methods' => 'GET', 'permission_callback' => $perm, 'callback' => function (WP_REST_Request $r) {
         $agent = sanitize_key((string) $r->get_param('agent'));
-        if (!in_array($agent, ALED08E_AGENTS, true)) return new WP_Error('aled08_agents', 'Agent inconnu (constructeur, controleur, jarvis, repereur, facteur, repondeur, monteur, formulaire).', ['status' => 400]);
+        if (!in_array($agent, ALED08E_AGENTS, true)) return new WP_Error('aled08_agents', 'Agent inconnu (constructeur, controleur, jarvis, repereur, facteur, repondeur, monteur, formulaire, verification).', ['status' => 400]);
         $pass = aled08e_agents_passages();
         $avant = $pass;
         $pass[$agent] = ['le' => time(), 'bilan' => $pass[$agent]['bilan'] ?? ''];
         update_option('aled08_agents_passages', $pass, false);
         // le Repéreur et le Facteur : leur poste vient de la prospection (rien_a_faire quand elle est éteinte)
+        // un lot pour un sous-agent (Alex, 30 novembre 2026 : des sous-agents en parallèle) : ?lot=N réserve N entreprises à lui seul
+        $GLOBALS['aled08e_px_lot'] = max(0, min(50, (int) $r->get_param('lot')));
         if (in_array($agent, ALED08E_AGENTS_PROSPECTION, true)) return new WP_REST_Response(function_exists('aled08e_px_poste') ? aled08e_px_poste($agent) : ['agent' => $agent, 'rien_a_faire' => true], 200);
         $travail = aled08e_agents_travail($agent);
         $rien = !$travail['sites'] && !$travail['pages_google'] && !$travail['modifications'];

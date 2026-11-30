@@ -19,7 +19,7 @@
 defined('ABSPATH') || exit;
 
 function aled08e_pxf_on() { return get_option('aled08_pxf_on', '1') === '1'; }
-function aled08e_pxf_max_jour() { return max(0, min(1000, (int) get_option('aled08_pxf_max_jour', 300))); }
+function aled08e_pxf_max_jour() { return max(0, min(1000, (int) get_option('aled08_pxf_max_jour', 800))); } // Alex, 30 novembre 2026 : 800 par jour
 function aled08e_pxf_faits_aujourdhui() { $c = aled08e_px_stats_sur(1); return (int) ($c['formulaires'] ?? 0); }
 /* Des heures polies : de 7 h à 21 h, heure de Paris, tous les jours */
 function aled08e_pxf_heure_ok() { $h = (int) wp_date('G'); return $h >= 7 && $h < 21; }
@@ -139,21 +139,57 @@ function aled08e_pxf_poste() {
     $liste = [];
     if ($pourquoi === '') {
         $parPays = ['FR' => [], 'BE' => [], 'LU' => []];
-        foreach (aled08e_px_liste(['etat' => ['a_ecrire'], 'limite' => 400, 'meta_key' => '_aled08_px_note', 'order' => 'DESC']) as $p) {
+        foreach (aled08e_px_liste(['etat' => ['a_ecrire'], 'limite' => 600, 'sans_lot' => true, 'meta_key' => '_aled08_px_note', 'order' => 'DESC']) as $p) {
             if (trim((string) $p['site_actuel']) === '' || (string) aled08e_px_meta($p['prospect'], 'formulaire_statut', '') !== '') continue;
             if (function_exists('aled08e_px_en_file') && aled08e_px_en_file($p['prospect'])) continue;
             if (function_exists('aled08e_mq_prete') && aled08e_mq_prete((string) $p['metier']) === '') continue;
             $parPays[aled08e_px_pays((string) ($p['departement'] ?? ''))][] = ['prospect' => $p['prospect'], 'entreprise' => $p['entreprise'], 'metier' => $p['metier'], 'ville' => $p['ville'],
                 'pays' => aled08e_px_pays((string) ($p['departement'] ?? '')), 'site_actuel' => $p['site_actuel'], 'raisons' => $p['raisons'], 'constat' => $p['constat'], 'site_constat' => $p['site_constat'] ?? null];
         }
-        $n = min(40, $restant);
+        // un lot réservé pour ce sous-agent (?lot=N, 50 au plus ; 40 sans précision) : les autres sous-agents ne le reçoivent pas
+        $lot = (int) ($GLOBALS['aled08e_px_lot'] ?? 0);
+        $n = min($lot > 0 ? $lot : 40, $restant);
         while (count($liste) < $n && ($parPays['FR'] || $parPays['BE'] || $parPays['LU'])) foreach (['FR', 'BE', 'LU'] as $pp) if ($parPays[$pp] && count($liste) < $n) $liste[] = array_shift($parPays[$pp]);
+        foreach ($liste as $x) update_post_meta((int) $x['prospect'], '_aled08_px_lot', time());
         if (!$liste) $pourquoi = 'Aucune entreprise avec un site à contacter pour l’instant.';
     }
     $out['travail'] = ['a_contacter' => $liste, 'restant_aujourdhui' => $restant, 'faits_aujourdhui' => aled08e_pxf_faits_aujourdhui()];
     $out['rien_a_faire'] = $pourquoi !== '';
     if ($pourquoi !== '') $out['pourquoi'] = $pourquoi;
     else $out['fiche_de_poste'] = aled08e_regles_texte('agent-formulaire');
+    return $out;
+}
+
+/* Le poste « verification » : un lot de nouveaux prospects à vérifier, réservé pour un sous-agent (Alex, 30 novembre 2026) */
+function aled08e_pxf_poste_verification() {
+    $out = ['agent' => 'verification'];
+    if (!aled08e_px_active()) return $out + ['rien_a_faire' => true, 'pourquoi' => 'La prospection est éteinte.'];
+    $lot = (int) ($GLOBALS['aled08e_px_lot'] ?? 0); $lot = $lot > 0 ? $lot : 30;
+    $l = aled08e_px_liste(['etat' => ['nouveau'], 'limite' => $lot, 'sans_lot' => true, 'orderby' => 'date', 'order' => 'ASC']);
+    foreach ($l as $p) update_post_meta((int) $p['prospect'], '_aled08_px_lot', time());
+    if (!$l) return $out + ['rien_a_faire' => true, 'pourquoi' => 'Rien à vérifier.'];
+    return $out + ['rien_a_faire' => false, 'travail' => ['a_verifier' => $l], 'fiche_de_poste' => aled08e_regles_texte('agent-facteur'), 'consigne' => 'Vérifie seulement ces entreprises (retenir ou écarter), comme le dit la fiche du Facteur, partie « vérifier ». Ne leur écris pas : les formulaires et les mails viennent après.'];
+}
+/* Plusieurs zones de recherche distinctes, une par sous-agent du Repéreur (pays en rotation, métiers pas faits depuis 120 jours) */
+function aled08e_pxf_zones($n) {
+    $t = aled08e_px_tournee(); $metiers = aled08e_px_metiers_tournee(); $limite = time() - 120 * DAY_IN_SECONDS;
+    if (!$metiers) return [];
+    $pays = get_option('aled08_px_etranger_on', 1) ? ['FR', 'BE', 'LU'] : ['FR'];
+    $deps = ['FR' => aled08e_px_departements(), 'BE' => ['BE'], 'LU' => ['LU']];
+    $out = []; $pris = []; $i = (int) get_option('aled08_prospection_tour', 0);
+    for ($k = 0; count($out) < $n && $k < 60; $k++) {
+        $pp = $pays[($i + $k) % count($pays)];
+        foreach ($deps[$pp] as $dep) {
+            $trouve = false;
+            foreach ($metiers as $slug => $m) {
+                if (isset($pris[$dep . '|' . $slug]) || (int) ($t[$dep . '|' . $slug] ?? 0) > $limite) continue;
+                $pris[$dep . '|' . $slug] = 1;
+                $out[] = ['departement' => $dep, 'metier' => ['slug' => $slug, 'nom' => (string) $m['nom'], 'qui' => (string) $m['qui']] + (!empty($m['naf']) ? ['naf' => $m['naf']] : [])];
+                $trouve = true; break;
+            }
+            if ($trouve) break;
+        }
+    }
     return $out;
 }
 

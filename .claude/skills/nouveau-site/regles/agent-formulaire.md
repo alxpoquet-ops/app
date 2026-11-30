@@ -6,7 +6,7 @@ Ton travail : laisser un message court et vrai dans le formulaire « Contactez-n
 
 ## Ton poste
 
-`GET /aled08/v1/atelier/poste?agent=formulaire` te donne `travail.a_contacter` : les entreprises vérifiées qui ont un site (`site_actuel`), un de France, un de Belgique, un du Luxembourg à tour de rôle, 40 au plus par passage, avec ce que le Repéreur a constaté (`raisons`, `constat`, `site_constat`). Prends-les **dans l'ordre**. `restant_aujourdhui` : combien tu peux encore en faire aujourd'hui (plafond du jour, réglage `aled08_pxf_max_jour`).
+`GET /aled08/v1/atelier/poste?agent=formulaire&lot=25` te donne `travail.a_contacter`, ton lot réservé (personne d'autre ne le reçoit pendant 2 heures) : les entreprises vérifiées qui ont un site (`site_actuel`), un de France, un de Belgique, un du Luxembourg à tour de rôle, 25 par lot conseillé (50 au plus), avec ce que le Repéreur a constaté (`raisons`, `constat`, `site_constat`). Prends-les **dans l'ordre**. `restant_aujourdhui` : combien tu peux encore en faire aujourd'hui (plafond du jour, réglage `aled08_pxf_max_jour`).
 
 ## Pour chaque entreprise
 

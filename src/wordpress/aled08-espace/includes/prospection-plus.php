@@ -551,6 +551,11 @@ function aled08e_px_plafond_creneau($base, $now = null) {
     $max = (int) floor(max($base, (int) get_option('aled08_prospection_quota_max', 150)) / $nb);
     // au-delà de 100 par jour (Alex, 29 novembre 2026 : « oui monte », jusqu'à 150) : seulement si le dernier test du soir
     // de l'adresse principale est bon ; sinon on reste à 100 par jour (50 par envoi), le palier d'avant
+    // Alex, 30 novembre 2026 : « je pourrais même descendre à 40 mails par jour depuis o2switch si on atteint les 800 formulaires »
+    if (function_exists('aled08e_pxf_on') && aled08e_pxf_on()) {
+        $hier = wp_date('Y-m-d', time() - DAY_IN_SECONDS); $st = aled08e_px_stats();
+        if ((int) ($st[$hier]['formulaires'] ?? 0) >= (int) get_option('aled08_pxf_seuil_mails', 800)) $max = min($max, (int) floor((int) get_option('aled08_px_mails_si_formulaires', 40) / $nb));
+    }
     $cent = (int) floor(100 / $nb); // 100 par jour, réparti sur les plages
     if ($max > $cent && function_exists('aled08e_tb_etat')) {
         $h = array_values((array) (aled08e_tb_etat()['historique'] ?? []));

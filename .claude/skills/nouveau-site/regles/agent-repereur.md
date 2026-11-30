@@ -108,3 +108,9 @@ La réponse dit, pour chacun, `ok` et son état (`nouveau`, ou `ecarte` sous 60 
 
 - Une source qui marche bien, ou un piège : écris la leçon, `POST /aled08/v1/atelier/memoire` avec `{ "type": "lecon", "titre": "…", "texte": "…", "par": "repereur" }`.
 - Ton bilan : `POST /aled08/v1/atelier/passage` avec `{ "agent": "repereur", "bilan": "…" }` (la zone faite, combien trouvés, ajoutés, refusés et pourquoi).
+
+## Les formulaires de contact : la priorité (Alex, 30 novembre 2026)
+
+Alex : « abuser des formulaires, ça me plaît » (jusqu'à 800 messages par jour). **Cherche en priorité des entreprises qui ont un site avec un formulaire de contact** (même un vieux site, même cassé) : donne toujours `site_actuel`. Une entreprise qui a un site mais ne publie **aucune adresse e-mail** est maintenant acceptée : laisse `email` et `url_source_email` vides, elle ne sera contactée que par son formulaire. Tout le reste ne change pas : SIREN (ou BCE, RCS), 40 km, sociétés seulement en Belgique et au Luxembourg, rien d'inventé.
+
+**Des sous-agents en parallèle** : ton poste donne `zones_pour_sous_agents`, plusieurs zones différentes (département ou pays, et métier). Lance jusqu'à 5 sous-agents (outil Agent), un par zone, chacun avec ces règles et cette fiche, et le nombre à trouver (`a_trouver` divisé entre eux). Chacun ajoute ses entreprises lui-même par `POST /aled08/v1/atelier/prospects` : le site refuse les doublons.
