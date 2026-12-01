@@ -1003,7 +1003,7 @@ function aled08e_px_mail($p, $m, $pour, $code, $fin) {
    « on vous prépare votre maquette ? », Alex, 1er décembre 2026). Sans le test : A. */
 function aled08e_px_versions() {
     if (!get_option('aled08_px_ab', 1)) return ['A'];
-    $v = get_option('aled08_px_versions', ['A', 'E']);
+    $v = get_option('aled08_px_versions', ['E']);
     $v = array_values(array_intersect(['A', 'B', 'C', 'D', 'E'], (array) $v));
     return $v ?: ['A'];
 }
@@ -1262,6 +1262,7 @@ function aled08e_px_faire(WP_REST_Request $req) {
     // D (sans la vidéo) ; chaque premier mail reçoit une des versions au hasard, les résultats sont dans « ce qui marche »
     if ($premier) $p['variante'] = !empty($GLOBALS['aled08e_px_version_forcee']) ? 'E' : aled08e_px_tirer_version();
     unset($GLOBALS['aled08e_px_version_forcee']);
+    if (!$premier) $p['variante'] = (string) aled08e_px_meta($id, 'variante', 'A'); // la relance suit la version du premier mail
     $mail = aled08e_px_mail($p, $m, $faire, $code, aled08e_px_code_fin($id));
     // l'adresse d'envoi : la plus libre aujourd'hui pour un premier mail, celle du premier mail pour une relance
     $de = function_exists('aled08e_px_exp_choisir') ? ($premier ? aled08e_px_exp_choisir() : aled08e_px_exp_de($id)) : '';
