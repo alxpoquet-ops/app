@@ -131,9 +131,10 @@ const creation = { prix: lancement.actif ? lancement.prix : 749, prixNormal: 749
 // Offre événement : un code donné sur une foire, un marché, un salon ou un événement professionnel.
 // remise : en %, sur la création du site (site et options payés une fois). Les codes valables se règlent dans
 // l'extension WordPress (Réglages, « Codes événement ») : le serveur vérifie le code et recalcule le prix.
-// Le code promo des flyers (Alex, 1er décembre 2026) : LANCEMENT50, -50 % sur la création du site, jusqu'au 31 janvier 2027 inclus.
+// Le code promo des flyers (Alex, 1er décembre 2026) : LANCEMENT15, -15 % sur la création du site (749 € → 636,65 €), jusqu'au 31 janvier 2027 inclus
+// (d'abord LANCEMENT50 à -50 %, changé le même jour avant impression).
 // Les codes eux-mêmes sont dans l'option WordPress aled08_codes_evenement ; « fin » arrête tous les codes événement après cette date.
-const evenement = { remise: 50, fin: '2027-01-31', codes: ['LANCEMENT50'], lieux: ['une foire', 'un marché', 'un salon', 'un événement professionnel'] };
+const evenement = { remise: 15, fin: '2027-01-31', codes: ['LANCEMENT15'], lieux: ['une foire', 'un marché', 'un salon', 'un événement professionnel'] };
 // Repères du marché pour la page Tarifs : prix publics relevés en France en novembre 2026 pour un site fait
 // par un indépendant (sources dans docs/prix-et-ia-2026.md). À relire une fois par an.
 // vitrine : site vitrine d'environ cinq pages. boutique : boutique en ligne simple. entretien : maintenance par mois.
