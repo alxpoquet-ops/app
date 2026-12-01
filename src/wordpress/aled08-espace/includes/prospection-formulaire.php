@@ -88,6 +88,12 @@ function aled08e_pxf_message_transfert($p, $phrase) {
     return $t;
 }
 
+/* Le téléphone au format international (+33 6 …), pour les formulaires qui refusent le format français */
+function aled08e_pxf_tel_inter() {
+    $t = preg_replace('/[^0-9+]/', '', (string) aled08e_px_telephone());
+    if (preg_match('/^0([1-9]\d{8})$/', $t, $m)) return '+33 ' . $m[1][0] . ' ' . implode(' ', str_split(substr($m[1], 1), 2));
+    return (string) aled08e_px_telephone();
+}
 /* Les deux actions, appelées par la route /aled08/v1/atelier/prospect (aled08e_px_faire) */
 function aled08e_pxf_faire($id, $p, $d, $faire) {
     $err = function ($msg, $st = 409) { return new WP_Error('aled08_pxf', $msg, ['status' => $st]); };
@@ -133,21 +139,21 @@ function aled08e_pxf_faire($id, $p, $d, $faire) {
         aled08e_px_set($id, 'formulaire_phrase', $phrase);
         return new WP_REST_Response(['ok' => true, 'a_remplir' => [
             'nom' => 'La bande des Minis Monstres', 'prenom' => 'Les Minis Monstres', 'entreprise' => 'Les Minis Monstres',
-            'email' => aled08e_pxf_adresse($id), 'telephone' => aled08e_px_telephone(), 'objet' => 'Un site internet pour ' . $p['entreprise'],
+            'email' => aled08e_pxf_adresse($id), 'telephone' => aled08e_px_telephone(), 'telephone_international' => aled08e_pxf_tel_inter(), 'objet' => 'Un site internet pour ' . $p['entreprise'],
             'message' => $texte,
         ], 'consignes' => 'Remplissez seulement les champs du formulaire avec ces valeurs (laissez vides les champs facultatifs que nous n’avons pas). Ne cochez jamais une case d’inscription à une lettre d’information. Captcha, ou formulaire qui refuse les sollicitations commerciales : n’envoyez rien et répondez « captcha » ou « refuse ». Ensuite : faire = formulaire_fait.'], 200);
     }
 
     // formulaire_fait
     $res = sanitize_key((string) ($d['resultat'] ?? ''));
-    if (!in_array($res, ['envoye', 'captcha', 'pas_de_formulaire', 'refuse', 'erreur'], true)) return $err('resultat : envoye, captcha, pas_de_formulaire, refuse ou erreur.', 400);
+    if (!in_array($res, ['envoye', 'incertain', 'captcha', 'pas_de_formulaire', 'refuse', 'erreur'], true)) return $err('resultat : envoye, incertain, captcha, pas_de_formulaire, refuse ou erreur.', 400);
     $url = esc_url_raw((string) ($d['url'] ?? ''));
     $texte = (string) aled08e_px_meta($id, 'formulaire_texte', '');
-    if ($res === 'envoye' && $texte === '') return $err('Préparez d’abord le message (faire = formulaire_preparer).');
+    if (in_array($res, ['envoye', 'incertain'], true) && $texte === '') return $err('Préparez d’abord le message (faire = formulaire_preparer).');
     aled08e_px_set($id, 'formulaire_statut', $res);
     aled08e_px_set($id, 'formulaire_le', time());
     if ($url !== '') aled08e_px_set($id, 'formulaire_url', $url);
-    if ($res !== 'envoye') {
+    if (!in_array($res, ['envoye', 'incertain'], true)) {
         aled08e_px_stat('formulaires_sautes');
         aled08e_px_journal($id, 'Formulaire de contact : ' . ['captcha' => 'captcha, rien envoyé', 'pas_de_formulaire' => 'pas de formulaire trouvé', 'refuse' => 'le formulaire refuse les sollicitations, rien envoyé', 'erreur' => 'le formulaire n’a pas marché'][$res] . ($url !== '' ? ' (' . $url . ')' : '') . '. L’entreprise reste pour le mail.');
         return new WP_REST_Response(['ok' => true, 'etat' => 'a_ecrire', 'message' => 'Noté. Elle reste pour le mail.'], 200);
@@ -160,7 +166,8 @@ function aled08e_pxf_faire($id, $p, $d, $faire) {
     update_post_meta($id, '_aled08_px_etat', 'envoye');
     aled08e_px_stat('formulaires');
     delete_transient('aled08e_px_appr');
-    aled08e_px_journal($id, 'Message laissé dans son formulaire de contact' . ($url !== '' ? ' (' . $url . ')' : '') . '. Pas de relance.');
+    if ($res === 'incertain') aled08e_px_stat('formulaires_incertains');
+    aled08e_px_journal($id, ($res === 'incertain' ? 'Message envoyé dans son formulaire de contact, sans confirmation claire : on le compte comme contactée (pas de mail en plus)' : 'Message laissé dans son formulaire de contact') . ($url !== '' ? ' (' . $url . ')' : '') . '. Pas de relance.');
     return new WP_REST_Response(['ok' => true, 'etat' => 'envoye', 'faits_aujourdhui' => aled08e_pxf_faits_aujourdhui(), 'plafond' => aled08e_pxf_max_jour()], 200);
 }
 
@@ -175,6 +182,8 @@ function aled08e_pxf_poste() {
     if ($pourquoi === '' && $restant <= 0) $pourquoi = 'Plafond du jour atteint pour les formulaires.';
     $liste = [];
     if ($pourquoi === '') {
+        $liste = aled08e_px_lots_verrou(function () use ($restant) {
+        $liste = [];
         $parPays = ['FR' => [], 'BE' => [], 'LU' => []];
         foreach (aled08e_px_liste(['etat' => ['a_ecrire'], 'limite' => 600, 'sans_lot' => true, 'meta_key' => '_aled08_px_note', 'order' => 'DESC']) as $p) {
             if (trim((string) $p['site_actuel']) === '' || (string) aled08e_px_meta($p['prospect'], 'formulaire_statut', '') !== '') continue;
@@ -188,6 +197,8 @@ function aled08e_pxf_poste() {
         $n = min($lot > 0 ? $lot : 40, $restant);
         while (count($liste) < $n && ($parPays['FR'] || $parPays['BE'] || $parPays['LU'])) foreach (['FR', 'BE', 'LU'] as $pp) if ($parPays[$pp] && count($liste) < $n) $liste[] = array_shift($parPays[$pp]);
         foreach ($liste as $x) update_post_meta((int) $x['prospect'], '_aled08_px_lot', time());
+        return $liste;
+        });
         if (!$liste) $pourquoi = 'Aucune entreprise avec un site à contacter pour l’instant.';
     }
     $out['travail'] = ['a_contacter' => $liste, 'restant_aujourdhui' => $restant, 'faits_aujourdhui' => aled08e_pxf_faits_aujourdhui(), 'offre_transfert' => (bool) aled08e_pxf_transfert_on()];
@@ -202,8 +213,11 @@ function aled08e_pxf_poste_verification() {
     $out = ['agent' => 'verification'];
     if (!aled08e_px_active()) return $out + ['rien_a_faire' => true, 'pourquoi' => 'La prospection est éteinte.'];
     $lot = (int) ($GLOBALS['aled08e_px_lot'] ?? 0); $lot = $lot > 0 ? $lot : 30;
-    $l = aled08e_px_liste(['etat' => ['nouveau'], 'limite' => $lot, 'sans_lot' => true, 'orderby' => 'date', 'order' => 'ASC']);
-    foreach ($l as $p) update_post_meta((int) $p['prospect'], '_aled08_px_lot', time());
+    $l = aled08e_px_lots_verrou(function () use ($lot) {
+        $l = aled08e_px_liste(['etat' => ['nouveau'], 'limite' => $lot, 'sans_lot' => true, 'orderby' => 'date', 'order' => 'ASC']);
+        foreach ($l as $p) update_post_meta((int) $p['prospect'], '_aled08_px_lot', time());
+        return $l;
+    });
     if (!$l) return $out + ['rien_a_faire' => true, 'pourquoi' => 'Rien à vérifier.'];
     return $out + ['rien_a_faire' => false, 'travail' => ['a_verifier' => $l], 'fiche_de_poste' => aled08e_regles_texte('agent-facteur'), 'consigne' => 'Vérifie seulement ces entreprises (retenir ou écarter), comme le dit la fiche du Facteur, partie « vérifier ». Ne leur écris pas : les formulaires et les mails viennent après.'];
 }

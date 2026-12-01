@@ -655,7 +655,7 @@ function aled08e_px_liens($id) {
 /* ====================================================================== le mail (gabarit validé par Alex) */
 /* Les morceaux de texte de l'agent : '' si tout va bien, sinon ce qui ne va pas. Jamais de HTML, de lien, de prix ni d'IA. */
 function aled08e_px_interdits($t) {
-    if (preg_match('/\b(IA|AI|I\.A\.)\b/u', $t) || preg_match('/intelligence artificielle|chat ?gpt|\bgpt\b|\bclaude\b|openai|chatbot|\brobots?\b/iu', $t)) return 'on ne parle jamais d’IA ni d’outil automatique';
+    if (preg_match('/\b(IA|AI|I\.A\.)\b/u', $t) || preg_match('/intelligence artificielle|chat ?gpt|\bgpt\b|\bclaude\b(?!\s+(?-i:[A-ZÀ-Þ][a-zà-ÿ]))|openai|chatbot|\brobots?\b/iu', $t)) return 'on ne parle jamais d’IA ni d’outil automatique';
     if (preg_match('#https?://|www\.|<[a-z/!]#i', $t)) return 'pas de lien ni de balise : la route ajoute elle-même les liens';
     if (preg_match('/\d\s*(€|euros?\b)|€/iu', $t)) return 'pas de prix : le prix vient de la configuration du site';
     if (preg_match('/\b(urgent|gratuit|dernière chance|exceptionnel(le)?)\b/iu', $t)) return 'pas de mot qui presse ou qui promet (urgent, gratuit, exceptionnel…)';
@@ -1338,7 +1338,10 @@ function aled08e_px_resume() {
 }
 function aled08e_px_liste($args = []) {
     $etats = array_values(array_intersect((array) ($args['etat'] ?? []), array_keys(aled08e_px_etats())));
-    $q = ['post_type' => ALED08E_CPT_PROSPECT, 'post_status' => 'private', 'numberposts' => max(1, min(600, (int) ($args['limite'] ?? 50))), 'paged' => max(1, (int) ($args['page'] ?? 1)),
+    $limite = max(1, min(600, (int) ($args['limite'] ?? 50)));
+    // avec « sans_lot », les premiers peuvent être déjà réservés par un autre sous-agent : on regarde plus loin (1er décembre 2026 :
+    // le poste répondait « rien à vérifier » alors que 300 entreprises attendaient)
+    $q = ['post_type' => ALED08E_CPT_PROSPECT, 'post_status' => 'private', 'numberposts' => !empty($args['sans_lot']) ? min(2000, $limite * 10) : $limite, 'paged' => max(1, (int) ($args['page'] ?? 1)),
         'orderby' => $args['orderby'] ?? 'date', 'order' => $args['order'] ?? 'DESC', 'fields' => 'ids', 'suppress_filters' => true,
         'meta_query' => [$etats ? ['key' => '_aled08_px_etat', 'value' => $etats, 'compare' => 'IN'] : ['key' => '_aled08_px_etat', 'compare' => 'EXISTS']]];
     if (!empty($args['meta_key'])) { $q['meta_key'] = $args['meta_key']; $q['orderby'] = 'meta_value_num'; }
@@ -1347,8 +1350,19 @@ function aled08e_px_liste($args = []) {
     foreach (get_posts($q) as $pid) {
         // un lot déjà réservé par un autre sous-agent (moins de 2 heures) : on ne le donne pas deux fois
         if (!empty($args['sans_lot']) && (int) get_post_meta($pid, '_aled08_px_lot', true) > time() - 2 * HOUR_IN_SECONDS) continue;
-        $p = aled08e_px_get($pid); if ($p) { if (empty($args['detail'])) unset($p['contenu_envoye'], $p['contenu_relance'], $p['journal'], $p['clics_detail']); $out[] = $p; } }
+        $p = aled08e_px_get($pid); if ($p) { if (empty($args['detail'])) unset($p['contenu_envoye'], $p['contenu_relance'], $p['journal'], $p['clics_detail']); $out[] = $p; }
+        if (count($out) >= $limite) break; }
     return $out;
+}
+/* Un seul sous-agent à la fois prend son lot (1er décembre 2026 : trois agents des formulaires lancés ensemble avaient reçu le même
+   lot, et deux sites ont reçu notre message plusieurs fois). add_option échoue si l'option existe : c'est le verrou. */
+function aled08e_px_lots_verrou($f) {
+    for ($i = 0; $i < 40; $i++) {
+        if (add_option('aled08_px_lots_verrou', (string) time(), '', 'no')) break;
+        if ((int) get_option('aled08_px_lots_verrou', 0) < time() - 30) { delete_option('aled08_px_lots_verrou'); continue; } // un verrou oublié
+        usleep(250000);
+    }
+    try { return $f(); } finally { delete_option('aled08_px_lots_verrou'); }
 }
 
 /* ====================================================================== les postes du Repéreur et du Facteur (servis par /atelier/poste) */

@@ -400,7 +400,7 @@ function aled08e_px_reponse_refus($corps) {
     $t = (string) $corps;
     $f = function_exists('aled08e_px_faits') ? aled08e_px_faits() : [];
     $tout = wp_json_encode($f, JSON_UNESCAPED_UNICODE);
-    if (preg_match('/\b(IA|AI|I\.A\.)\b/u', $t) || preg_match('/intelligence artificielle|chat ?gpt|\bgpt\b|\bclaude\b|openai|chatbot|\brobots?\b|\bagents?\b|automatique/iu', $t)) return 'on ne parle jamais d’IA, d’agent ni d’outil automatique';
+    if (preg_match('/\b(IA|AI|I\.A\.)\b/u', $t) || preg_match('/intelligence artificielle|chat ?gpt|\bgpt\b|\bclaude\b(?!\s+(?-i:[A-ZÀ-Þ][a-zà-ÿ]))|openai|chatbot|\brobots?\b|\bagents?\b|automatique/iu', $t)) return 'on ne parle jamais d’IA, d’agent ni d’outil automatique';
     if (preg_match('/(^|[\s«(])(je|moi)(\s|$)|(^|[\s«(])j[’\']\p{L}/iu', $t)) return 'au « nous », au nom de la bande : jamais « je »';
     if (preg_match('/\b(urgent|dernière chance|exceptionnel(le)?|sans frais)\b/iu', $t)) return 'pas de pression ni de promesse (urgent, dernière chance, sans frais…)';
     if (preg_match('/<[a-z\/!]/i', $t)) return 'du texte simple, sans balise';
