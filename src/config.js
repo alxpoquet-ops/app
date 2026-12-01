@@ -124,12 +124,16 @@ const sections = {
 // prixNormal = le prix après l'offre. Le 26 novembre 2027 : mettre lancement.actif à false (prix repasse à prixNormal).
 // Pas de prix barré : 399 € et 400 € ont été pratiqués dans les 30 derniers jours, un « 749 € barré » ne serait pas un prix de
 // référence valable (règle du prix antérieur). On annonce donc un prix de lancement et le prix d'après, sans « au lieu de ».
-const lancement = { actif: true, nom: 'Offre de lancement', prix: 549, jusquau: '2027-11-25', jusquauTexte: '25 novembre 2027' };
+// 1er décembre 2026 : Alex retire l'offre de lancement du site (« on va retirer aussi la promo du site ») ; le site repasse à 749 €.
+// La promo passe par le flyer : code LANCEMENT50, -50 % sur la création, jusqu'au 31 janvier 2027 (evenement ci-dessous).
+const lancement = { actif: false, nom: 'Offre de lancement', prix: 549, jusquau: '2027-11-25', jusquauTexte: '25 novembre 2027' };
 const creation = { prix: lancement.actif ? lancement.prix : 749, prixNormal: 749, ecommerce: 200, boutique: 200, pagePlus: 10, pagesPlusMax: 0, boutiqueProduits: 0, boutiqueSlot: 0 };
 // Offre événement : un code donné sur une foire, un marché, un salon ou un événement professionnel.
 // remise : en %, sur la création du site (site et options payés une fois). Les codes valables se règlent dans
 // l'extension WordPress (Réglages, « Codes événement ») : le serveur vérifie le code et recalcule le prix.
-const evenement = { remise: 20, lieux: ['une foire', 'un marché', 'un salon', 'un événement professionnel'] };
+// Le code promo des flyers (Alex, 1er décembre 2026) : LANCEMENT50, -50 % sur la création du site, jusqu'au 31 janvier 2027 inclus.
+// Les codes eux-mêmes sont dans l'option WordPress aled08_codes_evenement ; « fin » arrête tous les codes événement après cette date.
+const evenement = { remise: 50, fin: '2027-01-31', codes: ['LANCEMENT50'], lieux: ['une foire', 'un marché', 'un salon', 'un événement professionnel'] };
 // Repères du marché pour la page Tarifs : prix publics relevés en France en novembre 2026 pour un site fait
 // par un indépendant (sources dans docs/prix-et-ia-2026.md). À relire une fois par an.
 // vitrine : site vitrine d'environ cinq pages. boutique : boutique en ligne simple. entretien : maintenance par mois.

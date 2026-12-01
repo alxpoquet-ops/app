@@ -115,7 +115,15 @@ function aled08e_codes_evenement() {
     $v = get_option('aled08_codes_evenement', '');
     return array_values(array_filter(array_map('aled08e_clean_code', preg_split('/[\s,;]+/', (string) $v))));
 }
-function aled08e_code_evenement_ok($code) { $c = aled08e_clean_code($code); return $c !== '' && in_array($c, aled08e_codes_evenement(), true); }
+function aled08e_code_evenement_ok($code) {
+    $c = aled08e_clean_code($code);
+    if ($c === '') return false;
+    // une date de fin (data.json « evenement.fin », par exemple 2027-01-31 pour le flyer LANCEMENT50) : le code ne marche plus le lendemain
+    $fin = (string) (aled08e_data()['evenement']['fin'] ?? '');
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $fin) && wp_date('Y-m-d') > $fin) return false;
+    $codes = array_merge(aled08e_codes_evenement(), array_map('aled08e_clean_code', (array) (aled08e_data()['evenement']['codes'] ?? [])));
+    return in_array($c, $codes, true);
+}
 function aled08e_remise_evenement() { return max(0, min(90, (int) (aled08e_data()['evenement']['remise'] ?? 20))); }
 /* Vérification d'un code depuis le configurateur et la page Commander (20 essais par heure et par adresse IP) */
 function aled08e_code_evenement_ajax() {
