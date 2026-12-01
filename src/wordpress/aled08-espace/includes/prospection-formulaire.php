@@ -179,7 +179,7 @@ function aled08e_pxf_poste() {
         foreach (aled08e_px_liste(['etat' => ['a_ecrire'], 'limite' => 600, 'sans_lot' => true, 'meta_key' => '_aled08_px_note', 'order' => 'DESC']) as $p) {
             if (trim((string) $p['site_actuel']) === '' || (string) aled08e_px_meta($p['prospect'], 'formulaire_statut', '') !== '') continue;
             if (function_exists('aled08e_px_en_file') && aled08e_px_en_file($p['prospect'])) continue;
-            if (function_exists('aled08e_mq_prete') && aled08e_mq_prete((string) $p['metier']) === '') continue;
+            // plus de vidéo à attendre : le message familial n'en a pas (1er décembre 2026)
             $parPays[aled08e_px_pays((string) ($p['departement'] ?? ''))][] = ['prospect' => $p['prospect'], 'entreprise' => $p['entreprise'], 'metier' => $p['metier'], 'ville' => $p['ville'],
                 'pays' => aled08e_px_pays((string) ($p['departement'] ?? '')), 'site_actuel' => $p['site_actuel'], 'raisons' => $p['raisons'], 'constat' => $p['constat'], 'site_constat' => $p['site_constat'] ?? null];
         }
@@ -211,7 +211,7 @@ function aled08e_pxf_poste_verification() {
 function aled08e_pxf_zones($n) {
     $t = aled08e_px_tournee(); $metiers = aled08e_px_metiers_tournee(); $limite = time() - 120 * DAY_IN_SECONDS;
     if (!$metiers) return [];
-    $pays = get_option('aled08_px_etranger_on', 1) ? ['FR', 'BE', 'LU'] : ['FR'];
+    $pays = get_option('aled08_px_etranger_on', 1) ? ['FR', 'BE', 'FR', 'BE', 'LU'] : ['FR']; // le Luxembourg autant que possible (1er décembre 2026)
     $deps = ['FR' => aled08e_px_departements(), 'BE' => ['BE'], 'LU' => ['LU']];
     $out = []; $pris = []; $i = (int) get_option('aled08_prospection_tour', 0);
     for ($k = 0; count($out) < $n && $k < 60; $k++) {
@@ -234,4 +234,37 @@ function aled08e_pxf_zones($n) {
 function aled08e_pxf_bilan_ligne() {
     $c = aled08e_px_stats_sur(1);
     return '- Formulaires de contact : ' . (int) ($c['formulaires'] ?? 0) . ' messages laissés aujourd’hui (plafond ' . aled08e_pxf_max_jour() . '), ' . (int) ($c['formulaires_sautes'] ?? 0) . ' sautés (captcha, pas de formulaire, refus des sollicitations).';
+}
+
+/* Une fois (Alex, 1er décembre 2026 : « fais les quatre ») : les entreprises écartées avec l'ancienne règle reviennent au Facteur.
+ *  - une note de 40 à 59 (le seuil passe de 60 à 40) ;
+ *  - un site connu, mais écartée parce qu'il n'y avait pas d'e-mail, ou parce que son site semblait correct : son formulaire de
+ *    contact reçoit le message familial (ou le transfert, pour un beau site WordPress).
+ * Jamais une désinscrite, une entreprise de la liste d'opposition, ni une écartée pour une autre raison (40 km, pas de société…). */
+add_action('init', function () {
+    if (get_option('aled08_px_reprise_ecartes') !== 'fait1' && !wp_next_scheduled('aled08e_px_reprise_ecartes')) wp_schedule_single_event(time() + 90, 'aled08e_px_reprise_ecartes');
+}, 47);
+add_action('aled08e_px_reprise_ecartes', 'aled08e_px_reprendre_ecartes');
+function aled08e_px_reprendre_ecartes() {
+    $ids = get_posts(['post_type' => ALED08E_CPT_PROSPECT, 'post_status' => 'private', 'numberposts' => 3000, 'fields' => 'ids', 'suppress_filters' => true,
+        'meta_query' => [['key' => '_aled08_px_etat', 'value' => 'ecarte']]]);
+    $n = 0;
+    foreach ($ids as $id) {
+        $raison = (string) aled08e_px_meta($id, 'ecarte_raison', '');
+        $note = (int) aled08e_px_meta($id, 'note', 0);
+        $site = trim((string) aled08e_px_meta($id, 'site_actuel', ''));
+        $parNote = preg_match('/^Note \d+ sur 100/u', $raison) && $note >= ALED08E_PX_NOTE_MIN;
+        $parSite = $site !== '' && preg_match('/e-mail|email|adresse électronique|site correct|doute sur le site|déjà un site|site existe/iu', $raison)
+            && !preg_match('/40 ?km|opposition|désinscri|particulier|franchise|chaîne|personnelle|BCE|RCS|SIREN|fermé|radié|cessé/iu', $raison);
+        if (!$parNote && !$parSite) continue;
+        if (aled08e_px_oppose((string) aled08e_px_meta($id, 'email', ''), (string) aled08e_px_meta($id, 'siren', ''))) continue;
+        aled08e_px_set($id, 'etat', 'nouveau');
+        aled08e_px_set($id, 'ecarte_avant', $raison);
+        delete_post_meta($id, '_aled08_px_ecarte_raison');
+        aled08e_px_journal($id, 'Reprise le 1er décembre 2026 (nouvelles règles : note minimale 40, entreprises avec un site gardées pour leur formulaire de contact). Écartée avant : ' . $raison);
+        $n++;
+    }
+    update_option('aled08_px_reprise_ecartes', 'fait1', false);
+    update_option('aled08_px_reprise_ecartes_n', $n, false);
+    return $n;
 }

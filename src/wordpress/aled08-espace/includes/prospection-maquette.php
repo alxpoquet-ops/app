@@ -230,7 +230,82 @@ function aled08e_pxm_tick() {
         $r = aled08e_pxm_envoyer((int) $id);
         if (is_wp_error($r)) $err[] = '#' . $id . ' : ' . $r->get_error_message(); else $n++;
     }
-    return ['envoyees' => $n, 'erreurs' => $err];
+    // la petite relance, 3 jours après la maquette (Alex, 1er décembre 2026 : « fais les quatre »)
+    $rel = 0;
+    foreach (aled08e_pxm_a_relancer() as $id) { $r = aled08e_pxm_relancer((int) $id); if (is_wp_error($r)) $err[] = '#' . $id . ' : ' . $r->get_error_message(); else $rel++; }
+    return ['envoyees' => $n, 'relances' => $rel, 'erreurs' => $err];
+}
+
+/* ====================================================================== la petite relance, 3 jours après la maquette */
+/* Une seule fois, seulement si elle a ouvert sa maquette et ne nous a rien écrit depuis, sans commande ni désinscription. */
+function aled08e_pxm_a_relancer() {
+    $out = [];
+    $ids = get_posts(['post_type' => ALED08E_CPT_PROSPECT, 'post_status' => 'private', 'numberposts' => 100, 'fields' => 'ids', 'suppress_filters' => true,
+        'meta_query' => [['key' => '_aled08_px_maquette_vue_le', 'compare' => 'EXISTS'], ['key' => '_aled08_px_maquette_relance_le', 'compare' => 'NOT EXISTS']]]);
+    foreach ($ids as $id) {
+        $env = (int) aled08e_px_meta($id, 'maquette_envoyee_le', 0);
+        if ($env <= 0 || time() < $env + 3 * DAY_IN_SECONDS) continue;
+        if (in_array((string) aled08e_px_meta($id, 'etat', ''), ['desinscrit', 'ecarte', 'rebond', 'commande'], true) || aled08e_px_meta($id, 'commande', '')) continue;
+        // une réponse depuis la maquette (notée par le Répondeur) : pas de relance, la conversation est en cours
+        $depuis = array_filter((array) aled08e_px_meta($id, 'echanges', []), function ($x) use ($env) { return (int) ($x['le'] ?? 0) > $env + 120; });
+        if ($depuis || aled08e_px_meta($id, 'pour_alex', 0) > $env) continue;
+        $out[] = (int) $id;
+    }
+    return $out;
+}
+function aled08e_pxm_relancer($id) {
+    $p = aled08e_px_get($id);
+    if (!$p || !is_email((string) $p['email']) || aled08e_px_oppose($p['email'], $p['siren'] ?? '')) { aled08e_px_set($id, 'maquette_relance_le', -1); return new WP_Error('aled08_pxm', 'Pas de relance possible.'); }
+    $nom = (string) $p['entreprise'];
+    $l = aled08e_px_liens($id);
+    $hote = (string) wp_parse_url(home_url(), PHP_URL_HOST);
+    $GLOBALS['aled08e_px_remise_force'] = aled08e_px_remise_de($id);
+    $prix = aled08e_px_prix();
+    $r = aled08e_px_remise();
+    unset($GLOBALS['aled08e_px_remise_force']);
+    $code = (string) $p['code'];
+    $fin = aled08e_px_code_fin($id);
+    $offreT = $r > 0 && $code !== '' && time() < $fin ? 'Votre réduction de lancement tient toujours : -' . $r . ' % sur la création, soit ' . aled08e_euro_txt($prix['reduit']) . ', avec votre code ' . $code . ', jusqu’au ' . wp_date('j F Y', $fin) . '.' : '';
+    $sujet = 'Re: ' . preg_replace('/^(re\s*:\s*)+/i', '', (string) ($p['sujet'] !== '' && $p['sujet'] !== 'Formulaire de contact' ? $p['sujet'] : 'La maquette de votre site' . ($nom !== '' ? ', ' . $nom : '')));
+    $P = function ($h) { return '<p style="margin:0 0 14px;font-size:15.5px;line-height:1.6;color:#2e2a47;">' . $h . '</p>'; };
+    $html = '<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;">'
+        . $P('Bonjour,')
+        . $P('Alors, cette maquette vous a plu&nbsp;? &#128522; <a href="' . esc_url(aled08e_pxm_lien($id)) . '" style="color:#5b3fc4;font-weight:bold;">La revoir</a>.')
+        . $P('Une question, une envie de changement (les couleurs, les photos, les textes)&nbsp;? Répondez simplement à ce mail&nbsp;: c’est nous qui vous lisons, et c’est toujours sans engagement.')
+        . ($offreT !== '' ? $P(esc_html($offreT)) : '')
+        . $P('Et quand vous êtes prêt, votre vrai site se crée ici&nbsp;: <a href="' . esc_url($l['creer']) . '" style="color:#5b3fc4;font-weight:bold;">créer mon site</a>. Il est en ligne en moins d’une semaine.')
+        . $P('Bonne journée,<br><b>La bande des Minis Monstres</b><br><a href="' . esc_url(home_url('/')) . '" style="color:#5b3fc4;">' . esc_html($hote) . '</a>')
+        . '<p style="font-size:11.5px;color:#7a7795;">C’est notre dernier message à ce sujet. Pour ne plus rien recevoir : <a href="' . esc_url($l['stop']) . '" style="color:#6a5bd6;">se désinscrire en un clic</a>.<br>' . esc_html(aled08e_px_identite()) . '</p></div>';
+    $texte = "Bonjour,\n\nAlors, cette maquette vous a plu ? La revoir : " . aled08e_pxm_lien($id) . "\n\n"
+        . "Une question, une envie de changement (les couleurs, les photos, les textes) ? Répondez simplement à ce mail : c’est nous qui vous lisons, et c’est toujours sans engagement.\n\n"
+        . ($offreT !== '' ? $offreT . "\n\n" : '')
+        . 'Et quand vous êtes prêt, votre vrai site se crée ici : ' . $l['creer'] . "\nIl est en ligne en moins d’une semaine.\n\nBonne journée,\nLa bande des Minis Monstres\n" . $hote
+        . "\n\n--\nC’est notre dernier message à ce sujet. Pour ne plus rien recevoir : " . $l['stop'] . "\n" . aled08e_px_identite();
+    $ok = aled08e_pxm_poster($id, $p, ['sujet' => $sujet, 'html' => $html, 'texte' => $texte]);
+    if (!$ok) return new WP_Error('aled08_pxm', 'Envoi impossible (messagerie du site) : nouvel essai au prochain passage.');
+    aled08e_px_set($id, 'maquette_relance_le', time());
+    aled08e_px_stat('maquettes_relancees');
+    aled08e_px_journal($id, 'Petite relance envoyée, 3 jours après sa maquette.');
+    return true;
+}
+/* L'envoi dans la même conversation, depuis l'adresse du premier message */
+function aled08e_pxm_poster($id, $p, $mail) {
+    $ref = (string) aled08e_px_meta($id, 'msgid');
+    $leur = (string) aled08e_px_meta($id, 'maquette_message_id', '');
+    $chaine = trim($ref . ' ' . $leur);
+    $init = function ($m) use ($mail, $leur, $ref, $chaine) {
+        $m->AltBody = $mail['texte'];
+        if ($leur !== '' || $ref !== '') $m->addCustomHeader('In-Reply-To', $leur !== '' ? $leur : $ref);
+        if ($chaine !== '') $m->addCustomHeader('References', $chaine);
+    };
+    $entetes = array_values(array_filter((array) aled08e_mail_headers('Les Minis Monstres <' . aled08e_pxm_adresse_photos($id) . '>'), function ($e) { return stripos($e, 'content-type:') !== 0; }));
+    $entetes[] = 'Content-Type: text/html; charset=UTF-8';
+    $entetes[] = 'From: "Les Minis Monstres" <' . (function_exists('aled08e_px_exp_de') ? aled08e_px_exp_de($id) : aled08e_px_expediteur()) . '>';
+    $entetes[] = 'List-Unsubscribe: <' . aled08e_px_lien($id, 'stop') . '>';
+    add_action('phpmailer_init', $init, 20);
+    $ok = wp_mail($p['email'], $mail['sujet'], $mail['html'], $entetes);
+    remove_action('phpmailer_init', $init, 20);
+    return $ok;
 }
 function aled08e_pxm_envoyer($id) {
     $p = aled08e_px_get($id);
@@ -249,28 +324,12 @@ function aled08e_pxm_envoyer($id) {
         return new WP_Error('aled08_pxm', 'Pas encore de maquette pour son métier (le Facteur la fait).');
     }
     $mail = aled08e_pxm_mail($id, $p);
-    $hote = (string) wp_parse_url(home_url(), PHP_URL_HOST);
-    $ref = (string) aled08e_px_meta($id, 'msgid');
-    $leur = (string) aled08e_px_meta($id, 'maquette_message_id', '');
-    $chaine = trim($ref . ' ' . $leur);
-    $init = function ($m) use ($mail, $leur, $ref, $chaine) {
-        $m->AltBody = $mail['texte'];
-        if ($leur !== '' || $ref !== '') $m->addCustomHeader('In-Reply-To', $leur !== '' ? $leur : $ref);
-        if ($chaine !== '') $m->addCustomHeader('References', $chaine);
-    };
-    $entetes = array_values(array_filter((array) aled08e_mail_headers('Les Minis Monstres <' . aled08e_pxm_adresse_photos($id) . '>'), function ($e) { return stripos($e, 'content-type:') !== 0; }));
-    $entetes[] = 'Content-Type: text/html; charset=UTF-8';
-    $entetes[] = 'From: "Les Minis Monstres" <' . (function_exists('aled08e_px_exp_de') ? aled08e_px_exp_de($id) : aled08e_px_expediteur()) . '>';
-    $entetes[] = 'List-Unsubscribe: <' . aled08e_px_lien($id, 'stop') . '>';
-    add_action('phpmailer_init', $init, 20);
-    $ok = wp_mail($p['email'], $mail['sujet'], $mail['html'], $entetes);
-    remove_action('phpmailer_init', $init, 20);
+    $ok = aled08e_pxm_poster($id, $p, $mail);
     if (!$ok) return new WP_Error('aled08_pxm', 'Envoi impossible (messagerie du site) : nouvel essai au prochain passage.');
     aled08e_px_set($id, 'maquette_envoyee_le', time());
     aled08e_px_stat('maquettes_envoyees');
     if (function_exists('aled08e_px_echange_noter')) aled08e_px_echange_noter($id, ['avis' => 'interesse', 'resume' => 'Maquette envoyée.', 'envoye' => true, 'reponse' => 'La maquette de sa page d’accueil.']);
     aled08e_px_journal($id, 'Maquette envoyée par e-mail' . (aled08e_px_meta($id, 'maquette_photos', []) ? ', avec ses photos' : '') . '.');
-    unset($hote);
     return true;
 }
 function aled08e_pxm_mail($id, $p) {
@@ -316,5 +375,5 @@ function aled08e_pxm_bilan_ligne() {
         'meta_query' => [['key' => '_aled08_px_' . $k, 'compare' => 'EXISTS']]])); };
     $dem = $q('maquette_demandee_le');
     if (!$dem) return '';
-    return '- Maquettes : ' . $dem . ' demandée' . ($dem > 1 ? 's' : '') . ' (« oui, je veux ma maquette »), ' . $q('maquette_envoyee_le') . ' envoyée(s), ' . $q('maquette_vue_le') . ' ouverte(s), ' . $att . ' en préparation.';
+    return '- Maquettes : ' . $dem . ' demandée' . ($dem > 1 ? 's' : '') . ' (« oui, je veux ma maquette »), ' . $q('maquette_envoyee_le') . ' envoyée(s), ' . $q('maquette_vue_le') . ' ouverte(s), ' . $q('maquette_relance_le') . ' relancée(s) 3 jours après, ' . $att . ' en préparation.';
 }

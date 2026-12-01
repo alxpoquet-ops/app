@@ -42,7 +42,7 @@ defined('ABSPATH') || exit;
 
 define('ALED08E_PX_HEURE_MAX', 30);   // envois par heure, au plus
 define('ALED08E_PX_PALIER', 20);      // le quota monte de 20 chaque semaine
-define('ALED08E_PX_NOTE_MIN', 60);    // en dessous : écarté
+define('ALED08E_PX_NOTE_MIN', 40);    // en dessous : écarté (60 jusqu'au 1er décembre 2026 : le message familial ne critique plus le site, Alex : « fais les quatre »)
 
 /* ====================================================================== réglages et offre */
 function aled08e_px_active() { return get_option('aled08_prospection_active', '0') === '1'; }
@@ -1380,7 +1380,8 @@ function aled08e_px_zone_suivante() {
     $mieux = function_exists('aled08e_px_meilleur_metier') ? aled08e_px_meilleur_metier() : '';
     // autant de France que de Belgique que de Luxembourg (Alex, 29 novembre 2026) : les passages du Repéreur tournent
     // France, Belgique, Luxembourg ; le métier qui répond le mieux passe d'abord dans chaque pays
-    $pays = get_option('aled08_px_etranger_on', 1) ? ['FR', 'BE', 'LU'][$tour % 3] : 'FR';
+    // Alex, 1er décembre 2026 : le Luxembourg « autant que possible » (on en trouve peu) : un passage sur cinq
+    $pays = get_option('aled08_px_etranger_on', 1) ? ['FR', 'BE', 'FR', 'BE', 'LU'][$tour % 5] : 'FR';
     if ($pays !== 'FR') {
         $ordre = $metiers; if ($mieux !== '' && isset($metiers[$mieux])) $ordre = [$mieux => $metiers[$mieux]] + $metiers;
         foreach ($ordre as $slug => $m) {
@@ -1448,7 +1449,8 @@ function aled08e_px_poste($agent) {
             if (function_exists('aled08e_px_en_file') && aled08e_px_en_file($p['prospect'])) continue; // déjà écrit, dans la file
             if (function_exists('aled08e_pxf_reserve') && aled08e_pxf_reserve($p)) continue;
             if (trim((string) $p['email']) === '') continue; // sans e-mail : seulement le formulaire de contact // elle a un site : d'abord son formulaire de contact (2 jours)
-            if (!function_exists('aled08e_mq_prete') || aled08e_mq_prete((string) $p['metier']) !== '') { $parPays[aled08e_px_pays((string) ($p['departement'] ?? ''))][] = $p; continue; }
+            $sansVideoOk = in_array('E', aled08e_px_versions(), true); // la version familiale n'a pas de vidéo (1er décembre 2026)
+            if ($sansVideoOk || !function_exists('aled08e_mq_prete') || aled08e_mq_prete((string) $p['metier']) !== '') { $parPays[aled08e_px_pays((string) ($p['departement'] ?? ''))][] = $p; continue; }
             $attendent++;
             if (aled08e_mq_pour((string) $p['metier']) === '') $sansMaquette[sanitize_title((string) $p['metier'])] = (string) $p['metier'];
         }

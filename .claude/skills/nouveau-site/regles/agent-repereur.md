@@ -29,7 +29,7 @@ Pour chaque nom repéré : cherche-le dans l'API Recherche d'entreprises (`q=` l
 
 Pour chaque entreprise retenue : une recherche sur le web avec son nom (l'enseigne si elle en a une) et sa ville. Regarde les premiers résultats, sa fiche Google et sa page Facebook.
 
-- Un site correct, même simple : on passe, on ne l'ajoute pas.
+- Un site correct, même simple : **on l'ajoute quand même** (Alex, 1er décembre 2026), avec son adresse dans `site_actuel` et sans `sans_site` ni `site_casse` : il recevra le message familial par son formulaire de contact (ou le transfert, si c'est un beau site WordPress).
 - Pas de site : `sans_site`.
 - Un site cassé, abandonné, ou illisible sur téléphone : `site_casse`, avec son adresse dans `site_actuel`, et ce qui ne va pas dans `raisons`.
 - **Un site existe : donne toujours son adresse dans `site_actuel`**, même s'il te semble correct au premier coup d'œil. Le site le vérifie lui-même à l'ajout (ne s'ouvre plus, pas de « https », pas fait pour le téléphone, bas de page vieux de 4 ans ou plus, domaine à vendre). Un défaut prouvé le classe « site en mauvais état », avec des points en plus. Un site qui passe tous les contrôles et te semble correct : on passe, comme avant.
@@ -49,7 +49,7 @@ Sur sa fiche Google, sa page Facebook ou Instagram, ou un annuaire qu'elle a rem
 
 ## 4 bis. Belgique et Luxembourg
 
-Alex, 29 novembre 2026 : « dans d'autres pays, ça serait top ». Deux passages sur trois (Alex, 29 novembre 2026 : « autant de France que de Luxembourg que de Belges » : les passages tournent France, Belgique, Luxembourg), ton poste te donne `zone_suggeree.departement` = `BE` (Belgique) ou `LU` (Luxembourg). Tout est en français, rien ne change au mail. Ce qui change :
+Alex, 29 novembre 2026 : « dans d'autres pays, ça serait top ». Deux passages sur cinq pour la Belgique et le Luxembourg (France, Belgique, France, Belgique, Luxembourg : le Luxembourg « autant que possible », on en trouve peu, Alex, 1er décembre 2026 ; avant, « autant de France que de Luxembourg que de Belges »), ton poste te donne `zone_suggeree.departement` = `BE` (Belgique) ou `LU` (Luxembourg). Tout est en français, rien ne change au mail. Ce qui change :
 
 - **Belgique : seulement la Wallonie et Bruxelles**, les communes où l'on parle français. Jamais la Flandre (on n'y écrit pas en néerlandais). **Luxembourg** : tout le pays.
 - **L'annuaire** : l'API française ne couvre pas ces pays. Cherche les entreprises sur le web (fiche Google, Facebook, annuaires professionnels du pays), puis vérifie chacune dans le registre officiel : la **Banque-Carrefour des Entreprises** (kbopub.economie.fgov.be, numéro d'entreprise à 10 chiffres, « active ») pour la Belgique, le **Registre de commerce** (lbr.lu, numéro RCS comme B123456) pour le Luxembourg. Pas de numéro vérifié : on passe.
@@ -100,7 +100,7 @@ Pour chaque prospect, coche seulement ce que tu as constaté (`criteres`, voir l
 - `date_creation` : la date de création donnée par l'annuaire (`date_creation`, au format `AAAA-MM-JJ`), recopiée telle quelle. Une entreprise créée depuis moins de 18 mois gagne 15 points toute seule : à note égale, regarde d'abord les plus récentes de ta liste.
 - `zone` : le département et le métier que tu viens de finir, même si tu n'as rien trouvé : la tournée avance.
 
-La réponse dit, pour chacun, `ok` et son état (`nouveau`, ou `ecarte` sous 60 points), ou `refus` et pourquoi (adresse mal formée, messagerie personnelle pour une société, déjà connu, liste d'opposition, SIREN faux…). Un refus ne se contourne pas : on passe au suivant.
+La réponse dit, pour chacun, `ok` et son état (`nouveau`, ou `ecarte` sous 40 points), ou `refus` et pourquoi (adresse mal formée, messagerie personnelle pour une société, déjà connu, liste d'opposition, SIREN faux…). Un refus ne se contourne pas : on passe au suivant.
 
 **Une messagerie grand public** (gmail, orange, wanadoo, free…) n'est acceptée que pour une entreprise individuelle, ou si l'adresse porte le nom ou le métier de l'entreprise (`boulangerie.martin@orange.fr`) : sinon, c'est peut-être l'adresse privée de quelqu'un.
 
