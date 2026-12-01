@@ -34,7 +34,7 @@ body { font-family: Nunito, Arial, sans-serif; color: #2E2A47; -webkit-print-col
 .page:last-child { page-break-after: auto; }
 /* zone sûre : 3 mm de fond perdu + 6 mm de marge */
 .in { position: absolute; inset: 9mm; display: flex; flex-direction: column; }
-${A6 ? `.in { inset: 7mm; width: calc((${F.w}mm - 14mm) / .76); height: calc((${F.h}mm - 14mm) / .76); right: auto; bottom: auto; transform: scale(.76); transform-origin: 0 0; } .a5seul { display: none !important; } .legal { font-size: 8.5pt; }` : ''}
+${A6 ? `.in { inset: 7mm; width: calc((${F.w}mm - 14mm) / .73); height: calc((${F.h}mm - 14mm) / .73); right: auto; bottom: auto; transform: scale(.73); transform-origin: 0 0; } .legal { font-size: 8.5pt; }` : ''}
 .marque { display: flex; align-items: center; gap: 3mm; font-weight: 900; font-size: 13pt; letter-spacing: .01em; }
 .marque svg { width: 12mm; height: 12mm; }
 .recto { background: linear-gradient(160deg, #E8E0FF 0%, #F7F2FF 45%, #D5F5E8 100%); }
