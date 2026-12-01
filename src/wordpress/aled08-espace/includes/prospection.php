@@ -893,6 +893,44 @@ function aled08e_px_mail($p, $m, $pour, $code, $fin) {
         }
         $apercu = mb_substr($m['phrase'], 0, 110);
     }
+    // LA VERSION E, familiale (Alex, 1er décembre 2026 : « pourquoi ne pas alléger les demandes, les faire plus familiales…
+    // on a créé les Minis Monstres pour proposer à tout le monde d'être visible… on est nouveaux et on veut se faire connaître,
+    // c'est pour ça qu'on propose des grosses réductions à nos premiers clients… s'ils veulent, on peut leur faire leur maquette »).
+    // Pas de vidéo, pas de comparaison de prix : qui nous sommes, notre envie, la réduction, et la question de la maquette.
+    $versionE = ($p['variante'] ?? 'A') === 'E';
+    if ($versionE) {
+        $idE = (int) ($p['prospect'] ?? 0);
+        $ouiE = $idE && function_exists('aled08e_pxm_lien_oui') ? aled08e_pxm_lien_oui($idE) : home_url('/');
+        $boutonOui = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:2px 0 6px;width:100%;max-width:420px;">' . $bouton($ouiE, 'Oui, je veux ma maquette', true) . '</table>';
+        $offreE = $avecCode
+            ? 'Pour vous, <b>-' . (int) $r . '&nbsp;%</b> sur la création de votre site, soit <b>' . aled08e_euro($prix['reduit']) . '</b>, avec votre code <b style="letter-spacing:.04em;">' . esc_html($code) . '</b>, jusqu’au ' . esc_html($date) . ' (possibilité de fractionner en 4 fois).'
+            : ($lanc ? 'Notre prix de lancement&nbsp;: <b>' . aled08e_euro($prix['prix']) . '</b> la création de votre site (possibilité de fractionner en 4 fois), pour toute commande jusqu’au ' . esc_html($lanc['jusquau']) . '.' : '');
+        $offreBox = $offreE !== '' ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:2px 0 16px;"><tr><td style="background:#fff7d9;border-radius:16px;padding:13px 16px;font-size:15px;line-height:1.55;color:#2e2a47;">' . $offreE . '</td></tr></table>' : '';
+        $telE = aled08e_px_telephone();
+        if ($relance) {
+            $corps = '<h1 style="margin:0 0 14px;font-size:21px;line-height:1.3;color:#2e2a47;">Bonjour,</h1>'
+                . $P('Un petit mot pour savoir si notre dernier message vous est bien parvenu.')
+                . $P('On serait ravis de vous préparer la maquette de la page d’accueil de votre site' . ($nom !== '' ? ', pour <b>' . esc_html($nom) . '</b>' : '') . '&nbsp;: un visuel aide toujours à se projeter. C’est gratuit et sans engagement, et elle arrive en 24 à 48 heures.')
+                . $boutonOui
+                . $P('Ou répondez simplement «&nbsp;oui&nbsp;» à ce mail.', '0 0 16px')
+                . $offreBox
+                . $P('Et si ce n’est pas le moment, aucun souci&nbsp;: on ne vous écrira plus.', '8px 0 6px');
+            $apercu = 'On vous prépare la maquette de votre site ? C’est gratuit et sans engagement.';
+        } else {
+            $sujet = $nom !== '' ? 'Une maquette pour ' . $nom . ', ça vous dit ?' : 'Une maquette pour votre site, ça vous dit ?';
+            $corps = '<h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;color:#2e2a47;">Bonjour&nbsp;! &#128075;</h1>'
+                . ($phraseH !== '' ? $P($phraseH) : '')
+                . $P('Nous, c’est <b>Les Minis Monstres</b>&nbsp;: une toute petite équipe des Ardennes. On a créé les Minis Monstres pour que tout le monde puisse être visible sur internet, de l’artisan du coin à la petite association. Pour nous, être trouvé quand quelqu’un vous cherche, c’est super important.')
+                . $P('On vient de se lancer et on a envie de se faire connaître&nbsp;: c’est pour ça qu’on fait de grosses réductions à nos premiers clients.')
+                . $offreBox
+                . $P('<b>Et si on vous préparait une maquette&nbsp;?</b> Avec un visuel, c’est tellement plus facile de se projeter. Si vous voulez, on prend 24 à 48 heures pour vous préparer la maquette de la page d’accueil de votre site. C’est gratuit et sans engagement.')
+                . $boutonOui
+                . $P('Ou répondez simplement «&nbsp;oui&nbsp;» à ce mail. Envie de voir ce qu’on fait déjà&nbsp;? <a href="' . esc_url($l['realisations'] ?? $l['site']) . '" style="color:#5b3fc4;font-weight:bold;">Nos sites déjà en ligne</a>.', '0 0 14px')
+                . ($telE !== '' ? $P('Une question&nbsp;? Répondez à ce mail, ou appelez-nous au <a href="tel:' . esc_attr(preg_replace('/[^0-9+]/', '', $telE)) . '" style="color:#5b3fc4;font-weight:bold;text-decoration:none;">' . esc_html($telE) . '</a>.', '8px 0 6px')
+                    : $P('Une question&nbsp;? Répondez simplement à ce mail&nbsp;: c’est nous qui vous lisons.', '8px 0 6px'));
+            $apercu = 'Une petite équipe toute neuve, et une maquette de votre site, gratuite et sans engagement.';
+        }
+    }
     $html = '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>' . esc_html($sujet) . '</title></head>'
         . '<body style="margin:0;padding:0;background:#f4f1fb;">'
         . '<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">' . esc_html($apercu) . '</div>'
@@ -941,14 +979,42 @@ function aled08e_px_mail($p, $m, $pour, $code, $fin) {
             . ($tel !== '' ? 'Envie d’en parler ? Appelez-nous ou laissez-nous un SMS au ' . $tel . ' : on vous rappelle. Ou répondez simplement à ce mail.' : 'Une question ? Répondez simplement à ce mail : c’est nous qui vous lisons.')
             . "\n\nÀ très vite,\nLa bande des Minis Monstres\n" . $hote . "\n\n--\n" . $piedT;
     }
+    if ($versionE) {
+        $offreET = trim(wp_strip_all_tags(str_replace('&nbsp;', ' ', $offreE)));
+        $offreET = html_entity_decode($offreET, ENT_QUOTES, 'UTF-8');
+        if ($relance) $texte = "Bonjour,\n\nUn petit mot pour savoir si notre dernier message vous est bien parvenu.\n\n"
+            . 'On serait ravis de vous préparer la maquette de la page d’accueil de votre site' . ($nom !== '' ? ', pour ' . $nom : '') . " : un visuel aide toujours à se projeter. C’est gratuit et sans engagement, et elle arrive en 24 à 48 heures.\n\n"
+            . 'Oui, je veux ma maquette : ' . $ouiE . "\nOu répondez simplement « oui » à ce mail.\n\n"
+            . ($offreET !== '' ? $offreET . "\n\n" : '')
+            . "Et si ce n’est pas le moment, aucun souci : on ne vous écrira plus.\n\nBonne journée,\nLa bande des Minis Monstres\n" . $hote . "\n\n--\n" . $piedT;
+        else $texte = "Bonjour !\n\n" . ($m['phrase'] !== '' ? $m['phrase'] . "\n\n" : '')
+            . "Nous, c’est Les Minis Monstres : une toute petite équipe des Ardennes. On a créé les Minis Monstres pour que tout le monde puisse être visible sur internet, de l’artisan du coin à la petite association. Pour nous, être trouvé quand quelqu’un vous cherche, c’est super important.\n\n"
+            . "On vient de se lancer et on a envie de se faire connaître : c’est pour ça qu’on fait de grosses réductions à nos premiers clients.\n"
+            . ($offreET !== '' ? $offreET . "\n\n" : "\n")
+            . "Et si on vous préparait une maquette ? Avec un visuel, c’est tellement plus facile de se projeter. Si vous voulez, on prend 24 à 48 heures pour vous préparer la maquette de la page d’accueil de votre site. C’est gratuit et sans engagement.\n\n"
+            . 'Oui, je veux ma maquette : ' . $ouiE . "\nOu répondez simplement « oui » à ce mail.\n\n"
+            . 'Nos sites déjà en ligne : ' . ($l['realisations'] ?? $l['site']) . "\n\n"
+            . ($telE !== '' ? 'Une question ? Répondez à ce mail, ou appelez-nous au ' . $telE . '.' : 'Une question ? Répondez simplement à ce mail : c’est nous qui vous lisons.')
+            . "\n\nÀ très vite,\nLa bande des Minis Monstres\n" . $hote . "\n\n--\n" . $piedT;
+    }
     return ['sujet' => $sujet, 'html' => $html, 'texte' => $texte];
 }
-/* Les versions du mail en test : A (validée par Alex), B (plus courte), C (notre objectif), D (sans la vidéo). Sans le test : A. */
+/* Les versions du mail en test : A (validée par Alex), B (plus courte), C (notre objectif), D (sans la vidéo), E (familiale :
+   « on vous prépare votre maquette ? », Alex, 1er décembre 2026). Sans le test : A. */
 function aled08e_px_versions() {
     if (!get_option('aled08_px_ab', 1)) return ['A'];
-    $v = get_option('aled08_px_versions', ['A', 'B', 'C', 'D']);
-    $v = array_values(array_intersect(['A', 'B', 'C', 'D'], (array) $v));
+    $v = get_option('aled08_px_versions', ['A', 'E']);
+    $v = array_values(array_intersect(['A', 'B', 'C', 'D', 'E'], (array) $v));
     return $v ?: ['A'];
+}
+/* Le tirage d'une version, avec des poids (option aled08_px_poids, { version: poids }, 1 par défaut) : la version familiale E
+   compte triple, la A reste en témoin (Alex, 1er décembre 2026) */
+function aled08e_px_tirer_version() {
+    $vs = aled08e_px_versions();
+    $poids = (array) get_option('aled08_px_poids', ['E' => 3]);
+    $urne = [];
+    foreach ($vs as $v) for ($i = 0; $i < max(1, min(10, (int) ($poids[$v] ?? 1))); $i++) $urne[] = $v;
+    return $urne[random_int(0, count($urne) - 1)];
 }
 /* Notre objectif, en une phrase (Alex, 29 novembre 2026) */
 function aled08e_px_mission() {
@@ -1031,7 +1097,7 @@ function aled08e_px_faire(WP_REST_Request $req) {
         // une maquette par métier (dossier maquettes/), montrée dans l'essai : seulement une image de ce site
         $mq = esc_url_raw((string) ($d['maquette'] ?? ''));
         if ($mq !== '' && wp_parse_url($mq, PHP_URL_HOST) === wp_parse_url(home_url(), PHP_URL_HOST)) $p['apercu_lien'] = $mq;
-        if (in_array(($d['variante'] ?? ''), ['B', 'C', 'D'], true)) $p['variante'] = $d['variante']; // voir une autre version du mail (le test des versions)
+        if (in_array(($d['variante'] ?? ''), ['B', 'C', 'D', 'E'], true)) $p['variante'] = $d['variante']; // voir une autre version du mail (le test des versions)
         if (in_array((int) ($d['remise'] ?? 0), aled08e_px_remises_test(), true)) $GLOBALS['aled08e_px_remise_force'] = (int) $d['remise']; // voir une autre remise du test
         $mail = aled08e_px_mail($p, $m, $pour, $code, $fin);
         if ($faire === 'apercu') return new WP_REST_Response(['ok' => true, 'sujet' => $mail['sujet'], 'html' => $mail['html'], 'texte' => $mail['texte']], 200);
@@ -1047,6 +1113,13 @@ function aled08e_px_faire(WP_REST_Request $req) {
     if ($faire === 'trouver') {
         $e = aled08e_px_norm_email($d['email'] ?? '');
         $x = is_email($e) ? aled08e_px_cherche('email', $e) : 0;
+        // une entreprise contactée par son formulaire de contact : retrouvée par le domaine de son adresse (jamais une messagerie gratuite)
+        $dom = is_email($e) ? strtolower(substr(strrchr($e, '@'), 1)) : '';
+        if (!$x && $dom !== '' && !preg_match('/^(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|orange|wanadoo|free|sfr|neuf|laposte|bbox|aol|icloud|me|gmx|proton(mail)?|skynet|telenet|pt|voo|tango)\./', $dom)) {
+            $x = aled08e_px_cherche('site_hote', $dom) ?: aled08e_px_cherche('site_hote', 'www.' . $dom);
+            if ($x && aled08e_px_meta($x, 'canal', '') !== 'formulaire') $x = 0;
+            if ($x && !is_email((string) aled08e_px_meta($x, 'email', ''))) aled08e_px_set($x, 'email', $e);
+        }
         $p = $x ? aled08e_px_get($x) : null;
         if (!$p) return $err('Aucun prospect avec cette adresse : ce message ne vient pas de la prospection.', 404);
         unset($p['journal'], $p['clics_detail']);
@@ -1117,6 +1190,8 @@ function aled08e_px_faire(WP_REST_Request $req) {
     }
     // le Répondeur répond lui-même, ou laisse le cas à Alex pour le bilan du soir (prospection-plus.php, 26 novembre 2026)
     if ($faire === 'repondre' && function_exists('aled08e_px_repondre')) return aled08e_px_repondre($id, $p, $d);
+    // « oui, je veux ma maquette » (includes/prospection-maquette.php, Alex, 1er décembre 2026)
+    if (($faire === 'maquette_oui' || $faire === 'maquette_infos') && function_exists('aled08e_pxm_faire')) return aled08e_pxm_faire($id, $p, $d, $faire);
     // les formulaires de contact (includes/prospection-formulaire.php, Alex, 30 novembre 2026)
     if (($faire === 'formulaire_preparer' || $faire === 'formulaire_fait') && function_exists('aled08e_pxf_faire')) return aled08e_pxf_faire($id, $p, $d, $faire);
     if ($faire === 'pour_alex' && function_exists('aled08e_px_pour_alex')) return aled08e_px_pour_alex($id, $p, $d);
@@ -1145,7 +1220,11 @@ function aled08e_px_faire(WP_REST_Request $req) {
     }
     // un mail ne part jamais sans vidéo (Alex, 28 novembre 2026 : « on fait la vidéo, puis ensuite on envoie ») : sans maquette
     // ou sans vidéo pour son métier, le prospect reste « a_ecrire » ; le Monteur fait la vidéo, le mail part à l'envoi suivant
-    if ($faire === 'envoyer' && function_exists('aled08e_mq_prete') && aled08e_mq_prete((string) $p['metier']) === '') {
+    // la version familiale E n'a pas de vidéo (Alex, 1er décembre 2026) : sans vidéo pour son métier, le mail part en version E
+    // (la maquette type sera faite avant qu'on la lui envoie, si elle dit oui)
+    $sansVideo = $faire === 'envoyer' && function_exists('aled08e_mq_prete') && aled08e_mq_prete((string) $p['metier']) === '';
+    if ($sansVideo && in_array('E', aled08e_px_versions(), true)) { $GLOBALS['aled08e_px_version_forcee'] = true; aled08e_mq_attente_noter($id, (string) $p['metier']); $sansVideo = false; }
+    if ($sansVideo) {
         $g = aled08e_mq_attente_noter($id, (string) $p['metier']);
         if ((int) aled08e_px_meta($id, 'attente_video', 0) < time() - DAY_IN_SECONDS) { aled08e_px_set($id, 'attente_video', time()); aled08e_px_journal($id, 'Mail en attente : ' . ($g === '' ? 'pas encore de maquette pour son métier.' : 'la vidéo de la maquette « ' . $g . ' » n’est pas encore faite.')); }
         return $err($g === '' ? 'Pas encore de maquette pour le métier « ' . $p['metier'] . ' » : faites-la d’abord (POST /aled08/v1/atelier/maquettes). Le Monteur fera sa vidéo, puis le mail partira. Rien n’est envoyé.' : 'La vidéo de la maquette « ' . $g . ' » n’est pas encore faite : le mail attend (le Monteur la fait). Rien n’est envoyé, passez au suivant.', 409, ['attente_video' => true, 'groupe' => $g]);
@@ -1181,7 +1260,8 @@ function aled08e_px_faire(WP_REST_Request $req) {
     // le test des deux versions du mail (Alex, 29 novembre 2026) : la moitié des premiers mails en version B, plus courte
     // Alex, 29 novembre 2026 : deux versions de plus, C (« notre objectif : donner accès à la visibilité à tout le monde ») et
     // D (sans la vidéo) ; chaque premier mail reçoit une des versions au hasard, les résultats sont dans « ce qui marche »
-    if ($premier) { $vs = aled08e_px_versions(); $p['variante'] = $vs[random_int(0, count($vs) - 1)]; }
+    if ($premier) $p['variante'] = !empty($GLOBALS['aled08e_px_version_forcee']) ? 'E' : aled08e_px_tirer_version();
+    unset($GLOBALS['aled08e_px_version_forcee']);
     $mail = aled08e_px_mail($p, $m, $faire, $code, aled08e_px_code_fin($id));
     // l'adresse d'envoi : la plus libre aujourd'hui pour un premier mail, celle du premier mail pour une relance
     $de = function_exists('aled08e_px_exp_choisir') ? ($premier ? aled08e_px_exp_choisir() : aled08e_px_exp_de($id)) : '';

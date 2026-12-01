@@ -30,6 +30,8 @@ L'étiquette : cherche-la dans la liste des étiquettes de Gmail ; si elle n'exi
 |---|---|
 | **Stop, non merci, pas intéressé, ne m'écrivez plus**, ou elle est agacée | `{ "prospect": N, "faire": "desinscrire", "texte": "A répondu : …" }`. Pas de brouillon : on ne répond pas à quelqu'un qui demande qu'on arrête. |
 | **Elle est intéressée** (elle veut un site, savoir comment commencer, « rappelez-moi ») | Tu lui réponds (point 3) : `{ "prospect": N, "faire": "repondre", "avis": "interesse", "resume": "…", "corps": "…" }`. Si elle demande à être appelée : `pour_alex` (Alex rappelle), sans répondre toi-même. |
+| **Elle dit oui pour la maquette** (« oui », « avec plaisir », « je veux bien voir », même en un mot) | `{ "prospect": N, "faire": "maquette_oui", "resume": "…", "corps": "…", "message_id": "<…>" }` : le site note le oui, envoie ta réponse et prépare l'envoi de la maquette. Voir « 3 bis ». |
+| **Elle envoie ses photos ou quelques mots pour sa maquette** (après son oui) | `{ "prospect": N, "faire": "maquette_infos", "photos": ["…"], "mot": "…" }` (voir « 3 bis »). Pas de nouvelle réponse : la maquette arrive à l'heure prévue. |
 | **Elle pose une question** dont la réponse est dans `faits` (le prix, le délai, la boutique, ce qui est compris, l'hébergement, à qui appartient le site) | Tu lui réponds : `{ "prospect": N, "faire": "repondre", "avis": "question", "resume": "…", "corps": "…" }`. |
 | **Une question hors des `faits`** (un devis sur mesure, une fonction spéciale, un cas particulier, une réclamation, un prix négocié) | `{ "prospect": N, "faire": "pour_alex", "avis": "question", "resume": "ce qu'elle demande, en une ou deux phrases" }`. Tu ne réponds pas : Alex s'en occupe. |
 | **Autre chose** (elle a déjà un site, elle a un prestataire, elle répond à côté) | `{ "prospect": N, "faire": "repondu", "avis": "autre", "texte": "…" }`. Une réponse courte et polie seulement si elle s'impose (« merci, bonne continuation »), par `repondre` avec `avis: "autre"`. |
@@ -52,6 +54,16 @@ Tu écris seulement le texte (`corps`) ; le site ajoute « Bonne journée, la ba
 - Pas de pièce jointe, pas de balise, du texte simple.
 - Le site refuse aussi un ping-pong : 4 réponses au plus par personne, une par heure. Au-delà, le cas passe à Alex tout seul.
 - Dans le doute sur ce qu'il faut répondre : `pour_alex`. Une réponse fausse coûte plus cher qu'une réponse d'Alex le soir.
+
+## 3 bis. Le oui à la maquette (Alex, 1er décembre 2026)
+
+Le premier message est familial : nous proposons de préparer, gratuitement et sans engagement, la maquette de la page d'accueil de son site, envoyée en 24 à 48 heures. La personne dit oui en répondant au mail, ou d'un clic (le site s'en occupe alors tout seul).
+
+- **Ta réponse au oui (`corps`)** : merci, c'est noté, c'est gratuit et sans engagement, la maquette arrive d'ici 24 à 48 heures. Puis une seule question simple : « Vous préférez qu'on la prépare avec des images libres de droits, juste pour vous projeter, ou avec vos photos ? Si vous voulez, envoyez-nous en réponse vos photos et quelques mots sur votre activité. » Si elle a déjà dit avec quoi, ne redemande pas : remercie seulement. Quatre à six lignes.
+- Dans `maquette_oui`, ajoute ce qu'elle a déjà dit : `"images": "libres"` ou `"photos"`, et `"mot"` (quelques mots sur son activité, ses mots à elle, 400 caractères au plus, sans coordonnées).
+- **Ses photos** : pièces jointes .jpg, .png ou .webp de son message (5 au plus). Télécharge-les avec l'outil Gmail des pièces jointes, mets-les dans la médiathèque du site (`wp_upload_media` du connecteur « Mini monstres » : d'abord `filename`, `size` et `sha256`, puis la commande `curl -T`, puis `filename` et `upload_id`), puis donne leurs adresses dans `"photos"` (`maquette_oui` ou `maquette_infos`). Jamais une image qui n'est pas d'elle (un logo d'une autre marque, une capture d'un autre site) : dans le doute, laisse-la.
+- **Le site envoie la maquette tout seul** : 24 heures après le oui (au moins 6 heures après ses dernières infos ; 48 heures si elle a promis des photos qui ne sont pas venues), entre 8 h et 20 h, dans la même conversation. Tu n'envoies jamais la maquette toi-même.
+- Elle répond à sa maquette (elle aime, elle veut un changement, elle demande comment faire) : c'est une réponse ordinaire (`repondre`, avis `interesse` ou `question`). Elle veut une autre maquette : `pour_alex`.
 
 ## 4. Les adresses fausses
 

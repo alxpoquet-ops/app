@@ -23,6 +23,10 @@ Ton travail : laisser un message court et vrai dans le formulaire « Contactez-n
 6. **Vérifie** que le site affiche un message de confirmation (« merci », « message envoyé »). Sans confirmation claire : `erreur`.
 7. **Note le résultat** : `POST /aled08/v1/atelier/prospect` avec `{ "prospect": N, "faire": "formulaire_fait", "resultat": "envoye" | "captcha" | "refuse" | "pas_de_formulaire" | "erreur", "url": "adresse de la page du formulaire" }`. Une entreprise qui n'a pas reçu notre message reste pour le mail.
 
+## Le message (Alex, 1er décembre 2026)
+
+Le message est familial : qui nous sommes, notre envie, la réduction pour nos premiers clients, et une maquette de la page d'accueil, gratuite et sans engagement, préparée en 24 à 48 heures si l'entreprise dit oui (un lien « pour dire oui, un clic », ou une réponse par e-mail). Pas de vidéo à attendre : n'importe quelle entreprise de ton lot peut recevoir son message.
+
 ## Les garde-fous (ils passent avant tout)
 
 - **Jamais deux messages à la même entreprise**, par formulaire ou par mail. Pas de relance par formulaire.

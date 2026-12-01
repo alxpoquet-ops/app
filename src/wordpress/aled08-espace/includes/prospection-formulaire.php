@@ -52,15 +52,17 @@ function aled08e_pxf_message($p, $phrase, $code, $fin) {
     $dom = (string) ($p['domaine_libre'] ?? '');
     if ($dom !== '' && function_exists('aled08e_px_domaine_fidele') && !aled08e_px_domaine_fidele($dom, $nom)) $dom = '';
     $dom2 = $dom !== '' && function_exists('aled08e_px_domaine_com') ? aled08e_px_domaine_com($dom) : '';
+    // le message familial (Alex, 1er décembre 2026) : qui nous sommes, notre envie, la réduction, et la maquette sur demande
     $t = "Bonjour,\n\n" . trim($phrase) . "\n\n";
-    if (!empty($l['apercu'])) $t .= 'Nous avons préparé une page d’accueil pour ' . $nom . ' : la voici en vidéo (quelques secondes, vue ordinateur) : ' . $l['apercu'] . "\n\n";
-    $t .= 'Nous sommes Les Minis Monstres, une petite équipe des Ardennes qui crée des sites internet pour les artisans, les commerçants et les associations. On écrit les textes, on s’occupe de tout, et le site est en ligne en moins d’une semaine. Il vous appartient.' . "\n\n";
-    if ($r > 0 && $code !== '') $t .= 'Offre réservée à ' . $nom . ' : -' . $r . ' % sur la création de votre site, soit ' . aled08e_euro_txt($prix['reduit']) . ', avec le code ' . $code . ', jusqu’au ' . wp_date('j F Y', $fin) . " (possible en 4 fois).\n\n";
-    elseif (function_exists('aled08e_px_lancement') && ($lanc = aled08e_px_lancement())) $t .= 'Offre de lancement : ' . aled08e_euro_txt($prix['prix']) . ' la création de votre site (possible en 4 fois), jusqu’au ' . $lanc['jusquau'] . ".\n\n";
-    if ($dom !== '') $t .= ($dom2 !== '' ? 'Bonne nouvelle : les adresses ' . $dom . ' et ' . $dom2 . ' sont libres aujourd’hui.' : 'Bonne nouvelle : l’adresse ' . $dom . ' est libre aujourd’hui.') . "\n\n";
-    $t .= 'Nos sites déjà en ligne : ' . $l['realisations'] . "\n";
-    $t .= 'Pour nous répondre : ' . aled08e_pxf_adresse($id) . ($tel !== '' ? ' ou ' . $tel : '') . "\n\n";
-    $t .= "La bande des Minis Monstres\n\n";
+    $t .= 'Nous, c’est Les Minis Monstres : une toute petite équipe des Ardennes. On a créé les Minis Monstres pour que tout le monde puisse être visible sur internet, de l’artisan du coin à la petite association. Pour nous, être trouvé quand quelqu’un vous cherche, c’est super important.' . "\n\n";
+    $t .= 'On vient de se lancer et on a envie de se faire connaître : c’est pour ça qu’on fait de grosses réductions à nos premiers clients.';
+    if ($r > 0 && $code !== '') $t .= ' Pour ' . $nom . ' : -' . $r . ' % sur la création de votre site, soit ' . aled08e_euro_txt($prix['reduit']) . ', avec le code ' . $code . ', jusqu’au ' . wp_date('j F Y', $fin) . ' (possibilité de fractionner en 4 fois).';
+    elseif (function_exists('aled08e_px_lancement') && ($lanc = aled08e_px_lancement())) $t .= ' Notre prix de lancement : ' . aled08e_euro_txt($prix['prix']) . ' la création de votre site (possibilité de fractionner en 4 fois), jusqu’au ' . $lanc['jusquau'] . '.';
+    $t .= "\n\n" . 'Et si on vous préparait une maquette ? Avec un visuel, c’est tellement plus facile de se projeter. Si vous voulez, on prend 24 à 48 heures pour vous préparer la maquette de la page d’accueil de votre site. C’est gratuit et sans engagement.' . "\n";
+    $t .= 'Pour dire oui, un clic : ' . (function_exists('aled08e_pxm_lien_oui') ? aled08e_pxm_lien_oui($id) : $l['site']) . "\n";
+    $t .= 'Ou écrivez-nous à ' . aled08e_pxf_adresse($id) . ($tel !== '' ? ', ou appelez-nous au ' . $tel : '') . ".\n\n";
+    $t .= 'Nos sites déjà en ligne : ' . $l['realisations'] . "\n\n";
+    $t .= "À très vite,\nLa bande des Minis Monstres\n\n";
     $t .= 'Vous préférez ne plus avoir de nos nouvelles ? Un clic suffit : ' . $l['stop'];
     return $t;
 }
@@ -103,7 +105,8 @@ function aled08e_pxf_faire($id, $p, $d, $faire) {
         if (aled08e_pxf_faits_aujourdhui() >= aled08e_pxf_max_jour()) return $err('Plafond du jour atteint pour les formulaires. La suite demain.', 429);
         $transfert = sanitize_key((string) ($d['offre'] ?? '')) === 'transfert';
         if ($transfert && !aled08e_pxf_transfert_on()) return $err('L’offre de transfert n’est pas encore ouverte (option aled08_transfert_on) : écrivez le message habituel, sans « offre ».', 409);
-        if (!$transfert && function_exists('aled08e_mq_prete') && aled08e_mq_prete((string) $p['metier']) === '') return $err('La vidéo de son métier n’est pas encore prête : passez au suivant.');
+        // le message familial n'a pas de vidéo (Alex, 1er décembre 2026) : la maquette type de son métier sera prête avant qu'on la lui envoie
+        if (!$transfert && function_exists('aled08e_mq_pour') && aled08e_mq_pour((string) $p['metier']) === '') aled08e_mq_attente_noter($id, (string) $p['metier']);
         $phrase = aled08e_px_texte($d['phrase'] ?? '', 400);
         if (mb_strlen($phrase) < 40) return $err('La phrase vraie manque (40 à 400 caractères) : ce que vous avez constaté sur cette entreprise.', 400);
         if (($x = aled08e_px_interdits($phrase)) !== '') return $err('Phrase refusée : ' . $x . '.', 400);
@@ -151,7 +154,7 @@ function aled08e_pxf_faire($id, $p, $d, $faire) {
     }
     aled08e_px_set($id, 'envoye_le', time());
     aled08e_px_set($id, 'canal', 'formulaire');
-    aled08e_px_set($id, 'variante', 'F');
+    aled08e_px_set($id, 'variante', aled08e_px_meta($id, 'formulaire_offre', '') === 'transfert' ? 'T' : 'G'); // G : le message familial (1er décembre 2026)
     aled08e_px_set($id, 'sujet', 'Formulaire de contact');
     aled08e_px_set($id, 'contenu', $texte);
     update_post_meta($id, '_aled08_px_etat', 'envoye');

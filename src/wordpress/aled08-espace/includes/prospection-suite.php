@@ -343,7 +343,7 @@ function aled08e_px_ce_qui_marche() {
  * les 3 pays côte à côte (mails, clics, réponses, intéressés, commandes), et le signal quand une version gagne nettement. */
 function aled08e_px_tests_lignes() {
     $a = aled08e_px_apprentissage();
-    $noms = ['variante' => ['Versions du mail', ['A' => 'A (validée)', 'B' => 'B (courte)', 'C' => 'C (notre objectif)', 'D' => 'D (sans vidéo)']],
+    $noms = ['variante' => ['Versions du mail', ['A' => 'A (validée)', 'B' => 'B (courte)', 'C' => 'C (notre objectif)', 'D' => 'D (sans vidéo)', 'E' => 'E (familiale, maquette sur demande)', 'F' => 'Formulaire', 'G' => 'Formulaire familial', 'T' => 'Formulaire transfert']],
         'remise' => ['Remises', []], 'pays' => ['Pays', ['FR' => 'France', 'BE' => 'Belgique', 'LU' => 'Luxembourg']]];
     $l = []; $signaux = [];
     foreach ($noms as $axe => $info) {
@@ -457,6 +457,7 @@ function aled08e_px_debrief_texte() {
     $l[] = 'En attente : ' . $n($t['nouveau'], 'entreprise', 'entreprises') . ' à vérifier, ' . (int) $t['a_ecrire'] . ' à qui écrire. Demain : jusqu’à ' . aled08e_px_quota_jour(time() + DAY_IN_SECONDS) . ' mails.';
     if ($tb['ligne'] !== '') $l[] = $tb['ligne'];
     if (function_exists('aled08e_px_file_bilan_ligne')) $l[] = aled08e_px_file_bilan_ligne();
+    if (function_exists('aled08e_pxm_bilan_ligne') && ($ml = aled08e_pxm_bilan_ligne()) !== '') $l[] = $ml;
     if (function_exists('aled08e_pxf_bilan_ligne')) $l[] = aled08e_pxf_bilan_ligne();
     // les tests en cours, côte à côte (versions du mail, remises, pays)
     if ($tests['lignes']) { $l[] = ''; $l[] = 'LES TESTS EN COURS (depuis le début) :'; foreach ($tests['lignes'] as $x) $l[] = $x; }
