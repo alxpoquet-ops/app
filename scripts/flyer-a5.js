@@ -13,6 +13,8 @@ const cfg = require('../src/config');
 const OUT = path.join(__dirname, '..', 'flyers');
 // A6 = un A5 coupé en deux sur la hauteur (105 × 148 mm) : node scripts/flyer-a5.js a6
 const A6 = process.argv[2] === 'a6';
+// A6 optimisé (Alex, 1er décembre 2026) : verso allégé (4 lignes par encadré, sans les étapes) pour garder le texte vers 9 points
+const ECH = Number(process.env.ECH || 0.9);
 const F = A6 ? { w: 111, h: 154, nom: 'a6', echelle: 0.7 } : { w: 154, h: 216, nom: 'a5', echelle: 1 };
 fs.mkdirSync(OUT, { recursive: true });
 const font = 'data:font/woff2;base64,' + fs.readFileSync(path.join(__dirname, '..', 'src/assets/fonts/nunito-var.woff2')).toString('base64');
@@ -34,7 +36,7 @@ body { font-family: Nunito, Arial, sans-serif; color: #2E2A47; -webkit-print-col
 .page:last-child { page-break-after: auto; }
 /* zone sûre : 3 mm de fond perdu + 6 mm de marge */
 .in { position: absolute; inset: 9mm; display: flex; flex-direction: column; }
-${A6 ? `.in { inset: 7mm; width: calc((${F.w}mm - 14mm) / .73); height: calc((${F.h}mm - 14mm) / .73); right: auto; bottom: auto; transform: scale(.73); transform-origin: 0 0; } .legal { font-size: 8.5pt; }` : ''}
+${A6 ? `.a6non { display: none !important; } .recto h1 { margin: 5mm 0 3mm !important; } .bande { margin: 3mm 0 3mm !important; } .bande svg { width: 21mm !important; height: 21mm !important; } .bande svg:nth-child(2) { width: 26mm !important; height: 26mm !important; } .in { inset: 7mm; width: calc((${F.w}mm - 14mm) / ${ECH}); height: calc((${F.h}mm - 14mm) / ${ECH}); right: auto; bottom: auto; transform: scale(${ECH}); transform-origin: 0 0; } .legal { font-size: 8.5pt; }` : ''}
 .marque { display: flex; align-items: center; gap: 3mm; font-weight: 900; font-size: 13pt; letter-spacing: .01em; }
 .marque svg { width: 12mm; height: 12mm; }
 .recto { background: linear-gradient(160deg, #E8E0FF 0%, #F7F2FF 45%, #D5F5E8 100%); }
@@ -90,20 +92,20 @@ const verso = `<section class="page verso"><div class="in">
   <p class="lead">Une petite équipe des Ardennes, pour les artisans, les commerçants et les associations.</p>
   <div class="carte c1"><h3>${m('bricou')}Votre site</h3><ul>
     ${li('Créé par l’équipe, à votre image')}
-    ${li('Rempli avec vos informations et vos photos')}
+    <span class="a6non">${li('Rempli avec vos informations et vos photos')}</span>
     ${li('Parfait sur téléphone et ordinateur')}
     ${li('Les bases pour être trouvé sur Google')}
     ${li('En ligne en moins d’une semaine')}
-    <span class="a5seul">${li('Boutique en ligne en option')}</span>
+    <span class="a6non">${li('Boutique en ligne en option')}</span>
   </ul></div>
   <div class="carte c2"><h3>${m('mochi')}Le forfait Mini</h3><ul>
     ${li('Hébergement, sauvegardes et sécurité')}
     ${li('Vos modifications faites par l’équipe')}
-    ${li('Un espace client sur votre téléphone')}
-    <span class="a5seul">${li('Une vraie équipe qui vous répond')}</span>
+    <span class="a6non">${li('Un espace client sur votre téléphone')}</span>
+    ${li('Une vraie équipe qui vous répond')}
     ${li('Sans engagement, et votre site vous appartient')}
   </ul></div>
-  <div class="etapes"><div><b>1</b>Vous commandez avec le code ${code}</div><div><b>2</b>Un petit questionnaire de 10 minutes</div><div><b>3</b>Votre site en ligne en moins d’une semaine</div></div>
+  <div class="etapes a6non"><div><b>1</b>Vous commandez avec le code ${code}</div><div><b>2</b>Un petit questionnaire de 10 minutes</div><div><b>3</b>Votre site en ligne en moins d’une semaine</div></div>
   <div class="pied"><div class="web">${site}</div><div>${mail}</div></div>
   <div class="legal">Code valable jusqu’au ${fin} sur la création du site. Ne pas jeter sur la voie publique.</div>
 </div></section>`;
