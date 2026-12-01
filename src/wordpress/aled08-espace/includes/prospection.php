@@ -1439,6 +1439,8 @@ function aled08e_px_poste($agent) {
         if (function_exists('aled08e_pxf_on') && aled08e_pxf_on()) $max += 2 * aled08e_pxf_max_jour();
         $aTrouver = max(0, min(300, $max - $stock));
         if ($pourquoi === '' && $aTrouver <= 0) $pourquoi = 'Assez de prospects en attente (' . $stock . ') : le Facteur doit d’abord avancer.';
+        // le Chercheur du site (clé Claude, includes/chercheur.php) travaille : le Repéreur du forfait se repose (Alex, 1er décembre 2026)
+        if ($pourquoi === '' && ($pz = (string) apply_filters('aled08e_px_poste_repereur_pause', '')) !== '') $pourquoi = $pz;
         $out['travail'] = ['a_trouver' => $aTrouver, 'en_attente' => $stock, 'zone_suggeree' => aled08e_px_zone_suivante(),
             'zones_pour_sous_agents' => function_exists('aled08e_pxf_zones') ? aled08e_pxf_zones(6) : [],
             'metiers' => array_values(aled08e_px_metiers_tournee()),
