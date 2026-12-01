@@ -28,6 +28,8 @@ function aled08e_pxf_reserve($p) {
     if (!aled08e_pxf_on() || trim((string) ($p['site_actuel'] ?? '')) === '') return false;
     $id = (int) ($p['prospect'] ?? 0);
     if ((string) aled08e_px_meta($id, 'formulaire_statut', '') !== '') return false;
+    // le site a déjà vu un captcha ou aucun formulaire : pas la peine d'attendre, elle part au mail (1er décembre 2026)
+    if (in_array((string) aled08e_px_meta($id, 'formulaire_precheck', ''), ['captcha', 'aucun'], true)) return false;
     return (int) get_post_time('U', true, $id) > time() - 2 * DAY_IN_SECONDS;
 }
 
@@ -187,11 +189,17 @@ function aled08e_pxf_poste() {
         $parPays = ['FR' => [], 'BE' => [], 'LU' => []];
         foreach (aled08e_px_liste(['etat' => ['a_ecrire'], 'limite' => 600, 'sans_lot' => true, 'meta_key' => '_aled08_px_note', 'order' => 'DESC']) as $p) {
             if (trim((string) $p['site_actuel']) === '' || (string) aled08e_px_meta($p['prospect'], 'formulaire_statut', '') !== '') continue;
+            // le pré-contrôle du site (1er décembre 2026) : un captcha ou pas de formulaire, l'agent n'y va pas
+            $pre = (string) aled08e_px_meta($p['prospect'], 'formulaire_precheck', '');
+            if ($pre === 'captcha') continue;
+            if ($pre === 'aucun' && is_email((string) $p['email'])) continue; // elle a un e-mail : le mail suffit
             if (function_exists('aled08e_px_en_file') && aled08e_px_en_file($p['prospect'])) continue;
             // plus de vidéo à attendre : le message familial n'en a pas (1er décembre 2026)
             $parPays[aled08e_px_pays((string) ($p['departement'] ?? ''))][] = ['prospect' => $p['prospect'], 'entreprise' => $p['entreprise'], 'metier' => $p['metier'], 'ville' => $p['ville'],
-                'pays' => aled08e_px_pays((string) ($p['departement'] ?? '')), 'site_actuel' => $p['site_actuel'], 'raisons' => $p['raisons'], 'constat' => $p['constat'], 'site_constat' => $p['site_constat'] ?? null];
+                'pays' => aled08e_px_pays((string) ($p['departement'] ?? '')), 'site_actuel' => $p['site_actuel'], 'raisons' => $p['raisons'], 'constat' => $p['constat'], 'site_constat' => $p['site_constat'] ?? null, 'pre_controle' => $pre !== '' ? $pre : 'pas_encore', 'page_du_formulaire' => (string) aled08e_px_meta($p['prospect'], 'formulaire_precheck_page', '')];
         }
+        $rang = function ($x) { $v = (string) aled08e_px_meta($x['prospect'], 'formulaire_precheck', ''); return $v === 'ok' ? 0 : ($v === 'wix' ? 2 : ($v === 'aucun' ? 3 : 1)); };
+        foreach ($parPays as $pp => $lx) { usort($lx, function ($a, $b) use ($rang) { return $rang($a) <=> $rang($b); }); $parPays[$pp] = $lx; }
         // un lot réservé pour ce sous-agent (?lot=N, 50 au plus ; 40 sans précision) : les autres sous-agents ne le reçoivent pas
         $lot = (int) ($GLOBALS['aled08e_px_lot'] ?? 0);
         $n = min($lot > 0 ? $lot : 40, $restant);
@@ -247,7 +255,10 @@ function aled08e_pxf_zones($n) {
 /* La ligne du bilan du soir */
 function aled08e_pxf_bilan_ligne() {
     $c = aled08e_px_stats_sur(1);
-    return '- Formulaires de contact : ' . (int) ($c['formulaires'] ?? 0) . ' messages laissés aujourd’hui (plafond ' . aled08e_pxf_max_jour() . '), ' . (int) ($c['formulaires_sautes'] ?? 0) . ' sautés (captcha, pas de formulaire, refus des sollicitations).';
+    $pc = '';
+    $n = (int) ($c['precheck_ok'] ?? 0) + (int) ($c['precheck_captcha'] ?? 0) + (int) ($c['precheck_aucun'] ?? 0) + (int) ($c['precheck_wix'] ?? 0);
+    if ($n) $pc = ' Pré-contrôle du site aujourd’hui : ' . (int) ($c['precheck_ok'] ?? 0) . ' formulaires utilisables, ' . (int) ($c['precheck_captcha'] ?? 0) . ' avec captcha, ' . (int) ($c['precheck_aucun'] ?? 0) . ' sans formulaire vu, ' . (int) ($c['precheck_wix'] ?? 0) . ' Wix.';
+    return '- Formulaires de contact : ' . (int) ($c['formulaires'] ?? 0) . ' messages laissés aujourd’hui (plafond ' . aled08e_pxf_max_jour() . '), ' . (int) ($c['formulaires_sautes'] ?? 0) . ' sautés (captcha, pas de formulaire, refus des sollicitations).' . $pc;
 }
 
 /* Une fois (Alex, 1er décembre 2026 : « fais les quatre ») : les entreprises écartées avec l'ancienne règle reviennent au Facteur.
@@ -282,3 +293,112 @@ function aled08e_px_reprendre_ecartes() {
     update_option('aled08_px_reprise_ecartes_n', $n, false);
     return $n;
 }
+
+/* ====================================================================== le pré-contrôle des formulaires (1er décembre 2026)
+ * Alex : « fais tout pour au mieux ». Sur 224 formulaires tentés, 197 ont été sautés (captcha, pas de formulaire, champ impossible).
+ * Avant d'envoyer l'agent, le site regarde lui-même, par une simple lecture de la page (comme un navigateur, sans rien remplir) :
+ * l'accueil et une ou deux pages de contact. Il note sur la fiche « formulaire_precheck » :
+ *  - ok : un formulaire avec un champ de message, sans captcha visible dans la page ;
+ *  - captcha : reCAPTCHA, hCaptcha, Turnstile ou question anti-robot dans la page du formulaire ;
+ *  - aucun : pages lues, aucun formulaire de message ;
+ *  - wix : site Wix (formulaire chargé par script, souvent une fenêtre anti-robot au clic) ;
+ *  - inconnu : site injoignable ou lecture impossible.
+ * captcha : l'agent des formulaires n'y va pas ; avec un e-mail, elle part tout de suite au mail ; sans e-mail, elle est écartée
+ * (on ne peut pas la joindre honnêtement). aucun : avec un e-mail, le mail ; sans e-mail, l'agent essaie quand même, en dernier. Toutes les 5 minutes, 6 fiches au plus. */
+add_action('init', function () {
+    if (!wp_doing_ajax() && !wp_next_scheduled('aled08_pxf_precheck')) wp_schedule_event(time() + 180, 'aled08_5min', 'aled08_pxf_precheck');
+}, 24);
+add_action('aled08_pxf_precheck', 'aled08e_pxf_precheck_tick');
+function aled08e_pxf_precheck_tick($n = 6) {
+    if (!aled08e_pxf_on()) return [];
+    if (get_transient('aled08_pxf_precheck_verrou')) return [];
+    set_transient('aled08_pxf_precheck_verrou', 1, 4 * MINUTE_IN_SECONDS);
+    $ids = get_posts(['post_type' => ALED08E_CPT_PROSPECT, 'post_status' => 'private', 'numberposts' => (int) $n, 'fields' => 'ids', 'suppress_filters' => true,
+        'orderby' => 'ID', 'order' => 'DESC',
+        'meta_query' => [['key' => '_aled08_px_etat', 'value' => ['nouveau', 'a_ecrire'], 'compare' => 'IN'], ['key' => '_aled08_px_site_actuel', 'value' => '', 'compare' => '!='],
+            ['key' => '_aled08_px_formulaire_precheck', 'compare' => 'NOT EXISTS']]]);
+    $out = [];
+    foreach ($ids as $id) $out[$id] = aled08e_pxf_precheck((int) $id);
+    delete_transient('aled08_pxf_precheck_verrou');
+    return $out;
+}
+function aled08e_pxf_lire($url) {
+    $r = wp_remote_get($url, ['timeout' => 7, 'redirection' => 3, 'limit_response_size' => 1500000, 'sslverify' => false,
+        'user-agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36',
+        'headers' => ['Accept-Language' => 'fr-FR,fr;q=0.9']]);
+    if (is_wp_error($r) || (int) wp_remote_retrieve_response_code($r) >= 400) return null;
+    return (string) wp_remote_retrieve_body($r);
+}
+function aled08e_pxf_precheck($id) {
+    $site = esc_url_raw((string) aled08e_px_meta($id, 'site_actuel', ''));
+    if ($site === '') return '';
+    $hote = strtolower((string) wp_parse_url($site, PHP_URL_HOST));
+    $accueil = aled08e_pxf_lire($site);
+    if ($accueil === null) { aled08e_px_set($id, 'formulaire_precheck', 'inconnu'); return 'inconnu'; }
+    $wix = (bool) preg_match('/static\.wixstatic\.com|wix\.com\/|X-Wix|_wixCssImports|wix-warmup-data/i', $accueil);
+    // les pages de contact : liens du même site dont l'adresse ou le texte parle de contact, de devis, de nous écrire
+    $pages = [$site => $accueil];
+    if (preg_match_all('#<a\b[^>]*href\s*=\s*["\']([^"\']+)["\'][^>]*>(.*?)</a>#is', $accueil, $m, PREG_SET_ORDER)) {
+        foreach ($m as $a) {
+            if (count($pages) >= 3) break;
+            $txt = strtolower(remove_accents(wp_strip_all_tags($a[2])));
+            if (!preg_match('/contact|devis|nous ecrire|ecrivez|joindre|rendez-vous|kontakt/', strtolower(remove_accents($a[1])) . ' ' . $txt)) continue;
+            $lien = preg_replace('/\#.*$/', '', $a[1]); // « /formules#devis » : la page, sans l'ancre ; « #contact » : la page d'accueil, déjà lue
+            if ($lien === '') continue;
+            $u = WP_Http::make_absolute_url($lien, $site);
+            $h = strtolower((string) wp_parse_url($u, PHP_URL_HOST));
+            if ($u === '' || preg_replace('/^www\./', '', $h) !== preg_replace('/^www\./', '', $hote) || isset($pages[$u]) || preg_match('/^mailto:|^tel:/i', $a[1])) continue;
+            $b = aled08e_pxf_lire($u);
+            if ($b !== null) $pages[$u] = $b;
+        }
+    }
+    $captcha = false; $form = false; $ou = '';
+    foreach ($pages as $u => $h) {
+        // un formulaire de message : une zone de texte (pas la recherche du site, ni l'inscription à une lettre d'information)
+        $f = false;
+        if (preg_match_all('#<form\b.*?</form>#is', $h, $fs)) foreach ($fs[0] as $x) {
+            if (preg_match('/role\s*=\s*["\']search|name\s*=\s*["\']s["\']|type\s*=\s*["\']search/i', $x) && !preg_match('/<textarea/i', $x)) continue;
+            if (preg_match('/<textarea/i', $x)) { $f = true; break; } // une zone de message (un champ e-mail seul, c'est une lettre d'information)
+        }
+        // les formulaires chargés par script (Contact Form 7, WPForms, Gravity, Elementor, Jotform…) se repèrent aussi à leur marque
+        if (!$f && preg_match('/wpcf7-form|wpforms-form|gform_wrapper|jotform\.com|typeform\.com/i', $h)) $f = true;
+        if (!$f) continue;
+        $form = true; $ou = $u;
+        if (preg_match('/g-recaptcha|recaptcha\/api\.js|grecaptcha|hcaptcha|h-captcha|cf-turnstile|challenges\.cloudflare\.com\/turnstile|friendlycaptcha|frc-captcha|captcha_code|securimage|really-simple-captcha|cf7-math|wpcf7-quiz|antispam-question|mathcaptcha/i', $h)) $captcha = true;
+        else { $captcha = false; break; } // un formulaire sans captcha suffit
+    }
+    // rien vu dans le code des pages, mais un formulaire peut être dans un cadre (Webforce, Jotform, Google Forms…) ou construit par
+    // un script après le chargement : alors « inconnu », l'agent ira voir avec son navigateur (1er décembre 2026)
+    $peutEtre = false;
+    if (!$form) foreach ($pages as $h) {
+        $texte = trim(preg_replace('/\s+/', ' ', wp_strip_all_tags(preg_replace('#<(script|style|noscript)\b.*?</\1>#is', ' ', $h))));
+        if (preg_match('#<iframe\b[^>]*src\s*=\s*["\'][^"\']*(form|jotform|typeform|tally\.so|webforce|hubspot|wufoo|cognito|calendly)#i', $h)
+            || preg_match('/id\s*=\s*["\'](root|app|__next|__nuxt)["\']|__NEXT_DATA__|data-reactroot|ng-version|window\.__NUXT__/i', $h)
+            || mb_strlen($texte) < 400) { $peutEtre = true; break; }
+    }
+    $res = $form ? ($captcha ? 'captcha' : 'ok') : ($wix ? 'wix' : ($peutEtre ? 'inconnu' : 'aucun'));
+    aled08e_px_set($id, 'formulaire_precheck', $res);
+    if ($ou !== '') aled08e_px_set($id, 'formulaire_precheck_page', $ou);
+    aled08e_px_stat('precheck_' . $res);
+    // sans e-mail, une entreprise qu'aucun formulaire ne peut joindre est écartée (sans rien lui envoyer)
+    // (« aucun » sans e-mail reste pour l'agent, en dernier : un formulaire peut se cacher sur une page qui ne s'appelle pas « contact »)
+    if ($res === 'captcha' && !is_email((string) aled08e_px_meta($id, 'email', '')) && (string) aled08e_px_meta($id, 'etat', '') === 'a_ecrire') {
+        aled08e_px_set($id, 'ecarte_raison', 'Formulaire de contact protégé par un captcha, et pas d’e-mail publié : on ne peut pas la joindre.');
+        aled08e_px_set($id, 'etat', 'ecarte');
+        aled08e_px_stat('ecartes');
+    }
+    aled08e_px_journal($id, 'Pré-contrôle du formulaire de contact : ' . ['ok' => 'un formulaire sans captcha', 'captcha' => 'formulaire avec captcha (pas pour l’agent des formulaires)', 'aucun' => 'pas de formulaire trouvé', 'wix' => 'site Wix (à essayer en dernier)', 'inconnu' => 'formulaire peut-être dans un cadre ou construit par un script (l’agent ira voir)'][$res] . ($ou !== '' ? ' (' . $ou . ')' : '') . '.');
+    return $res;
+}
+/* Route pour lancer un pré-contrôle à la main : POST /aled08/v1/atelier/formulaires-precheck { n } */
+add_action('rest_api_init', function () {
+    register_rest_route('aled08/v1', '/atelier/formulaires-precheck', ['methods' => 'POST', 'permission_callback' => function () { return current_user_can('manage_options'); },
+        'callback' => function (WP_REST_Request $r) { $n = max(1, min(15, (int) (((array) $r->get_json_params())['n'] ?? 6))); delete_transient('aled08_pxf_precheck_verrou'); return new WP_REST_Response(['resultats' => aled08e_pxf_precheck_tick($n)], 200); }]);
+});
+/* Une fois : les premiers « aucun » du 1er décembre 2026 (avant la prise en compte des cadres, des scripts et des liens avec ancre)
+   sont refaits */
+add_action('init', function () {
+    if (get_option('aled08_pxf_precheck_v') === '2') return;
+    delete_metadata('post', 0, '_aled08_px_formulaire_precheck', 'aucun', true);
+    update_option('aled08_pxf_precheck_v', '2', false);
+}, 25);

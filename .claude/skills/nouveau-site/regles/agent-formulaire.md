@@ -8,6 +8,8 @@ Ton travail : laisser un message court et vrai dans le formulaire « Contactez-n
 
 `GET /aled08/v1/atelier/poste?agent=formulaire&lot=25` te donne `travail.a_contacter`, ton lot réservé (personne d'autre ne le reçoit pendant 2 heures) : les entreprises vérifiées qui ont un site (`site_actuel`), un de France, un de Belgique, un du Luxembourg à tour de rôle, 25 par lot conseillé (50 au plus), avec ce que le Repéreur a constaté (`raisons`, `constat`, `site_constat`). Prends-les **dans l'ordre**. `restant_aujourdhui` : combien tu peux encore en faire aujourd'hui (plafond du jour, réglage `aled08_pxf_max_jour`).
 
+**Le pré-contrôle du site** (1er décembre 2026) : avant toi, le site lit lui-même l'accueil et les pages de contact de chaque entreprise. Ton lot ne contient plus celles où il a vu un captcha. Chaque entreprise porte `pre_controle` : `ok` (un formulaire sans captcha vu, souvent sur `page_du_formulaire` : commence par elle), `pas_encore`, `inconnu`, `wix` (formulaire chargé par script, souvent une fenêtre anti-robot au clic : si elle s'ouvre, `captcha`), `aucun` (rien vu sur les pages « contact » : cherche quand même une page « Professionnels », « Devis », « Réservation », puis `pas_de_formulaire` si rien). Le lot est rangé dans cet ordre.
+
 ## Pour chaque entreprise
 
 1. **Ouvre son site** avec le navigateur (Playwright, déjà installé). Trouve la page de contact : lien « Contact », « Nous contacter », « Devis », en haut, en bas, ou `/contact`. Seulement le site de l'entreprise elle-même : jamais un annuaire, une page Facebook ou une plateforme.
