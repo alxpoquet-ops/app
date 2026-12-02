@@ -17,11 +17,16 @@
 ;;;   - rail coupe : dessine (comme un rail eclate) + bloc Danger
 ;;;     + texte "Rail de 1.5m" ;
 ;;;   - pose le coude de la gamme a chaque angle ;
-;;;   - pose un T quand une polyligne arrive au milieu d'une autre :
+;;;   - demande ou est le tableau electrique (clic sur le tableau ou sur un
+;;;     point dans sa direction, ou direction Haut/Bas/Gauche/Droite feuille) ;
+;;;   - lignes / polylignes ouvertes : ALIMENTATION au bout cote tableau,
+;;;     EMBOUT a l'autre bout ; une derivation (T) est alimentee par son T ;
+;;;     le sens de dessin n'a pas d'importance, il est recalcule ;
+;;;   - des lignes qui se touchent bout a bout sont reunies (coude pose) ;
+;;;   - pose un T quand un trace arrive au milieu d'un autre :
 ;;;       T1 = la derivation part a GAUCHE du sens d'alimentation,
 ;;;       T2 = la derivation part a DROITE ;
-;;;     => DESSINER CHAQUE POLYLIGNE DANS LE SENS DE L'ALIMENTATION ;
-;;;   - pose une jonction entre deux rails et un embout aux bouts libres ;
+;;;   - pose une jonction entre deux rails ;
 ;;;   - affiche la nomenclature (quantites) dans la ligne de commande.
 ;;; Tout est mis sur UN calque, couleur DUPLAN (selon calque).
 ;;;
@@ -49,6 +54,7 @@
 ;;;  rails : point de base au debut du rail, sur l'axe, rail selon +X
 (setq *RL:BLOCS-RAIL*  '((3.0 . "RAIL 3M BOUCHERIE") (2.0 . "RAIL 2M BOUCHERIE")))
 (setq *RL:BLOC-CLIP*   "jonction f et l")
+(setq *RL:BLOC-ALIM*   "ALIM BOUCHERIE")   ; alimentation, au bout cote tableau
 (setq *RL:BLOC-DANGER* "Danger")
 (setq *RL:ECHELLE-DANGER* 0.0007)
 
@@ -61,6 +67,7 @@
 (setq *RL:RETRAIT-ANGLE*    0.063)  ; coude : sur chaque branche, depuis le coin d'axe
 (setq *RL:RETRAIT-T*        0.06)   ; T : de chaque cote sur le rail principal + sur la branche
 (setq *RL:RETRAIT-BOUCHON*  0.0)    ; embout
+(setq *RL:RETRAIT-ALIM*     0.0)    ; alimentation
 (setq *RL:RETRAIT-CLIP*     0.0)    ; jonction entre 2 rails
 (setq *RL:T-INVERSER*       nil)    ; T = inverse le choix T1 / T2 (voir plus bas)
 
@@ -196,6 +203,11 @@
                   (list 10 (car x) 0.02) (list 10 0.0 0.02))
             (list '(0 . "TEXT") '(8 . "0") '(62 . 0) '(10 0.0 0.05 0.0) '(40 . 0.08)
                   (cons 1 (strcat (rtos (car x) 2 0) "m"))))))
+  (rl:def-bloc *RL:BLOC-ALIM*
+    (list (rl:bl-line '(0.0 -0.12) '(-0.086 -0.12))
+          (rl:bl-line '(-0.086 -0.12) '(-0.086 0.12))
+          (rl:bl-line '(-0.086 0.12) '(0.0 0.12))
+          (rl:bl-line '(0.0 0.12) '(0.0 -0.12))))
   ;; triangle de 300 unites de haut (echelle 0.0007 -> 0.21 m)
   (rl:def-bloc *RL:BLOC-DANGER*
     (list (rl:bl-line '(-165.0 0.0) '(165.0 0.0))
@@ -326,6 +338,7 @@
 (defun rl:retrait (ty)
   (cond ((= ty 'ANGLE) *RL:RETRAIT-ANGLE*)
         ((member ty '(TB TH)) *RL:RETRAIT-T*)
+        ((= ty 'ALIM) *RL:RETRAIT-ALIM*)
         (T *RL:RETRAIT-BOUCHON*))
 )
 
@@ -384,6 +397,7 @@
         u (- d (rl:retrait ta) (rl:retrait tb))
         pos (rl:retrait ta) premier T)
   (if (= ta 'CAP) (rl:ins (rl:g-embout) a (+ ang pi) 1.0))
+  (if (= ta 'ALIM) (rl:ins *RL:BLOC-ALIM* a ang 1.0))   ; corps du bloc vers l'exterieur
   (if (= tb 'CAP) (rl:ins (rl:g-embout) b ang 1.0))
   (if (<= u *RL:RESTE-IGNORE*)
     (progn
@@ -410,11 +424,121 @@
 )
 
 ;;; ---------------------------------------------------------------------------
+;;; Traces : fusion, T, sens d'alimentation
+;;;   un trace = (liste-enames points ferme?)
+;;; ---------------------------------------------------------------------------
+;; nombre d'extremites de traces ouverts en p
+(defun rl:degre (p data / n)
+  (setq n 0)
+  (foreach D data
+    (if (not (caddr D))
+      (progn
+        (if (< (distance p (car (cadr D))) *RL:TOL*) (setq n (1+ n)))
+        (if (< (distance p (last (cadr D))) *RL:TOL*) (setq n (1+ n))))))
+  n
+)
+
+;; essaie de reunir deux traces ouverts A et B ; renvoie les points ou nil
+(defun rl:joindre (A B data / a1 a2 b1 b2)
+  (setq a1 (car (cadr A)) a2 (last (cadr A)) b1 (car (cadr B)) b2 (last (cadr B)))
+  (cond
+    ((and (< (distance a2 b1) *RL:TOL*) (= (rl:degre a2 data) 2))
+     (append (cadr A) (cdr (cadr B))))
+    ((and (< (distance a2 b2) *RL:TOL*) (= (rl:degre a2 data) 2))
+     (append (cadr A) (cdr (reverse (cadr B)))))
+    ((and (< (distance a1 b2) *RL:TOL*) (= (rl:degre a1 data) 2))
+     (append (cadr B) (cdr (cadr A))))
+    ((and (< (distance a1 b1) *RL:TOL*) (= (rl:degre a1 data) 2))
+     (append (reverse (cadr A)) (cdr (cadr B)))))
+)
+
+;; reunit les lignes / polylignes qui se touchent bout a bout (2 seulement)
+(defun rl:fusion (data / chg A B pts c res)
+  (setq chg T)
+  (while chg
+    (setq chg nil)
+    (foreach A data
+      (foreach B data
+        (if (and (not chg) (not (eq A B)) (not (caddr A)) (not (caddr B))
+                 (setq pts (rl:joindre A B data)))
+          (progn
+            (setq c (rl:clean pts nil) chg T res nil)
+            (foreach D data (if (not (or (eq D A) (eq D B))) (setq res (cons D res))))
+            (setq data (cons (list (append (car A) (car B)) (car c)
+                                   (and (cadr c) (> (length (car c)) 2)))
+                             (reverse res))))))))
+  data
+)
+
+;; detection des T
+;; renvoie (tlist brk) :
+;;  tlist : (indexP extremite point pointHoteA pointHoteB pointVoisin indexHote)
+;;  brk   : (indexHote indexSegment distance)
+(defun rl:detect-t (data / i j k P Q pts pe nb found tt sg tlist brk ext)
+  (setq i 0)
+  (foreach P data
+    (if (not (caddr P))
+      (foreach ext '(0 1)
+        (setq pts (cadr P)
+              pe  (if (= ext 0) (car pts) (last pts))
+              nb  (if (= ext 0) (cadr pts) (nth (- (length pts) 2) pts))
+              found nil j 0)
+        (foreach Q data
+          (if (and (/= i j) (not found))
+            (progn
+              (setq k 0)
+              (foreach sg (rl:segs (cadr Q) (caddr Q))
+                (if (and (not found) (setq tt (rl:onseg pe (car sg) (cadr sg))))
+                  (setq found T
+                        brk   (cons (list j k tt) brk)
+                        tlist (cons (list i ext pe (car sg) (cadr sg) nb j) tlist)))
+                (setq k (1+ k)))))
+          (setq j (1+ j)))))
+    (setq i (1+ i)))
+  (list tlist brk)
+)
+
+(defun rl:a-un-t (i ext tlist / f)
+  (foreach x tlist (if (and (= (car x) i) (= (cadr x) ext)) (setq f T)))
+  f
+)
+
+;; "proximite" d'un point avec le tableau (plus grand = plus pres)
+(defun rl:score (p)
+  (if (numberp *rl-tab*)
+    (+ (* (car p) (cos *rl-tab*)) (* (cadr p) (sin *rl-tab*)))
+    (- (distance p *rl-tab*)))
+)
+
+;; oriente chaque trace ouvert dans le sens de l'alimentation et renvoie
+;; la liste des index dont le debut recoit le bloc ALIMENTATION
+(defun rl:orienter (data tlist / i res ts te P new alim)
+  (setq i 0)
+  (foreach P data
+    (if (caddr P)
+      (setq new (cons P new))
+      (progn
+        (setq ts (rl:a-un-t i 0 tlist) te (rl:a-un-t i 1 tlist))
+        (cond
+          ((and ts te) (setq new (cons P new)))          ; entre deux T : inchange
+          (ts (setq new (cons P new)))                   ; alimente par le T du debut
+          (te (setq new (cons (list (car P) (reverse (cadr P)) nil) new)))
+          ((null *rl-tab*) (setq new (cons P new)))      ; pas de tableau : 2 embouts
+          (T
+           (if (>= (rl:score (car (cadr P))) (rl:score (last (cadr P))))
+             (setq new (cons P new))
+             (setq new (cons (list (car P) (reverse (cadr P)) nil) new)))
+           (setq alim (cons i alim))))))
+    (setq i (1+ i)))
+  (list (reverse new) alim)
+)
+
+;;; ---------------------------------------------------------------------------
 ;;; Commande principale
 ;;; ---------------------------------------------------------------------------
-(defun c:RAILS (/ *error* oldecho src lay gam ss i e r c data tlist brk P Q pts
-                  closed ext pe nb found j k tt segs n sg ta tb bl p0 t0 p1 x f
-                  v pv nv ys rot ab ah)
+(defun c:RAILS (/ *error* oldecho src lay gam tab ss i e r c data tlist brk alim P
+                  pts closed segs n sg ta tb bl p0 t0 p1 x f k j
+                  v pv nv ys rot ab ah lec)
 
   (defun *error* (msg)
     (if (not (wcmatch (strcase msg) "*CANCEL*,*QUIT*,*ANNUL*,*ABANDON*"))
@@ -434,6 +558,16 @@
   (setq gam (getkword (strcat "\nGamme [Fl/Cremerie/Fs(fruits secs)/Boucherie] <" *RL:GAMME* ">: ")))
   (if (not gam) (setq gam *RL:GAMME*))
   (setq lay (rl:ask "\nCalque de destination des rails" *RL:CALQUE-DEST*))
+  (initget "Haut Bas Gauche Droite Aucun")
+  (setq tab (getpoint "\nCliquez le tableau electrique (ou un point dans sa direction) ou [Haut/Bas/Gauche/Droite/Aucun] <Aucun>: "))
+  (setq lec (rl:rad *RL:ANGLE-LECTURE*))         ; direction "droite" de la feuille
+  (setq *rl-tab*
+    (cond ((= tab "Droite") lec)
+          ((= tab "Gauche") (+ lec pi))
+          ((= tab "Haut")   (+ lec (* 0.5 pi)))
+          ((= tab "Bas")    (- lec (* 0.5 pi)))
+          ((listp tab) (if tab (rl:2d tab)))
+          (T nil)))
 
   (cond
     ((not (tblsearch "LAYER" src))
@@ -443,7 +577,7 @@
     ((not (setq ss (ssget "_X" (list '(-4 . "<OR") '(0 . "LWPOLYLINE") '(0 . "LINE")
                                     '(-4 . "OR>") (cons 8 src)
                                     (cons 410 (getvar "CTAB"))))))
-     (princ (strcat "\nAucune polyligne sur le calque \"" src "\".")))
+     (princ (strcat "\nAucune ligne ni polyligne sur le calque \"" src "\".")))
     (T
      (setq *RL:CALQUE-SOURCE* src *RL:CALQUE-DEST* lay *RL:GAMME* gam
            *rl-g* (assoc gam *RL:GAMMES*)
@@ -461,50 +595,31 @@
              (princ "\n  ! Polyligne avec arcs : arcs traites comme des droites."))
            (setq c (rl:clean (car r) (cadr r)))
            (if (>= (length (car c)) 2)
-             (setq data (cons (list e (car c) (and (cadr c) (> (length (car c)) 2)))
+             (setq data (cons (list (list e) (car c) (and (cadr c) (> (length (car c)) 2)))
                               data)))))
        (setq i (1+ i)))
-     (setq data (reverse data))
+     (setq data (rl:fusion (reverse data)))
 
-     ;; --- 3. Detection des T ------------------------------------------------
-     ;; tlist : (indexP extremite point pointHoteA pointHoteB pointVoisin)
-     ;; brk   : (indexHote indexSegment distance)
-     (setq i 0)
-     (foreach P data
-       (if (not (caddr P))
-         (foreach ext '(0 1)
-           (setq pts (cadr P)
-                 pe  (if (= ext 0) (car pts) (last pts))
-                 nb  (if (= ext 0) (cadr pts) (nth (- (length pts) 2) pts))
-                 found nil j 0)
-           (foreach Q data
-             (if (and (/= i j) (not found))
-               (progn
-                 (setq k 0)
-                 (foreach sg (rl:segs (cadr Q) (caddr Q))
-                   (if (and (not found) (setq tt (rl:onseg pe (car sg) (cadr sg))))
-                     (setq found T
-                           brk   (cons (list j k tt) brk)
-                           tlist (cons (list i ext pe (car sg) (cadr sg) nb) tlist)))
-                   (setq k (1+ k)))))
-             (setq j (1+ j)))))
-       (setq i (1+ i)))
+     ;; --- 3. Sens d'alimentation puis detection des T -------------------------
+     (setq r    (rl:orienter data (car (rl:detect-t data)))
+           data (car r)
+           alim (cadr r)
+           r    (rl:detect-t data)
+           tlist (car r)
+           brk   (cadr r))
 
-     ;; --- 4. Rails, jonctions, embouts, coudes -------------------------------
+     ;; --- 4. Rails, jonctions, embouts, alimentations, coudes -----------------
      (setq i 0)
      (foreach P data
        (setq pts (cadr P) closed (caddr P)
              segs (rl:segs pts closed) n (length segs) k 0)
        (foreach sg segs
          (setq ta (cond (closed 'ANGLE) ((> k 0) 'ANGLE)
-                        ((progn (setq f nil)
-                                (foreach x tlist (if (and (= (car x) i) (= (cadr x) 0)) (setq f T)))
-                                f) 'TB)
+                        ((rl:a-un-t i 0 tlist) 'TB)
+                        ((member i alim) 'ALIM)
                         (T 'CAP))
                tb (cond (closed 'ANGLE) ((< k (1- n)) 'ANGLE)
-                        ((progn (setq f nil)
-                                (foreach x tlist (if (and (= (car x) i) (= (cadr x) 1)) (setq f T)))
-                                f) 'TB)
+                        ((rl:a-un-t i 1 tlist) 'TB)
                         (T 'CAP))
                bl nil)
          (foreach x brk
@@ -535,16 +650,18 @@
                      rot ys)))
          (setq j (1+ j)))
 
-       (if *RL:SUPPRIMER-SOURCE* (entdel (car P)))
+       (if *RL:SUPPRIMER-SOURCE* (foreach e (car P) (entdel e)))
        (setq i (1+ i)))
 
      ;; --- 5. T : base du bloc sur la branche, rail principal selon X ----------
      (foreach x tlist
-       ;; x = (i ext point hoteA hoteB voisin)
-       (setq ab  (angle (nth 2 x) (nth 5 x))        ; sens de la branche
+       ;; x = (i ext point hoteA hoteB voisin indexHote)
+       (setq ab  (angle (nth 2 x) (nth 5 x))        ; sens de la derivation
              rot (+ ab (* 0.5 pi))
-             ah  (angle (nth 3 x) (nth 4 x)))       ; sens du rail principal
-       ;; f = T si la branche part a DROITE du sens d'alimentation
+             ah  (angle (nth 3 x) (nth 4 x)))       ; sens d'alimentation du rail principal
+       (if (caddr (nth (nth 6 x) data))
+         (princ "\n  ! T sur un cadre ferme : sens d'alimentation = sens de dessin du cadre."))
+       ;; f = T si la derivation part a DROITE du sens d'alimentation
        (setq f (< (sin (- ab ah)) 0.0))
        (if *RL:T-INVERSER* (setq f (not f)))
        (rl:ins (if f (rl:g-t2) (rl:g-t1))
@@ -555,11 +672,11 @@
      (princ (strcat "\nTraces traites : " (itoa (length data))))
      (foreach L *RL:BLOCS-RAIL*
        (princ (strcat "\nRails " (rtos (car L) 2 0) " m      : " (itoa (rl:get (cdr L))))))
-     (princ (strcat "\nRails coupes   : " (itoa (length *rl-coupes*))))
+     (princ (strcat "\nDecoupes       : " (itoa (length *rl-coupes*))))
      (foreach x (rl:sort *rl-coupes*)
        (princ (strcat "\n    - " (rtos x 2 *RL:DECIMALES*) " m"
                       (if (< x *RL:COUPE-MINI*) "  (< coupe mini !)" ""))))
-     (foreach x (list (rl:g-clip) (rl:g-embout) (rl:g-angle) (rl:g-t1) (rl:g-t2))
+     (foreach x (list *RL:BLOC-ALIM* (rl:g-clip) (rl:g-embout) (rl:g-angle) (rl:g-t1) (rl:g-t2))
        (princ (strcat "\n" x " : " (itoa (rl:get x)))))
      (princ (strcat "\nLongueur totale de rail : " (rtos *rl-total* 2 *RL:DECIMALES*) " m"))
      (if (> *rl-alertes* 0)
