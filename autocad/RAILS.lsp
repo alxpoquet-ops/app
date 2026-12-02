@@ -9,12 +9,11 @@
 ;;;
 ;;; DEUX COMMANDES, A LANCER L'UNE APRES L'AUTRE :
 ;;;
-;;;  1. RAILAUTO : propose le TRACE des cadres a partir du fond de plan.
-;;;     On choisit les meubles (objets du dessin, ou dans un xref), la
-;;;     commande dessine sur le calque trace un rectangle autour de chaque
-;;;     meuble (ou un cadre pour un groupe, ou une ligne), centre sur le meuble,
-;;;     et AJUSTE les cotes pour tomber juste en rails de 3 m / 2 m.
-;;;     -> on verifie, on modifie a la main si besoin.
+;;;  1. RAILAUTO : dessine AUTOMATIQUEMENT le trace des cadres a partir du fond
+;;;     de plan (xref compris) : on donne la gamme et une fenetre, la commande
+;;;     trouve les meubles et dessine un cadre autour de chacun, avec l'espace
+;;;     de la gamme, cotes ajustees au metre si demande.
+;;;     -> on verifie, on supprime / modifie a la main si besoin.
 ;;;
 ;;;  2. RAILS : pose l'installation sur le trace (rectangles, lignes,
 ;;;     polylignes, dessines en AXE de rail, coins = coins d'axe) :
@@ -98,10 +97,7 @@
 (setq *RL:SUPPRIMER-SOURCE* nil)    ; T = efface le trace d'origine
 (setq *RL:TOL*              0.0005) ; tolerance geometrique (0,5 mm)
 
-;;; RAILAUTO
-(setq *RA:MODE*             "Cadre")  ; Cadre / Groupe / Ligne
-(setq *RA:DECALAGE*         0.0)      ; agrandit le cadre de chaque cote (m)
-(setq *RA:AJUSTER*          T)        ; cotes ajustees au metre (pas de decoupe)
+;;; Les reglages de RAILAUTO sont plus bas, avec la commande.
 
 ;;; ---------------------------------------------------------------------------
 ;;; Outils generaux
@@ -696,10 +692,28 @@
 )
 
 ;;; ===========================================================================
-;;; RAILAUTO : trace des cadres a partir du fond de plan
+;;; RAILAUTO : trace automatique des cadres a partir du fond de plan
 ;;; ===========================================================================
-;;; Geometrie lue : lignes, polylignes, cercles, arcs, blocs (meme imbriques).
+;;; On donne une fenetre (zone a traiter). La commande lit TOUT le dessin, y
+;;; compris l'interieur des XREF et des blocs, garde les objets dont le calque
+;;; ressemble a du mobilier (*RA:CALQUES-MEUBLES*), regroupe les objets qui se
+;;; touchent en "meubles", puis dessine un cadre autour de chaque meuble
+;;; entierement dans la fenetre, avec le decalage de la gamme.
+;;;
+;;; Reglages par gamme, mesures sur le fond de plan IND I + PE04 :
+;;;   F&L, boucherie : cadre au ras du meuble, cotes arrondies au metre sup.
+;;;   cremerie, fruits secs (epicerie) : 0.45 m autour du meuble.
 ;;; Transformation 2D = (a b c d e f) : x' = a x + b y + c ; y' = d x + e y + f
+
+(setq *RA:REGLAGES*                  ; (gamme decalage ajustement)
+  '(("Fl" 0.0 "Sup") ("Cremerie" 0.45 "Non") ("Epicerie" 0.45 "Non")
+    ("Boucherie" 0.0 "Sup") ("Standard" 0.0 "Sup")))
+(setq *RA:CALQUES-MEUBLES* "*MOBILIER*,*ARNEG*,*GONDOLE*,*MEUBLE*") ; en MAJUSCULES
+(setq *RA:REGROUPER*  0.1)   ; objets plus proches que ca = meme meuble (m)
+(setq *RA:DETAIL*     0.3)   ; objets plus petits ignores (details, pieds...) (m)
+(setq *RA:TAILLE-MINI* 1.0)  ; meubles plus petits (plus grand cote) ignores
+(setq *RA:ANGLE*      0.0)   ; angle de la trame du magasin (degres)
+(setq *RA:MODE*       "Cadre")
 
 (setq *ra-id* '(1.0 0.0 0.0 0.0 1.0 0.0))
 
@@ -717,21 +731,18 @@
         (+ (* d (nth 1 m2)) (* e (nth 4 m2)))
         (+ (* d (nth 2 m2)) (* e (nth 5 m2)) f))
 )
-;; transformation d'une insertion de bloc (vers l'espace parent)
+(defun ra:rot (a) (list (cos a) (- (sin a)) 0.0 (sin a) (cos a) 0.0))
+
+;; transformation d'une insertion de bloc / xref (vers l'espace parent)
 (defun ra:m-insert (ed / ins r sx sy bp co si)
   (setq ins (cdr (assoc 10 ed))
         r   (cond ((cdr (assoc 50 ed))) (0.0))
         sx  (cond ((cdr (assoc 41 ed))) (1.0))
         sy  (cond ((cdr (assoc 42 ed))) (1.0))
-        bp  (cdr (assoc 10 (entget (tblobjname "BLOCK" (cdr (assoc 2 ed))))))
+        bp  (cdr (assoc 10 (tblsearch "BLOCK" (cdr (assoc 2 ed)))))
         co  (cos r) si (sin r))
   (ra:comp (list (* co sx) (- (* si sy)) (car ins) (* si sx) (* co sy) (cadr ins))
            (list 1.0 0.0 (- (car bp)) 0.0 1.0 (- (cadr bp))))
-)
-;; matrice 4x4 de nentselp -> transformation 2D
-(defun ra:m-nent (m)
-  (list (car (nth 0 m)) (cadr (nth 0 m)) (cadddr (nth 0 m))
-        (car (nth 1 m)) (cadr (nth 1 m)) (cadddr (nth 1 m)))
 )
 
 ;; points d'une entite (transformes par m) ; les blocs sont parcourus
@@ -758,59 +769,107 @@
   pts
 )
 
-;; rectangle oriente minimal autour des points
-;; renvoie (centre angle longueur largeur), longueur = plus grand cote
-(defun ra:boite (pts / best a u v umin umax vmin vmax ar res co si)
-  ;; orientations testees : 0 + chaque segment entre points consecutifs
-  (foreach a (cons 0.0 (mapcar '(lambda (p q) (if (> (distance p q) 0.01) (angle p q) 0.0))
-                               pts (append (cdr pts) (list (car pts)))))
-    (setq co (cos a) si (sin a) umin nil)
-    (foreach p pts
-      (setq u (+ (* (car p) co) (* (cadr p) si))
-            v (- (* (cadr p) co) (* (car p) si)))
-      (if (null umin)
-        (setq umin u umax u vmin v vmax v)
-        (setq umin (min umin u) umax (max umax u) vmin (min vmin v) vmax (max vmax v))))
-    (setq ar (* (- umax umin) (- vmax vmin)))
-    (if (or (null best) (< ar (- best 1e-6)))
-      (setq best ar res (list a umin umax vmin vmax))))
-  (setq a (car res) co (cos a) si (sin a)
-        u (/ (+ (nth 1 res) (nth 2 res)) 2.0)
-        v (/ (+ (nth 3 res) (nth 4 res)) 2.0))
-  (list (list (- (* u co) (* v si)) (+ (* u si) (* v co)))
-        (if (< (- (nth 2 res) (nth 1 res)) (- (nth 4 res) (nth 3 res))) (+ a (* 0.5 pi)) a)
-        (max (- (nth 2 res) (nth 1 res)) (- (nth 4 res) (nth 3 res)))
-        (min (- (nth 2 res) (nth 1 res)) (- (nth 4 res) (nth 3 res))))
+;; boite englobante (x0 y0 x1 y1) d'une liste de points
+(defun ra:bb (pts / x0 y0 x1 y1)
+  (if pts
+    (progn
+      (setq x0 (car (car pts)) x1 x0 y0 (cadr (car pts)) y1 y0)
+      (foreach p pts
+        (setq x0 (min x0 (car p)) x1 (max x1 (car p))
+              y0 (min y0 (cadr p)) y1 (max y1 (cadr p))))
+      (list x0 y0 x1 y1)))
 )
 
-;; ajuste une longueur d'axe pour que la longueur utile (entre les pieces
-;; d'extremite) soit un nombre entier de metres >= 2 : 3 m / 2 m sans decoupe
-(defun ra:ajuste (L retraits / u)
-  (setq u (fix (+ (- L retraits) 0.5)))
-  (if (< u 2) (setq u 2))
-  (+ u retraits)
-)
+(defun ra:meuble-p (lay) (wcmatch (strcase lay) *RA:CALQUES-MEUBLES*))
 
-;; dessine le trace d'une boite
-(defun ra:tracer (bx / c a L l p q n)
-  (setq c (car bx) a (cadr bx) n (+ a (* 0.5 pi))
-        L (+ (caddr bx) (* 2.0 *RA:DECALAGE*))
-        l (+ (cadddr bx) (* 2.0 *RA:DECALAGE*)))
+;; boites des objets "meuble" contenus dans une entite (xref et blocs parcourus)
+(defun ra:boites-ent (e m / ed typ lay b)
+  (setq ed (entget e) typ (cdr (assoc 0 ed)) lay (cdr (assoc 8 ed)))
   (cond
-    ((= *RA:MODE* "Ligne")
-     (if *RA:AJUSTER* (setq L (ra:ajuste L 0.0)))
-     (rl:pl (list (polar c a (- (/ L 2.0))) (polar c a (/ L 2.0))) nil *RL:CALQUE-SOURCE*))
+    ((= typ "INSERT")
+     (if (ra:meuble-p lay)
+       (if (setq b (ra:bb (ra:points e m))) (list b))
+       (ra:boites-bloc (cdr (assoc 2 ed)) (ra:comp m (ra:m-insert ed)))))
+    ((and (member typ '("LINE" "LWPOLYLINE" "CIRCLE" "ARC")) (ra:meuble-p lay))
+     (if (setq b (ra:bb (ra:points e m))) (list b)))
+    (T nil))
+)
+(defun ra:boites-bloc (nom m / e res)
+  (setq e (entnext (tblobjname "BLOCK" nom)))
+  (while (and e (/= (cdr (assoc 0 (entget e))) "ENDBLK"))
+    (setq res (append (ra:boites-ent e m) res)
+          e   (entnext e)))
+  res
+)
+
+(defun ra:touche (a b g)
+  (and (<= (car b) (+ (caddr a) g)) (<= (car a) (+ (caddr b) g))
+       (<= (cadr b) (+ (cadddr a) g)) (<= (cadr a) (+ (cadddr b) g)))
+)
+(defun ra:union (a b)
+  (list (min (car a) (car b)) (min (cadr a) (cadr b))
+        (max (caddr a) (caddr b)) (max (cadddr a) (cadddr b)))
+)
+;; regroupe les objets qui se touchent (a g pres) en meubles.
+;; Un meuble = (boite membres). On compare a chaque MEMBRE (et pas seulement a
+;; la boite du meuble) pour ne pas avaler les ilots situes dans un "L" de
+;; meubles muraux. Renvoie la liste des boites des meubles.
+(defun ra:regrouper (boxes g / cl hit rest bb mem ok l)
+  (foreach b boxes
+    (setq hit nil rest nil)
+    (foreach c cl
+      (setq ok nil)
+      (if (ra:touche (car c) b g)
+        (progn
+          (setq l (cadr c))
+          (while (and l (not ok))
+            (if (ra:touche (car l) b g) (setq ok T))
+            (setq l (cdr l)))))
+      (if ok (setq hit (cons c hit)) (setq rest (cons c rest))))
+    (setq bb b mem (list b))
+    (foreach c hit (setq bb (ra:union bb (car c)) mem (append (cadr c) mem)))
+    (setq cl (cons (list bb mem) rest)))
+  (mapcar 'car cl)
+)
+
+;; longueur d'axe ajustee : longueur utile (entre coudes) en metres entiers >= 2
+(defun ra:ajuste (L retraits mode / u)
+  (setq u (- L retraits))
+  (cond ((= mode "Sup")    (setq u (if (> (- u (fix u)) 0.01) (1+ (fix u)) (fix (+ u 0.01)))))
+        ((= mode "Proche") (setq u (fix (+ u 0.5))))
+        (T (setq u nil)))
+  (if u (+ (max u 2) retraits) L)
+)
+
+;; dessine le trace d'une boite (x0 y0 x1 y1) exprimee dans la trame tournee
+(defun ra:tracer (bb dec mode aj / a w h c x0 x1 y0 y1 m)
+  (setq a  (rl:rad *RA:ANGLE*)
+        x0 (- (car bb) dec)   y0 (- (cadr bb) dec)
+        x1 (+ (caddr bb) dec) y1 (+ (cadddr bb) dec)
+        c  (list (/ (+ x0 x1) 2.0) (/ (+ y0 y1) 2.0))
+        w  (- x1 x0) h (- y1 y0)
+        m  (ra:rot a))
+  (cond
+    ((= mode "Ligne")
+     (if (>= w h)
+       (setq w (ra:ajuste w 0.0 aj)
+             x0 (- (car c) (/ w 2.0)) x1 (+ (car c) (/ w 2.0)) y0 (cadr c) y1 (cadr c))
+       (setq h (ra:ajuste h 0.0 aj)
+             y0 (- (cadr c) (/ h 2.0)) y1 (+ (cadr c) (/ h 2.0)) x0 (car c) x1 (car c)))
+     (rl:pl (mapcar '(lambda (p) (ra:app m p)) (list (list x0 y0) (list x1 y1)))
+            nil *RL:CALQUE-SOURCE*))
     (T
-     (if *RA:AJUSTER*
-       (setq L (ra:ajuste L (* 2.0 *RL:RETRAIT-ANGLE*))
-             l (ra:ajuste l (* 2.0 *RL:RETRAIT-ANGLE*))))
-     (setq p (polar c a (- (/ L 2.0))) q (polar c a (/ L 2.0)))
-     (rl:pl (list (polar p n (- (/ l 2.0))) (polar q n (- (/ l 2.0)))
-                  (polar q n (/ l 2.0))     (polar p n (/ l 2.0)))
+     (setq w (ra:ajuste w (* 2.0 *RL:RETRAIT-ANGLE*) aj)
+           h (ra:ajuste h (* 2.0 *RL:RETRAIT-ANGLE*) aj)
+           x0 (- (car c) (/ w 2.0)) x1 (+ (car c) (/ w 2.0))
+           y0 (- (cadr c) (/ h 2.0)) y1 (+ (cadr c) (/ h 2.0)))
+     (rl:pl (mapcar '(lambda (p) (ra:app m p))
+                    (list (list x0 y0) (list x1 y0) (list x1 y1) (list x0 y1)))
             T *RL:CALQUE-SOURCE*)))
 )
 
-(defun c:RAILAUTO (/ *error* oldecho mode d ss i lots tous res nb pts)
+(defun c:RAILAUTO (/ *error* oldecho gam reg mode dec aj d p1 p2 zone ss i boxes
+                     m0 nb tous)
 
   (defun *error* (msg)
     (if (not (wcmatch (strcase msg) "*CANCEL*,*QUIT*,*ANNUL*,*ABANDON*"))
@@ -823,50 +882,58 @@
   (setvar "CMDECHO" 0)
   (command "_.UNDO" "_BEGIN")
 
+  ;; --- questions ------------------------------------------------------------
+  (initget "Fl Cremerie Epicerie Boucherie Standard")
+  (setq gam (getkword (strcat "\nGamme [Fl/Cremerie/Epicerie/Boucherie/Standard] <"
+                              *RL:GAMME* ">: ")))
+  (if gam (setq *RL:GAMME* gam) (setq gam *RL:GAMME*))
+  (setq reg (assoc gam *RA:REGLAGES*))
   (initget "Cadre Groupe Ligne")
-  (setq mode (getkword (strcat "\nTrace [Cadre(1 par meuble)/Groupe(1 pour la selection)/Ligne] <"
+  (setq mode (getkword (strcat "\nTrace [Cadre(1 par meuble)/Groupe(1 pour la zone)/Ligne] <"
                                *RA:MODE* ">: ")))
-  (if mode (setq *RA:MODE* mode))
-  (setq d (getdist (strcat "\nDecalage autour des meubles (m) <" (rtos *RA:DECALAGE* 2 3) ">: ")))
-  (if d (setq *RA:DECALAGE* d))
-  (initget "Oui Non")
-  (setq d (getkword (strcat "\nAjuster les cotes pour eviter les decoupes ? [Oui/Non] <"
-                            (if *RA:AJUSTER* "Oui" "Non") ">: ")))
-  (if d (setq *RA:AJUSTER* (= d "Oui")))
+  (if mode (setq *RA:MODE* mode) (setq mode *RA:MODE*))
+  (setq dec (getdist (strcat "\nEspace autour des meubles (m) <" (rtos (cadr reg) 2 3) ">: ")))
+  (if (null dec) (setq dec (cadr reg)))
+  (initget "Non Sup Proche")
+  (setq aj (getkword (strcat "\nAjuster les cotes au metre (pas de decoupe) [Non/Sup/Proche] <"
+                             (caddr reg) ">: ")))
+  (if (null aj) (setq aj (caddr reg)))
+  (setq *RA:REGLAGES* (subst (list gam dec aj) reg *RA:REGLAGES*))
   (setq *RL:CALQUE-SOURCE* (rl:ask "\nCalque du trace" *RL:CALQUE-SOURCE*))
   (rl:mk-layer *RL:CALQUE-SOURCE*)
+  (setq p1 (getpoint "\nZone a traiter - premier coin : "))
+  (setq p2 (if p1 (getcorner p1 "\nCoin oppose : ")))
 
-  ;; --- selection : objets du dessin, ou elements d'un xref un par un -------
-  (princ "\nSelectionnez les meubles (Entree sans rien = cliquer dans un XREF) :")
-  (if (setq ss (ssget '((0 . "LWPOLYLINE,LINE,INSERT,CIRCLE"))))
+  (if (and p1 p2)
     (progn
-      (setq i 0)
-      (while (< i (sslength ss))
-        (if (setq pts (ra:points (ssname ss i) *ra-id*)) (setq lots (cons pts lots)))
-        (setq i (1+ i))))
-    ;; xref : nentselp renvoie l'objet clique + sa matrice ; si l'objet est dans
-    ;; un bloc (meuble) a l'interieur du xref, tout le bloc est pris
-    (while (setq res (nentselp "\nCliquez un meuble dans le fond de plan (Entree = fin) : "))
-      (setq pts
-        (if (and (cadddr res) (> (length (cadddr res)) 1))
-          (ra:points-bloc (cdr (assoc 2 (entget (car (cadddr res)))))
-                          (ra:m-nent (caddr res)))
-          (ra:points (car res) (if (caddr res) (ra:m-nent (caddr res)) *ra-id*))))
-      (if pts (setq lots (cons pts lots)))
-      (princ (strcat " -> " (itoa (length lots)) " meuble(s)"))))
-
-  (setq nb 0)
-  (cond
-    ((null lots) (princ "\nRien de selectionne."))
-    ((= *RA:MODE* "Groupe")
-     (foreach x lots (setq tous (append x tous)))
-     (ra:tracer (ra:boite tous))
-     (setq nb 1))
-    (T
-     (foreach x lots
-       (if (> (length x) 1) (progn (ra:tracer (ra:boite x)) (setq nb (1+ nb)))))))
-  (princ (strcat "\n" (itoa nb) " trace(s) dessine(s) sur \"" *RL:CALQUE-SOURCE*
-                 "\". Verifiez / modifiez, puis lancez RAILS."))
+      ;; tout est calcule dans la trame du magasin (tournee de -ANGLE)
+      (setq m0   (ra:rot (- (rl:rad *RA:ANGLE*)))
+            zone (ra:bb (mapcar '(lambda (p) (ra:app m0 p))
+                                (list p1 p2 (list (car p1) (cadr p2)) (list (car p2) (cadr p1))))))
+      (princ "\nLecture du fond de plan (xref compris)...")
+      (setq ss (ssget "_X" (list (cons 410 (getvar "CTAB")))) i 0)
+      (while (and ss (< i (sslength ss)))
+        (foreach b (ra:boites-ent (ssname ss i) m0)
+          (if (and (>= (car b) (car zone)) (>= (cadr b) (cadr zone))
+                   (<= (caddr b) (caddr zone)) (<= (cadddr b) (cadddr zone))
+                   (>= (max (- (caddr b) (car b)) (- (cadddr b) (cadr b))) *RA:DETAIL*))
+            (setq boxes (cons b boxes))))
+        (setq i (1+ i)))
+      (princ (strcat " " (itoa (length boxes)) " objets de mobilier."))
+      (setq boxes (ra:regrouper boxes *RA:REGROUPER*) nb 0)
+      (cond
+        ((null boxes) (princ "\nAucun meuble trouve (verifiez *RA:CALQUES-MEUBLES*)."))
+        ((= mode "Groupe")
+         (setq tous (car boxes))
+         (foreach b (cdr boxes) (setq tous (ra:union tous b)))
+         (ra:tracer tous dec mode aj)
+         (setq nb 1))
+        (T
+         (foreach b boxes
+           (if (>= (max (- (caddr b) (car b)) (- (cadddr b) (cadr b))) *RA:TAILLE-MINI*)
+             (progn (ra:tracer b dec mode aj) (setq nb (1+ nb)))))))
+      (princ (strcat "\n" (itoa nb) " trace(s) dessine(s) sur \"" *RL:CALQUE-SOURCE*
+                     "\". Supprimez / modifiez ce qui ne va pas, puis lancez RAILS."))))
 
   (command "_.UNDO" "_END")
   (setvar "CMDECHO" oldecho)
