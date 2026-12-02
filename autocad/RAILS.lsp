@@ -17,7 +17,10 @@
 ;;;   - rail coupe : dessine (comme un rail eclate) + bloc Danger
 ;;;     + texte "Rail de 1.5m" ;
 ;;;   - pose le coude de la gamme a chaque angle ;
-;;;   - pose un T (T1 / T2) quand une polyligne arrive au milieu d'une autre ;
+;;;   - pose un T quand une polyligne arrive au milieu d'une autre :
+;;;       T1 = la derivation part a GAUCHE du sens d'alimentation,
+;;;       T2 = la derivation part a DROITE ;
+;;;     => DESSINER CHAQUE POLYLIGNE DANS LE SENS DE L'ALIMENTATION ;
 ;;;   - pose une jonction entre deux rails et un embout aux bouts libres ;
 ;;;   - affiche la nomenclature (quantites) dans la ligne de commande.
 ;;; Tout est mis sur UN calque, couleur DUPLAN (selon calque).
@@ -51,7 +54,7 @@
 
 (setq *RL:LONGUEURS*        '(3.0 2.0)) ; rails standard, du plus grand au plus petit
 (setq *RL:COUPE-MINI*       1.0)    ; on evite les rails coupes plus courts que ca
-(setq *RL:SEUIL-ATTENTION*  3.0)    ; rail coupe < a ca : Danger + texte (3.0 = toutes les coupes)
+(setq *RL:SEUIL-ATTENTION*  99.0)   ; toute decoupe (ni 3 m ni 2 m) : Danger + texte
 (setq *RL:RESTE-IGNORE*     0.005)  ; reste plus petit que ca = ignore (5 mm)
 
 ;;; Place prise par les pieces (mesuree sur les plans)
@@ -59,7 +62,7 @@
 (setq *RL:RETRAIT-T*        0.06)   ; T : de chaque cote sur le rail principal + sur la branche
 (setq *RL:RETRAIT-BOUCHON*  0.0)    ; embout
 (setq *RL:RETRAIT-CLIP*     0.0)    ; jonction entre 2 rails
-(setq *RL:T-INVERSER*       nil)    ; T = inverse le choix T1 / T2
+(setq *RL:T-INVERSER*       nil)    ; T = inverse le choix T1 / T2 (voir plus bas)
 
 ;;; Dessin
 (setq *RL:LARGEUR-RAIL*     0.04)   ; largeur du rail coupe dessine
@@ -541,7 +544,8 @@
        (setq ab  (angle (nth 2 x) (nth 5 x))        ; sens de la branche
              rot (+ ab (* 0.5 pi))
              ah  (angle (nth 3 x) (nth 4 x)))       ; sens du rail principal
-       (setq f (> (cos (- ah rot)) 0.0))
+       ;; f = T si la branche part a DROITE du sens d'alimentation
+       (setq f (< (sin (- ab ah)) 0.0))
        (if *RL:T-INVERSER* (setq f (not f)))
        (rl:ins (if f (rl:g-t2) (rl:g-t1))
                (polar (nth 2 x) ab *RL:RETRAIT-T*) rot 1.0))
