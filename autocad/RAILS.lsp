@@ -1,79 +1,84 @@
 ;;; ===========================================================================
-;;; RAILS.LSP  -  Calepinage automatique de rails sur des polylignes
-;;; Compatible AutoCAD LT 2024 / AutoCAD 2024
+;;; RAILS.LSP  -  Calepinage automatique des cadres lumiere (rails)
+;;; Compatible AutoCAD LT 2024 / AutoCAD 2024   -   dessin en METRES
 ;;;
 ;;; IMPORTANT : AutoCAD LT n'accepte PAS les fonctions ActiveX (vl-load-com,
 ;;; vla-*, vlax-*, vlr-*). Ce fichier n'utilise que de l'AutoLISP "pur"
-;;; (entget / entmake / ssget), donc il fonctionne en LT comme en version complete.
+;;; (entget / entmake / ssget), il marche en LT comme en version complete.
 ;;;
-;;; Chargement : APPLOAD -> RAILS.lsp   (ou glisser-deposer le fichier dans le dessin)
-;;; Commande   : RAILS        (dessin en metres)
+;;; Chargement : APPLOAD -> RAILS.lsp   (ou glisser-deposer dans le dessin)
+;;; Commande   : RAILS
 ;;;
-;;; Ce que fait la commande :
-;;;   1. Demande le calque des polylignes a traiter, puis le calque de destination.
-;;;   2. Pour chaque polyligne (ou ligne) du calque source :
-;;;        - remplit chaque troncon droit avec des rails de 3 m et 2 m en
-;;;          evitant les petites coupes ; le rail coupe est pose en bout
-;;;          (longueur ecrite au-dessus, en rouge) ;
-;;;        - pose un RELIEUR (clip) entre deux rails qui se suivent ;
-;;;        - pose un bloc ANGLE a chaque changement de direction ;
-;;;        - pose un T gauche ou droit quand l'extremite d'une polyligne arrive
-;;;          sur une autre ;
-;;;        - pose un BOUCHON aux extremites libres.
-;;;   3. Affiche une nomenclature (quantites) dans la ligne de commande.
+;;; Principe : on dessine le trace des cadres (polylignes / lignes, rectangles
+;;; fermes ou non) sur un calque "trace", en AXE de rail (coins = coins d'axe).
+;;; La commande demande : calque du trace, gamme, calque de destination, puis :
+;;;   - remplit chaque cote avec des rails de 3 m / 2 m en evitant les petites
+;;;     coupes ; le rail coupe est pose EN BOUT de cote ;
+;;;   - ecrit "3m" / "2m" a cote de chaque rail ; pour un rail coupe, ecrit
+;;;     sa longueur (en rouge) + symbole ATTENTION s'il fait moins de 2 m ;
+;;;   - pose le coude de la gamme a chaque angle ;
+;;;   - pose un T (T1 / T2) quand une polyligne arrive au milieu d'une autre ;
+;;;   - pose une jonction entre deux rails et un embout aux bouts libres ;
+;;;   - affiche la nomenclature (quantites) dans la ligne de commande.
 ;;;
-;;; Si les blocs CLIP / BOUCHON / ANGLE / T n'existent pas dans le dessin,
-;;; un symbole provisoire est cree. Remplacez-le par vos vrais blocs
-;;; (meme nom) : point d'insertion et orientation decrits plus bas.
+;;; Les blocs des gammes sont ceux du plan PE02 (legende). S'ils manquent dans
+;;; le dessin, un symbole provisoire du meme nom est cree.
 ;;; ===========================================================================
 
 ;;; ---------------------------------------------------------------------------
-;;; PARAMETRES  (a adapter - dessin en METRES)
+;;; PARAMETRES
 ;;; ---------------------------------------------------------------------------
-(setq *RL:CALQUE-SOURCE*    "TRACE_RAIL")   ; calque propose par defaut
-(setq *RL:CALQUE-DEST*      "RAILS")        ; calque de destination par defaut
-(setq *RL:LONGUEURS*        '(3.0 2.0))     ; rails standard, du plus grand au plus petit
+(setq *RL:CALQUE-SOURCE*    "TRACE_RAIL")               ; calque du trace
+(setq *RL:CALQUE-DEST*      "_iba - prévision luxiona") ; calque des rails
+(setq *RL:GAMME*            "Fl")                       ; gamme proposee
+
+;;; Gammes : (mot-cle couleur bloc-coude decalage-coude jonction embout T1 T2)
+;;;  decalage-coude = distance entre le coin d'axe et le point de base du bloc
+;;;  (0 pour "angle fl" / "L BOUCHERIE", 0.063 pour cremerie / epicerie).
+(setq *RL:GAMMES*
+  '(("Fl"        92  "angle fl"       0.0   "jonction f et l"     "ferm f et l"      "epicerie T1" "epicerie T2")
+    ("Cremerie"   4  "cremerie angle" 0.063 "cremerie connecteur" "cremerie embout"  "epicerie T1" "epicerie T2")
+    ("Epicerie" 222  "epicerie angle" 0.063 "conn alim"           "embout alim"      "epicerie T1" "epicerie T2")
+    ("Boucherie" 240 "L BOUCHERIE"    0.0   "JONCTION BOUCHERIE"  "EMBOUT BOUCHERIE" "epicerie T1" "epicerie T2")))
+
+(setq *RL:LONGUEURS*        '(3.0 2.0)) ; rails standard, du plus grand au plus petit
 (setq *RL:COUPE-MINI*       0.50)   ; on evite les rails coupes plus courts que ca
+(setq *RL:SEUIL-ATTENTION*  2.0)    ; rail coupe < a ca : symbole ATTENTION
 (setq *RL:RESTE-IGNORE*     0.005)  ; reste plus petit que ca = ignore (5 mm)
-(setq *RL:RETRAIT-ANGLE*    0.0)    ; longueur prise par le coude sur chaque branche
-(setq *RL:RETRAIT-T*        0.0)    ; longueur prise par le T de chaque cote du point
-(setq *RL:RETRAIT-BOUCHON*  0.0)    ; longueur prise par le bouchon
-(setq *RL:RETRAIT-CLIP*     0.0)    ; jeu / longueur prise par un relieur entre 2 rails
-(setq *RL:LARGEUR-RAIL*     0.0)    ; largeur de polyligne pour dessiner le rail (0 = trait fin)
-(setq *RL:COULEUR-COUPE*    1)      ; couleur des rails coupes + cotes (1 = rouge)
-(setq *RL:HAUTEUR-TEXTE*    0.10)   ; hauteur du texte de cote
-(setq *RL:DECALAGE-TEXTE*   0.06)   ; distance texte / rail
-(setq *RL:DECIMALES*        3)      ; 3 decimales = precision au mm
-(setq *RL:SUFFIXE-TEXTE*    " m")   ; texte ajoute apres la longueur
-(setq *RL:ECHELLE-BLOCS*    1.0)    ; echelle d'insertion des blocs
-(setq *RL:TAILLE-SYMBOLE*   0.10)   ; taille des symboles provisoires
-(setq *RL:SUPPRIMER-SOURCE* nil)    ; T = efface les polylignes d'origine
+
+;;; Place prise par les pieces (mesuree sur le plan PE02)
+(setq *RL:RETRAIT-ANGLE*    0.063)  ; coude : sur chaque branche, depuis le coin d'axe
+(setq *RL:RETRAIT-T*        0.06)   ; T : de chaque cote sur le rail principal + sur la branche
+(setq *RL:RETRAIT-BOUCHON*  0.0)    ; embout
+(setq *RL:RETRAIT-CLIP*     0.0)    ; jonction entre 2 rails
+(setq *RL:T-INVERSER*       nil)    ; T = inverse le choix T1 / T2
+
+;;; Dessin
+(setq *RL:LARGEUR-RAIL*     0.04)   ; largeur de la polyligne rail
+(setq *RL:HAUTEUR-TEXTE*    0.25)
+(setq *RL:DECALAGE-TEXTE*   0.25)   ; distance texte / axe du rail
+(setq *RL:ANGLE-LECTURE*    90.0)   ; sens de lecture des textes dans l'objet (degres)
+                                    ; 90 = fenetre PE02 tournee de 270 degres
+(setq *RL:ETIQUETTE-STD*    T)      ; ecrire "3m" / "2m" sur les rails standard
+(setq *RL:COULEUR-COUPE*    1)      ; couleur du texte des rails coupes (rouge)
+(setq *RL:DECIMALES*        2)      ; 1.15m
+(setq *RL:BLOC-ATTENTION*   "RAIL_ATTENTION")
+(setq *RL:ECHELLE-BLOCS*    1.0)
+(setq *RL:SUPPRIMER-SOURCE* nil)    ; T = efface le trace d'origine
 (setq *RL:TOL*              0.0005) ; tolerance geometrique (0,5 mm)
 
-;;; Regle de calepinage d'un troncon (le rail coupe est toujours pose EN BOUT) :
+;;; Regle de calepinage d'un cote (le rail coupe est toujours pose EN BOUT) :
 ;;;   1. combinaison 3 m / 2 m sans coupe, ou avec une coupe entre COUPE-MINI
-;;;      et 2 m (le plus possible de 3 m) ;      ex : 3,15 -> 2 + 1,15
-;;;   2. sinon une coupe jusqu'a 3 m autorisee ; ex : 2,30 -> coupe 2,30
-;;;   3. sinon 3 m puis 2 m puis le reste (regle simple).
-
-;;; Noms des blocs.  Convention pour vos vrais blocs :
-;;;   CLIP    : centre sur le point de jonction, axe du rail = X
-;;;   BOUCHON : point d'insertion = bout du rail, +X pointe vers l'exterieur
-;;;   ANGLE   : point d'insertion = sommet, rail arrivant selon +X,
-;;;             rail repartant vers +Y (tourne a gauche ; miroir auto a droite)
-;;;   T       : point d'insertion = intersection, rail principal selon +X,
-;;;             T_GAUCHE : branche vers +Y ; T_DROIT : branche vers -Y
-(setq *RL:BLOC-CLIP*    "RAIL_CLIP")
-(setq *RL:BLOC-BOUCHON* "RAIL_BOUCHON")
-(setq *RL:BLOC-ANGLE*   "RAIL_ANGLE")
-(setq *RL:BLOC-T-GAUCHE* "RAIL_T_GAUCHE") ; branche a gauche du rail principal
-(setq *RL:BLOC-T-DROIT*  "RAIL_T_DROIT")  ; branche a droite du rail principal
+;;;      et 2 m, avec le plus possible de 3 m ;   ex : 3,15 -> 2 + 1,15
+;;;   2. sinon une coupe jusqu'a 3 m autorisee ;    ex : 2,30 -> coupe 2,30
+;;;   3. sinon le plus de grands rails possible, le reste coupe.
 
 ;;; ---------------------------------------------------------------------------
 ;;; Outils generaux
 ;;; ---------------------------------------------------------------------------
 (defun rl:2d (p) (list (car p) (cadr p)))
 (defun rl:3d (p) (list (car p) (cadr p) 0.0))
+(defun rl:rad (d) (* pi (/ d 180.0)))
 
 (defun rl:ask (msg def / r)
   (setq r (getstring T (strcat msg " <" def ">: ")))
@@ -84,16 +89,14 @@
   (setq k 0)
   (foreach x lst
     (if (/= k i) (setq r (cons x r)))
-    (setq k (1+ k))
-  )
+    (setq k (1+ k)))
   (reverse r)
 )
 
 (defun rl:insert-sorted (x l)
   (cond ((null l) (list x))
         ((<= x (car l)) (cons x l))
-        (T (cons (car l) (rl:insert-sorted x (cdr l))))
-  )
+        (T (cons (car l) (rl:insert-sorted x (cdr l)))))
 )
 (defun rl:sort (l / r)
   (foreach x l (setq r (rl:insert-sorted x r)))
@@ -110,7 +113,7 @@
   (+ (* (- (car b) (car a)) (- (car c) (car b)))
      (* (- (cadr b) (cadr a)) (- (cadr c) (cadr b))))
 )
-;; a, b, c alignes et dans le meme sens (b est un sommet inutile)
+;; a, b, c alignes et dans le meme sens (b = sommet inutile)
 (defun rl:colin (a b c)
   (and (< (abs (rl:cross a b c)) (* 1e-6 (distance a b) (distance b c)))
        (> (rl:dot a b c) 0.0))
@@ -120,12 +123,20 @@
 (defun rl:inc (k / a)
   (if (setq a (assoc k *rl-cnt*))
     (setq *rl-cnt* (subst (cons k (1+ (cdr a))) a *rl-cnt*))
-    (setq *rl-cnt* (cons (cons k 1) *rl-cnt*))
-  )
+    (setq *rl-cnt* (cons (cons k 1) *rl-cnt*)))
 )
 (defun rl:get (k / a)
   (if (setq a (assoc k *rl-cnt*)) (cdr a) 0)
 )
+
+;; acces a la gamme courante
+(defun rl:g-col   () (nth 1 *rl-g*))
+(defun rl:g-angle () (nth 2 *rl-g*))
+(defun rl:g-decal () (nth 3 *rl-g*))
+(defun rl:g-clip  () (nth 4 *rl-g*))
+(defun rl:g-embout() (nth 5 *rl-g*))
+(defun rl:g-t1    () (nth 6 *rl-g*))
+(defun rl:g-t2    () (nth 7 *rl-g*))
 
 ;;; ---------------------------------------------------------------------------
 ;;; Creation d'objets (entmake = compatible LT)
@@ -135,12 +146,11 @@
     (entmake (list '(0 . "LAYER")
                    '(100 . "AcDbSymbolTableRecord")
                    '(100 . "AcDbLayerTableRecord")
-                   (cons 2 nm) '(70 . 0) '(62 . 7) '(6 . "Continuous")))
-  )
+                   (cons 2 nm) '(70 . 0) '(62 . 7) '(6 . "Continuous"))))
 )
 
 (defun rl:bl-line (p q)
-  (list '(0 . "LINE") '(8 . "0") (cons 10 (rl:3d p)) (cons 11 (rl:3d q)))
+  (list '(0 . "LINE") '(8 . "0") '(62 . 0) (cons 10 (rl:3d p)) (cons 11 (rl:3d q)))
 )
 
 (defun rl:def-bloc (nm ents)
@@ -149,35 +159,40 @@
       (entmake (list '(0 . "BLOCK") (cons 2 nm) '(70 . 0) '(10 0.0 0.0 0.0)))
       (foreach e ents (entmake e))
       (entmake '((0 . "ENDBLK")))
-      (princ (strcat "\n  Bloc \"" nm "\" absent : symbole provisoire cree."))
-    )
-  )
+      (princ (strcat "\n  Bloc \"" nm "\" absent : symbole provisoire cree."))))
 )
 
-(defun rl:blocs-provisoires (/ s)
-  (setq s *RL:TAILLE-SYMBOLE*)
-  (rl:def-bloc *RL:BLOC-CLIP*
-    (list (list '(0 . "CIRCLE") '(8 . "0") '(10 0.0 0.0 0.0) (cons 40 (* 0.3 s)))))
-  (rl:def-bloc *RL:BLOC-BOUCHON*
-    (list (rl:bl-line (list 0.0 (* -0.4 s)) (list (* 0.25 s) (* -0.4 s)))
-          (rl:bl-line (list (* 0.25 s) (* -0.4 s)) (list (* 0.25 s) (* 0.4 s)))
-          (rl:bl-line (list (* 0.25 s) (* 0.4 s)) (list 0.0 (* 0.4 s)))
-          (rl:bl-line (list 0.0 (* 0.4 s)) (list 0.0 (* -0.4 s)))))
-  (rl:def-bloc *RL:BLOC-ANGLE*
-    (list (rl:bl-line (list (- s) 0.0) (list 0.0 0.0))
-          (rl:bl-line (list 0.0 0.0) (list 0.0 s))))
-  (rl:def-bloc *RL:BLOC-T-GAUCHE*
-    (list (rl:bl-line (list (- s) 0.0) (list s 0.0))
-          (rl:bl-line (list 0.0 0.0) (list 0.0 s))))
-  (rl:def-bloc *RL:BLOC-T-DROIT*
-    (list (rl:bl-line (list (- s) 0.0) (list s 0.0))
-          (rl:bl-line (list 0.0 0.0) (list 0.0 (- s)))))
+;; symboles provisoires, memes points de base que les blocs du plan PE02
+(defun rl:blocs-provisoires (/ a d)
+  (setq a 0.063 d (rl:g-decal))
+  (rl:def-bloc (rl:g-clip)
+    (list (rl:bl-line '(-0.037 -0.017) '(0.037 -0.017))
+          (rl:bl-line '(0.037 -0.017) '(0.037 0.017))
+          (rl:bl-line '(0.037 0.017) '(-0.037 0.017))
+          (rl:bl-line '(-0.037 0.017) '(-0.037 -0.017))))
+  (rl:def-bloc (rl:g-embout)
+    (list (rl:bl-line '(-0.037 -0.017) '(0.0 -0.017))
+          (rl:bl-line '(0.0 -0.017) '(0.0 0.017))
+          (rl:bl-line '(0.0 0.017) '(-0.037 0.017))))
+  (rl:def-bloc (rl:g-angle)
+    (list (rl:bl-line (list a (- d)) (list 0.0 (- d)))
+          (rl:bl-line (list 0.0 (- d)) (list 0.0 (- a d)))))
+  (foreach nm (list (rl:g-t1) (rl:g-t2))
+    (rl:def-bloc nm
+      (list (rl:bl-line '(-0.06 0.06) '(0.06 0.06))
+            (rl:bl-line '(0.0 0.06) '(0.0 0.0)))))
+  (rl:def-bloc *RL:BLOC-ATTENTION*
+    (list (rl:bl-line '(-0.15 -0.12) '(0.15 -0.12))
+          (rl:bl-line '(0.15 -0.12) '(0.0 0.14))
+          (rl:bl-line '(0.0 0.14) '(-0.15 -0.12))
+          (rl:bl-line '(0.0 0.07) '(0.0 -0.03))
+          (rl:bl-line '(0.0 -0.06) '(0.0 -0.08))))
 )
 
 ;; insertion de bloc ; ys = 1.0 ou -1.0 (miroir)
 (defun rl:ins (nm pt rot ys / s)
   (setq s *RL:ECHELLE-BLOCS*)
-  (entmake (list '(0 . "INSERT") (cons 2 nm) (cons 8 *rl-lay*)
+  (entmake (list '(0 . "INSERT") (cons 2 nm) (cons 8 *rl-lay*) (cons 62 (rl:g-col))
                  (cons 10 (rl:3d pt))
                  (cons 41 s) (cons 42 (* ys s)) (cons 43 s)
                  (cons 50 rot)))
@@ -185,25 +200,41 @@
 )
 
 ;; rail dessine en polyligne 2 sommets
-(defun rl:pl (p1 p2 col / l)
-  (setq l (list '(0 . "LWPOLYLINE") '(100 . "AcDbEntity") (cons 8 *rl-lay*)))
-  (if col (setq l (append l (list (cons 62 col)))))
-  (setq l (append l (list '(100 . "AcDbPolyline") '(90 . 2) '(70 . 0)
-                          (cons 43 *RL:LARGEUR-RAIL*)
-                          (cons 10 (rl:2d p1)) (cons 10 (rl:2d p2)))))
-  (entmake l)
+(defun rl:pl (p1 p2)
+  (entmake (list '(0 . "LWPOLYLINE") '(100 . "AcDbEntity") (cons 8 *rl-lay*)
+                 (cons 62 (rl:g-col))
+                 '(100 . "AcDbPolyline") '(90 . 2) '(70 . 0)
+                 (cons 43 *RL:LARGEUR-RAIL*)
+                 (cons 10 (rl:2d p1)) (cons 10 (rl:2d p2))))
 )
 
-;; texte centre au-dessus du rail, toujours lisible
-(defun rl:txt (p1 p2 str / ang r m pt)
-  (setq ang (angle p1 p2) r ang)
-  (if (and (> r (* 0.5 pi)) (<= r (* 1.5 pi))) (setq r (+ r pi)))
+;; etiquette d'un rail : texte du cote "haut" de la feuille, lisible ;
+;; attention = T -> symbole ATTENTION a cote du texte
+(defun rl:label (p1 p2 str col attention / ang lec up n m s al pt w h)
+  (setq ang (angle p1 p2)
+        lec (rl:rad *RL:ANGLE-LECTURE*)
+        up  (+ lec (* 0.5 pi))
+        n   (+ ang (* 0.5 pi))
+        h   *RL:HAUTEUR-TEXTE*)
+  ;; normale du cote "haut" de la feuille
+  (if (< (cos (- n up)) 0.0) (setq n (+ n pi)))
+  (if (< (abs (cos (- n up))) 0.3)          ; rail vertical sur la feuille
+    (if (< (cos (- n lec)) 0.0) (setq n (+ n pi))))
   (setq m  (polar p1 ang (/ (distance p1 p2) 2.0))
-        pt (polar m (+ r (* 0.5 pi)) *RL:DECALAGE-TEXTE*))
-  (entmake (list '(0 . "TEXT") (cons 8 *rl-lay*) (cons 62 *RL:COULEUR-COUPE*)
+        pt (polar m n *RL:DECALAGE-TEXTE*)
+        s  (cos (- n lec))
+        al (cond ((> s 0.7) 0) ((< s -0.7) 2) (T 1))   ; gauche / droite / centre
+        w  (* 0.75 h (strlen str)))
+  (entmake (list '(0 . "TEXT") (cons 8 *rl-lay*) (cons 62 col)
                  (cons 10 (rl:3d pt)) (cons 11 (rl:3d pt))
-                 (cons 40 *RL:HAUTEUR-TEXTE*) (cons 1 str) (cons 50 r)
-                 '(72 . 1) '(73 . 0)))
+                 (cons 40 h) (cons 1 str) (cons 50 lec)
+                 (cons 72 al) '(73 . 2)))
+  (if attention
+    (rl:ins *RL:BLOC-ATTENTION*
+            (cond ((= al 0) (polar pt lec (+ w h)))
+                  ((= al 2) (polar pt (+ lec pi) (+ w h)))
+                  (T (polar pt (+ lec pi) (+ (/ w 2.0) h))))
+            lec 1.0))
 )
 
 ;;; ---------------------------------------------------------------------------
@@ -223,19 +254,19 @@
          (foreach g ed
            (cond ((= (car g) 10) (setq pts (cons (rl:2d (cdr g)) pts)))
                  ((and (= (car g) 42) (/= (cdr g) 0.0)) (setq bul T))))
-         (list (reverse pts) (= 1 (logand 1 (cdr (assoc 70 ed)))) bul))))
-  )
+         (list (reverse pts) (= 1 (logand 1 (cdr (assoc 70 ed)))) bul)))))
 )
 
-;; supprime les doublons et les sommets alignes
+;; supprime les doublons et les sommets alignes ; une polyligne ouverte dont
+;; le dernier point revient sur le premier est consideree comme fermee
 (defun rl:clean (pts closed / out n i a b c chg)
   (foreach p pts
     (if (or (null out) (> (distance p (car out)) *RL:TOL*))
       (setq out (cons p out))))
   (setq pts (reverse out))
-  (if (and closed (> (length pts) 2)
+  (if (and (> (length pts) 3)
            (< (distance (car pts) (last pts)) *RL:TOL*))
-    (setq pts (reverse (cdr (reverse pts)))))
+    (setq pts (reverse (cdr (reverse pts))) closed T))
   (setq chg T)
   (while (and chg (> (length pts) (if closed 3 2)))
     (setq chg nil n (length pts) i 0)
@@ -248,7 +279,7 @@
           (if (rl:colin a b c)
             (setq pts (rl:remove-nth i pts) chg T))))
       (setq i (1+ i))))
-  pts
+  (list pts closed)
 )
 
 ;; liste des segments ((a b) ...)
@@ -282,26 +313,7 @@
         (T *RL:RETRAIT-BOUCHON*))
 )
 
-;; pose un rail de longueur len a la position pos sur l'axe (a, ang)
-(defun rl:rail (a ang pos len coupe premier / p1 p2)
-  (setq p1 (polar a ang pos)
-        p2 (polar a ang (+ pos len)))
-  ;; relieur au milieu du jeu entre les 2 rails
-  (if (not premier)
-    (rl:ins *RL:BLOC-CLIP* (polar a ang (- pos (/ *RL:RETRAIT-CLIP* 2.0))) ang 1.0))
-  (if coupe
-    (progn
-      (rl:pl p1 p2 *RL:COULEUR-COUPE*)
-      (rl:txt p1 p2 (strcat (rtos len 2 *RL:DECIMALES*) *RL:SUFFIXE-TEXTE*))
-      (setq *rl-coupes* (cons len *rl-coupes*)))
-    (progn
-      (rl:pl p1 p2 nil)
-      (rl:inc (rtos len 2 *RL:DECIMALES*))))
-  (setq *rl-total* (+ *rl-total* len))
-)
-
 ;; Cherche une combinaison de rails standard pour la longueur u.
-;; lens = longueurs restantes ; ok = fonction de test sur le reste.
 ;; Renvoie (n1 n2 ... reste) avec le plus possible de grands rails, ou nil.
 (defun rl:cherche (lens u ok / n res)
   (if (null lens)
@@ -318,22 +330,38 @@
 (defun rl:combinaison (u / mini maxi r)
   (setq mini (last *RL:LONGUEURS*) maxi (car *RL:LONGUEURS*))
   (cond
-    ;; 1. pas de coupe, ou coupe entre COUPE-MINI et le plus petit rail
     ((setq r (rl:cherche *RL:LONGUEURS* u
                (list 'lambda '(x)
                  (list 'or (list '< '(abs x) *RL:RESTE-IGNORE*)
                        (list 'and (list '>= 'x *RL:COUPE-MINI*)
                                   (list '< 'x (- mini *RL:TOL*)))))))
      r)
-    ;; 2. coupe entre COUPE-MINI et le plus grand rail
     ((setq r (rl:cherche *RL:LONGUEURS* u
                (list 'lambda '(x)
                  (list 'and (list '>= 'x *RL:COUPE-MINI*)
                             (list '<= 'x (+ maxi *RL:TOL*))))))
      r)
-    ;; 3. regle simple : le plus de grands rails possible, le reste coupe
     (T (rl:cherche *RL:LONGUEURS* u
          (list 'lambda '(x) (list '> 'x (- *RL:TOL*))))))
+)
+
+;; pose un rail de longueur len a la position pos sur l'axe (a, ang)
+(defun rl:rail (a ang pos len coupe premier / p1 p2)
+  (setq p1 (polar a ang pos)
+        p2 (polar a ang (+ pos len)))
+  (if (not premier)
+    (rl:ins (rl:g-clip) (polar a ang (- pos (/ *RL:RETRAIT-CLIP* 2.0))) ang 1.0))
+  (rl:pl p1 p2)
+  (if coupe
+    (progn
+      (rl:label p1 p2 (strcat (rtos len 2 *RL:DECIMALES*) "m") *RL:COULEUR-COUPE*
+                (< len (- *RL:SEUIL-ATTENTION* *RL:TOL*)))
+      (setq *rl-coupes* (cons len *rl-coupes*)))
+    (progn
+      (if *RL:ETIQUETTE-STD*
+        (rl:label p1 p2 (strcat (rtos len 2 0) "m") 256 nil))
+      (rl:inc (rtos len 2 *RL:DECIMALES*))))
+  (setq *rl-total* (+ *rl-total* len))
 )
 
 ;; remplit le troncon a->b ; ta / tb = type d'extremite (CAP ANGLE TB TH)
@@ -341,29 +369,27 @@
   (setq ang (angle a b) d (distance a b)
         u (- d (rl:retrait ta) (rl:retrait tb))
         pos (rl:retrait ta) premier T)
-  (if (= ta 'CAP) (rl:ins *RL:BLOC-BOUCHON* a (+ ang pi) 1.0))
-  (if (= tb 'CAP) (rl:ins *RL:BLOC-BOUCHON* b ang 1.0))
+  (if (= ta 'CAP) (rl:ins (rl:g-embout) a (+ ang pi) 1.0))
+  (if (= tb 'CAP) (rl:ins (rl:g-embout) b ang 1.0))
   (if (<= u *RL:RESTE-IGNORE*)
     (progn
-      (princ (strcat "\n  ! Troncon trop court (" (rtos d 2 *RL:DECIMALES*)
-                     ") - aucun rail pose."))
+      (princ (strcat "\n  ! Troncon trop court (" (rtos d 2 3) ") - aucun rail pose."))
       (setq *rl-alertes* (1+ *rl-alertes*)))
     (progn
       (setq combi (rl:combinaison u))
-      ;; rails standard
       (foreach L *RL:LONGUEURS*
         (setq n (car combi) combi (cdr combi))
         (repeat n
           (if (not premier) (setq pos (+ pos *RL:RETRAIT-CLIP*)))
           (rl:rail a ang pos L nil premier)
           (setq pos (+ pos L) premier nil)))
-      ;; rail coupe en bout (reste recalcule avec le jeu des relieurs)
+      ;; rail coupe en bout
       (setq u (- d (rl:retrait tb) pos (if premier 0.0 *RL:RETRAIT-CLIP*)))
       (if (> u *RL:RESTE-IGNORE*)
         (progn
           (if (< u *RL:COUPE-MINI*)
             (progn
-              (princ (strcat "\n  ! Rail coupe court : " (rtos u 2 *RL:DECIMALES*)))
+              (princ (strcat "\n  ! Rail coupe court : " (rtos u 2 3) " m"))
               (setq *rl-alertes* (1+ *rl-alertes*))))
           (if (not premier) (setq pos (+ pos *RL:RETRAIT-CLIP*)))
           (rl:rail a ang pos u T premier)))))
@@ -372,8 +398,9 @@
 ;;; ---------------------------------------------------------------------------
 ;;; Commande principale
 ;;; ---------------------------------------------------------------------------
-(defun c:RAILS (/ *error* oldecho src lay ss i e r data tlist brk P Q pts closed
-                  ext pe nb found j k tt segs n sg ta tb bl p0 t0 p1 x f v pv nv tot)
+(defun c:RAILS (/ *error* oldecho src lay gam ss i e r c data tlist brk P Q pts
+                  closed ext pe nb found j k tt segs n sg ta tb bl p0 t0 p1 x f
+                  v pv nv ys rot ab ah)
 
   (defun *error* (msg)
     (if (not (wcmatch (strcase msg) "*CANCEL*,*QUIT*,*ANNUL*,*ABANDON*"))
@@ -388,7 +415,10 @@
   (command "_.UNDO" "_BEGIN")
 
   ;; --- 1. Questions ---------------------------------------------------------
-  (setq src (rl:ask "\nCalque des polylignes a traiter" *RL:CALQUE-SOURCE*))
+  (setq src (rl:ask "\nCalque du trace des cadres" *RL:CALQUE-SOURCE*))
+  (initget "Fl Cremerie Epicerie Boucherie")
+  (setq gam (getkword (strcat "\nGamme [Fl/Cremerie/Epicerie/Boucherie] <" *RL:GAMME* ">: ")))
+  (if (not gam) (setq gam *RL:GAMME*))
   (setq lay (rl:ask "\nCalque de destination des rails" *RL:CALQUE-DEST*))
 
   (cond
@@ -401,7 +431,8 @@
                                     (cons 410 (getvar "CTAB"))))))
      (princ (strcat "\nAucune polyligne sur le calque \"" src "\".")))
     (T
-     (setq *RL:CALQUE-SOURCE* src *RL:CALQUE-DEST* lay
+     (setq *RL:CALQUE-SOURCE* src *RL:CALQUE-DEST* lay *RL:GAMME* gam
+           *rl-g* (assoc gam *RL:GAMMES*)
            *rl-lay* lay *rl-cnt* nil *rl-coupes* nil *rl-total* 0.0 *rl-alertes* 0)
      (rl:mk-layer lay)
      (rl:blocs-provisoires)
@@ -414,9 +445,10 @@
          (progn
            (if (caddr r)
              (princ "\n  ! Polyligne avec arcs : arcs traites comme des droites."))
-           (setq pts (rl:clean (car r) (cadr r)))
-           (if (>= (length pts) 2)
-             (setq data (cons (list e pts (and (cadr r) (> (length pts) 2))) data)))))
+           (setq c (rl:clean (car r) (cadr r)))
+           (if (>= (length (car c)) 2)
+             (setq data (cons (list e (car c) (and (cadr c) (> (length (car c)) 2)))
+                              data)))))
        (setq i (1+ i)))
      (setq data (reverse data))
 
@@ -444,7 +476,7 @@
              (setq j (1+ j)))))
        (setq i (1+ i)))
 
-     ;; --- 4. Pose des rails, clips, bouchons --------------------------------
+     ;; --- 4. Rails, jonctions, embouts, coudes -------------------------------
      (setq i 0)
      (foreach P data
        (setq pts (cadr P) closed (caddr P)
@@ -471,52 +503,55 @@
          (rl:troncon p0 (cadr sg) t0 tb)
          (setq k (1+ k)))
 
-       ;; --- angles ---
+       ;; coudes : X du bloc vers le sommet precedent, Y vers le suivant
        (setq n (length pts) j 0)
        (while (< j n)
          (if (or closed (and (> j 0) (< j (1- n))))
            (progn
              (setq pv (nth (if (= j 0) (1- n) (1- j)) pts)
                    v  (nth j pts)
-                   nv (nth (if (= j (1- n)) 0 (1+ j)) pts))
-             (rl:ins *RL:BLOC-ANGLE* v (angle pv v)
-                     (if (< (rl:cross pv v nv) 0.0) -1.0 1.0))))
+                   nv (nth (if (= j (1- n)) 0 (1+ j)) pts)
+                   rot (angle v pv)
+                   ys (if (> (- (* (- (car pv) (car v)) (- (cadr nv) (cadr v)))
+                                (* (- (cadr pv) (cadr v)) (- (car nv) (car v))))
+                             0.0)
+                        1.0 -1.0))
+             (rl:ins (rl:g-angle)
+                     (polar v (+ rot (* ys 0.5 pi)) (rl:g-decal))
+                     rot ys)))
          (setq j (1+ j)))
 
        (if *RL:SUPPRIMER-SOURCE* (entdel (car P)))
        (setq i (1+ i)))
 
-     ;; --- 5. Pose des T ------------------------------------------------------
+     ;; --- 5. T : base du bloc sur la branche, rail principal selon X ----------
      (foreach x tlist
        ;; x = (i ext point hoteA hoteB voisin)
-       (rl:ins (if (< (- (* (- (car (nth 4 x)) (car (nth 3 x)))
-                            (- (cadr (nth 5 x)) (cadr (nth 2 x))))
-                         (* (- (cadr (nth 4 x)) (cadr (nth 3 x)))
-                            (- (car (nth 5 x)) (car (nth 2 x)))))
-                      0.0)
-                 *RL:BLOC-T-DROIT* *RL:BLOC-T-GAUCHE*)
-               (nth 2 x) (angle (nth 3 x) (nth 4 x)) 1.0))
+       (setq ab  (angle (nth 2 x) (nth 5 x))        ; sens de la branche
+             rot (+ ab (* 0.5 pi))
+             ah  (angle (nth 3 x) (nth 4 x)))       ; sens du rail principal
+       (setq f (> (cos (- ah rot)) 0.0))
+       (if *RL:T-INVERSER* (setq f (not f)))
+       (rl:ins (if f (rl:g-t2) (rl:g-t1))
+               (polar (nth 2 x) ab *RL:RETRAIT-T*) rot 1.0))
 
      ;; --- 6. Nomenclature ----------------------------------------------------
-     (princ "\n\n========== NOMENCLATURE RAILS ==========")
-     (princ (strcat "\nPolylignes traitees : " (itoa (length data))))
+     (princ (strcat "\n\n========== NOMENCLATURE RAILS - " gam " =========="))
+     (princ (strcat "\nTraces traites : " (itoa (length data))))
      (foreach L *RL:LONGUEURS*
-       (princ (strcat "\nRails " (rtos L 2 *RL:DECIMALES*) " : " (itoa (rl:get (rtos L 2 *RL:DECIMALES*))))))
-     (princ (strcat "\nRails coupes : " (itoa (length *rl-coupes*))))
+       (princ (strcat "\nRails " (rtos L 2 0) " m      : "
+                      (itoa (rl:get (rtos L 2 *RL:DECIMALES*))))))
+     (princ (strcat "\nRails coupes   : " (itoa (length *rl-coupes*))))
      (foreach x (rl:sort *rl-coupes*)
-       (princ (strcat "\n    - " (rtos x 2 *RL:DECIMALES*) *RL:SUFFIXE-TEXTE*)))
-     (princ (strcat "\nRelieurs     : " (itoa (rl:get *RL:BLOC-CLIP*))))
-     (princ (strcat "\nBouchons     : " (itoa (rl:get *RL:BLOC-BOUCHON*))))
-     (princ (strcat "\nAngles       : " (itoa (rl:get *RL:BLOC-ANGLE*))))
-     (princ (strcat "\nT gauche     : " (itoa (rl:get *RL:BLOC-T-GAUCHE*))))
-     (princ (strcat "\nT droit      : " (itoa (rl:get *RL:BLOC-T-DROIT*))))
-     (princ (strcat "\nLongueur totale de rail : " (rtos *rl-total* 2 *RL:DECIMALES*)))
+       (princ (strcat "\n    - " (rtos x 2 *RL:DECIMALES*) " m"
+                      (if (< x *RL:SEUIL-ATTENTION*) "  (ATTENTION)" ""))))
+     (foreach x (list (rl:g-clip) (rl:g-embout) (rl:g-angle) (rl:g-t1) (rl:g-t2))
+       (princ (strcat "\n" x " : " (itoa (rl:get x)))))
+     (princ (strcat "\nLongueur totale de rail : " (rtos *rl-total* 2 *RL:DECIMALES*) " m"))
      (if (> *rl-alertes* 0)
        (princ (strcat "\nAlertes : " (itoa *rl-alertes*) " (voir messages ci-dessus)")))
-     (princ "\n========================================")
-     (textscr)
-    )
-  )
+     (princ "\n==================================================")
+     (textscr)))
 
   (command "_.UNDO" "_END")
   (setvar "CMDECHO" oldecho)
