@@ -529,7 +529,10 @@
       ((progn (setq ts (rl:a-un-t i 0 tlist) te (rl:a-un-t i 1 tlist)) ts)
        (setq new (cons P new)))                               ; alimente par le T du debut
       (te (setq new (cons (list (car P) (reverse (cadr P)) nil) new)))
-      ((null *rl-tab*) (setq new (cons P new)))               ; pas de tableau : 2 embouts
+      ((null *rl-tab*)                                        ; pas de tableau : 2 embouts
+       (princ "\n  ! Trace ouvert SANS alimentation (pas de tableau indique).")
+       (setq *rl-alertes* (1+ *rl-alertes*))
+       (setq new (cons P new)))
       (T
        (if (>= (rl:score (car (cadr P))) (rl:score (last (cadr P))))
          (setq new (cons P new))
