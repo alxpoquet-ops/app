@@ -1,85 +1,97 @@
 ;;; ===========================================================================
-;;;  LISP GRAND FRAIS  -  Pose automatique des rails lumière + métré
+;;;  LISP GRAND FRAIS  -  Rails lumière : pose automatique, ajout manuel, métré
 ;;;  AutoCAD LT 2024 / AutoCAD 2024  -  dessin en MÈTRES
 ;;;
 ;;;  Chargement : APPLOAD -> LISP_GRAND_FRAIS.lsp (ou glisser le fichier dans
-;;;  le dessin). Deux commandes :
+;;;  le dessin). Une seule fenêtre à 3 onglets :
+;;;     - Pose sur un tracé   : transforme des rectangles / lignes / polylignes
+;;;                             tracés dans l'axe des rails en installation ;
+;;;     - Ajout manuel        : cadre, cadre avec rail au milieu, rail droit ou
+;;;                             forme libre, en donnant les longueurs de rail ;
+;;;     - Rails à commander   : 3 m pleins, 2 m pleins, 2 m à tailler,
+;;;                             3 m à tailler + angles, T, connecteurs,
+;;;                             bouchons, alimentations.
+;;;  Commandes : GRANDFRAIS (ou RAILS), GFMANUEL, RAILSMETRES (ouvrent
+;;;  la fenêtre sur l'onglet correspondant).
 ;;;
-;;;   GRANDFRAIS  (ou RAILS) : transforme les formes sélectionnées (rectangles,
-;;;               lignes, polylignes, dessinées en AXE de rail) en rails :
-;;;               rails 3 m / 2 m, connecteurs, angles, T gauche / T droit,
-;;;               alimentation côté tableau, bouchons, découpes avec picto
-;;;               "!" et texte sur fond jaune.
-;;;   RAILSMETRES : liste des rails à acheter (3 m pleins, 2 m pleins,
-;;;               2 m à tailler, 3 m à tailler) + angles, T, connecteurs,
-;;;               bouchons, alimentations ; tableau dans le plan ou fichier
-;;;               Excel (CSV).
+;;;  Les pièces sont les MÊMES pour toutes les gammes (seul le calque change) :
+;;;  GF RAIL 3M, GF RAIL 2M, GF ANGLE, GF T GAUCHE, GF T DROIT, GF CONNECTEUR,
+;;;  GF BOUCHON, GF ALIMENTATION. Elles sont créées automatiquement à partir
+;;;  des blocs IBA présents dans le dessin (ou d'un symbole provisoire).
 ;;;
 ;;;  Uniquement de l'AutoLISP "pur" (pas d'ActiveX) : compatible AutoCAD LT.
-;;;  Les fenêtres utilisent le DCL ; si le DCL n'est pas disponible, les
-;;;  questions sont posées en ligne de commande.
+;;;  Si les fenêtres (DCL) ne sont pas disponibles, les questions sont posées
+;;;  en ligne de commande.
 ;;; ===========================================================================
 
 ;;; ---------------------------------------------------------------------------
 ;;; PARAMÈTRES
 ;;; ---------------------------------------------------------------------------
-;;; Gammes : (nom-affiché
-;;;           coude(s) décalage-coude connecteur(s) bouchon(s) alimentation(s)
-;;;           ((longueur rail(s)) ...))
-;;;  - chaque rôle = liste de blocs possibles, le 1er présent dans le dessin
-;;;    est utilisé (sinon un symbole provisoire est créé) ;
-;;;  - bloc = (nom échelle) ; alimentation = (nom échelle sens) avec
-;;;    INT = bloc tourné vers le rail, EXT = tourné vers l'extérieur.
-(setq *GF:GAMMES*
-  '(("F&L"
-     (("angle fl" 1.0)) 0.0
-     (("jonction f et l" 1.0))
-     (("ferm f et l" 1.0))
-     (("alim f et l" 1.0 INT) ("ALIM BOUCHERIE" 1.0 INT))
-     ((3.0 (("NL2420 239 33" 0.01))) (2.0 (("NL2420 161 33" 0.01)))))
-    ("Crémerie"
-     (("cremerie angle" 1.0)) 0.063
-     (("cremerie connecteur" 1.0))
-     (("cremerie embout" 1.0))
-     (("cremerie alim" 1.0 EXT) ("ALIM BOUCHERIE" 1.0 INT))
-     ((3.0 (("cremerie 2.39" 1.0))) (2.0 (("cremerie 1.61" 1.0)))))
-    ("Épicerie / Fruits secs"
-     (("epicerie angle" 1.0)) 0.063
-     (("conn alim" 1.0))
-     (("embout alim" 1.0))
-     (("epicerie alim" 1.0 EXT) ("ALIM BOUCHERIE" 1.0 INT))
-     ((3.0 (("epicerie 2.39" 1.0))) (2.0 (("epicerie 1.61" 1.0)))))
-    ("Boucherie"
-     (("L BOUCHERIE" 1.0)) 0.0
-     (("JONCTION BOUCHERIE" 1.0))
-     (("EMBOUT BOUCHERIE" 1.0))
-     (("ALIM BOUCHERIE" 1.0 INT))
-     ((3.0 (("RAIL 3M BOUCHERIE" 1.0))) (2.0 (("RAIL 2M BOUCHERIE" 1.0)))))
-    ("Standard"
-     (("NL2408 01 20" 0.01) ("epicerie angle" 1.0) ("cremerie angle" 1.0)) 0.063
-     (("NL2403 20" 0.01) ("conn alim" 1.0))
-     (("NL2400 20" 0.01) ("embout alim" 1.0))
-     (("Alimentation" 0.01 EXT) ("ALIM BOUCHERIE" 1.0 INT))
-     ((3.0 (("rail 3m" 1.0))) (2.0 (("rail 2m" 1.0)))))))
+;;; Pièces communes : (clé  nom-du-bloc  ((bloc-IBA échelle dx dy rotation) ...))
+;;; Le premier bloc IBA trouvé dans le dessin sert de dessin à la pièce,
+;;; décalé de (dx dy) et tourné de "rotation" degrés pour que :
+;;;   - rails      : point de base au début du rail, rail selon +X ;
+;;;   - angle      : point de base au coin d'axe, branches selon +X et +Y ;
+;;;   - T          : point de base sur la dérivation, à 6 cm du rail principal ;
+;;;   - connecteur : centré sur la jonction ;
+;;;   - bouchon    : au bout du rail, tourné vers l'extérieur ;
+;;;   - alimentation : au bout du rail, le corps du bloc vers l'extérieur.
+(setq *GF:PIECES*
+  '((RAIL3 "GF RAIL 3M"
+     (("rail 3m" 1.0 0.0 0.0 0.0) ("RAIL 3M BOUCHERIE" 1.0 0.0 0.0 0.0)
+      ("epicerie 2.39" 1.0 0.0 0.0 0.0) ("cremerie 2.39" 1.0 0.0 0.0 0.0)
+      ("NL2420 239 33" 0.01 0.0 0.0 0.0)))
+    (RAIL2 "GF RAIL 2M"
+     (("rail 2m" 1.0 0.0 0.0 0.0) ("RAIL 2M BOUCHERIE" 1.0 0.0 0.0 0.0)
+      ("epicerie 1.61" 1.0 0.0 0.0 0.0) ("cremerie 1.61" 1.0 0.0 0.0 0.0)
+      ("NL2420 161 33" 0.01 0.0 0.0 0.0)))
+    (ANGLE "GF ANGLE"
+     (("angle fl" 1.0 0.0 0.0 0.0) ("L BOUCHERIE" 1.0 0.0 0.0 0.0)
+      ("cremerie angle" 1.0 0.0 0.063 0.0) ("epicerie angle" 1.0 0.0 0.063 0.0)
+      ("NL2408 01 20" 0.01 0.0 0.063 0.0)))
+    (TG "GF T GAUCHE" (("epicerie T1" 1.0 0.0 0.0 0.0)))
+    (TD "GF T DROIT"  (("epicerie T2" 1.0 0.0 0.0 0.0)))
+    (CONN "GF CONNECTEUR"
+     (("jonction f et l" 1.0 0.0 0.0 0.0) ("JONCTION BOUCHERIE" 1.0 0.0 0.0 0.0)
+      ("cremerie connecteur" 1.0 0.0 0.0 0.0) ("conn alim" 1.0 0.0 0.0 0.0)
+      ("NL2403 20" 0.01 0.0 0.0 0.0)))
+    (BOUCHON "GF BOUCHON"
+     (("ferm f et l" 1.0 0.0 0.0 0.0) ("EMBOUT BOUCHERIE" 1.0 0.0 0.0 0.0)
+      ("cremerie embout" 1.0 0.0 0.0 0.0) ("embout alim" 1.0 0.0 0.0 0.0)
+      ("NL2400 20" 0.01 0.0 0.0 0.0)))
+    (ALIM "GF ALIMENTATION"
+     (("ALIM BOUCHERIE" 1.0 0.0 0.0 0.0) ("alim f et l" 1.0 0.0 0.0 0.0)
+      ("cremerie alim" 1.0 0.0 0.0 180.0) ("epicerie alim" 1.0 0.0 0.0 180.0)
+      ("Alimentation" 0.01 0.0 0.0 180.0)))))
 
+(setq *GF:DANGER* '(("Danger" 0.0007)))     ; picto "!" des rails coupés
 
-;;; Gamme reconnue d'après le nom du calque des rails (en MAJUSCULES, jokers
-;;; AutoCAD : * = n'importe quoi, ? = un caractère). Sinon : Standard.
+;;; Anciens blocs IBA reconnus par le métré (plans dessinés à la main)
+(setq *GF:ANCIENS*
+  '(("NL2420 239 33" R3 "F&L") ("NL2420 161 33" R2 "F&L")
+    ("cremerie 2.39" R3 "Crémerie") ("cremerie 1.61" R2 "Crémerie")
+    ("epicerie 2.39" R3 "Épicerie / Fruits secs") ("epicerie 1.61" R2 "Épicerie / Fruits secs")
+    ("RAIL 3M BOUCHERIE" R3 "Boucherie") ("RAIL 2M BOUCHERIE" R2 "Boucherie")
+    ("rail 3m" R3 "Standard") ("rail 2m" R2 "Standard")
+    ("angle fl" ANG) ("cremerie angle" ANG) ("epicerie angle" ANG) ("L BOUCHERIE" ANG) ("NL2408 01 20" ANG)
+    ("jonction f et l" CONN) ("cremerie connecteur" CONN) ("conn alim" CONN) ("JONCTION BOUCHERIE" CONN) ("NL2403 20" CONN)
+    ("ferm f et l" BOU) ("cremerie embout" BOU) ("embout alim" BOU) ("EMBOUT BOUCHERIE" BOU) ("NL2400 20" BOU)
+    ("alim f et l" ALIM) ("cremerie alim" ALIM) ("epicerie alim" ALIM) ("ALIM BOUCHERIE" ALIM) ("Alimentation" ALIM)
+    ("epicerie T1" T1) ("epicerie T2" T2) ("0.4m" DEC)))
+
+;;; Nom de gamme affiché dans le métré, d'après le nom du calque
+;;; (MAJUSCULES, jokers AutoCAD : * = n'importe quoi, ? = un caractère).
+;;; Si rien ne correspond, c'est le nom du calque qui est affiché.
 (setq *GF:GAMME-CALQUE*
   '(("*F&L*,*F & L*,*F ET L*,*FRUITS ET L*"                   . "F&L")
     ("*CR?MERIE*"                                              . "Crémerie")
     ("*FRUITS SECS*,*- FS *,*- FS,* FS ?CLAIRAGE*,*?PICERIE*"  . "Épicerie / Fruits secs")
     ("*BOUCHERIE*"                                             . "Boucherie")))
 
-(setq *GF:T1*      '(("epicerie T1" 1.0)))   ; T : dérivation à GAUCHE
-(setq *GF:T2*      '(("epicerie T2" 1.0)))   ; T : dérivation à DROITE
-(setq *GF:DANGER*  '(("Danger" 0.0007)))     ; picto "!"
-(setq *GF:AUTRES-DECOUPES* '("0.4m"))        ; blocs comptés comme découpe (métré)
-
 ;;; Calepinage
 (setq *GF:COUPE-MINI*      1.0)    ; pas de découpe plus courte (sauf côté trop court)
-(setq *GF:RESTE-IGNORE*    0.005)  ; reste plus petit = ignoré (5 mm)
-(setq *GF:RETRAIT-ANGLE*   0.063)  ; place du coude sur chaque branche
+(setq *GF:RESTE-IGNORE*    0.01)   ; reste plus petit = ignoré (1 cm)
+(setq *GF:RETRAIT-ANGLE*   0.063)  ; place de l'angle sur chaque branche
 (setq *GF:RETRAIT-T*       0.06)   ; place du T de chaque côté + sur la dérivation
 (setq *GF:RETRAIT-BOUCHON* 0.0)
 (setq *GF:RETRAIT-ALIM*    0.0)
@@ -88,15 +100,18 @@
 
 ;;; Dessin
 (setq *GF:ANGLE-LECTURE*   90.0)   ; sens de lecture dans l'objet (90 = fenêtres IBA à 270°)
-(setq *GF:LARGEUR-RAIL*    0.04)   ; largeur du rail découpé dessiné
+(setq *GF:LARGEUR-RAIL*    0.04)   ; largeur du rail coupé dessiné
 (setq *GF:HAUTEUR-TEXTE*   0.10)   ; texte "Rail de ..."
 (setq *GF:COULEUR-FOND*    2)      ; fond du texte : 2 = jaune
 (setq *GF:DECIMALES*       2)
-(setq *GF:TOL*             0.002)  ; tolérance : points plus proches = même point (2 mm)
+(setq *GF:TOL*             0.002)  ; points plus proches = même point (2 mm)
 (setq *GF:HAUTEUR-TABLEAU* 0.30)   ; hauteur de texte du tableau de métré
 
-;;; Mémoire des derniers choix (pré-remplis la fois suivante)
-(if (null *gf-tab-mode*) (setq *gf-tab-mode* "Clic"))
+;;; Mémoire des derniers choix
+(if (null *gf-tab-mode*)   (setq *gf-tab-mode* "Clic"))
+(if (null *gf-man-forme*)  (setq *gf-man-forme* "Rect"))
+(if (null *gf-man-larg*)   (setq *gf-man-larg* "2"))
+(if (null *gf-man-long*)   (setq *gf-man-long* "14"))
 
 ;;; ---------------------------------------------------------------------------
 ;;; Outils
@@ -147,16 +162,6 @@
   r
 )
 
-;; index de la gamme correspondant à un nom de calque
-(defun gf:gamme-du-calque (lay / nom i r)
-  (foreach x *GF:GAMME-CALQUE*
-    (if (and (null nom) (wcmatch (strcase lay) (car x))) (setq nom (cdr x))))
-  (if (null nom) (setq nom "Standard"))
-  (setq i 0)
-  (foreach g *GF:GAMMES* (if (= (car g) nom) (setq r i)) (setq i (1+ i)))
-  r
-)
-
 ;;; ---------------------------------------------------------------------------
 ;;; Création d'objets (entmake, couleur et épaisseur DUCALQUE)
 ;;; ---------------------------------------------------------------------------
@@ -176,34 +181,68 @@
       (gf:alerte (strcat "Bloc \"" (gf:nom spec) "\" absent du dessin : symbole provisoire créé."))))
 )
 
-;; symboles provisoires (mêmes points de base que les blocs IBA)
-(defun gf:blocs-provisoires (/ d k s)
-  (setq d *gf-decal*)
-  (setq s *gf-conn* k (gf:ech s))
-  (gf:def-bloc s (gf:bl-contour '((-0.037 -0.017) (0.037 -0.017) (0.037 0.017) (-0.037 0.017)) k))
-  (setq s *gf-bouchon* k (gf:ech s))
-  (gf:def-bloc s (gf:bl-contour '((-0.037 -0.017) (0.0 -0.017) (0.0 0.017) (-0.037 0.017)) k))
-  (setq s *gf-alim* k (gf:ech s))
-  (gf:def-bloc s
-    (if (= (caddr s) 'INT)
-      (gf:bl-contour '((0.0 -0.12) (-0.086 -0.12) (-0.086 0.12) (0.0 0.12)) k)
-      (gf:bl-contour '((0.0 -0.12) (0.086 -0.12) (0.086 0.12) (0.0 0.12)) k)))
-  (setq s *gf-coude* k (gf:ech s))
-  (gf:def-bloc s (list (gf:bl-line (list 0.063 (- d)) (list 0.0 (- d)) k)
-                       (gf:bl-line (list 0.0 (- d)) (list 0.0 (- 0.063 d)) k)))
-  (foreach s (list *gf-t1* *gf-t2*)
-    (gf:def-bloc s (list (gf:bl-line '(-0.06 0.06) '(0.06 0.06) (gf:ech s))
-                         (gf:bl-line '(0.0 0.06) '(0.0 0.0) (gf:ech s)))))
-  (foreach x *gf-rails*
-    (setq s (cadr x) k (gf:ech s))
-    (gf:def-bloc s
-      (append (gf:bl-contour (list '(0.0 -0.02) (list (car x) -0.02) (list (car x) 0.02) '(0.0 0.02)) k)
-              (list (list '(0 . "TEXT") '(8 . "0") '(62 . 0) (list 10 0.0 (/ 0.05 k) 0.0)
-                          (cons 40 (/ 0.08 k)) (cons 1 (strcat (rtos (car x) 2 0) "m")))))))
-  (setq s *gf-danger* k (gf:ech s))
-  (gf:def-bloc s (append (gf:bl-contour '((-0.115 0.0) (0.115 0.0) (0.0 0.2)) k)
-                         (list (gf:bl-line '(0.0 0.15) '(0.0 0.06) k)
-                               (gf:bl-line '(0.0 0.04) '(0.0 0.03) k))))
+;; nom de gamme d'après le nom du calque (sinon le nom du calque lui-même)
+(defun gf:gamme-calque (lay / nom)
+  (foreach x *GF:GAMME-CALQUE*
+    (if (and (null nom) (wcmatch (strcase lay) (car x))) (setq nom (cdr x))))
+  (if nom nom lay)
+)
+
+;;; ---------------------------------------------------------------------------
+;;; Pièces communes (GF ...) : créées à partir des blocs IBA du dessin
+;;; ---------------------------------------------------------------------------
+(defun gf:provisoire (key / L)
+  (cond
+    ((member key '(RAIL3 RAIL2))
+     (setq L (if (= key 'RAIL3) 3.0 2.0))
+     (append (gf:bl-contour (list '(0.0 -0.02) (list L -0.02) (list L 0.02) '(0.0 0.02)) 1.0)
+             (list (list '(0 . "TEXT") '(8 . "0") '(62 . 0) '(10 0.0 0.05 0.0) '(40 . 0.08)
+                         (cons 1 (strcat (rtos L 2 0) "m"))))))
+    ((= key 'ANGLE)
+     (list (gf:bl-line '(0.063 0.0) '(0.0 0.0) 1.0) (gf:bl-line '(0.0 0.0) '(0.0 0.063) 1.0)))
+    ((member key '(TG TD))
+     (list (gf:bl-line '(-0.06 0.06) '(0.06 0.06) 1.0) (gf:bl-line '(0.0 0.06) '(0.0 0.0) 1.0)))
+    ((= key 'CONN)
+     (gf:bl-contour '((-0.037 -0.017) (0.037 -0.017) (0.037 0.017) (-0.037 0.017)) 1.0))
+    ((= key 'BOUCHON)
+     (gf:bl-contour '((-0.037 -0.017) (0.0 -0.017) (0.0 0.017) (-0.037 0.017)) 1.0))
+    ((= key 'ALIM)
+     (gf:bl-contour '((0.0 -0.12) (-0.086 -0.12) (-0.086 0.12) (0.0 0.12)) 1.0)))
+)
+
+;; renvoie (nom 1.0) de la pièce ; la crée si elle n'existe pas encore
+(defun gf:piece (key / def nom src)
+  (setq def (assoc key *GF:PIECES*) nom (cadr def))
+  (if (not (tblsearch "BLOCK" nom))
+    (progn
+      (foreach s (caddr def) (if (and (null src) (tblsearch "BLOCK" (car s))) (setq src s)))
+      (entmake (list '(0 . "BLOCK") (cons 2 nom) '(70 . 0) '(10 0.0 0.0 0.0)))
+      (if src
+        (entmake (list '(0 . "INSERT") '(8 . "0") '(62 . 0) (cons 2 (car src))
+                       (list 10 (nth 2 src) (nth 3 src) 0.0)
+                       (cons 41 (cadr src)) (cons 42 (cadr src)) (cons 43 (cadr src))
+                       (cons 50 (gf:rad (nth 4 src)))))
+        (foreach e (gf:provisoire key) (entmake e)))
+      (entmake '((0 . "ENDBLK")))
+      (if (null src)
+        (gf:alerte (strcat "Aucun bloc IBA trouvé pour \"" nom "\" : symbole provisoire créé.")))))
+  (list nom 1.0)
+)
+
+(defun gf:preparer ()
+  (setq *gf-coude*   (gf:piece 'ANGLE)
+        *gf-decal*   0.0
+        *gf-conn*    (gf:piece 'CONN)
+        *gf-bouchon* (gf:piece 'BOUCHON)
+        *gf-alim*    (append (gf:piece 'ALIM) '(INT))
+        *gf-rails*   (list (list 3.0 (gf:piece 'RAIL3)) (list 2.0 (gf:piece 'RAIL2)))
+        *gf-t1*      (gf:piece 'TG)
+        *gf-t2*      (gf:piece 'TD)
+        *gf-danger*  (gf:choisir *GF:DANGER*))
+  (gf:def-bloc *gf-danger*
+    (append (gf:bl-contour '((-0.115 0.0) (0.115 0.0) (0.0 0.2)) (gf:ech *gf-danger*))
+            (list (gf:bl-line '(0.0 0.15) '(0.0 0.06) (gf:ech *gf-danger*))
+                  (gf:bl-line '(0.0 0.04) '(0.0 0.03) (gf:ech *gf-danger*)))))
 )
 
 ;; insertion de bloc ; devant = T -> mis au premier plan à la fin
@@ -578,273 +617,6 @@
     (T 'X))
 )
 
-;;; ---------------------------------------------------------------------------
-;;; Fenêtres (DCL) - fichier écrit dans le dossier temporaire
-;;; ---------------------------------------------------------------------------
-(defun gf:dcl (/ f fic)
-  (setq fic (strcat (getvar "TEMPPREFIX") "LispGrandFrais.dcl"))
-  (if (setq f (open fic "w"))
-    (progn
-      (foreach l
-        '("gf_pose : dialog { label = \"Lisp Grand Frais - Pose des rails\";"
-          "  : boxed_column { label = \"Étape 1 sur 4 : formes à transformer\";"
-          "    : text { label = \"Sélectionnez les rectangles, lignes ou polylignes tracés dans l'axe des rails.\"; }"
-          "    : row { : button { key = \"sel\"; label = \"Sélectionner  <\"; fixed_width = true; }"
-          "            : text { key = \"nbsel\"; width = 40; } }"
-          "  }"
-          "  : boxed_column { label = \"Étape 2 sur 4 : calque des rails\";"
-          "    : popup_list { key = \"calrail\"; width = 60; }"
-          "    : text { key = \"gammeinfo\"; width = 60; }"
-          "  }"
-          "  : boxed_column { label = \"Étape 3 sur 4 : calque des annotations\";"
-          "    : text { label = \"Pictos ! et textes des rails coupés.\"; }"
-          "    : popup_list { key = \"calpicto\"; width = 60; }"
-          "  }"
-          "  : boxed_column { label = \"Étape 4 sur 4 : emplacement du tableau électrique\";"
-          "    : radio_column { key = \"tab\";"
-          "      : radio_button { key = \"Clic\";   label = \"Je clique sur le tableau dans le plan\"; }"
-          "      : radio_button { key = \"Haut\";   label = \"En haut de la feuille\"; }"
-          "      : radio_button { key = \"Bas\";    label = \"En bas de la feuille\"; }"
-          "      : radio_button { key = \"Gauche\"; label = \"À gauche de la feuille\"; }"
-          "      : radio_button { key = \"Droite\"; label = \"À droite de la feuille\"; }"
-          "      : radio_button { key = \"Aucun\";  label = \"Pas d'alimentation\"; }"
-          "    }"
-          "    : row { : button { key = \"pick\"; label = \"Cliquer sur le tableau  <\"; fixed_width = true; }"
-          "            : text { key = \"tabinfo\"; width = 30; } }"
-          "  }"
-          "  : text { key = \"err\"; width = 60; }"
-          "  : row { : button { key = \"accept\"; label = \"Poser les rails\"; is_default = true; fixed_width = true; }"
-          "          : button { key = \"cancel\"; label = \"Annuler\"; is_cancel = true; fixed_width = true; } }"
-          "}"
-          "gf_fin : dialog { label = \"Lisp Grand Frais - Pose terminée\";"
-          "  : text { key = \"titre\"; width = 80; }"
-          "  : list_box { key = \"liste\"; height = 18; width = 80; tabs = \"50\"; }"
-          "  : toggle { key = \"suppr\"; label = \"Supprimer le tracé d'origine (décochez pour le garder)\"; }"
-          "  : button { key = \"accept\"; label = \"Terminer\"; is_default = true; is_cancel = true; fixed_width = true; alignment = centered; }"
-          "}"
-          "gf_metres : dialog { label = \"Lisp Grand Frais - Rails à commander\";"
-          "  : text { key = \"titre\"; width = 80; }"
-          "  : list_box { key = \"liste\"; height = 22; width = 80; tabs = \"55\"; }"
-          "  : row {"
-          "    : button { key = \"table\"; label = \"Mettre le tableau dans le plan  <\"; }"
-          "    : button { key = \"csv\";   label = \"Enregistrer pour Excel (CSV)\"; }"
-          "    : button { key = \"cancel\"; label = \"Fermer\"; is_cancel = true; }"
-          "  }"
-          "  : text { key = \"info\"; width = 80; }"
-          "}")
-        (write-line l f))
-      (close f)
-      (if (and load_dialog (>= (setq *gf-dcl* (load_dialog fic)) 0)) *gf-dcl*)))
-)
-
-(defun gf:remplir (key lst)
-  (start_list key) (foreach x lst (add_list x)) (end_list)
-)
-
-(defun gf:info-tableau ()
-  (cond ((= *gf-tab-mode* "Aucun") "Aucune alimentation ne sera posée.")
-        ((/= *gf-tab-mode* "Clic") "")
-        (*gf-tab-pt* "Tableau indiqué.")
-        (T "Tableau pas encore indiqué."))
-)
-(defun gf:info-gamme (lay)
-  (strcat "Gamme reconnue d'après le nom du calque : " (car (nth (gf:gamme-du-calque lay) *GF:GAMMES*)))
-)
-
-(defun gf:lire-tiles ()
-  (setq *gf-cal-rail*  (nth (atoi (get_tile "calrail")) *gf-liste-cal*)
-        *gf-cal-picto* (nth (atoi (get_tile "calpicto")) *gf-liste-cal*)
-        *gf-tab-mode*  (get_tile "tab"))
-)
-(defun gf:valide ()
-  (cond ((null *gf-ss*) (set_tile "err" "Étape 1 : sélectionnez d'abord les formes à transformer.") nil)
-        ((and (= *gf-tab-mode* "Clic") (null *gf-tab-pt*))
-         (set_tile "err" "Étape 4 : cliquez sur le tableau ou choisissez une direction.") nil)
-        (T T))
-)
-
-;; Étape 1 : sélection des formes
-(defun gf:selectionner ()
-  (princ "\n\nÉtape 1 sur 4 : sélectionnez les rectangles, lignes ou polylignes tracés dans l'axe des rails,")
-  (princ "\npuis appuyez sur Entrée.")
-  (setq *gf-ss* (ssget '((0 . "LINE,LWPOLYLINE"))))
-)
-;; Étape 4 : clic sur le tableau
-(defun gf:cliquer-tableau (/ p)
-  (if (setq p (getpoint "\n\nÉtape 4 sur 4 : cliquez sur le tableau électrique (ou sur un point dans sa direction) : "))
-    (setq *gf-tab-pt* (gf:2d p) *gf-tab-mode* "Clic"))
-)
-
-;; fenêtre principale ; renvoie T si on lance la pose
-(defun gf:fenetre-pose (/ res fin)
-  (setq *gf-liste-cal* (gf:calques))
-  (if (null *gf-cal-rail*)  (setq *gf-cal-rail* (getvar "CLAYER")))
-  (if (null *gf-cal-picto*) (setq *gf-cal-picto* (getvar "CLAYER")))
-  (while (not fin)
-    (new_dialog "gf_pose" *gf-dcl*)
-    (set_tile "nbsel" (cond ((null *gf-ss*) "Aucune forme sélectionnée.")
-                            ((= (sslength *gf-ss*) 1) "1 forme sélectionnée.")
-                            (T (strcat (itoa (sslength *gf-ss*)) " formes sélectionnées."))))
-    (gf:remplir "calrail" *gf-liste-cal*)
-    (set_tile "calrail" (itoa (cond ((gf:position *gf-cal-rail* *gf-liste-cal*)) (0))))
-    (set_tile "gammeinfo" (gf:info-gamme *gf-cal-rail*))
-    (gf:remplir "calpicto" *gf-liste-cal*)
-    (set_tile "calpicto" (itoa (cond ((gf:position *gf-cal-picto* *gf-liste-cal*)) (0))))
-    (set_tile "tab" *gf-tab-mode*)
-    (set_tile "tabinfo" (gf:info-tableau))
-    (action_tile "sel"     "(gf:lire-tiles) (done_dialog 2)")
-    (action_tile "pick"    "(gf:lire-tiles) (done_dialog 3)")
-    (action_tile "calrail" "(set_tile \"gammeinfo\" (gf:info-gamme (nth (atoi $value) *gf-liste-cal*)))")
-    (action_tile "tab"     "(setq *gf-tab-mode* $value) (set_tile \"tabinfo\" (gf:info-tableau))")
-    (action_tile "accept"  "(gf:lire-tiles) (if (gf:valide) (done_dialog 1))")
-    (action_tile "cancel"  "(done_dialog 0)")
-    (setq res (start_dialog))
-    (cond ((= res 2) (gf:selectionner))
-          ((= res 3) (gf:cliquer-tableau))
-          ((= res 1) (setq fin 'OK))
-          (T (setq fin 'NON))))
-  (= fin 'OK)
-)
-
-;; mêmes questions en ligne de commande (si le DCL n'est pas disponible)
-(defun gf:choisir-calque (etape quoi / e r l i)
-  (setq l (gf:calques))
-  (princ (strcat "\n\n" etape " : " quoi "."))
-  (initget "Liste")
-  (setq e (entsel "\nCliquez sur un objet déjà posé sur ce calque, ou tapez L pour afficher la liste [Liste] : "))
-  (cond
-    ((= e "Liste")
-     (setq i 0)
-     (foreach x l (princ (strcat "\n    " (itoa (setq i (1+ i))) " - " x)))
-     (initget 7)
-     (setq i (getint (strcat "\nNuméro du calque (de 1 à " (itoa (length l)) ") : ")))
-     (setq r (nth (1- (max 1 (min i (length l)))) l)))
-    (e (setq r (cdr (assoc 8 (entget (car e))))))
-    (T (setq r (getvar "CLAYER"))))
-  (princ (strcat "\nCalque retenu : " r))
-  r
-)
-(defun gf:questions-ligne (/ k)
-  (gf:selectionner)
-  (setq *gf-cal-rail* (gf:choisir-calque "Étape 2 sur 4" "choisissez le calque des rails"))
-  (princ (strcat "\n" (gf:info-gamme *gf-cal-rail*)))
-  (setq *gf-cal-picto* (gf:choisir-calque "Étape 3 sur 4" "choisissez le calque des annotations (pictos ! et textes des rails coupés)"))
-  (initget "Clic Haut Bas Gauche Droite Aucun")
-  (setq k (getkword "\n\nÉtape 4 sur 4 : où se trouve le tableau électrique ? [Clic/Haut/Bas/Gauche/Droite/Aucun] <Clic> : "))
-  (setq *gf-tab-mode* (if k k "Clic"))
-  (if (= *gf-tab-mode* "Clic") (gf:cliquer-tableau))
-  (and *gf-ss* (or (/= *gf-tab-mode* "Clic") *gf-tab-pt*))
-)
-
-;;; ---------------------------------------------------------------------------
-;;; Commande GRANDFRAIS (pose)
-;;; ---------------------------------------------------------------------------
-(defun c:GRANDFRAIS (/ *error* oldecho ok g lec lignes suppr res)
-  (defun *error* (msg)
-    (if (not (wcmatch (strcase msg) "*CANCEL*,*QUIT*,*ANNUL*,*ABANDON*"))
-      (princ (strcat "\nErreur : " msg)))
-    (command "_.UNDO" "_END")
-    (if oldecho (setvar "CMDECHO" oldecho))
-    (princ))
-  (setq oldecho (getvar "CMDECHO"))
-  (setvar "CMDECHO" 0)
-  (princ "\n=== LISP GRAND FRAIS : pose automatique des rails ===")
-  (setq *gf-ss* nil *gf-tab-pt* nil)
-  (setq ok (if (gf:dcl) (gf:fenetre-pose) (gf:questions-ligne)))
-  (if (not ok)
-    (progn (if *gf-dcl* (unload_dialog *gf-dcl*)) (princ "\nPose annulée."))
-    (progn
-      (command "_.UNDO" "_BEGIN")
-      (setq *gf-cnt* nil *gf-coupes* nil *gf-alertes* nil *gf-total* 0.0
-            *gf-crees* (ssadd) *gf-devant* (ssadd))
-      ;; gamme et blocs disponibles dans ce dessin
-      (setq *gf-gamme* (gf:gamme-du-calque *gf-cal-rail*)
-            g (nth *gf-gamme* *GF:GAMMES*)
-            *gf-coude*   (gf:choisir (nth 1 g))
-            *gf-decal*   (nth 2 g)
-            *gf-conn*    (gf:choisir (nth 3 g))
-            *gf-bouchon* (gf:choisir (nth 4 g))
-            *gf-alim*    (gf:choisir (nth 5 g))
-            *gf-rails*   (mapcar '(lambda (x) (list (car x) (gf:choisir (cadr x)))) (nth 6 g))
-            *gf-t1*      (gf:choisir *GF:T1*)
-            *gf-t2*      (gf:choisir *GF:T2*)
-            *gf-danger*  (gf:choisir *GF:DANGER*))
-      (if (and (= (car *gf-coude*) "epicerie angle") (/= (car g) "Épicerie / Fruits secs"))
-        (gf:alerte "Le coude de la gamme est absent du dessin : \"epicerie angle\" est utilisé à la place."))
-      (setq lec (gf:rad *GF:ANGLE-LECTURE*))
-      (setq *gf-tab*
-        (cond ((= *gf-tab-mode* "Droite") lec)
-              ((= *gf-tab-mode* "Gauche") (+ lec pi))
-              ((= *gf-tab-mode* "Haut")   (+ lec (* 0.5 pi)))
-              ((= *gf-tab-mode* "Bas")    (- lec (* 0.5 pi)))
-              ((= *gf-tab-mode* "Clic")   *gf-tab-pt*)
-              (T nil)))
-      (gf:blocs-provisoires)
-      (gf:poser *gf-ss*)
-      ;; connecteurs, angles, T, alimentations, pictos au premier plan
-      (if (> (sslength *gf-devant*) 0)
-        (command "_.DRAWORDER" *gf-devant* "" "_F"))
-      ;; bilan
-      (setq lignes (list (strcat "Gamme (d'après le calque " *gf-cal-rail* ") :\t" (car g))
-                         (strcat "Longueur totale de rail :\t" (rtos *gf-total* 2 2) " m")
-                         ""))
-      (foreach x *gf-rails*
-        (setq lignes (append lignes (list (strcat "Rails " (rtos (car x) 2 0) " m pleins (" (gf:nom (cadr x)) ") :\t"
-                                                  (itoa (gf:get (gf:nom (cadr x)))))))))
-      (setq lignes (append lignes (list (strcat "Découpes :\t" (itoa (length *gf-coupes*))))))
-      (foreach x (gf:tri *gf-coupes*)
-        (setq lignes (append lignes (list (strcat "      Rail de " (rtos x 2 2) " m\t")))))
-      (foreach x (list (list "Connecteurs" *gf-conn*) (list "Angles" *gf-coude*)
-                       (list "T gauche" *gf-t1*) (list "T droit" *gf-t2*)
-                       (list "Bouchons" *gf-bouchon*) (list "Alimentations" *gf-alim*))
-        (setq lignes (append lignes (list (strcat (car x) " (" (gf:nom (cadr x)) ") :\t"
-                                                  (itoa (gf:get (gf:nom (cadr x)))))))))
-      (if *gf-alertes*
-        (setq lignes (append lignes (list "" "À VÉRIFIER :") (mapcar '(lambda (m) (strcat "  ! " m)) (reverse *gf-alertes*)))))
-      ;; fenêtre de fin : bilan + suppression des formes de départ
-      (if *gf-dcl*
-        (progn
-          (new_dialog "gf_fin" *gf-dcl*)
-          (set_tile "titre" (strcat "Pose terminée : " (itoa (sslength *gf-crees*)) " objets créés. Vérifiez le plan."))
-          (gf:remplir "liste" lignes)
-          (set_tile "suppr" "1")
-          (action_tile "accept" "(setq suppr (get_tile \"suppr\")) (done_dialog 1)")
-          (start_dialog)
-          (unload_dialog *gf-dcl*))
-        (progn
-          (foreach l lignes (princ (strcat "\n" l)))
-          (initget "Oui Non")
-          (setq suppr (if (= (getkword "\n\nLe tracé d'origine va être supprimé. Voulez-vous le garder ? [Oui/Non] <Non> : ") "Oui") "0" "1"))))
-      (if (= suppr "1")
-        (progn (setq res 0)
-               (while (< res (sslength *gf-ss*)) (entdel (ssname *gf-ss* res)) (setq res (1+ res)))
-               (princ "\nTracé d'origine supprimé.")))
-      (command "_.UNDO" "_END")
-      (princ "\nTerminé. (Un seul U annule toute la pose.)")))
-  (setvar "CMDECHO" oldecho)
-  (princ)
-)
-(defun c:RAILS () (c:GRANDFRAIS))
-
-;;; ---------------------------------------------------------------------------
-;;; Commande RAILSMETRES (métré)
-;;; ---------------------------------------------------------------------------
-;; catalogue : nom-de-bloc -> (rôle gamme) ; rôles R3 R2 ANG CONN BOU ALIM T1 T2 DEC
-(defun gf:catalogue (/ r)
-  (foreach g *GF:GAMMES*
-    (foreach s (nth 1 g) (setq r (cons (list (strcase (car s)) 'ANG nil) r)))
-    (foreach s (nth 3 g) (setq r (cons (list (strcase (car s)) 'CONN nil) r)))
-    (foreach s (nth 4 g) (setq r (cons (list (strcase (car s)) 'BOU nil) r)))
-    (foreach s (nth 5 g) (setq r (cons (list (strcase (car s)) 'ALIM nil) r)))
-    (foreach x (nth 6 g)
-      (foreach s (cadr x)
-        (setq r (cons (list (strcase (car s)) (if (> (car x) 2.5) 'R3 'R2) (car g)) r)))))
-  (foreach s *GF:T1* (setq r (cons (list (strcase (car s)) 'T1 nil) r)))
-  (foreach s *GF:T2* (setq r (cons (list (strcase (car s)) 'T2 nil) r)))
-  (foreach s *GF:AUTRES-DECOUPES* (setq r (cons (list (strcase s) 'DEC nil) r)))
-  (reverse r)
-)
-
 ;; texte sans les codes de mise en forme des textes multilignes
 ;; ex : "\pxt4;{\fArial|b0|i1|c0|p34;Rail de\P2,2m}" -> "Rail de 2,2m"
 (defun gf:texte-brut (s / i c n r)
@@ -874,33 +646,6 @@
       (while (and (<= i (strlen s)) (wcmatch (setq c (substr s i 1)) "#,.,`,"))
         (setq n (strcat n (if (= c ",") "." c)) i (1+ i)))
       (if (> (atof n) 0.0) (atof n))))
-)
-
-(defun gf:metre (ss / cat i e ed typ x rails autres dec gam d best L res ajout)
-  (setq cat (gf:catalogue) i 0)
-  (while (< i (sslength ss))
-    (setq e (ssname ss i) ed (entget e) typ (cdr (assoc 0 ed)))
-    (cond
-      ((and (= typ "INSERT") (setq x (assoc (strcase (cdr (assoc 2 ed))) cat)))
-       (cond ((member (cadr x) '(R3 R2)) (setq rails (cons (list (gf:2d (cdr (assoc 10 ed))) (cadr x) (caddr x)) rails)))
-             ((= (cadr x) 'DEC) (setq dec (cons (list (gf:2d (cdr (assoc 10 ed))) 0.4) dec)))
-             (T (setq autres (cons (list (gf:2d (cdr (assoc 10 ed))) (cadr x)) autres)))))
-      ((and (member typ '("TEXT" "MTEXT")) (setq L (gf:longueur-texte (cdr (assoc 1 ed)))))
-       (setq dec (cons (list (gf:2d (cdr (assoc 10 ed))) L) dec))))
-    (setq i (1+ i)))
-  ;; gamme d'une pièce = gamme du rail le plus proche
-  (defun gf:gamme-proche (p / b bd)
-    (foreach r rails (if (or (null bd) (< (distance p (car r)) bd)) (setq bd (distance p (car r)) b (caddr r))))
-    (if b b "Sans gamme"))
-  (setq res nil)
-  (defun ajout (gam role / k)
-    (setq k (assoc gam res))
-    (if (null k) (setq res (append res (list (setq k (list gam))))))
-    (setq res (subst (append k (list role)) k res)))
-  (foreach r rails (ajout (caddr r) (cadr r)))
-  (foreach a autres (ajout (gf:gamme-proche (car a)) (cadr a)))
-  (foreach dc dec (ajout (gf:gamme-proche (car dc)) (if (<= (cadr dc) 2.0) 'D2 'D3)))
-  res
 )
 
 (setq *GF:LIGNES-METRE*
@@ -947,51 +692,567 @@
       fic))
 )
 
-(defun c:RAILSMETRES (/ *error* oldecho ss res tab lignes g fin r p fic)
+;;; ---------------------------------------------------------------------------
+;;; Exécution d'une pose (commune à "Pose sur un tracé" et "Ajout manuel")
+;;; ---------------------------------------------------------------------------
+;; tab = point du tableau, angle (direction) ou nil
+(defun gf:executer (ss tab)
+  (setq *gf-cnt* nil *gf-coupes* nil *gf-alertes* nil *gf-total* 0.0
+        *gf-crees* (ssadd) *gf-devant* (ssadd) *gf-tab* tab)
+  (gf:preparer)
+  (gf:poser ss)
+  ;; connecteurs, angles, T, alimentations, pictos au premier plan
+  (if (> (sslength *gf-devant*) 0) (command "_.DRAWORDER" *gf-devant* "" "_F"))
+  (gf:bilan)
+)
+
+;; lignes du bilan (pour la fenêtre de fin ou la ligne de commande)
+(defun gf:bilan (/ l)
+  (setq l (list (strcat "Calque des rails :\t" *gf-cal-rail*)
+                (strcat "Longueur totale de rail :\t" (rtos *gf-total* 2 2) " m")
+                ""
+                (strcat "Rails 3 m pleins :\t" (itoa (gf:get (gf:nom (cadr (car *gf-rails*))))))
+                (strcat "Rails 2 m pleins :\t" (itoa (gf:get (gf:nom (cadr (cadr *gf-rails*))))))
+                (strcat "Rails coupés :\t" (itoa (length *gf-coupes*)))))
+  (foreach x (gf:tri *gf-coupes*) (setq l (append l (list (strcat "      Rail de " (rtos x 2 2) " m\t")))))
+  (foreach x (list (list "Connecteurs" *gf-conn*) (list "Angles" *gf-coude*)
+                   (list "T gauche" *gf-t1*) (list "T droit" *gf-t2*)
+                   (list "Bouchons" *gf-bouchon*) (list "Alimentations" *gf-alim*))
+    (setq l (append l (list (strcat (car x) " :\t" (itoa (gf:get (gf:nom (cadr x)))))))))
+  (if *gf-alertes*
+    (setq l (append l (list "" "À vérifier :") (mapcar '(lambda (m) (strcat "  ! " m)) (reverse *gf-alertes*)))))
+  l
+)
+
+;; position du tableau d'après le choix de l'étape 4
+(defun gf:tableau (/ lec)
+  (setq lec (gf:rad *GF:ANGLE-LECTURE*))
+  (cond ((= *gf-tab-mode* "Droite") lec)
+        ((= *gf-tab-mode* "Gauche") (+ lec pi))
+        ((= *gf-tab-mode* "Haut")   (+ lec (* 0.5 pi)))
+        ((= *gf-tab-mode* "Bas")    (- lec (* 0.5 pi)))
+        ((= *gf-tab-mode* "Clic")   *gf-tab-pt*)
+        (T nil))
+)
+
+(defun gf:supprimer (ss / i)
+  (setq i 0)
+  (while (< i (sslength ss)) (entdel (ssname ss i)) (setq i (1+ i)))
+)
+
+;;; ---------------------------------------------------------------------------
+;;; Ajout manuel
+;;; ---------------------------------------------------------------------------
+;; objet provisoire (tracé d'axe) qui sert de base à la pose, puis est effacé
+(defun gf:tmp-pl (pts ferme / l)
+  (setq l (list '(0 . "LWPOLYLINE") '(100 . "AcDbEntity") (cons 8 *gf-cal-rail*)
+                '(100 . "AcDbPolyline") (cons 90 (length pts)) (cons 70 (if ferme 1 0))))
+  (foreach p pts (setq l (append l (list (cons 10 (gf:2d p))))))
+  (entmake l)
+  (entlast)
+)
+
+;; direction choisie par l'utilisateur (Entrée = horizontale de la feuille)
+(defun gf:direction (p0 msg / a)
+  (setq a (getangle p0 msg))
+  (if a a (gf:rad *GF:ANGLE-LECTURE*))
+)
+
+;; place la forme choisie ; renvoie le bilan ou nil
+(defun gf:manuel-placer (/ ra lec L W p0 ang s p1 p2 p3 tmp tab prev pp segs fin ferme i n pts d rs re cote res)
+  (setq ra *GF:RETRAIT-ANGLE* lec (gf:rad *GF:ANGLE-LECTURE*) tmp (ssadd))
+  (cond
+    ;; --- cadre fermé (avec ou sans rail au milieu) ---------------------------
+    ((member *gf-man-forme* '("Rect" "Milieu"))
+     (setq L (+ (atof *gf-man-long*) (* 2.0 ra))
+           W (+ (atof *gf-man-larg*) (* 2.0 ra)))
+     (if (setq p0 (getpoint "\nCliquez le coin de départ du cadre : "))
+       (progn
+         (setq ang  (gf:direction p0 "\nDirection de la longueur : cliquez un 2e point (Entrée = horizontale de la feuille) : ")
+               cote (getpoint p0 "\nCliquez de quel côté se trouve le cadre (Entrée = à gauche de la direction) : ")
+               s    (if (and cote (< (sin (- (angle p0 cote) ang)) 0.0)) -1.0 1.0)
+               p0 (gf:2d p0)
+               p1 (polar p0 ang L)
+               p2 (polar p1 (+ ang (* s 0.5 pi)) W)
+               p3 (polar p0 (+ ang (* s 0.5 pi)) W))
+         (ssadd (gf:tmp-pl (list p0 p1 p2 p3) T) tmp)
+         (if (= *gf-man-forme* "Milieu")
+           (ssadd (gf:tmp-pl (list (polar p0 (+ ang (* s 0.5 pi)) (/ W 2.0))
+                                   (polar p1 (+ ang (* s 0.5 pi)) (/ W 2.0))) nil) tmp)))))
+    ;; --- rail droit ---------------------------------------------------------
+    ((= *gf-man-forme* "Droit")
+     (setq L (atof *gf-man-long*))
+     (if (setq p0 (getpoint "\nCliquez le point de départ du rail (côté alimentation) : "))
+       (progn
+         (setq ang (gf:direction p0 "\nDirection du rail : cliquez un 2e point (Entrée = horizontale de la feuille) : ")
+               p0 (gf:2d p0) tab p0)
+         (ssadd (gf:tmp-pl (list p0 (polar p0 ang L)) nil) tmp))))
+    ;; --- forme libre : on clique les directions et on tape les longueurs -----
+    (T
+     (princ "\nForme libre : pour chaque rail, montrez la direction avec la souris et tapez sa longueur en mètres.")
+     (princ "\nLes angles sont ajoutés automatiquement autour des longueurs tapées.")
+     (if (setq p0 (getpoint "\nCliquez le point de départ (côté alimentation, ou un coin si la forme est fermée) : "))
+       (progn
+         (setq p0 (gf:2d p0) prev p0)
+         (while (not fin)
+           (initget "Fermer Terminer")
+           (setq pp (getpoint prev (strcat "\nRail n°" (itoa (1+ (length segs)))
+                                           " : direction + longueur (m), ou [Fermer/Terminer] <Terminer> : ")))
+           (cond
+             ((= pp "Fermer") (setq ferme T fin T))
+             ((or (null pp) (= pp "Terminer")) (setq fin T))
+             (T
+              (setq d (distance prev pp) ang (angle prev pp)
+                    segs (append segs (list (list ang d))))
+              (grdraw prev (polar prev ang (+ d ra (if (> (length segs) 1) ra 0.0))) 3 1)
+              (setq prev (polar prev ang (+ d ra (if (> (length segs) 1) ra 0.0)))))))
+         (redraw)
+         (if segs
+           (progn
+             ;; longueurs tapées = longueurs de rail : on ajoute la place des angles
+             (setq n (length segs) i 0 pts (list p0) prev p0)
+             (foreach sg segs
+               (setq rs (if (or ferme (> i 0)) ra 0.0)
+                     re (if (or ferme (< i (1- n))) ra 0.0)
+                     prev (polar prev (car sg) (+ (cadr sg) rs re))
+                     pts (append pts (list prev))
+                     i (1+ i)))
+             (if ferme (setq pts (reverse (cdr (reverse pts)))))
+             (ssadd (gf:tmp-pl pts ferme) tmp)
+             (if (not ferme) (setq tab p0))))))))
+  (if (> (sslength tmp) 0)
+    (progn
+      (command "_.UNDO" "_BEGIN")
+      (setq res (gf:executer tmp tab))
+      (gf:supprimer tmp)
+      (command "_.UNDO" "_END")
+      res))
+)
+
+;;; ---------------------------------------------------------------------------
+;;; Métré
+;;; ---------------------------------------------------------------------------
+;; catalogue : NOM -> (rôle gamme) ; rôles R3 R2 ANG CONN BOU ALIM T1 T2 DEC
+(defun gf:catalogue (/ r)
+  (foreach x *GF:ANCIENS* (setq r (cons (list (strcase (car x)) (cadr x) (caddr x)) r)))
+  (foreach p *GF:PIECES*
+    (setq r (cons (list (strcase (cadr p))
+                        (cdr (assoc (car p) '((RAIL3 . R3) (RAIL2 . R2) (ANGLE . ANG) (TG . T1) (TD . T2)
+                                              (CONN . CONN) (BOUCHON . BOU) (ALIM . ALIM))))
+                        nil)
+                  r)))
+  r
+)
+
+(defun gf:metre (ss / cat i e ed typ x rails autres dec L res)
+  (setq cat (gf:catalogue) i 0)
+  (while (< i (sslength ss))
+    (setq e (ssname ss i) ed (entget e) typ (cdr (assoc 0 ed)))
+    (cond
+      ((and (= typ "INSERT") (setq x (assoc (strcase (cdr (assoc 2 ed))) cat)))
+       (cond ((member (cadr x) '(R3 R2))
+              (setq rails (cons (list (gf:2d (cdr (assoc 10 ed))) (cadr x)
+                                      (if (caddr x) (caddr x) (gf:gamme-calque (cdr (assoc 8 ed)))))
+                                rails)))
+             ((= (cadr x) 'DEC) (setq dec (cons (list (gf:2d (cdr (assoc 10 ed))) 0.4) dec)))
+             (T (setq autres (cons (list (gf:2d (cdr (assoc 10 ed))) (cadr x)) autres)))))
+      ((and (member typ '("TEXT" "MTEXT")) (setq L (gf:longueur-texte (cdr (assoc 1 ed)))))
+       (setq dec (cons (list (gf:2d (cdr (assoc 10 ed))) L) dec))))
+    (setq i (1+ i)))
+  (setq *gf-rails-metre* rails res nil)
+  (foreach r rails (setq res (gf:ajout-metre res (caddr r) (cadr r))))
+  (foreach a autres (setq res (gf:ajout-metre res (gf:gamme-proche (car a)) (cadr a))))
+  (foreach dc dec (setq res (gf:ajout-metre res (gf:gamme-proche (car dc)) (if (<= (cadr dc) 2.0) 'D2 'D3))))
+  res
+)
+;; gamme d'une pièce = gamme du rail le plus proche
+(defun gf:gamme-proche (p / b bd)
+  (foreach r *gf-rails-metre*
+    (if (or (null bd) (< (distance p (car r)) bd)) (setq bd (distance p (car r)) b (caddr r))))
+  (if b b "Sans gamme")
+)
+(defun gf:ajout-metre (res gam role / k)
+  (setq k (assoc gam res))
+  (if (null k) (setq res (append res (list (setq k (list gam))))))
+  (subst (append k (list role)) k res)
+)
+
+;; lignes affichées dans la liste
+(defun gf:lignes-metre (tab / g l)
+  (foreach r tab
+    (if (/= (car r) g) (setq l (append l (list "" (strcat "=== " (car r) " ===")))  g (car r)))
+    (setq l (append l (list (strcat "   " (cadr r) "\t" (itoa (caddr r)))))))
+  (if l (cdr l) (list "Aucun rail reconnu dans la sélection."))
+)
+
+(defun gf:calculer-metre (ss)
+  (setq *gf-metre-tab* (gf:tableau-metre (gf:metre ss))
+        *gf-metre-lignes* (gf:lignes-metre *gf-metre-tab*))
+)
+(defun gf:tout-le-dessin ()
+  (ssget "_X" (list '(0 . "INSERT,TEXT,MTEXT") (cons 410 (getvar "CTAB"))))
+)
+(defun gf:selection-metre ()
+  (princ "\nFaites une fenêtre autour des rails, des pièces et des textes \"Rail de ...\" à compter, puis Entrée :")
+  (ssget '((0 . "INSERT,TEXT,MTEXT")))
+)
+
+;;; ---------------------------------------------------------------------------
+;;; Fenêtre à onglets (DCL écrit dans le dossier temporaire)
+;;; ---------------------------------------------------------------------------
+(setq *GF:DCL-ONGLETS*
+  (list
+    "  : row { fixed_width = true; alignment = centered;"
+    "    : button { key = \"ong_pose\";   label = \"  Pose sur un tracé  \"; }"
+    "    : button { key = \"ong_manuel\"; label = \"  Ajout manuel  \"; }"
+    "    : button { key = \"ong_metre\";  label = \"  Rails à commander  \"; } }"
+    "  : spacer { height = 0.5; }"))
+
+(setq *GF:DCL-CALQUES*
+  (list
+    "  : boxed_column { label = \"Étape 2 sur 4 : calque des rails\";"
+    "    : popup_list { key = \"calrail\"; width = 60; } }"
+    "  : boxed_column { label = \"Étape 3 sur 4 : calque des annotations\";"
+    "    : text { label = \"Pictos ! et textes des rails coupés.\"; }"
+    "    : popup_list { key = \"calpicto\"; width = 60; } }"))
+
+(defun gf:dcl (/ f fic)
+  (setq fic (strcat (getvar "TEMPPREFIX") "LispGrandFrais.dcl"))
+  (if (setq f (open fic "w"))
+    (progn
+      (foreach l
+        (append
+          ;; ----- onglet 1 : pose sur un tracé -----
+          (list "gf_pose : dialog { label = \"Lisp Grand Frais\";")
+          *GF:DCL-ONGLETS*
+          (list
+            "  : boxed_column { label = \"Étape 1 sur 4 : formes à transformer\";"
+            "    : text { label = \"Sélectionnez les rectangles, lignes ou polylignes tracés dans l'axe des rails.\"; }"
+            "    : row { : button { key = \"sel\"; label = \"Sélectionner  <\"; fixed_width = true; }"
+            "            : text { key = \"nbsel\"; width = 40; } } }")
+          *GF:DCL-CALQUES*
+          (list
+            "  : boxed_column { label = \"Étape 4 sur 4 : emplacement du tableau électrique\";"
+            "    : radio_column { key = \"tab\";"
+            "      : radio_button { key = \"Clic\";   label = \"Je clique sur le tableau dans le plan\"; }"
+            "      : radio_button { key = \"Haut\";   label = \"En haut de la feuille\"; }"
+            "      : radio_button { key = \"Bas\";    label = \"En bas de la feuille\"; }"
+            "      : radio_button { key = \"Gauche\"; label = \"À gauche de la feuille\"; }"
+            "      : radio_button { key = \"Droite\"; label = \"À droite de la feuille\"; }"
+            "      : radio_button { key = \"Aucun\";  label = \"Pas d'alimentation\"; } }"
+            "    : row { : button { key = \"pick\"; label = \"Cliquer sur le tableau  <\"; fixed_width = true; }"
+            "            : text { key = \"tabinfo\"; width = 30; } } }"
+            "  : text { key = \"err\"; width = 60; }"
+            "  : row { : button { key = \"accept\"; label = \"Poser les rails\"; is_default = true; fixed_width = true; }"
+            "          : button { key = \"cancel\"; label = \"Fermer\"; is_cancel = true; fixed_width = true; } }"
+            "}"
+          ;; ----- onglet 2 : ajout manuel -----
+            "gf_manuel : dialog { label = \"Lisp Grand Frais\";")
+          *GF:DCL-ONGLETS*
+          (list
+            "  : boxed_radio_column { label = \"Étape 1 sur 3 : forme à poser\"; key = \"forme\";"
+            "    : radio_button { key = \"Rect\";   label = \"Cadre fermé (rectangle)\"; }"
+            "    : radio_button { key = \"Milieu\"; label = \"Cadre fermé avec un rail au milieu (dans la longueur)\"; }"
+            "    : radio_button { key = \"Droit\";  label = \"Rail droit\"; }"
+            "    : radio_button { key = \"Libre\";  label = \"Forme libre : je montre les directions et je tape les longueurs\"; } }"
+            "  : boxed_column { label = \"Étape 2 sur 3 : dimensions (longueurs de rail, les angles sont en plus)\";"
+            "    : edit_box { key = \"larg\"; label = \"Largeur (m) :\"; edit_width = 8; }"
+            "    : edit_box { key = \"long\"; label = \"Longueur (m) :\"; edit_width = 8; } }"
+            "  : boxed_column { label = \"Étape 3 sur 3 : calques\";"
+            "    : popup_list { key = \"calrail\"; label = \"Rails :\"; width = 60; }"
+            "    : popup_list { key = \"calpicto\"; label = \"Annotations :\"; width = 60; } }"
+            "  : text { key = \"err\"; width = 60; }"
+            "  : text { key = \"info\"; width = 60; }"
+            "  : row { : button { key = \"accept\"; label = \"Placer dans le plan  <\"; is_default = true; fixed_width = true; }"
+            "          : button { key = \"cancel\"; label = \"Fermer\"; is_cancel = true; fixed_width = true; } }"
+            "}"
+          ;; ----- onglet 3 : rails à commander -----
+            "gf_metre : dialog { label = \"Lisp Grand Frais\";")
+          *GF:DCL-ONGLETS*
+          (list
+            "  : row { : button { key = \"zone\"; label = \"Compter une zone  <\"; fixed_width = true; }"
+            "          : button { key = \"tout\"; label = \"Compter tout le dessin\"; fixed_width = true; } }"
+            "  : text { label = \"Un rail coupé de 2 m ou moins = un rail de 2 m à tailler ; au-delà = un rail de 3 m à tailler.\"; }"
+            "  : list_box { key = \"liste\"; height = 20; width = 80; tabs = \"55\"; }"
+            "  : row { : button { key = \"table\"; label = \"Mettre le tableau dans le plan  <\"; }"
+            "          : button { key = \"csv\";   label = \"Enregistrer pour Excel\"; }"
+            "          : button { key = \"cancel\"; label = \"Fermer\"; is_cancel = true; } }"
+            "  : text { key = \"info\"; width = 80; }"
+            "}"
+          ;; ----- fin de pose -----
+            "gf_fin : dialog { label = \"Lisp Grand Frais - Pose terminée\";"
+            "  : text { key = \"titre\"; width = 80; }"
+            "  : list_box { key = \"liste\"; height = 18; width = 80; tabs = \"50\"; }"
+            "  : toggle { key = \"suppr\"; label = \"Supprimer le tracé d'origine (décochez pour le garder)\"; }"
+            "  : button { key = \"accept\"; label = \"Terminer\"; is_default = true; is_cancel = true; fixed_width = true; alignment = centered; }"
+            "}"))
+        (write-line l f))
+      (close f)
+      (if (and load_dialog (>= (setq *gf-dcl* (load_dialog fic)) 0)) *gf-dcl*)))
+)
+
+(defun gf:remplir (key lst)
+  (start_list key) (foreach x lst (add_list x)) (end_list)
+)
+;; boutons d'onglets : l'onglet courant est grisé
+(defun gf:init-onglets (actuel)
+  (mode_tile (strcat "ong_" actuel) 1)
+  (action_tile "ong_pose"   "(gf:lire-tiles) (done_dialog 10)")
+  (action_tile "ong_manuel" "(gf:lire-tiles) (done_dialog 11)")
+  (action_tile "ong_metre"  "(gf:lire-tiles) (done_dialog 12)")
+)
+(defun gf:onglet-code (res)
+  (cond ((= res 10) "pose") ((= res 11) "manuel") ((= res 12) "metre") (T nil))
+)
+;; listes de calques
+(defun gf:init-calques ()
+  (gf:remplir "calrail" *gf-liste-cal*)
+  (set_tile "calrail" (itoa (cond ((gf:position *gf-cal-rail* *gf-liste-cal*)) (0))))
+  (gf:remplir "calpicto" *gf-liste-cal*)
+  (set_tile "calpicto" (itoa (cond ((gf:position *gf-cal-picto* *gf-liste-cal*)) (0))))
+)
+;; lecture des champs de la fenêtre ouverte (selon l'onglet)
+(defun gf:lire-tiles ()
+  (cond
+    ((= *gf-onglet* "pose")
+     (setq *gf-cal-rail*  (nth (atoi (get_tile "calrail")) *gf-liste-cal*)
+           *gf-cal-picto* (nth (atoi (get_tile "calpicto")) *gf-liste-cal*)
+           *gf-tab-mode*  (get_tile "tab")))
+    ((= *gf-onglet* "manuel")
+     (setq *gf-cal-rail*  (nth (atoi (get_tile "calrail")) *gf-liste-cal*)
+           *gf-cal-picto* (nth (atoi (get_tile "calpicto")) *gf-liste-cal*)
+           *gf-man-forme* (get_tile "forme")
+           *gf-man-larg*  (get_tile "larg")
+           *gf-man-long*  (get_tile "long"))))
+)
+
+(defun gf:info-tableau ()
+  (cond ((= *gf-tab-mode* "Aucun") "Aucune alimentation ne sera posée.")
+        ((/= *gf-tab-mode* "Clic") "")
+        (*gf-tab-pt* "Tableau indiqué.")
+        (T "Tableau pas encore indiqué."))
+)
+
+;; Étape 1 : sélection des formes
+(defun gf:selectionner ()
+  (princ "\n\nÉtape 1 sur 4 : sélectionnez les rectangles, lignes ou polylignes tracés dans l'axe des rails,")
+  (princ "\npuis appuyez sur Entrée.")
+  (setq *gf-ss* (ssget '((0 . "LINE,LWPOLYLINE"))))
+)
+;; Étape 4 : clic sur le tableau
+(defun gf:cliquer-tableau (/ p)
+  (if (setq p (getpoint "\n\nÉtape 4 sur 4 : cliquez sur le tableau électrique (ou sur un point dans sa direction) : "))
+    (setq *gf-tab-pt* (gf:2d p) *gf-tab-mode* "Clic"))
+)
+
+;; fenêtre de fin de pose ; renvoie "1" si on supprime le tracé d'origine
+(defun gf:fenetre-fin (lignes / suppr)
+  (new_dialog "gf_fin" *gf-dcl*)
+  (set_tile "titre" (strcat "Pose terminée : " (itoa (sslength *gf-crees*)) " objets créés. Vérifiez le plan."))
+  (gf:remplir "liste" lignes)
+  (set_tile "suppr" "1")
+  (action_tile "accept" "(setq suppr (get_tile \"suppr\")) (done_dialog 1)")
+  (start_dialog)
+  suppr
+)
+
+;; ----- onglet 1 -----
+(defun gf:onglet-pose (/ res fin lignes)
+  (while (not fin)
+    (new_dialog "gf_pose" *gf-dcl*)
+    (gf:init-onglets "pose")
+    (set_tile "nbsel" (cond ((null *gf-ss*) "Aucune forme sélectionnée.")
+                            ((= (sslength *gf-ss*) 1) "1 forme sélectionnée.")
+                            (T (strcat (itoa (sslength *gf-ss*)) " formes sélectionnées."))))
+    (gf:init-calques)
+    (set_tile "tab" *gf-tab-mode*)
+    (set_tile "tabinfo" (gf:info-tableau))
+    (action_tile "sel"    "(gf:lire-tiles) (done_dialog 2)")
+    (action_tile "pick"   "(gf:lire-tiles) (done_dialog 3)")
+    (action_tile "tab"    "(setq *gf-tab-mode* $value) (set_tile \"tabinfo\" (gf:info-tableau))")
+    (action_tile "accept" "(gf:lire-tiles) (cond ((null *gf-ss*) (set_tile \"err\" \"Étape 1 : sélectionnez d'abord les formes à transformer.\")) ((and (= *gf-tab-mode* \"Clic\") (null *gf-tab-pt*)) (set_tile \"err\" \"Étape 4 : cliquez sur le tableau ou choisissez une direction.\")) (T (done_dialog 1)))")
+    (action_tile "cancel" "(done_dialog 0)")
+    (setq res (start_dialog))
+    (cond
+      ((= res 2) (gf:selectionner))
+      ((= res 3) (gf:cliquer-tableau))
+      ((= res 1)
+       (command "_.UNDO" "_BEGIN")
+       (setq lignes (gf:executer *gf-ss* (gf:tableau)))
+       (if (= (gf:fenetre-fin lignes) "1") (gf:supprimer *gf-ss*))
+       (command "_.UNDO" "_END")
+       (setq *gf-ss* nil fin "fin"))
+      ((gf:onglet-code res) (setq fin (gf:onglet-code res)))
+      (T (setq fin "fin"))))
+  fin
+)
+
+;; ----- onglet 2 -----
+(defun gf:init-manuel (forme)
+  (mode_tile "larg" (if (member forme '("Rect" "Milieu")) 0 1))
+  (mode_tile "long" (if (= forme "Libre") 1 0))
+)
+(defun gf:verifier-manuel ()
+  (cond
+    ((and (member *gf-man-forme* '("Rect" "Milieu")) (<= (atof *gf-man-larg*) 0.0))
+     (set_tile "err" "Indiquez une largeur en mètres (par exemple 2).") nil)
+    ((and (/= *gf-man-forme* "Libre") (<= (atof *gf-man-long*) 0.0))
+     (set_tile "err" "Indiquez une longueur en mètres (par exemple 14).") nil)
+    (T T))
+)
+(defun gf:onglet-manuel (/ res fin info l)
+  (while (not fin)
+    (new_dialog "gf_manuel" *gf-dcl*)
+    (gf:init-onglets "manuel")
+    (set_tile "forme" *gf-man-forme*)
+    (set_tile "larg" *gf-man-larg*)
+    (set_tile "long" *gf-man-long*)
+    (gf:init-manuel *gf-man-forme*)
+    (gf:init-calques)
+    (if info (set_tile "info" info))
+    (action_tile "forme"  "(gf:init-manuel $value)")
+    (action_tile "accept" "(gf:lire-tiles) (if (gf:verifier-manuel) (done_dialog 1))")
+    (action_tile "cancel" "(done_dialog 0)")
+    (setq res (start_dialog))
+    (cond
+      ((= res 1)
+       (if (setq l (gf:manuel-placer))
+         (setq info (strcat "Ajout posé : " (itoa (sslength *gf-crees*)) " objets. Vous pouvez en ajouter un autre."))
+         (setq info "Ajout annulé.")))
+      ((gf:onglet-code res) (setq fin (gf:onglet-code res)))
+      (T (setq fin "fin"))))
+  fin
+)
+
+;; ----- onglet 3 -----
+(defun gf:onglet-metre (/ res fin info p ss)
+  (while (not fin)
+    (new_dialog "gf_metre" *gf-dcl*)
+    (gf:init-onglets "metre")
+    (gf:remplir "liste" (if *gf-metre-lignes* *gf-metre-lignes*
+                            (list "Cliquez sur \"Compter une zone\" ou sur \"Compter tout le dessin\".")))
+    (if info (set_tile "info" info))
+    (action_tile "zone"   "(done_dialog 2)")
+    (action_tile "tout"   "(done_dialog 4)")
+    (action_tile "table"  "(if *gf-metre-tab* (done_dialog 5) (set_tile \"info\" \"Comptez d'abord une zone ou tout le dessin.\"))")
+    (action_tile "csv"    "(set_tile \"info\" (cond ((null *gf-metre-tab*) \"Comptez d'abord une zone ou tout le dessin.\") ((setq p (gf:csv *gf-metre-tab*)) (strcat \"Fichier enregistré : \" p)) (T \"Impossible d'écrire le fichier : enregistrez d'abord le dessin.\")))")
+    (action_tile "cancel" "(done_dialog 0)")
+    (setq res (start_dialog))
+    (cond
+      ((= res 2) (if (setq ss (gf:selection-metre)) (gf:calculer-metre ss)))
+      ((= res 4) (if (setq ss (gf:tout-le-dessin)) (gf:calculer-metre ss)))
+      ((= res 5)
+       (if (setq p (getpoint "\nCliquez le coin haut-gauche du tableau dans le plan : "))
+         (progn (gf:dessiner-tableau *gf-metre-tab* p) (setq info "Tableau placé dans le plan."))))
+      ((gf:onglet-code res) (setq fin (gf:onglet-code res)))
+      (T (setq fin "fin"))))
+  fin
+)
+
+;; boucle des onglets
+(defun gf:interface (onglet)
+  (setq *gf-liste-cal* (gf:calques) *gf-onglet* onglet)
+  (if (null *gf-cal-rail*)  (setq *gf-cal-rail* (getvar "CLAYER")))
+  (if (null *gf-cal-picto*) (setq *gf-cal-picto* (getvar "CLAYER")))
+  (while (/= *gf-onglet* "fin")
+    (setq *gf-onglet*
+      (cond ((= *gf-onglet* "pose")   (gf:onglet-pose))
+            ((= *gf-onglet* "manuel") (gf:onglet-manuel))
+            (T                        (gf:onglet-metre)))))
+  (unload_dialog *gf-dcl*)
+)
+
+;;; ---------------------------------------------------------------------------
+;;; Mêmes questions en ligne de commande (si les fenêtres ne sont pas disponibles)
+;;; ---------------------------------------------------------------------------
+(defun gf:choisir-calque (etape quoi / e r l i)
+  (setq l (gf:calques))
+  (princ (strcat "\n\n" etape " : " quoi "."))
+  (initget "Liste")
+  (setq e (entsel "\nCliquez sur un objet déjà posé sur ce calque, ou tapez L pour afficher la liste [Liste] : "))
+  (cond
+    ((= e "Liste")
+     (setq i 0)
+     (foreach x l (princ (strcat "\n    " (itoa (setq i (1+ i))) " - " x)))
+     (initget 7)
+     (setq i (getint (strcat "\nNuméro du calque (de 1 à " (itoa (length l)) ") : ")))
+     (setq r (nth (1- (max 1 (min i (length l)))) l)))
+    (e (setq r (cdr (assoc 8 (entget (car e))))))
+    (T (setq r (getvar "CLAYER"))))
+  (princ (strcat "\nCalque retenu : " r))
+  r
+)
+(defun gf:ligne-pose (/ k l)
+  (gf:selectionner)
+  (setq *gf-cal-rail*  (gf:choisir-calque "Étape 2 sur 4" "choisissez le calque des rails")
+        *gf-cal-picto* (gf:choisir-calque "Étape 3 sur 4" "choisissez le calque des annotations (pictos ! et textes des rails coupés)"))
+  (initget "Clic Haut Bas Gauche Droite Aucun")
+  (setq k (getkword "\n\nÉtape 4 sur 4 : où se trouve le tableau électrique ? [Clic/Haut/Bas/Gauche/Droite/Aucun] <Clic> : "))
+  (setq *gf-tab-mode* (if k k "Clic"))
+  (if (= *gf-tab-mode* "Clic") (gf:cliquer-tableau))
+  (if (and *gf-ss* (or (/= *gf-tab-mode* "Clic") *gf-tab-pt*))
+    (progn
+      (command "_.UNDO" "_BEGIN")
+      (foreach x (gf:executer *gf-ss* (gf:tableau)) (princ (strcat "\n" x)))
+      (initget "Oui Non")
+      (if (/= (getkword "\n\nLe tracé d'origine va être supprimé. Voulez-vous le garder ? [Oui/Non] <Non> : ") "Oui")
+        (gf:supprimer *gf-ss*))
+      (command "_.UNDO" "_END"))
+    (princ "\nPose annulée."))
+)
+(defun gf:ligne-manuel (/ k v)
+  (initget "Rectangle Milieu Droit Libre")
+  (setq k (getkword "\n\nÉtape 1 sur 3 : forme à poser [Rectangle/Milieu(cadre avec rail au milieu)/Droit/Libre] <Rectangle> : "))
+  (setq *gf-man-forme* (cond ((= k "Milieu") "Milieu") ((= k "Droit") "Droit") ((= k "Libre") "Libre") (T "Rect")))
+  (if (member *gf-man-forme* '("Rect" "Milieu"))
+    (if (setq v (getreal (strcat "\nÉtape 2 sur 3 : largeur en mètres de rail <" *gf-man-larg* "> : ")))
+      (setq *gf-man-larg* (rtos v 2 3))))
+  (if (/= *gf-man-forme* "Libre")
+    (if (setq v (getreal (strcat "\nLongueur en mètres de rail <" *gf-man-long* "> : ")))
+      (setq *gf-man-long* (rtos v 2 3))))
+  (setq *gf-cal-rail*  (gf:choisir-calque "Étape 3 sur 3" "choisissez le calque des rails")
+        *gf-cal-picto* (gf:choisir-calque "Étape 3 sur 3" "choisissez le calque des annotations"))
+  (foreach x (cond ((gf:manuel-placer)) ((list "Ajout annulé."))) (princ (strcat "\n" x)))
+)
+(defun gf:ligne-metre (/ ss r p)
+  (princ "\n(Entrée sans rien sélectionner = tout le dessin.)")
+  (if (null (setq ss (gf:selection-metre))) (setq ss (gf:tout-le-dessin)))
+  (if ss
+    (progn
+      (gf:calculer-metre ss)
+      (foreach l *gf-metre-lignes* (princ (strcat "\n" l)))
+      (initget "Tableau Excel Non")
+      (setq r (getkword "\n\nMettre le tableau dans le plan ou enregistrer pour Excel ? [Tableau/Excel/Non] <Non> : "))
+      (cond ((= r "Tableau") (if (setq p (getpoint "\nCoin haut-gauche du tableau : ")) (gf:dessiner-tableau *gf-metre-tab* p)))
+            ((= r "Excel") (princ (strcat "\nFichier : " (cond ((gf:csv *gf-metre-tab*)) ("impossible à écrire")))))))
+    (princ "\nRien à compter."))
+)
+
+;;; ---------------------------------------------------------------------------
+;;; Commandes
+;;; ---------------------------------------------------------------------------
+(defun gf:lancer (onglet / *error* oldecho)
   (defun *error* (msg)
-    (if (not (wcmatch (strcase msg) "*CANCEL*,*QUIT*,*ANNUL*,*ABANDON*")) (princ (strcat "\nErreur : " msg)))
+    (if (not (wcmatch (strcase msg) "*CANCEL*,*QUIT*,*ANNUL*,*ABANDON*"))
+      (princ (strcat "\nErreur : " msg)))
+    (command "_.UNDO" "_END")
     (if oldecho (setvar "CMDECHO" oldecho))
     (princ))
   (setq oldecho (getvar "CMDECHO"))
   (setvar "CMDECHO" 0)
-  (princ "\n=== LISP GRAND FRAIS : rails à commander ===")
-  (princ "\nSélectionnez la zone des rails à compter : faites une fenêtre autour des rails,")
-  (princ "\ndes pièces et des textes \"Rail de ...\", puis Entrée.")
-  (princ "\n(Entrée sans rien sélectionner = tout le dessin.)")
-  (if (null (setq ss (ssget '((0 . "INSERT,TEXT,MTEXT")))))
-    (setq ss (ssget "_X" (list '(0 . "INSERT,TEXT,MTEXT") (cons 410 (getvar "CTAB"))))))
-  (if (null ss)
-    (princ "\nRien à compter.")
-    (progn
-      (setq tab (gf:tableau-metre (gf:metre ss)))
-      (setq g nil)
-      (foreach r tab
-        (if (/= (car r) g) (setq lignes (append lignes (list "" (strcat "=== " (car r) " ===")))  g (car r)))
-        (setq lignes (append lignes (list (strcat "   " (cadr r) "\t" (itoa (caddr r)))))))
-      (if (gf:dcl)
-        (while (not fin)
-          (new_dialog "gf_metres" *gf-dcl*)
-          (set_tile "titre" "Quantités à commander (une découpe de 1,20 m = un rail de 2 m à tailler) :")
-          (gf:remplir "liste" (if lignes (cdr lignes) (list "Aucun rail reconnu dans la sélection.")))
-          (if fic (set_tile "info" (strcat "Fichier enregistré : " fic)))
-          (action_tile "table"  "(done_dialog 2)")
-          (action_tile "csv"    "(setq fic (gf:csv tab)) (set_tile \"info\" (if fic (strcat \"Fichier enregistré : \" fic) \"Impossible d'écrire le fichier (enregistrez d'abord le dessin).\"))")
-          (action_tile "cancel" "(done_dialog 0)")
-          (setq r (start_dialog))
-          (cond ((= r 2)
-                 (if (setq p (getpoint "\nCliquez le coin haut-gauche du tableau dans le plan : "))
-                   (gf:dessiner-tableau tab p)))
-                (T (setq fin T))))
-        (progn
-          (foreach l lignes (princ (strcat "\n" l)))
-          (initget "Tableau Csv Non")
-          (setq r (getkword "\n\nMettre le tableau dans le plan ou enregistrer pour Excel ? [Tableau/Csv/Non] <Non> : "))
-          (cond ((= r "Tableau") (if (setq p (getpoint "\nCoin haut-gauche du tableau : ")) (gf:dessiner-tableau tab p)))
-                ((= r "Csv") (princ (strcat "\nFichier : " (cond ((gf:csv tab)) ("impossible à écrire"))))))))
-      (if *gf-dcl* (unload_dialog *gf-dcl*))))
+  (setq *gf-ss* nil *gf-tab-pt* nil *gf-metre-tab* nil *gf-metre-lignes* nil)
+  (if (gf:dcl)
+    (gf:interface onglet)
+    (cond ((= onglet "pose")   (gf:ligne-pose))
+          ((= onglet "manuel") (gf:ligne-manuel))
+          (T                   (gf:ligne-metre))))
   (setvar "CMDECHO" oldecho)
   (princ)
 )
+(defun c:GRANDFRAIS  () (gf:lancer "pose"))
+(defun c:RAILS       () (gf:lancer "pose"))
+(defun c:GFMANUEL    () (gf:lancer "manuel"))
+(defun c:RAILSMETRES () (gf:lancer "metre"))
 
-(princ "\nLISP GRAND FRAIS chargé.  GRANDFRAIS = poser les rails   |   RAILSMETRES = rails à commander.")
+(princ "\nLISP GRAND FRAIS chargé : tapez GRANDFRAIS (pose, ajout manuel et rails à commander).")
 (princ)
