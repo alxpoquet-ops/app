@@ -6,13 +6,13 @@
 ;;;  le dessin). Une seule fenêtre à 3 onglets :
 ;;;     - Pose sur un tracé   : transforme des rectangles / lignes / polylignes
 ;;;                             tracés dans l'axe des rails en installation ;
-;;;     - Ajout manuel        : cadre, cadre avec rail au milieu, rail droit ou
-;;;                             forme libre, en donnant les longueurs de rail ;
+;;;     - Ajout manuel        : on coche les côtés d'un rectangle (haut, bas,
+;;;                             gauche, droite, milieu) et on tape les
+;;;                             longueurs de rail : trait, L, U, cadre... ;
 ;;;     - Rails à commander   : 3 m pleins, 2 m pleins, 2 m à tailler,
 ;;;                             3 m à tailler + angles, T, connecteurs,
 ;;;                             bouchons, alimentations.
-;;;  Commandes : GRANDFRAIS (ou RAILS), GFMANUEL, RAILSMETRES (ouvrent
-;;;  la fenêtre sur l'onglet correspondant).
+;;;  Une seule commande : GRANDFRAIS.
 ;;;
 ;;;  Les pièces sont les MÊMES pour toutes les gammes (seul le calque change) :
 ;;;  GF RAIL 3M, GF RAIL 2M, GF ANGLE, GF T GAUCHE, GF T DROIT, GF CONNECTEUR,
@@ -109,7 +109,8 @@
 
 ;;; Mémoire des derniers choix
 (if (null *gf-tab-mode*)   (setq *gf-tab-mode* "Clic"))
-(if (null *gf-man-forme*)  (setq *gf-man-forme* "Rect"))
+(if (null *gf-cotes*)      (setq *gf-cotes* '(("haut" . "1") ("bas" . "1") ("gauche" . "1") ("droite" . "1") ("milieu" . "0"))))
+(if (null *gf-man-alim*)   (setq *gf-man-alim* 0))   ; 0 gauche, 1 droite, 2 haut, 3 bas
 (if (null *gf-man-larg*)   (setq *gf-man-larg* "2"))
 (if (null *gf-man-long*)   (setq *gf-man-long* "14"))
 
@@ -759,69 +760,38 @@
 )
 
 ;; place la forme choisie ; renvoie le bilan ou nil
-(defun gf:manuel-placer (/ ra lec L W p0 ang s p1 p2 p3 tmp tab prev pp segs fin ferme i n pts d rs re cote res)
-  (setq ra *GF:RETRAIT-ANGLE* lec (gf:rad *GF:ANGLE-LECTURE*) tmp (ssadd))
-  (cond
-    ;; --- cadre fermé (avec ou sans rail au milieu) ---------------------------
-    ((member *gf-man-forme* '("Rect" "Milieu"))
-     (setq L (+ (atof *gf-man-long*) (* 2.0 ra))
-           W (+ (atof *gf-man-larg*) (* 2.0 ra)))
-     (if (setq p0 (getpoint "\nCliquez le coin de départ du cadre : "))
-       (progn
-         (setq ang  (gf:direction p0 "\nDirection de la longueur : cliquez un 2e point (Entrée = horizontale de la feuille) : ")
-               cote (getpoint p0 "\nCliquez de quel côté se trouve le cadre (Entrée = à gauche de la direction) : ")
-               s    (if (and cote (< (sin (- (angle p0 cote) ang)) 0.0)) -1.0 1.0)
-               p0 (gf:2d p0)
-               p1 (polar p0 ang L)
-               p2 (polar p1 (+ ang (* s 0.5 pi)) W)
-               p3 (polar p0 (+ ang (* s 0.5 pi)) W))
-         (ssadd (gf:tmp-pl (list p0 p1 p2 p3) T) tmp)
-         (if (= *gf-man-forme* "Milieu")
-           (ssadd (gf:tmp-pl (list (polar p0 (+ ang (* s 0.5 pi)) (/ W 2.0))
-                                   (polar p1 (+ ang (* s 0.5 pi)) (/ W 2.0))) nil) tmp)))))
-    ;; --- rail droit ---------------------------------------------------------
-    ((= *gf-man-forme* "Droit")
-     (setq L (atof *gf-man-long*))
-     (if (setq p0 (getpoint "\nCliquez le point de départ du rail (côté alimentation) : "))
-       (progn
-         (setq ang (gf:direction p0 "\nDirection du rail : cliquez un 2e point (Entrée = horizontale de la feuille) : ")
-               p0 (gf:2d p0) tab p0)
-         (ssadd (gf:tmp-pl (list p0 (polar p0 ang L)) nil) tmp))))
-    ;; --- forme libre : on clique les directions et on tape les longueurs -----
-    (T
-     (princ "\nForme libre : pour chaque rail, montrez la direction avec la souris et tapez sa longueur en mètres.")
-     (princ "\nLes angles sont ajoutés automatiquement autour des longueurs tapées.")
-     (if (setq p0 (getpoint "\nCliquez le point de départ (côté alimentation, ou un coin si la forme est fermée) : "))
-       (progn
-         (setq p0 (gf:2d p0) prev p0)
-         (while (not fin)
-           (initget "Fermer Terminer")
-           (setq pp (getpoint prev (strcat "\nRail n°" (itoa (1+ (length segs)))
-                                           " : direction + longueur (m), ou [Fermer/Terminer] <Terminer> : ")))
-           (cond
-             ((= pp "Fermer") (setq ferme T fin T))
-             ((or (null pp) (= pp "Terminer")) (setq fin T))
-             (T
-              (setq d (distance prev pp) ang (angle prev pp)
-                    segs (append segs (list (list ang d))))
-              (grdraw prev (polar prev ang (+ d ra (if (> (length segs) 1) ra 0.0))) 3 1)
-              (setq prev (polar prev ang (+ d ra (if (> (length segs) 1) ra 0.0)))))))
-         (redraw)
-         (if segs
-           (progn
-             ;; longueurs tapées = longueurs de rail : on ajoute la place des angles
-             (setq n (length segs) i 0 pts (list p0) prev p0)
-             (foreach sg segs
-               (setq rs (if (or ferme (> i 0)) ra 0.0)
-                     re (if (or ferme (< i (1- n))) ra 0.0)
-                     prev (polar prev (car sg) (+ (cadr sg) rs re))
-                     pts (append pts (list prev))
-                     i (1+ i)))
-             (if ferme (setq pts (reverse (cdr (reverse pts)))))
-             (ssadd (gf:tmp-pl pts ferme) tmp)
-             (if (not ferme) (setq tab p0))))))))
-  (if (> (sslength tmp) 0)
+(defun gf:cote (k) (= (cdr (assoc k *gf-cotes*)) "1"))
+;; place à ajouter au bout des rails horizontaux, côté gauche ou droit :
+;; un angle si un côté vertical rejoint le haut ou le bas, un T s'il ne
+;; rejoint que le rail du milieu, rien sinon
+(defun gf:bout-horiz (cote h b m)
+  (cond ((and cote (or h b)) *GF:RETRAIT-ANGLE*)
+        ((and cote m) *GF:RETRAIT-T*)
+        (T 0.0))
+)
+(setq *GF:COTES-ALIM* '("Gauche" "Droite" "Haut" "Bas"))
+
+;; place la forme cochée ; renvoie le bilan ou nil
+;; Les longueurs saisies sont des longueurs de RAIL : la place des angles
+;; (6,3 cm) est ajoutée seulement là où deux côtés cochés se rejoignent.
+(defun gf:manuel-placer (/ ra lec up h b g d m L W Lax Wax p0 tmp tab res)
+  (setq ra *GF:RETRAIT-ANGLE* lec (gf:rad *GF:ANGLE-LECTURE*) up (+ lec (* 0.5 pi))
+        h (gf:cote "haut") b (gf:cote "bas") g (gf:cote "gauche") d (gf:cote "droite") m (gf:cote "milieu")
+        L (atof *gf-man-long*) W (atof *gf-man-larg*)
+        Lax (+ L (gf:bout-horiz g h b m) (gf:bout-horiz d h b m))
+        Wax (+ W (if (and b (or g d)) ra 0.0) (if (and h (or g d)) ra 0.0))
+        tmp (ssadd))
+  (if (setq p0 (getpoint "\nCliquez le coin EN BAS À GAUCHE de la forme (comme sur le schéma) : "))
     (progn
+      (setq p0 (gf:2d p0))
+      (defun gf:uv (u v) (polar (polar p0 lec u) up v))
+      (if b (ssadd (gf:tmp-pl (list (gf:uv 0.0 0.0) (gf:uv Lax 0.0)) nil) tmp))
+      (if h (ssadd (gf:tmp-pl (list (gf:uv 0.0 Wax) (gf:uv Lax Wax)) nil) tmp))
+      (if g (ssadd (gf:tmp-pl (list (gf:uv 0.0 0.0) (gf:uv 0.0 Wax)) nil) tmp))
+      (if d (ssadd (gf:tmp-pl (list (gf:uv Lax 0.0) (gf:uv Lax Wax)) nil) tmp))
+      (if m (ssadd (gf:tmp-pl (list (gf:uv 0.0 (/ Wax 2.0)) (gf:uv Lax (/ Wax 2.0))) nil) tmp))
+      ;; côté de l'alimentation (pour une forme ouverte)
+      (setq tab (nth *gf-man-alim* (list (+ lec pi) lec up (+ up pi))))
       (command "_.UNDO" "_BEGIN")
       (setq res (gf:executer tmp tab))
       (gf:supprimer tmp)
@@ -950,21 +920,36 @@
             "gf_manuel : dialog { label = \"Lisp Grand Frais\";")
           *GF:DCL-ONGLETS*
           (list
-            "  : boxed_radio_column { label = \"Étape 1 sur 3 : forme à poser\"; key = \"forme\";"
-            "    : radio_button { key = \"Rect\";   label = \"Cadre fermé (rectangle)\"; }"
-            "    : radio_button { key = \"Milieu\"; label = \"Cadre fermé avec un rail au milieu (dans la longueur)\"; }"
-            "    : radio_button { key = \"Droit\";  label = \"Rail droit\"; }"
-            "    : radio_button { key = \"Libre\";  label = \"Forme libre : je montre les directions et je tape les longueurs\"; } }"
-            "  : boxed_column { label = \"Étape 2 sur 3 : dimensions (longueurs de rail, les angles sont en plus)\";"
-            "    : edit_box { key = \"larg\"; label = \"Largeur (m) :\"; edit_width = 8; }"
-            "    : edit_box { key = \"long\"; label = \"Longueur (m) :\"; edit_width = 8; } }"
-            "  : boxed_column { label = \"Étape 3 sur 3 : calques\";"
-            "    : popup_list { key = \"calrail\"; label = \"Rails :\"; width = 60; }"
-            "    : popup_list { key = \"calpicto\"; label = \"Annotations :\"; width = 60; } }"
+            "  : text { label = \"Cochez les côtés à poser (ou cliquez dessus sur le schéma), tapez les longueurs de rail, puis cliquez sur Placer.\"; }"
+            "  : row {"
+            "    : boxed_column { label = \"Forme\";"
+            "      : row { alignment = centered; fixed_width = true; : toggle { key = \"haut\"; label = \"Haut\"; } }"
+            "      : row {"
+            "        : column { : spacer { height = 3; } : toggle { key = \"gauche\"; label = \"Gauche\"; } }"
+            "        : column {"
+            "          : image_button { key = \"schema\"; width = 46; height = 14; color = -15; fixed_width = true; fixed_height = true; }"
+            "          : text { key = \"txtlong\"; alignment = centered; width = 46; } }"
+            "        : column { : spacer { height = 3; } : toggle { key = \"droite\"; label = \"Droite\"; }"
+            "                   : text { key = \"txtlarg\"; width = 18; } } }"
+            "      : row { alignment = centered; fixed_width = true; : toggle { key = \"bas\"; label = \"Bas\"; } }"
+            "      : row { alignment = centered; fixed_width = true; : toggle { key = \"milieu\"; label = \"Rail au milieu (horizontal)\"; } }"
+            "    }"
+            "    : boxed_column { label = \"Dimensions et calques\";"
+            "      : edit_box { key = \"long\"; label = \"LONGUEUR (haut, bas, milieu) en m :\"; edit_width = 7; }"
+            "      : edit_box { key = \"larg\"; label = \"LARGEUR (gauche, droite) en m :\"; edit_width = 7; }"
+            "      : text { label = \"Ce sont des longueurs de rail : les angles sont ajoutés.\"; }"
+            "      : spacer { height = 1; }"
+            "      : popup_list { key = \"alim\"; label = \"Alimentation du côté :\"; width = 40; }"
+            "      : text { label = \"(utile seulement si la forme n'est pas fermée)\"; }"
+            "      : spacer { height = 1; }"
+            "      : popup_list { key = \"calrail\"; label = \"Calque des rails :\"; width = 50; }"
+            "      : popup_list { key = \"calpicto\"; label = \"Calque des annotations :\"; width = 50; }"
+            "    }"
+            "  }"
             "  : text { key = \"err\"; width = 60; }"
             "  : text { key = \"info\"; width = 60; }"
-            "  : row { : button { key = \"accept\"; label = \"Placer dans le plan  <\"; is_default = true; fixed_width = true; }"
-            "          : button { key = \"cancel\"; label = \"Fermer\"; is_cancel = true; fixed_width = true; } }"
+            "  : row { : button { key = \"accept\"; label = \"    Placer dans le plan  <    \"; is_default = true; fixed_width = true; }"
+            "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
             "}"
           ;; ----- onglet 3 : rails à commander -----
             "gf_metre : dialog { label = \"Lisp Grand Frais\";")
@@ -1021,7 +1006,7 @@
     ((= *gf-onglet* "manuel")
      (setq *gf-cal-rail*  (nth (atoi (get_tile "calrail")) *gf-liste-cal*)
            *gf-cal-picto* (nth (atoi (get_tile "calpicto")) *gf-liste-cal*)
-           *gf-man-forme* (get_tile "forme")
+           *gf-man-alim*  (atoi (get_tile "alim"))
            *gf-man-larg*  (get_tile "larg")
            *gf-man-long*  (get_tile "long"))))
 )
@@ -1088,37 +1073,84 @@
 )
 
 ;; ----- onglet 2 -----
-(defun gf:init-manuel (forme)
-  (mode_tile "larg" (if (member forme '("Rect" "Milieu")) 0 1))
-  (mode_tile "long" (if (= forme "Libre") 1 0))
+;; schéma : côtés cochés en bleu épais, côtés non posés en gris,
+;; angles (orange) et T (rouge) là où les rails se rejoignent
+(defun gf:schema (/ w h x0 y0 x1 y1 ym hh bb gg dd mm k)
+  (setq w (dimx_tile "schema") h (dimy_tile "schema")
+        x0 20 x1 (- w 20) y0 14 y1 (- h 14) ym (/ (+ y0 y1) 2)
+        hh (gf:cote "haut") bb (gf:cote "bas") gg (gf:cote "gauche") dd (gf:cote "droite") mm (gf:cote "milieu"))
+  (start_image "schema")
+  (fill_image 0 0 w h -15)
+  (defun gf:trait (xa ya xb yb on / k)
+    (if on
+      (foreach k '(-2 -1 0 1 2)
+        (if (= ya yb) (vector_image xa (+ ya k) xb (+ yb k) 5) (vector_image (+ xa k) ya (+ xb k) yb 5)))
+      (vector_image xa ya xb yb 8)))
+  (defun gf:point (x y c) (fill_image (- x 4) (- y 4) 9 9 c))
+  (gf:trait x0 y0 x1 y0 hh)
+  (gf:trait x0 y1 x1 y1 bb)
+  (gf:trait x0 y0 x0 y1 gg)
+  (gf:trait x1 y0 x1 y1 dd)
+  (gf:trait x0 ym x1 ym mm)
+  ;; angles
+  (if (and hh gg) (gf:point x0 y0 30)) (if (and hh dd) (gf:point x1 y0 30))
+  (if (and bb gg) (gf:point x0 y1 30)) (if (and bb dd) (gf:point x1 y1 30))
+  ;; T du rail du milieu
+  (if (and mm gg) (gf:point x0 ym 1)) (if (and mm dd) (gf:point x1 ym 1))
+  (end_image)
+  (set_tile "txtlong" (strcat "<----------  LONGUEUR : " (get_tile "long") " m  ---------->"))
+  (set_tile "txtlarg" (strcat "LARGEUR : " (get_tile "larg") " m"))
+)
+(defun gf:basculer (k v)
+  (setq *gf-cotes* (subst (cons k v) (assoc k *gf-cotes*) *gf-cotes*))
+  (gf:schema)
+)
+;; clic sur le schéma : le côté le plus proche du clic est coché / décoché
+(defun gf:clic-schema (x y / w h dist best k ym)
+  (setq w (dimx_tile "schema") h (dimy_tile "schema") ym (/ h 2))
+  (foreach c (list (list "haut" (abs (- y 14))) (list "bas" (abs (- y (- h 14))))
+                   (list "gauche" (abs (- x 20))) (list "droite" (abs (- x (- w 20))))
+                   (list "milieu" (abs (- y ym))))
+    (if (or (null dist) (< (cadr c) dist)) (setq dist (cadr c) best (car c))))
+  (setq k (if (gf:cote best) "0" "1"))
+  (set_tile best k)
+  (gf:basculer best k)
 )
 (defun gf:verifier-manuel ()
   (cond
-    ((and (member *gf-man-forme* '("Rect" "Milieu")) (<= (atof *gf-man-larg*) 0.0))
-     (set_tile "err" "Indiquez une largeur en mètres (par exemple 2).") nil)
-    ((and (/= *gf-man-forme* "Libre") (<= (atof *gf-man-long*) 0.0))
-     (set_tile "err" "Indiquez une longueur en mètres (par exemple 14).") nil)
+    ((not (or (gf:cote "haut") (gf:cote "bas") (gf:cote "gauche") (gf:cote "droite") (gf:cote "milieu")))
+     (set_tile "err" "Cochez au moins un côté.") nil)
+    ((and (or (gf:cote "haut") (gf:cote "bas") (gf:cote "milieu")) (<= (atof *gf-man-long*) 0.0))
+     (set_tile "err" "Indiquez la LONGUEUR en mètres (par exemple 14).") nil)
+    ((and (or (gf:cote "gauche") (gf:cote "droite")) (<= (atof *gf-man-larg*) 0.0))
+     (set_tile "err" "Indiquez la LARGEUR en mètres (par exemple 2).") nil)
     (T T))
 )
-(defun gf:onglet-manuel (/ res fin info l)
+(defun gf:onglet-manuel (/ res fin info)
   (while (not fin)
     (new_dialog "gf_manuel" *gf-dcl*)
     (gf:init-onglets "manuel")
-    (set_tile "forme" *gf-man-forme*)
-    (set_tile "larg" *gf-man-larg*)
+    (foreach c *gf-cotes*
+      (set_tile (car c) (cdr c))
+      (action_tile (car c) "(gf:basculer $key $value)"))
     (set_tile "long" *gf-man-long*)
-    (gf:init-manuel *gf-man-forme*)
+    (set_tile "larg" *gf-man-larg*)
+    (gf:remplir "alim" *GF:COTES-ALIM*)
+    (set_tile "alim" (itoa *gf-man-alim*))
     (gf:init-calques)
+    (gf:schema)
     (if info (set_tile "info" info))
-    (action_tile "forme"  "(gf:init-manuel $value)")
+    (action_tile "schema" "(gf:clic-schema $x $y)")
+    (action_tile "long"   "(gf:schema)")
+    (action_tile "larg"   "(gf:schema)")
     (action_tile "accept" "(gf:lire-tiles) (if (gf:verifier-manuel) (done_dialog 1))")
     (action_tile "cancel" "(done_dialog 0)")
     (setq res (start_dialog))
     (cond
       ((= res 1)
-       (if (setq l (gf:manuel-placer))
-         (setq info (strcat "Ajout posé : " (itoa (sslength *gf-crees*)) " objets. Vous pouvez en ajouter un autre."))
-         (setq info "Ajout annulé.")))
+       (setq info (if (gf:manuel-placer)
+                    (strcat "Forme posée : " (itoa (sslength *gf-crees*)) " objets. Vous pouvez en poser une autre.")
+                    "Placement annulé.")))
       ((gf:onglet-code res) (setq fin (gf:onglet-code res)))
       (T (setq fin "fin"))))
   fin
@@ -1201,18 +1233,21 @@
     (princ "\nPose annulée."))
 )
 (defun gf:ligne-manuel (/ k v)
-  (initget "Rectangle Milieu Droit Libre")
-  (setq k (getkword "\n\nÉtape 1 sur 3 : forme à poser [Rectangle/Milieu(cadre avec rail au milieu)/Droit/Libre] <Rectangle> : "))
-  (setq *gf-man-forme* (cond ((= k "Milieu") "Milieu") ((= k "Droit") "Droit") ((= k "Libre") "Libre") (T "Rect")))
-  (if (member *gf-man-forme* '("Rect" "Milieu"))
-    (if (setq v (getreal (strcat "\nÉtape 2 sur 3 : largeur en mètres de rail <" *gf-man-larg* "> : ")))
-      (setq *gf-man-larg* (rtos v 2 3))))
-  (if (/= *gf-man-forme* "Libre")
-    (if (setq v (getreal (strcat "\nLongueur en mètres de rail <" *gf-man-long* "> : ")))
-      (setq *gf-man-long* (rtos v 2 3))))
-  (setq *gf-cal-rail*  (gf:choisir-calque "Étape 3 sur 3" "choisissez le calque des rails")
-        *gf-cal-picto* (gf:choisir-calque "Étape 3 sur 3" "choisissez le calque des annotations"))
-  (foreach x (cond ((gf:manuel-placer)) ((list "Ajout annulé."))) (princ (strcat "\n" x)))
+  (setq k (getstring (strcat "\n\nCôtés à poser : tapez les lettres H (haut) B (bas) G (gauche) D (droite) M (milieu)"
+                             "\nexemple : B = un trait, BG = un L, HBGD = un cadre fermé : ")))
+  (foreach c '(("haut" . "H") ("bas" . "B") ("gauche" . "G") ("droite" . "D") ("milieu" . "M"))
+    (setq *gf-cotes* (subst (cons (car c) (if (wcmatch (strcase k) (strcat "*" (cdr c) "*")) "1" "0"))
+                            (assoc (car c) *gf-cotes*) *gf-cotes*)))
+  (if (setq v (getreal (strcat "\nLONGUEUR de rail (haut, bas, milieu) en m <" *gf-man-long* "> : ")))
+    (setq *gf-man-long* (rtos v 2 3)))
+  (if (setq v (getreal (strcat "\nLARGEUR de rail (gauche, droite) en m <" *gf-man-larg* "> : ")))
+    (setq *gf-man-larg* (rtos v 2 3)))
+  (initget "Gauche Droite Haut Bas")
+  (setq k (getkword "\nAlimentation du côté [Gauche/Droite/Haut/Bas] <Gauche> : "))
+  (setq *gf-man-alim* (cond ((= k "Droite") 1) ((= k "Haut") 2) ((= k "Bas") 3) (T 0)))
+  (setq *gf-cal-rail*  (gf:choisir-calque "Calque" "choisissez le calque des rails")
+        *gf-cal-picto* (gf:choisir-calque "Calque" "choisissez le calque des annotations"))
+  (foreach x (cond ((gf:manuel-placer)) ((list "Placement annulé."))) (princ (strcat "\n" x)))
 )
 (defun gf:ligne-metre (/ ss r p)
   (princ "\n(Entrée sans rien sélectionner = tout le dessin.)")
@@ -1243,16 +1278,16 @@
   (setq *gf-ss* nil *gf-tab-pt* nil *gf-metre-tab* nil *gf-metre-lignes* nil)
   (if (gf:dcl)
     (gf:interface onglet)
-    (cond ((= onglet "pose")   (gf:ligne-pose))
-          ((= onglet "manuel") (gf:ligne-manuel))
-          (T                   (gf:ligne-metre))))
+    (progn
+      (initget "Pose Manuel Commander")
+      (setq onglet (getkword "\nQue voulez-vous faire ? [Pose sur un tracé/Manuel (ajout manuel)/Commander (rails à commander)] <Pose> : "))
+      (cond ((= onglet "Manuel")    (gf:ligne-manuel))
+            ((= onglet "Commander") (gf:ligne-metre))
+            (T                      (gf:ligne-pose)))))
   (setvar "CMDECHO" oldecho)
   (princ)
 )
-(defun c:GRANDFRAIS  () (gf:lancer "pose"))
-(defun c:RAILS       () (gf:lancer "pose"))
-(defun c:GFMANUEL    () (gf:lancer "manuel"))
-(defun c:RAILSMETRES () (gf:lancer "metre"))
+(defun c:GRANDFRAIS () (gf:lancer "pose"))
 
-(princ "\nLISP GRAND FRAIS chargé : tapez GRANDFRAIS (pose, ajout manuel et rails à commander).")
+(princ "\nLISP GRAND FRAIS chargé : tapez GRANDFRAIS.")
 (princ)
