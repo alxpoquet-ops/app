@@ -1507,6 +1507,28 @@
       (setq r (cons (cdr (assoc k cpt)) r))))
   (reverse r)
 )
+;; liste affichée et dessinée, selon le regroupement choisi :
+;;  "0" = par calque (une famille par calque) : la liste comptée telle quelle ;
+;;  "1" = mêmes équipements rassemblés : une ligne par symbole, quantités
+;;        additionnées sur tous les calques, sans familles (le symbole est
+;;        dessiné sur le calque du premier trouvé).
+(defun iba:regrouper (/ r x cles)
+  (if (= *iba-groupe* "1")
+    (progn
+      (foreach it *iba-brut*
+        (if (setq x (assoc (strcase (car it)) r))
+          (setq r (subst (list (car x) (list (car it) (+ (cadr (cadr x)) (cadr it))
+                                             (or (caddr (cadr x)) (caddr it))
+                                             (nth 3 (cadr x)) (nth 4 (cadr x)) (nth 5 (cadr x)) (nth 6 (cadr x))))
+                         x r))
+          (setq r (cons (list (strcase (car it))
+                              (list (car it) (cadr it) (caddr it) (nth 3 it) (nth 4 it) (nth 5 it) (nth 6 it)))
+                        r))))
+      (setq x nil)
+      (foreach k (acad_strlsort (mapcar 'car r)) (setq x (cons (cadr (assoc k r)) x)))
+      (reverse x))
+    *iba-brut*)
+)
 (defun iba:tous-les-blocs ()
   (ssget "_X" (list '(0 . "INSERT") (cons 410 (getvar "CTAB"))))
 )
@@ -1620,14 +1642,17 @@
 (defun iba:colonnes (items tailles / cols col fam it k)
   (setq k 0)
   (foreach it items
-    (if (or (/= (nth 3 it) fam) (>= (length col) *IBA:LEGENDE-LIGNES*))
+    (if (= *iba-groupe* "1")
+      ;; équipements rassemblés : pas de familles, simple passage à la colonne suivante
+      (if (>= (length col) *IBA:LEGENDE-LIGNES*) (setq cols (append cols (list col)) col nil))
+      (if (or (/= (nth 3 it) fam) (>= (length col) *IBA:LEGENDE-LIGNES*))
       (progn
         ;; nouvelle colonne si elle est pleine (ou s'il ne reste qu'une ligne pour un titre)
         (if (>= (length col) (- *IBA:LEGENDE-LIGNES* (if (/= (nth 3 it) fam) 1 0)))
           (setq cols (append cols (list col)) col nil))
         (setq col (append col (list (list 'FAM (strcat (iba:famille (nth 3 it))
                                                        (if (and (= (nth 3 it) fam)) " (suite)" ""))))))
-        (setq fam (nth 3 it))))
+        (setq fam (nth 3 it)))))
     (setq col (append col (list (list 'SYM it (nth k tailles)))) k (1+ k)))
   (if col (setq cols (append cols (list col))))
   cols
@@ -1738,7 +1763,8 @@
     "  : boxed_column { label = \"Étape 1 sur 3 : compter les symboles du plan\";"
     "    : row { : button { key = \"zone\"; label = \"Compter une zone  <\"; fixed_width = true; }"
     "            : button { key = \"tout\"; label = \"Compter tout le dessin\"; fixed_width = true; }"
-    "            : text { label = \"\"; width = 40; } } }"
+    "            : text { label = \"\"; width = 40; } }"
+    "    : popup_list { key = \"groupe\"; label = \"Regroupement :\"; width = 75; } }"
     "  : boxed_column { label = \"Étape 2 sur 3 : cochez les symboles à mettre dans la légende\";"
     "    : text { label = \"   Garder   Aperçu                    Quantité    Symbole    (Famille)\"; }")
     (iba:dcl-lignes)
@@ -1862,7 +1888,8 @@
         (set_tile (strcat "c" (itoa k)) (if (caddr it) "1" "0"))
         (iba:apercu (strcat "i" (itoa k)) (nth 4 it))
         (set_tile (strcat "t" (itoa k))
-                  (strcat (itoa (cadr it)) "  x     " (car it) "     (" (iba:famille (nth 3 it)) ")")))
+                  (strcat (itoa (cadr it)) "  x     " (car it)
+                          (if (= *iba-groupe* "1") "" (strcat "     (" (iba:famille (nth 3 it)) ")")))))
       (progn
         (set_tile (strcat "c" (itoa k)) "0")
         (mode_tile (strcat "c" (itoa k)) 1)
@@ -1913,6 +1940,7 @@
   (if (null *iba-titre*) (setq *iba-titre* *IBA:LEGENDE-TITRE*))
   (if (null *iba-rempl*) (setq *iba-rempl* "1"))
   (if (null *iba-desc-mode*) (setq *iba-desc-mode* "0"))
+  (if (null *iba-groupe*) (setq *iba-groupe* "0"))
   (while (not fin)
     (new_dialog "iba_legende" *gf-dcl*)
     (gf:remplir "calleg" *gf-liste-cal*)
@@ -1922,6 +1950,8 @@
     (gf:remplir "descmode" '("Automatique : nom du bloc, à compléter ensuite" "Vierge : case laissée vide"))
     (set_tile "descmode" *iba-desc-mode*)
     (set_tile "rempl" *iba-rempl*)
+    (gf:remplir "groupe" '("Par calque : une famille par calque" "Mêmes équipements rassemblés : une seule ligne par symbole"))
+    (set_tile "groupe" *iba-groupe*)
     (if (null *iba-page*) (setq *iba-page* 0))
     (iba:afficher-page)
     (setq k 0)
@@ -1929,6 +1959,7 @@
       (action_tile (strcat "c" (itoa k))
                    (strcat "(iba:cocher (+ (* *iba-page* *IBA:LEG-PAR-PAGE*) " (itoa k) ") (= $value \"1\") nil) (iba:afficher-page)"))
       (setq k (1+ k)))
+    (action_tile "groupe" "(setq *iba-groupe* $value *iba-leg* (iba:regrouper) *iba-page* 0) (iba:afficher-page)")
     (action_tile "prec"   "(setq *iba-page* (1- *iba-page*)) (iba:afficher-page)")
     (action_tile "suiv"   "(setq *iba-page* (1+ *iba-page*)) (iba:afficher-page)")
     (action_tile "tous"   "(iba:cocher nil T nil) (iba:afficher-page)")
@@ -1942,8 +1973,8 @@
     (action_tile "cancel" "(done_dialog 0)")
     (setq res (start_dialog))
     (cond
-      ((= res 2) (if (setq ss (iba:selection-blocs)) (setq *iba-leg* (iba:compter ss) *iba-page* 0 info nil)))
-      ((= res 4) (if (setq ss (iba:tous-les-blocs)) (setq *iba-leg* (iba:compter ss) *iba-page* 0 info nil)))
+      ((= res 2) (if (setq ss (iba:selection-blocs)) (setq *iba-brut* (iba:compter ss) *iba-leg* (iba:regrouper) *iba-page* 0 info nil)))
+      ((= res 4) (if (setq ss (iba:tous-les-blocs)) (setq *iba-brut* (iba:compter ss) *iba-leg* (iba:regrouper) *iba-page* 0 info nil)))
       ((= res 1)
        (setq info (if (setq n (iba:legende-placer))
                     (strcat "Légende posée : " (itoa n) " lignes.")
@@ -1959,7 +1990,9 @@
   (if (null (setq ss (iba:selection-blocs))) (setq ss (iba:tous-les-blocs)))
   (if ss
     (progn
-      (setq *iba-leg* (iba:compter ss))
+      (initget "Calque Rassembler")
+      (setq *iba-groupe* (if (= (getkword "\nRegroupement [Calque (une famille par calque)/Rassembler (mêmes équipements ensemble)] <Calque> : ") "Rassembler") "1" "0"))
+      (setq *iba-brut* (iba:compter ss) *iba-leg* (iba:regrouper))
       (foreach it *iba-leg* (princ (strcat "\n  " (itoa (cadr it)) "\t" (car it) "\t" (iba:famille (nth 3 it)))))
       (setq *iba-cal-leg* (gf:choisir-calque "Légende" "choisissez le calque de la légende"))
       (if (setq v (getreal (strcat "\nHauteur du texte <" *IBA:LEGENDE-HAUTEUR* "> : ")))
@@ -1983,7 +2016,7 @@
     (princ))
   (setq oldecho (getvar "CMDECHO"))
   (setvar "CMDECHO" 0)
-  (setq *gf-ss* nil *gf-tab-pt* nil *gf-metre-tab* nil *gf-metre-lignes* nil *iba-leg* nil
+  (setq *gf-ss* nil *gf-tab-pt* nil *gf-metre-tab* nil *gf-metre-lignes* nil *iba-leg* nil *iba-brut* nil
         *iba-boites* nil *iba-apercus* nil *iba-orients* nil)
   (if (gf:dcl)
     (gf:interface onglet)
