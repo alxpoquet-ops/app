@@ -1,24 +1,27 @@
 ;;; ===========================================================================
-;;;  IBA GRAND FRAIS  -  Rails lumière : pose automatique, ajout manuel, métré
-;;;  AutoCAD LT 2024 / AutoCAD 2024  -  dessin en MÈTRES
+;;;  IBA  -  Outils AutoCAD LT 2024 / AutoCAD 2024  -  dessin en MÈTRES
 ;;;
-;;;  Chargement : APPLOAD -> LISP_GRAND_FRAIS.lsp (ou glisser le fichier dans
-;;;  le dessin). Une seule fenêtre à 3 onglets :
-;;;     - Pose sur un tracé   : transforme des rectangles / lignes / polylignes
-;;;                             tracés dans l'axe des rails en installation ;
-;;;     - Ajout manuel        : on coche les côtés d'un rectangle (haut, bas,
-;;;                             gauche, droite, milieu) et on tape les
-;;;                             longueurs de rail : trait, L, U, cadre... ;
-;;;     - Rails à commander   : 3 m pleins, 2 m pleins, 2 m à tailler,
-;;;                             3 m à tailler + angles, T, connecteurs,
-;;;                             bouchons, alimentations.
-;;;  Une seule commande : GRANDFRAIS.
+;;;  Chargement : APPLOAD -> IBA.lsp (ou glisser le fichier dans le dessin).
+;;;  Une seule commande : IBA. Elle ouvre une fenêtre à deux onglets :
 ;;;
-;;;  Les pièces sont les MÊMES pour toutes les gammes (seul le calque change) :
-;;;  GF RAIL 3M, GF RAIL 2M, GF ANGLE, GF T GAUCHE, GF T DROIT, GF CONNECTEUR,
-;;;  GF BOUCHON, GF ALIMENTATION. Elles sont créées automatiquement à partir
-;;;  des blocs IBA présents dans le dessin (ou d'un symbole provisoire).
+;;;   GRAND FRAIS (rails lumière)
+;;;     - Pose sur un tracé  : transforme des rectangles / lignes / polylignes
+;;;                            tracés dans l'axe des rails en installation ;
+;;;     - Ajout manuel       : on coche les côtés d'un rectangle (haut, bas,
+;;;                            gauche, droite, milieu) et on tape les longueurs ;
+;;;     - Rails à commander  : 3 m pleins, 2 m pleins, 2 m à tailler,
+;;;                            3 m à tailler + angles, T, connecteurs,
+;;;                            bouchons, alimentations.
+;;;   LISP (outils divers, voir *IBA:OUTILS*)
+;;;     - Légende des symboles : compte les blocs du plan et dessine une
+;;;                            légende (symbole, quantité, désignation).
 ;;;
+;;;  Les pièces de rail sont les MÊMES pour toutes les gammes (seul le calque
+;;;  change) : GF RAIL 3M, GF RAIL 2M, GF ANGLE, GF T GAUCHE, GF T DROIT,
+;;;  GF CONNECTEUR, GF BOUCHON, GF ALIMENTATION. Elles sont créées à partir des
+;;;  blocs IBA présents dans le dessin (ou d'un symbole provisoire).
+;;;
+;;;  Tout suit le sens de l'affichage en cours (rotation de la vue).
 ;;;  Uniquement de l'AutoLISP "pur" (pas d'ActiveX) : compatible AutoCAD LT.
 ;;;  Si les fenêtres (DCL) ne sont pas disponibles, les questions sont posées
 ;;;  en ligne de commande.
@@ -877,6 +880,9 @@
 (setq *GF:DCL-ONGLETS*
   (list
     "  : row { fixed_width = true; alignment = centered;"
+    "    : button { key = \"ong_gf\";   label = \"     GRAND FRAIS     \"; }"
+    "    : button { key = \"ong_lisp\"; label = \"     LISP     \"; } }"
+    "  : row { fixed_width = true; alignment = centered;"
     "    : button { key = \"ong_pose\";   label = \"  Pose sur un tracé  \"; }"
     "    : button { key = \"ong_manuel\"; label = \"  Ajout manuel  \"; }"
     "    : button { key = \"ong_metre\";  label = \"  Rails à commander  \"; } }"
@@ -897,7 +903,7 @@
       (foreach l
         (append
           ;; ----- onglet 1 : pose sur un tracé -----
-          (list "gf_pose : dialog { label = \"IBA Grand Frais\";")
+          (list "gf_pose : dialog { label = \"IBA - Grand Frais\";")
           *GF:DCL-ONGLETS*
           (list
             "  : boxed_column { label = \"Étape 1 sur 4 : formes à transformer\";"
@@ -921,7 +927,7 @@
             "          : button { key = \"cancel\"; label = \"Fermer\"; is_cancel = true; fixed_width = true; } }"
             "}"
           ;; ----- onglet 2 : ajout manuel -----
-            "gf_manuel : dialog { label = \"IBA Grand Frais\";")
+            "gf_manuel : dialog { label = \"IBA - Grand Frais\";")
           *GF:DCL-ONGLETS*
           (list
             "  : text { label = \"Cochez les côtés à poser (ou cliquez dessus sur le schéma), tapez les longueurs de rail, puis cliquez sur Placer.\"; }"
@@ -954,7 +960,7 @@
             "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
             "}"
           ;; ----- onglet 3 : rails à commander -----
-            "gf_metre : dialog { label = \"IBA Grand Frais\";")
+            "gf_metre : dialog { label = \"IBA - Grand Frais\";")
           *GF:DCL-ONGLETS*
           (list
             "  : row { : button { key = \"zone\"; label = \"Compter une zone  <\"; fixed_width = true; }"
@@ -967,12 +973,13 @@
             "  : text { key = \"info\"; width = 80; }"
             "}"
           ;; ----- fin de pose -----
-            "gf_fin : dialog { label = \"IBA Grand Frais - Pose terminée\";"
+            "gf_fin : dialog { label = \"IBA - Grand Frais - Pose terminée\";"
             "  : text { key = \"titre\"; width = 80; }"
             "  : list_box { key = \"liste\"; height = 18; width = 80; tabs = \"50\"; }"
             "  : toggle { key = \"suppr\"; label = \"Supprimer le tracé d'origine (décochez pour le garder)\"; }"
             "  : button { key = \"accept\"; label = \"Terminer\"; is_default = true; is_cancel = true; fixed_width = true; alignment = centered; }"
-            "}"))
+            "}")
+          *IBA:DCL-LISP*)
         (write-line l f))
       (close f)
       (if (and load_dialog (>= (setq *gf-dcl* (load_dialog fic)) 0)) *gf-dcl*)))
@@ -984,12 +991,14 @@
 ;; boutons d'onglets : l'onglet courant est grisé
 (defun gf:init-onglets (actuel)
   (mode_tile (strcat "ong_" actuel) 1)
+  (mode_tile "ong_gf" 1)
+  (action_tile "ong_lisp"   "(gf:lire-tiles) (done_dialog 21)")
   (action_tile "ong_pose"   "(gf:lire-tiles) (done_dialog 10)")
   (action_tile "ong_manuel" "(gf:lire-tiles) (done_dialog 11)")
   (action_tile "ong_metre"  "(gf:lire-tiles) (done_dialog 12)")
 )
 (defun gf:onglet-code (res)
-  (cond ((= res 10) "pose") ((= res 11) "manuel") ((= res 12) "metre") (T nil))
+  (cond ((= res 10) "pose") ((= res 11) "manuel") ((= res 12) "metre") ((= res 21) "lisp") (T nil))
 )
 ;; listes de calques
 (defun gf:init-calques ()
@@ -1191,7 +1200,8 @@
     (setq *gf-onglet*
       (cond ((= *gf-onglet* "pose")   (gf:onglet-pose))
             ((= *gf-onglet* "manuel") (gf:onglet-manuel))
-            (T                        (gf:onglet-metre)))))
+            ((= *gf-onglet* "metre")  (gf:onglet-metre))
+            (T                        (iba:page-lisp)))))
   (unload_dialog *gf-dcl*)
 )
 
@@ -1264,6 +1274,418 @@
     (princ "\nRien à compter."))
 )
 
+;;; ===========================================================================
+;;;  ONGLET "LISP" : outils divers. Premier outil : LÉGENDE DES SYMBOLES
+;;; ===========================================================================
+;;; Pour ajouter un outil : une ligne (titre  description  fonction-à-lancer).
+;;; La fonction renvoie le nom de la page suivante ("lisp", "fin", ...).
+(setq *IBA:OUTILS*
+  '(("Légende des symboles"
+     "Compte tous les symboles (blocs) du plan et dessine une légende : symbole, quantité, désignation."
+     iba:page-legende)))
+
+;;; Désignations connues (NOM DU BLOC en majuscules . désignation). Pour les
+;;; autres blocs : la description du bloc si elle existe, sinon son nom.
+;;; Les désignations corrigées dans la fenêtre sont gardées dans le dessin.
+(setq *IBA:DESIGNATIONS*
+  '(("GF RAIL 3M" . "Rail triphasé de 3 m")
+    ("GF RAIL 2M" . "Rail triphasé de 2 m")
+    ("GF ANGLE" . "Angle de rail")
+    ("GF T GAUCHE" . "Té de rail gauche")
+    ("GF T DROIT" . "Té de rail droit")
+    ("GF CONNECTEUR" . "Connecteur entre deux rails")
+    ("GF BOUCHON" . "Bouchon de fin de rail")
+    ("GF ALIMENTATION" . "Alimentation de rail")
+    ("DANGER" . "Rail à couper sur place (longueur indiquée)")))
+
+(setq *IBA:LEGENDE-TITRE*   "LÉGENDE")
+(setq *IBA:LEGENDE-HAUTEUR* "0.20")   ; hauteur du texte (unités du dessin)
+(setq *IBA:LEGENDE-LIGNES*  22)       ; lignes par colonne avant de passer à la suivante
+(setq *IBA:LEGENDE-APPID*   "IBA_LEGENDE")
+
+;;; ---------------------------------------------------------------------------
+;;; Outils géométriques : encombrement d'un bloc
+;;; Transformation 2D = (a b c d e f) : x' = a x + b y + c ; y' = d x + e y + f
+;;; ---------------------------------------------------------------------------
+(setq *iba-id* '(1.0 0.0 0.0 0.0 1.0 0.0))
+(defun iba:app (m p)
+  (list (+ (* (nth 0 m) (car p)) (* (nth 1 m) (cadr p)) (nth 2 m))
+        (+ (* (nth 3 m) (car p)) (* (nth 4 m) (cadr p)) (nth 5 m)))
+)
+(defun iba:comp (m1 m2 / a b c d e f)
+  (setq a (nth 0 m1) b (nth 1 m1) c (nth 2 m1) d (nth 3 m1) e (nth 4 m1) f (nth 5 m1))
+  (list (+ (* a (nth 0 m2)) (* b (nth 3 m2))) (+ (* a (nth 1 m2)) (* b (nth 4 m2)))
+        (+ (* a (nth 2 m2)) (* b (nth 5 m2)) c)
+        (+ (* d (nth 0 m2)) (* e (nth 3 m2))) (+ (* d (nth 1 m2)) (* e (nth 4 m2)))
+        (+ (* d (nth 2 m2)) (* e (nth 5 m2)) f))
+)
+(defun iba:m-insert (ed / ins r sx sy bp co si)
+  (setq ins (cdr (assoc 10 ed))
+        r   (cond ((cdr (assoc 50 ed))) (0.0))
+        sx  (cond ((cdr (assoc 41 ed))) (1.0))
+        sy  (cond ((cdr (assoc 42 ed))) (1.0))
+        bp  (cdr (assoc 10 (tblsearch "BLOCK" (cdr (assoc 2 ed)))))
+        co  (cos r) si (sin r))
+  (iba:comp (list (* co sx) (- (* si sy)) (car ins) (* si sx) (* co sy) (cadr ins))
+            (list 1.0 0.0 (- (car bp)) 0.0 1.0 (- (cadr bp))))
+)
+;; points caractéristiques d'une entité (blocs imbriqués parcourus, 4 niveaux)
+(defun iba:points (e m niv / ed typ pts c r)
+  (setq ed (entget e) typ (cdr (assoc 0 ed)))
+  (cond
+    ((= typ "LINE") (list (iba:app m (cdr (assoc 10 ed))) (iba:app m (cdr (assoc 11 ed)))))
+    ((= typ "LWPOLYLINE")
+     (foreach g ed (if (= (car g) 10) (setq pts (cons (iba:app m (cdr g)) pts))))
+     pts)
+    ((member typ '("CIRCLE" "ARC"))
+     (setq c (cdr (assoc 10 ed)) r (cdr (assoc 40 ed)))
+     (mapcar '(lambda (a) (iba:app m (polar c a r))) (list 0.0 (* 0.5 pi) pi (* 1.5 pi))))
+    ((= typ "ELLIPSE")
+     (setq c (cdr (assoc 10 ed)) r (distance '(0.0 0.0) (cdr (assoc 11 ed))))
+     (mapcar '(lambda (a) (iba:app m (polar c a r))) (list 0.0 (* 0.5 pi) pi (* 1.5 pi))))
+    ((= typ "SOLID")
+     (mapcar '(lambda (k) (iba:app m (cdr (assoc k ed)))) '(10 11 12 13)))
+    ((and (= typ "INSERT") (< niv 4) (tblsearch "BLOCK" (cdr (assoc 2 ed))))
+     (iba:points-bloc (cdr (assoc 2 ed)) (iba:comp m (iba:m-insert ed)) (1+ niv)))
+    (T nil))
+)
+(defun iba:points-bloc (nom m niv / e pts)
+  (setq e (entnext (tblobjname "BLOCK" nom)))
+  (while (and e (/= (cdr (assoc 0 (entget e))) "ENDBLK"))
+    (setq pts (append (iba:points e m niv) pts) e (entnext e)))
+  pts
+)
+;; encombrement (x0 y0 x1 y1) d'un bloc, dans son propre repère ; nil si vide
+(defun iba:boite-bloc (nom / pts x0 y0 x1 y1)
+  (if (setq pts (iba:points-bloc nom *iba-id* 0))
+    (progn
+      (setq x0 (car (car pts)) x1 x0 y0 (cadr (car pts)) y1 y0)
+      (foreach p pts
+        (setq x0 (min x0 (car p)) x1 (max x1 (car p)) y0 (min y0 (cadr p)) y1 (max y1 (cadr p))))
+      (list x0 y0 x1 y1)))
+)
+
+;;; ---------------------------------------------------------------------------
+;;; Comptage des symboles
+;;; ---------------------------------------------------------------------------
+;; vrai nom d'un bloc dynamique (les blocs dynamiques modifiés s'appellent *U12...)
+(defun iba:nom-effectif (nom / rec xd h e)
+  (if (wcmatch nom "`*U*")
+    (progn
+      (setq rec (cdr (assoc 330 (entget (tblobjname "BLOCK" nom)))))
+      (if (and rec
+               (setq xd (cdr (assoc -3 (entget rec '("AcDbBlockRepBTag")))))
+               (setq h (cdr (assoc 1005 (cdr (car xd)))))
+               (setq e (handent h)))
+        (cdr (assoc 2 (entget e)))
+        nom))
+    nom)
+)
+
+;; désignations gardées dans le dessin (dictionnaire) : ((NOM . désignation) ...)
+(defun iba:desc-lire (/ d r k)
+  (if (setq d (dictsearch (namedobjdict) "IBA_LEGENDE_DESC"))
+    (foreach g d
+      (cond ((= (car g) 300) (setq k (cdr g)))
+            ((= (car g) 301) (setq r (cons (cons k (cdr g)) r))))))
+  r
+)
+(defun iba:desc-ecrire (items / l x)
+  (foreach it items
+    (if (nth 5 it) (setq l (append l (list (cons 300 (strcase (car it))) (cons 301 (caddr it)))))))
+  ;; on garde aussi les anciennes désignations non modifiées cette fois-ci
+  (foreach x (iba:desc-lire)
+    (if (not (member (cons 300 (car x)) l))
+      (setq l (append l (list (cons 300 (car x)) (cons 301 (cdr x)))))))
+  (if (and l entmakex)
+    (progn
+      (if (dictsearch (namedobjdict) "IBA_LEGENDE_DESC") (dictremove (namedobjdict) "IBA_LEGENDE_DESC"))
+      (dictadd (namedobjdict) "IBA_LEGENDE_DESC"
+               (entmakex (append '((0 . "XRECORD") (100 . "AcDbXrecord")) l)))))
+)
+
+;; désignation proposée pour un bloc
+(defun iba:designation (nom memo / x d)
+  (cond ((setq x (assoc (strcase nom) memo)) (cdr x))
+        ((setq x (assoc (strcase nom) *IBA:DESIGNATIONS*)) (cdr x))
+        ((and (setq d (cdr (assoc 4 (tblsearch "BLOCK" nom)))) (/= d "")) d)
+        (T nom))
+)
+
+;; compte les blocs de la sélection
+;; renvoie des lignes (nom quantité désignation inclus? calque modifiée? nom-inséré)
+(defun iba:compter (ss / i e ed nom eff lay cpt x memo r tb)
+  (setq i 0 memo (iba:desc-lire))
+  (while (< i (sslength ss))
+    (setq e (ssname ss i) ed (entget e '("IBA_LEGENDE")) nom (cdr (assoc 2 ed)) lay (cdr (assoc 8 ed))
+          tb (tblsearch "BLOCK" nom))
+    (if (and tb
+             (= 0 (logand 4 (cdr (assoc 70 tb))))        ; pas une xref
+             (null (assoc -3 ed))                        ; pas un symbole d'une légende déjà posée
+             (not (gf:calque-ignore lay)))
+      (progn
+        (setq eff (iba:nom-effectif nom))
+        (if (setq x (assoc eff cpt))
+          (setq cpt (subst (list eff (1+ (cadr x)) (caddr x) (cadddr x)) x cpt))
+          (setq cpt (cons (list eff 1 lay nom) cpt)))))
+    (setq i (1+ i)))
+  ;; tri par désignation
+  (foreach x cpt
+    (setq r (cons (list (car x) (cadr x) (iba:designation (car x) memo) T (caddr x) nil (cadddr x)) r)))
+  (iba:trier r)
+)
+(defun iba:trier (items / cles r k)
+  (setq cles (acad_strlsort (mapcar '(lambda (it) (strcat (strcase (caddr it)) "|" (car it))) items)))
+  (foreach k cles
+    (foreach it items
+      (if (= k (strcat (strcase (caddr it)) "|" (car it))) (setq r (cons it r)))))
+  (reverse r)
+)
+(defun iba:tous-les-blocs ()
+  (ssget "_X" (list '(0 . "INSERT") (cons 410 (getvar "CTAB"))))
+)
+(defun iba:selection-blocs ()
+  (princ "\nFaites une fenêtre autour des symboles à mettre dans la légende, puis Entrée :")
+  (ssget '((0 . "INSERT")))
+)
+
+;;; ---------------------------------------------------------------------------
+;;; Dessin de la légende (dans le sens de l'écran)
+;;; ---------------------------------------------------------------------------
+(defun iba:xd () (list -3 (list *IBA:LEGENDE-APPID* '(1000 . "1"))))
+
+(defun iba:leg-ligne (a b)
+  (entmake (list '(0 . "LINE") (cons 8 *iba-cal-leg*) (cons 10 (gf:3d a)) (cons 11 (gf:3d b)) (iba:xd)))
+)
+;; alignement : 0 gauche, 1 centre ; le texte est centré en hauteur
+(defun iba:leg-texte (pt str h al)
+  (entmake (list '(0 . "TEXT") (cons 8 *iba-cal-leg*) (cons 10 (gf:3d pt)) (cons 11 (gf:3d pt))
+                 (cons 40 h) (cons 1 str) (cons 50 *iba-lec*) (cons 72 al) '(73 . 2) (iba:xd)))
+)
+;; symbole réduit / agrandi pour tenir dans la case (cw x ch), centré en c
+(defun iba:leg-symbole (nom lay c cw ch / bb w hh s cx cy bp m d)
+  (setq bb (iba:boite-bloc nom))
+  (if bb
+    (setq w (- (caddr bb) (car bb)) hh (- (cadddr bb) (cadr bb))
+          cx (/ (+ (car bb) (caddr bb)) 2.0) cy (/ (+ (cadr bb) (cadddr bb)) 2.0))
+    (setq w 1.0 hh 1.0 cx 0.0 cy 0.0))
+  (setq s  (min (/ cw (max w 1e-6)) (/ ch (max hh 1e-6)))
+        bp (cdr (assoc 10 (tblsearch "BLOCK" nom)))
+        ;; décalage (dans le repère du bloc) entre le point de base et le centre
+        d  (list (* s (- cx (car bp))) (* s (- cy (cadr bp)))))
+  (entmake (list '(0 . "INSERT") (cons 2 nom) (cons 8 lay)
+                 (cons 10 (gf:3d (polar (polar c *iba-lec* (- (car d))) (+ *iba-lec* (* 0.5 pi)) (- (cadr d)))))
+                 (cons 41 s) (cons 42 s) (cons 43 s) (cons 50 *iba-lec*) (iba:xd)))
+)
+
+;; items = lignes à dessiner ; p = coin haut-gauche (repère général)
+(defun iba:legende-dessiner (items p / h rh ws wq wd wt n nb col k y x0 it ncol lmax haut)
+  (if (not (tblsearch "APPID" *IBA:LEGENDE-APPID*)) (regapp *IBA:LEGENDE-APPID*))
+  (setq h (atof *IBA:LEGENDE-HAUTEUR*))
+  (if (<= h 0.0) (setq h 0.2))
+  (setq *iba-lec* (gf:lecture)
+        rh (* 3.2 h) ws (* 9.0 h) wq (* 4.5 h)
+        lmax 12)
+  (foreach it items (setq lmax (max lmax (strlen (caddr it)))))
+  (setq wd (* h (+ 3.0 (* 0.85 lmax)))
+        wt (+ ws wq wd)
+        n  (length items)
+        nb (max 1 (min n *IBA:LEGENDE-LIGNES*))
+        ncol (/ (+ n nb -1) nb))
+  (defun iba:uv (u v) (polar (polar p *iba-lec* u) (+ *iba-lec* (* 0.5 pi)) v))
+  ;; titre
+  (setq haut (* 1.4 rh))
+  (iba:leg-texte (iba:uv (/ (+ (* ncol wt) (* (1- ncol) 2.0 h)) 2.0) (- (/ haut 2.0))) *iba-titre* (* 1.5 h) 1)
+  (setq col 0 k 0)
+  (while (< col ncol)
+    (setq x0 (* col (+ wt (* 2.0 h))) y (- haut))
+    ;; en-tête
+    (iba:leg-ligne (iba:uv x0 y) (iba:uv (+ x0 wt) y))
+    (iba:leg-texte (iba:uv (+ x0 (/ ws 2.0)) (- y (/ rh 2.0))) "Symbole" h 1)
+    (iba:leg-texte (iba:uv (+ x0 ws (/ wq 2.0)) (- y (/ rh 2.0))) "Qté" h 1)
+    (iba:leg-texte (iba:uv (+ x0 ws wq h) (- y (/ rh 2.0))) "Désignation" h 0)
+    (setq y (- y rh))
+    (iba:leg-ligne (iba:uv x0 y) (iba:uv (+ x0 wt) y))
+    ;; lignes
+    (repeat (min nb (- n k))
+      (setq it (nth k items))
+      (iba:leg-symbole (nth 6 it) (nth 4 it) (iba:uv (+ x0 (/ ws 2.0)) (- y (/ rh 2.0))) (* 0.8 ws) (* 0.7 rh))
+      (iba:leg-texte (iba:uv (+ x0 ws (/ wq 2.0)) (- y (/ rh 2.0))) (itoa (cadr it)) h 1)
+      (iba:leg-texte (iba:uv (+ x0 ws wq h) (- y (/ rh 2.0))) (caddr it) h 0)
+      (setq y (- y rh) k (1+ k))
+      (iba:leg-ligne (iba:uv x0 y) (iba:uv (+ x0 wt) y)))
+    ;; traits verticaux
+    (foreach dx (list 0.0 ws (+ ws wq) wt)
+      (iba:leg-ligne (iba:uv (+ x0 dx) (- haut)) (iba:uv (+ x0 dx) y)))
+    (setq col (1+ col)))
+)
+
+;; efface la légende déjà posée par cet outil
+(defun iba:legende-effacer (/ ss)
+  (if (setq ss (ssget "_X" (list (list -3 (list *IBA:LEGENDE-APPID*)))))
+    (gf:supprimer ss))
+)
+
+;; pose la légende (lignes cochées) ; renvoie le nombre de lignes ou nil
+(defun iba:legende-placer (/ items p)
+  (foreach it *iba-leg* (if (cadddr it) (setq items (append items (list it)))))
+  (cond
+    ((null items) (princ "\nAucun symbole à mettre dans la légende.") nil)
+    ((setq p (getpoint "\nCliquez le coin EN HAUT À GAUCHE de la légende : "))
+     (command "_.UNDO" "_BEGIN")
+     (if (= *iba-rempl* "1") (iba:legende-effacer))
+     (iba:legende-dessiner items (gf:scg p))
+     (iba:desc-ecrire *iba-leg*)
+     (command "_.UNDO" "_END")
+     (length items)))
+)
+
+;;; ---------------------------------------------------------------------------
+;;; Fenêtres de l'onglet LISP
+;;; ---------------------------------------------------------------------------
+(setq *IBA:DCL-LISP*
+  (list
+    "iba_lisp : dialog { label = \"IBA\";"
+    "  : row { fixed_width = true; alignment = centered;"
+    "    : button { key = \"ong_gf\";   label = \"     GRAND FRAIS     \"; }"
+    "    : button { key = \"ong_lisp\"; label = \"     LISP     \"; } }"
+    "  : spacer { height = 0.5; }"
+    "  : text { label = \"Choisissez un outil dans la liste, puis cliquez sur Lancer (ou double-cliquez sur l'outil).\"; }"
+    "  : list_box { key = \"outils\"; height = 10; width = 90; }"
+    "  : text { key = \"desc\"; width = 90; }"
+    "  : row { : button { key = \"accept\"; label = \"    Lancer l'outil    \"; is_default = true; fixed_width = true; }"
+    "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
+    "}"
+    "iba_legende : dialog { label = \"IBA - Légende des symboles\";"
+    "  : boxed_column { label = \"Étape 1 sur 3 : compter les symboles du plan\";"
+    "    : row { : button { key = \"zone\"; label = \"Compter une zone  <\"; fixed_width = true; }"
+    "            : button { key = \"tout\"; label = \"Compter tout le dessin\"; fixed_width = true; }"
+    "            : text { key = \"nb\"; width = 40; } } }"
+    "  : boxed_column { label = \"Étape 2 sur 3 : vérifier la liste (x = dans la légende)\";"
+    "    : list_box { key = \"liste\"; height = 16; width = 110; tabs = \"5 12 55\"; }"
+    "    : row { : button { key = \"incl\"; label = \"Garder / retirer la ligne\"; fixed_width = true; }"
+    "            : edit_box { key = \"desc\"; label = \"Désignation de la ligne :\"; edit_width = 55; } } }"
+    "  : boxed_column { label = \"Étape 3 sur 3 : présentation\";"
+    "    : row { : popup_list { key = \"calleg\"; label = \"Calque de la légende :\"; width = 55; }"
+    "            : edit_box { key = \"haut\"; label = \"Hauteur du texte :\"; edit_width = 6; } }"
+    "    : row { : edit_box { key = \"titre\"; label = \"Titre :\"; edit_width = 30; }"
+    "            : toggle { key = \"rempl\"; label = \"Remplacer la légende déjà posée\"; } } }"
+    "  : text { key = \"info\"; width = 100; }"
+    "  : row { : button { key = \"accept\"; label = \"   Placer la légende dans le plan  <   \"; is_default = true; fixed_width = true; }"
+    "          : button { key = \"retour\"; label = \"  Retour aux outils  \"; fixed_width = true; }"
+    "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
+    "}"))
+
+;; ----- page : liste des outils -----
+(defun iba:page-lisp (/ res fin choix)
+  (while (not fin)
+    (new_dialog "iba_lisp" *gf-dcl*)
+    (mode_tile "ong_lisp" 1)
+    (gf:remplir "outils" (mapcar 'car *IBA:OUTILS*))
+    (set_tile "outils" "0")
+    (set_tile "desc" (cadr (car *IBA:OUTILS*)))
+    (setq choix 0)
+    (action_tile "ong_gf" "(done_dialog 20)")
+    (action_tile "outils" "(setq choix (atoi $value)) (set_tile \"desc\" (cadr (nth choix *IBA:OUTILS*))) (if (= $reason 4) (done_dialog 1))")
+    (action_tile "accept" "(done_dialog 1)")
+    (action_tile "cancel" "(done_dialog 0)")
+    (setq res (start_dialog))
+    (cond ((= res 1) (setq fin (apply (caddr (nth choix *IBA:OUTILS*)) nil)))
+          ((= res 20) (setq fin "pose"))
+          (T (setq fin "fin"))))
+  fin
+)
+
+;; ----- page : légende -----
+(defun iba:ligne-liste (it)
+  (strcat (if (cadddr it) " x" "  ") "\t" (itoa (cadr it)) "\t" (car it) "\t" (caddr it))
+)
+(defun iba:remplir-liste (sel)
+  (start_list "liste")
+  (foreach it *iba-leg* (add_list (iba:ligne-liste it)))
+  (end_list)
+  (if (and sel *iba-leg*)
+    (progn (set_tile "liste" (itoa sel))
+           (set_tile "desc" (caddr (nth sel *iba-leg*)))))
+  (set_tile "nb" (if *iba-leg* (strcat (itoa (length *iba-leg*)) " symboles différents trouvés.") "Rien de compté pour l'instant."))
+)
+;; remplace la ligne i
+(defun iba:maj (i nouv / k r)
+  (setq k 0)
+  (foreach it *iba-leg* (setq r (cons (if (= k i) nouv it) r) k (1+ k)))
+  (setq *iba-leg* (reverse r))
+)
+(defun iba:basculer-ligne (/ i it)
+  (if (and *iba-leg* (/= (get_tile "liste") ""))
+    (progn
+      (setq i (atoi (get_tile "liste")) it (nth i *iba-leg*))
+      (iba:maj i (list (car it) (cadr it) (caddr it) (not (cadddr it)) (nth 4 it) (nth 5 it) (nth 6 it)))
+      (iba:remplir-liste i)))
+)
+(defun iba:changer-desc (v / i it)
+  (if (and *iba-leg* (/= (get_tile "liste") "") (/= v ""))
+    (progn
+      (setq i (atoi (get_tile "liste")) it (nth i *iba-leg*))
+      (if (/= v (caddr it))
+        (progn (iba:maj i (list (car it) (cadr it) v (cadddr it) (nth 4 it) T (nth 6 it)))
+               (iba:remplir-liste i)))))
+)
+(defun iba:lire-legende ()
+  (setq *iba-cal-leg* (nth (atoi (get_tile "calleg")) *gf-liste-cal*)
+        *IBA:LEGENDE-HAUTEUR* (get_tile "haut")
+        *iba-titre* (get_tile "titre")
+        *iba-rempl* (get_tile "rempl"))
+)
+(defun iba:page-legende (/ res fin info ss n)
+  (if (null *iba-cal-leg*) (setq *iba-cal-leg* (getvar "CLAYER")))
+  (if (null *iba-titre*) (setq *iba-titre* *IBA:LEGENDE-TITRE*))
+  (if (null *iba-rempl*) (setq *iba-rempl* "1"))
+  (while (not fin)
+    (new_dialog "iba_legende" *gf-dcl*)
+    (gf:remplir "calleg" *gf-liste-cal*)
+    (set_tile "calleg" (itoa (cond ((gf:position *iba-cal-leg* *gf-liste-cal*)) (0))))
+    (set_tile "haut" *IBA:LEGENDE-HAUTEUR*)
+    (set_tile "titre" *iba-titre*)
+    (set_tile "rempl" *iba-rempl*)
+    (iba:remplir-liste (if *iba-leg* 0))
+    (if info (set_tile "info" info))
+    (action_tile "zone"   "(iba:lire-legende) (done_dialog 2)")
+    (action_tile "tout"   "(iba:lire-legende) (done_dialog 4)")
+    (action_tile "liste"  "(set_tile \"desc\" (caddr (nth (atoi $value) *iba-leg*))) (if (= $reason 4) (iba:basculer-ligne))")
+    (action_tile "incl"   "(iba:basculer-ligne)")
+    (action_tile "desc"   "(iba:changer-desc $value)")
+    (action_tile "accept" "(iba:lire-legende) (iba:changer-desc (get_tile \"desc\")) (if *iba-leg* (done_dialog 1) (set_tile \"info\" \"Comptez d'abord une zone ou tout le dessin.\"))")
+    (action_tile "retour" "(iba:lire-legende) (done_dialog 5)")
+    (action_tile "cancel" "(done_dialog 0)")
+    (setq res (start_dialog))
+    (cond
+      ((= res 2) (if (setq ss (iba:selection-blocs)) (setq *iba-leg* (iba:compter ss) info nil)))
+      ((= res 4) (if (setq ss (iba:tous-les-blocs)) (setq *iba-leg* (iba:compter ss) info nil)))
+      ((= res 1)
+       (setq info (if (setq n (iba:legende-placer))
+                    (strcat "Légende posée : " (itoa n) " lignes.")
+                    "Placement annulé.")))
+      ((= res 5) (setq fin "lisp"))
+      (T (setq fin "fin"))))
+  fin
+)
+
+;; ----- légende en ligne de commande (si les fenêtres ne sont pas disponibles) -----
+(defun iba:ligne-legende (/ ss v)
+  (princ "\n(Entrée sans rien sélectionner = tout le dessin.)")
+  (if (null (setq ss (iba:selection-blocs))) (setq ss (iba:tous-les-blocs)))
+  (if ss
+    (progn
+      (setq *iba-leg* (iba:compter ss))
+      (foreach it *iba-leg* (princ (strcat "\n  " (itoa (cadr it)) "\t" (caddr it))))
+      (setq *iba-cal-leg* (gf:choisir-calque "Légende" "choisissez le calque de la légende"))
+      (if (setq v (getreal (strcat "\nHauteur du texte <" *IBA:LEGENDE-HAUTEUR* "> : ")))
+        (setq *IBA:LEGENDE-HAUTEUR* (rtos v 2 3)))
+      (setq *iba-titre* *IBA:LEGENDE-TITRE* *iba-rempl* "1")
+      (iba:legende-placer))
+    (princ "\nAucun symbole trouvé."))
+)
+
 ;;; ---------------------------------------------------------------------------
 ;;; Commandes
 ;;; ---------------------------------------------------------------------------
@@ -1276,19 +1698,20 @@
     (princ))
   (setq oldecho (getvar "CMDECHO"))
   (setvar "CMDECHO" 0)
-  (setq *gf-ss* nil *gf-tab-pt* nil *gf-metre-tab* nil *gf-metre-lignes* nil)
+  (setq *gf-ss* nil *gf-tab-pt* nil *gf-metre-tab* nil *gf-metre-lignes* nil *iba-leg* nil)
   (if (gf:dcl)
     (gf:interface onglet)
     (progn
-      (initget "Pose Manuel Commander")
-      (setq onglet (getkword "\nQue voulez-vous faire ? [Pose sur un tracé/Manuel (ajout manuel)/Commander (rails à commander)] <Pose> : "))
+      (initget "Pose Manuel Commander Legende")
+      (setq onglet (getkword "\nQue voulez-vous faire ? [Pose sur un tracé/Manuel (ajout manuel)/Commander (rails à commander)/Legende des symboles] <Pose> : "))
       (cond ((= onglet "Manuel")    (gf:ligne-manuel))
             ((= onglet "Commander") (gf:ligne-metre))
+            ((= onglet "Legende")   (iba:ligne-legende))
             (T                      (gf:ligne-pose)))))
   (setvar "CMDECHO" oldecho)
   (princ)
 )
-(defun c:GRANDFRAIS () (gf:lancer "pose"))
+(defun c:IBA () (gf:lancer "pose"))
 
-(princ "\nIBA Grand Frais chargé : tapez GRANDFRAIS.")
+(princ "\nIBA chargé : tapez IBA.")
 (princ)
