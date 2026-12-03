@@ -1291,6 +1291,14 @@
 ;;; Les blocs sans dessin (vides, ou faits seulement de points / d'attributs)
 ;;; ne sont jamais listés.
 
+;;; Nom commun des pièces de rail dans la légende : un rail de 3 m est un
+;;; "Rail 3 m", quel que soit le bloc utilisé (RAIL 3M BOUCHERIE, cremerie 2.39,
+;;; NL2420 239 33, GF RAIL 3M...). Les variantes sont comptées ensemble.
+(setq *IBA:NOMS-COMMUNS*
+  '((R3 . "Rail 3 m") (R2 . "Rail 2 m") (DEC . "Rail 0,4 m")
+    (ANG . "Angle de rail") (T1 . "T de rail gauche") (T2 . "T de rail droit")
+    (CONN . "Connecteur de rail") (BOU . "Bouchon de rail") (ALIM . "Alimentation de rail")))
+
 ;;; Familles : les symboles sont regroupés par calque. Le nom de la famille
 ;;; est le nom du calque sans ces débuts de nom :
 (setq *IBA:PREFIXES-CALQUE* '("_IBA - " "_IBA-" "IBA - " "_"))
@@ -1479,8 +1487,8 @@
 ;; compte les blocs de la sélection, par calque (famille) et par bloc
 ;; renvoie des lignes (nom quantité inclus? calque nom-inséré échelle-x échelle-y)
 ;; l'échelle est celle du premier symbole trouvé sur le plan
-(defun iba:compter (ss / i e ed nom eff lay cpt x cle tb r)
-  (setq i 0)
+(defun iba:compter (ss / i e ed nom eff lay cpt x cle tb r cat)
+  (setq i 0 cat (gf:catalogue))
   (while (< i (sslength ss))
     (setq e (ssname ss i) ed (entget e '("IBA_LEGENDE")) nom (cdr (assoc 2 ed)) lay (cdr (assoc 8 ed))
           tb (tblsearch "BLOCK" nom))
@@ -1489,8 +1497,11 @@
              (null (assoc -3 ed))                        ; pas un symbole d'une légende déjà posée
              (not (gf:calque-ignore lay)))
       (progn
-        (setq eff (iba:nom-effectif nom)
-              cle (strcat (strcase lay) "|" (strcase eff)))
+        (setq eff (iba:nom-effectif nom))
+        ;; pièce de rail connue -> nom commun
+        (if (setq x (assoc (strcase eff) cat))
+          (setq eff (cdr (assoc (cadr x) *IBA:NOMS-COMMUNS*))))
+        (setq cle (strcat (strcase lay) "|" (strcase eff)))
         (if (setq x (assoc cle cpt))
           (setq cpt (subst (cons cle (cons (cadr x) (cons (1+ (caddr x)) (cdddr x)))) x cpt))
           (setq cpt (cons (list cle eff 1
@@ -1547,7 +1558,8 @@
 ;; texte de la colonne Description
 (defun iba:description (it / d)
   (cond ((= *iba-desc-mode* "1") "")
-        ((and (setq d (cdr (assoc 4 (tblsearch "BLOCK" (car it))))) (/= d "")) d)
+        ((and (tblsearch "BLOCK" (car it))
+              (setq d (cdr (assoc 4 (tblsearch "BLOCK" (car it))))) (/= d "")) d)
         (T (car it)))
 )
 
