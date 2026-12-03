@@ -1414,9 +1414,9 @@
      iba:page-luminaires LUMINAIRE
      "Le luminaire est posé par son centre, dans le sens choisi.")
     ("Tracer un câble"
-     "Dessine un câble d'équipement en équipement : raccords, arcs de croisement, connexions."
+     "Dessine le câble qui part d'une étiquette, d'équipement en équipement, dans le style du plan."
      iba:page-tracer TRACER
-     "Cliquez le départ puis les équipements dans l'ordre ; Entrée termine le câble.")
+     "Sélectionnez l'étiquette, puis cliquez les équipements dans l'ordre ; Entrée termine le câble.")
     ("Vérification du câblage"
      "Contrôle que les équipements, les câbles et les repères sont bien reliés."
      iba:page-cablage CABLAGE
@@ -3305,17 +3305,19 @@
 
 ;;; ---------------------------------------------------------------------------
 ;;; Tracer un câble
-;;;   On clique le départ puis les équipements (ou les angles) dans l'ordre.
-;;;   Le câble est dessiné sur le calque câblage choisi, avec ses raccords,
-;;;   un arc quand il croise un câble du même calque, et un point de connexion
-;;;   quand il part d'un câble existant ou y arrive (dérivation).
+;;;   On sélectionne l'étiquette (repère) de départ : le câble prend son calque
+;;;   et part du milieu d'un de ses côtés. On clique ensuite les équipements
+;;;   dans l'ordre. Le trajet est choisi pour ne pas longer les autres câbles ;
+;;;   raccords, croisements et points de connexion reprennent le style du plan.
 ;;; ---------------------------------------------------------------------------
 (setq *IBA:TRACE-RAYON*  "0.2")              ; rayon des raccords (m)
-(setq *IBA:TRACE-SAUT*   "0.08")             ; rayon de l'arc de croisement (m)
+(setq *IBA:TRACE-SAUT*   "0.08")             ; rayon de l'arc de croisement, ou demi-coupure (m)
+(setq *IBA:TRACE-ESPACE* "0.25")             ; espace mini entre deux câbles qui se longent (m)
 (setq *IBA:TRACE-CONNEX* '("connex" 0.5))    ; bloc point de connexion et son échelle
 (setq *IBA:TRACE-TOL*    0.10)               ; distance à laquelle un clic "accroche" un câble existant (m)
+(setq *IBA:TRACE-POINTILLE* "CACHE2")        ; type de ligne des câbles tracés « en pointillé »
+(setq *IBA:TRACE-VIOLET* 6)                  ; couleur des câbles tracés « en violet » (6 = magenta)
 
-;; nom de calque rendu littéral pour un filtre de sélection
 (defun iba:echapper (s / r i c)
   (setq r "" i 1)
   (while (<= i (strlen s))
@@ -3325,73 +3327,206 @@
   r
 )
 (defun iba:tan (x) (/ (sin x) (cos x)))
-
-;; trajet en équerre : entre deux points non alignés, un angle est ajouté
-;; mode "0" direct, "1" horizontal puis vertical, "2" vertical puis horizontal
-;; m1 / m2 : mode imposé pour le premier / le dernier tronçon (nil = mode général)
-(defun iba:trace-equerre (pts mode m1 m2 / r a b m i n)
-  (setq r (list (car pts)) i 0 n (- (length pts) 2))
-  (while (cdr pts)
-    (setq a (car pts) b (cadr pts)
-          m (cond ((and (= i 0) m1) m1) ((and (= i n) m2) m2) (T mode)))
-    (if (and (/= m "0") (> (abs (- (car a) (car b))) 1e-4) (> (abs (- (cadr a) (cadr b))) 1e-4))
-      (setq r (cons (if (= m "1") (list (car b) (cadr a)) (list (car a) (cadr b))) r)))
-    (setq r (cons b r) pts (cdr pts) i (1+ i)))
+(defun iba:ecran (p) (gf:2d (trans (list (car p) (cadr p) 0.0) 0 2)))   ; plan -> écran
+(defun iba:plan  (p) (gf:2d (trans (list (car p) (cadr p) 0.0) 2 0)))   ; écran -> plan
+(defun iba:trier (l / r m)
+  (while l (setq m (apply 'min l) r (cons m r) l (iba:retirer m l)))
   (reverse r)
 )
-;; points cliqués (repère courant) -> trajet dans le plan général ;
-;; l'équerre suit l'écran (horizontal = horizontal à l'écran)
-(defun iba:trace-trajet (pts mode m1 m2 / l)
-  (setq l (mapcar '(lambda (p) (gf:2d (trans (list (car p) (cadr p) 0.0) 1 2))) pts))
-  (mapcar '(lambda (p) (gf:2d (trans (list (car p) (cadr p) 0.0) 2 0))) (iba:trace-equerre l mode m1 m2))
+(defun iba:retirer (x l / r fait)
+  (foreach y l (if (and (not fait) (= y x)) (setq fait T) (setq r (cons y r))))
+  (reverse r)
 )
-(defun iba:trace-apercu (pts / l)
-  (redraw)
-  (setq l (mapcar '(lambda (p) (trans (list (car p) (cadr p) 0.0) 0 1)) (iba:trace-trajet pts *trace-mode* nil nil)))
-  (while (cdr l) (grdraw (car l) (cadr l) 1) (setq l (cdr l)))
+;; valeur la plus fréquente d'une liste de nombres (arrondis au centimètre)
+(defun iba:frequent (l / c r x best)
+  (foreach v l
+    (setq x (/ (fix (+ 0.5 (* 100.0 v))) 100.0))
+    (if (setq c (assoc x r)) (setq r (subst (cons x (1+ (cdr c))) c r)) (setq r (cons (cons x 1) r))))
+  (foreach c r (if (or (null best) (> (cdr c) (cdr best))) (setq best c)))
+  (if best (car best))
 )
-;; saisie : renvoie les points cliqués, dans l'ordre (nil si rien)
-(defun iba:trace-saisir (/ pts p fin)
-  (if (setq p (getpoint "\nDépart du câble (Entrée pour revenir à la fenêtre) : "))
-    (progn
-      (setq pts (list p))
-      (while (not fin)
-        (initget "Annuler")
-        (setq p (getpoint (car pts) "\nPoint suivant : équipement ou angle [Annuler le dernier point] <terminer le câble> : "))
-        (cond ((null p) (setq fin T))
-              ((= p "Annuler") (if (cdr pts) (setq pts (cdr pts))) (iba:trace-apercu (reverse pts)))
-              (T (setq pts (cons p pts)) (iba:trace-apercu (reverse pts)))))
-      (redraw)
-      (if (cdr pts) (reverse pts))))
-)
-;; tronçons droits (a b) des câbles déjà dessinés sur le calque
-(defun iba:trace-existants (lay / ss i r)
-  (if (setq ss (ssget "_X" (list '(0 . "LWPOLYLINE,LINE") (cons 8 (iba:echapper lay)))))
+
+;; ----- style du plan : rayon des raccords, arcs ou coupures aux croisements -----
+(defun iba:trace-style (/ ss i ed pts ray arcs x a b bu ch th r)
+  (if (setq ss (ssget "_X" '((0 . "LWPOLYLINE,ARC"))))
     (progn
       (setq i 0)
       (repeat (sslength ss)
-        (foreach s (iba:cab-segs (entget (ssname ss i)))
-          (if (equal (caddr s) 0.0 1e-9) (setq r (cons (list (car s) (cadr s)) r))))
-        (setq i (1+ i)))))
+        (setq ed (entget (ssname ss i)) i (1+ i))
+        (if (iba:cab-calque-p (cdr (assoc 8 ed)))
+          (if (= (cdr (assoc 0 ed)) "ARC")
+            (if (< (cdr (assoc 40 ed)) 0.3) (setq arcs (cons (cdr (assoc 40 ed)) arcs)))
+            (foreach s (iba:cab-segs ed)
+              (setq bu (abs (caddr s)))
+              (if (and (> bu 0.2) (< bu 0.6))
+                (progn
+                  (setq ch (distance (car s) (cadr s)) th (* 4.0 (atan bu)) r (/ ch (* 2.0 (sin (/ th 2.0)))))
+                  (if (and (> r 0.03) (< r 1.5)) (setq ray (cons r ray)))))))))))
+  (if (setq x (iba:frequent ray)) (setq *IBA:TRACE-RAYON* (rtos x 2 2)))
+  (if (setq x (iba:frequent arcs)) (setq *IBA:TRACE-SAUT* (rtos x 2 2) *trace-crois* "arc"))
+  (strcat "Style repris du plan : raccords de " *IBA:TRACE-RAYON* " m"
+          (if arcs (strcat ", arcs de croisement de " *IBA:TRACE-SAUT* " m.") "."))
+)
+
+;; ----- câbles déjà dessinés : tronçons droits (a b calque), dans le plan -----
+(defun iba:trace-existants (/ ss i ed lay r)
+  (if (setq ss (ssget "_X" '((0 . "LWPOLYLINE,LINE"))))
+    (progn
+      (setq i 0)
+      (repeat (sslength ss)
+        (setq ed (entget (ssname ss i)) lay (cdr (assoc 8 ed)) i (1+ i))
+        (if (iba:cab-calque-p lay)
+          (foreach s (iba:cab-segs ed)
+            (if (equal (caddr s) 0.0 1e-9) (setq r (cons (list (car s) (cadr s) lay) r))))))))
   r
 )
-;; un bout du nouveau câble posé sur un câble existant : renvoie (point connexion?)
-(defun iba:trace-accrocher (p exist / best d dx dy l2 u q s)
+;; un point posé sur un câble du calque : (point dérivation? angle-du-câble)
+(defun iba:trace-accrocher (p exist lay / best d dx dy l2 u q s)
   (foreach s exist
-    (setq d (iba:cab-dist p (car s) (cadr s)))
-    (if (and (<= d *IBA:TRACE-TOL*) (or (null best) (< d (car best)))) (setq best (list d s))))
+    (if (= (strcase (caddr s)) (strcase lay))
+      (progn
+        (setq d (iba:cab-dist p (car s) (cadr s)))
+        (if (and (<= d *IBA:TRACE-TOL*) (or (null best) (< d (car best)))) (setq best (list d s))))))
   (if best
     (progn
       (setq s (cadr best) dx (- (car (cadr s)) (car (car s))) dy (- (cadr (cadr s)) (cadr (car s)))
             l2 (+ (* dx dx) (* dy dy))
             u (if (< l2 1e-12) 0.0 (max 0.0 (min 1.0 (/ (+ (* (- (car p) (car (car s))) dx) (* (- (cadr p) (cadr (car s))) dy)) l2))))
             q (list (+ (car (car s)) (* u dx)) (+ (cadr (car s)) (* u dy))))
-      ;; au milieu d'un câble : dérivation (point de connexion) ; au bout : simple prolongement
       (list q (and (> (distance q (car s)) *IBA:TRACE-TOL*) (> (distance q (cadr s)) *IBA:TRACE-TOL*))
-            (angle (car s) (cadr s))))
-    (list p nil nil))
+            (angle (car s) (cadr s)) T))
+    (list p nil nil nil))
 )
-;; retire les points confondus ou alignés
+;; axe à l'écran d'une direction du plan : "H" ou "V"
+(defun iba:trace-axe (ang) (if (> (abs (cos (- ang (gf:lecture)))) 0.7) "H" "V"))
+
+;; ----- départ : l'étiquette (ou un câble pour une dérivation) -----
+;; renvoie (calque boîte) pour une étiquette, (calque nil point) pour un câble
+;; couleur (et type de ligne, pour une étiquette) propres à l'objet de départ : le câble les reprend
+;; D'un câble on ne reprend que la couleur : sur les plans IBA le pointillé est réservé au câble
+;; principal, ses dérivations sont en trait continu.
+(defun iba:trace-aspect (ed / r)
+  (foreach c (if (= (cdr (assoc 0 ed)) "INSERT") '(420 62 6) '(420 62))
+    (if (assoc c ed) (setq r (cons (assoc c ed) r))))
+  r
+)
+;; aspect du câble à tracer : celui du départ, ou le choix fait dans la fenêtre (pointillé / violet)
+(defun iba:trace-aspect-voulu (asp / r)
+  (cond
+    ((= *trace-aspect* "1")
+     (if (not (tblsearch "LTYPE" *IBA:TRACE-POINTILLE*))
+       (command "_.-LINETYPE" "_L" *IBA:TRACE-POINTILLE* "acadiso.lin" ""))
+     (if (tblsearch "LTYPE" *IBA:TRACE-POINTILLE*)
+       (progn
+         (foreach x asp (if (/= (car x) 6) (setq r (cons x r))))
+         (append (reverse r) (list (cons 6 *IBA:TRACE-POINTILLE*))))
+       (progn (princ (strcat "\nType de ligne " *IBA:TRACE-POINTILLE* " introuvable : câble tracé en trait continu.")) asp)))
+    ((= *trace-aspect* "2")
+     (foreach x asp (if (= (car x) 6) (setq r (cons x r))))
+     (cons (cons 62 *IBA:TRACE-VIOLET*) (reverse r)))
+    (T asp))
+)
+(defun iba:trace-depart (/ e ed typ lay r fin)
+  (while (not fin)
+    (setq e (entsel "\nSélectionnez l'étiquette de départ (ou un câble pour une dérivation) <revenir à la fenêtre> : "))
+    (cond
+      ((null e) (setq fin T))
+      (T
+       (setq ed (entget (car e)) typ (cdr (assoc 0 ed)) lay (cdr (assoc 8 ed)))
+       (cond
+         ((and (= typ "INSERT") (wcmatch (iba:cab-nom (cdr (assoc 2 ed))) *IBA:CAB-REPERES*))
+          (setq r (list lay (iba:cab-boite-insert ed) nil (iba:trace-aspect ed)) fin T))
+         ((and (member typ '("LWPOLYLINE" "LINE")) (iba:cab-calque-p lay))
+          (setq r (list lay nil (gf:2d (trans (cadr e) 1 0)) (iba:trace-aspect ed)) fin T))
+         (T (princ "\nCe n'est ni une étiquette ni un câble d'un calque câblage."))))))
+  r
+)
+;; point de départ sur l'étiquette : milieu du côté tourné vers la cible ; (point angle-de-sortie)
+;; comme sur les plans IBA : le câble sort toujours d'équerre ; si la cible est en face de
+;; l'étiquette, il part tout droit vers elle (le départ glisse le long du côté), sinon du milieu du côté
+(defun iba:trace-cote (bb cible / cx cy hx hy dx dy x y)
+  (setq cx (/ (+ (car bb) (caddr bb)) 2.0) cy (/ (+ (cadr bb) (cadddr bb)) 2.0)
+        hx (/ (- (caddr bb) (car bb)) 2.0) hy (/ (- (cadddr bb) (cadr bb)) 2.0)
+        x (car cible) y (cadr cible) dx (- x cx) dy (- y cy))
+  (cond
+    ((and (<= (abs dx) hx) (> (abs dy) hy))
+     (if (> dy 0.0) (list (list x (+ cy hy)) (/ pi 2.0)) (list (list x (- cy hy)) (* 1.5 pi))))
+    ((and (<= (abs dy) hy) (> (abs dx) hx))
+     (if (> dx 0.0) (list (list (+ cx hx) y) 0.0) (list (list (- cx hx) y) pi)))
+    ((> (* (abs dx) hy) (* (abs dy) hx))
+     (if (> dx 0.0) (list (list (+ cx hx) cy) 0.0) (list (list (- cx hx) cy) pi)))
+    (T (if (> dy 0.0) (list (list cx (+ cy hy)) (/ pi 2.0)) (list (list cx (- cy hy)) (* 1.5 pi)))))
+)
+
+;; ----- choix du trajet (coordonnées écran) -----
+;; trajets possibles entre a et b ; a1 / a2 : axe imposé au départ / à l'arrivée ("H" "V" nil)
+(defun iba:trace-candidats (a b a1 a2 / dx dy l r f xm ym ok)
+  (setq dx (- (car b) (car a)) dy (- (cadr b) (cadr a)))
+  (if (or (< (abs dx) 1e-4) (< (abs dy) 1e-4) (= *trace-mode* "0"))
+    (list (list a b))
+    (progn
+      (setq l (list (list "H" "V" (list a (list (car b) (cadr a)) b))
+                    (list "V" "H" (list a (list (car a) (cadr b)) b))))
+      (foreach f '(0.5 0.3 0.7 0.15 0.85)
+        (setq xm (+ (car a) (* f dx)) ym (+ (cadr a) (* f dy))
+              l (cons (list "H" "H" (list a (list xm (cadr a)) (list xm (cadr b)) b)) l)
+              l (cons (list "V" "V" (list a (list (car a) ym) (list (car b) ym) b)) l)))
+      (foreach c (reverse l)
+        (if (and (or (null a1) (= a1 (car c))) (or (null a2) (= a2 (cadr c)))) (setq r (cons (caddr c) r))))
+      (if (null r) (foreach c (reverse l) (if (or (null a1) (= a1 (car c))) (setq r (cons (caddr c) r)))))
+      (if (null r) (setq r (mapcar 'caddr l)))
+      (reverse r)))
+)
+;; note d'un trajet : plus elle est basse, plus il est propre.
+;; Longer un autre câble de trop près coûte très cher, croiser coûte un peu, chaque angle aussi.
+(defun iba:trace-note (ch exist lay esp / n a b ang e d1 d2 t1 t2 lg rec q)
+  (setq n (* 1.0 (- (length ch) 2)))
+  (while (cdr ch)
+    (setq a (car ch) b (cadr ch) lg (distance a b) n (+ n (* 0.02 lg)))
+    (if (> lg 1e-6)
+      (progn
+        (setq ang (angle a b))
+        (foreach e exist
+          (if (and (<= (min (car (car e)) (car (cadr e))) (+ (max (car a) (car b)) esp))
+                   (>= (max (car (car e)) (car (cadr e))) (- (min (car a) (car b)) esp))
+                   (<= (min (cadr (car e)) (cadr (cadr e))) (+ (max (cadr a) (cadr b)) esp))
+                   (>= (max (cadr (car e)) (cadr (cadr e))) (- (min (cadr a) (cadr b)) esp)))
+            (if (< (abs (sin (- (angle (car e) (cadr e)) ang))) 0.05)
+              ;; parallèles : écart et longueur côte à côte
+              (progn
+                (setq d1 (abs (- (* (- (car (car e)) (car a)) (sin ang)) (* (- (cadr (car e)) (cadr a)) (cos ang))))
+                      t1 (+ (* (- (car (car e)) (car a)) (cos ang)) (* (- (cadr (car e)) (cadr a)) (sin ang)))
+                      t2 (+ (* (- (car (cadr e)) (car a)) (cos ang)) (* (- (cadr (cadr e)) (cadr a)) (sin ang)))
+                      rec (- (min lg (max t1 t2)) (max 0.0 (min t1 t2))))
+                (if (and (< d1 esp) (> rec 0.05)) (setq n (+ n 30.0 (* 40.0 rec)))))
+              ;; croisement
+              (if (and (setq q (inters a b (car e) (cadr e) T))
+                       (> (distance q a) 0.02) (> (distance q b) 0.02))
+                (setq n (+ n 1.5))))))))
+    (setq ch (cdr ch)))
+  n
+)
+;; trajet complet (écran) passant par les points, en gardant ses distances
+(defun iba:trace-router (pts exist lay a1 a2 / esp r i n best nb c note ex pa pb pres)
+  (setq esp (atof *IBA:TRACE-ESPACE*) i 0 n (- (length pts) 2) r (list (car pts)))
+  (setq ex (mapcar '(lambda (e) (list (iba:ecran (car e)) (iba:ecran (cadr e)) (caddr e))) exist))
+  (while (cdr pts)
+    ;; seuls les câbles proches de ce tronçon comptent
+    (setq best nil pa (car pts) pb (cadr pts) pres nil)
+    (foreach e ex
+      (if (and (<= (min (car (car e)) (car (cadr e))) (+ (max (car pa) (car pb)) esp))
+               (>= (max (car (car e)) (car (cadr e))) (- (min (car pa) (car pb)) esp))
+               (<= (min (cadr (car e)) (cadr (cadr e))) (+ (max (cadr pa) (cadr pb)) esp))
+               (>= (max (cadr (car e)) (cadr (cadr e))) (- (min (cadr pa) (cadr pb)) esp)))
+        (setq pres (cons e pres))))
+    (foreach c (iba:trace-candidats pa pb (if (= i 0) a1) (if (= i n) a2))
+      (setq note (iba:trace-note c pres lay esp))
+      (if (or (null best) (< note (- nb 1e-6))) (setq best c nb note)))
+    (setq r (append r (cdr best)) pts (cdr pts) i (1+ i)))
+  r
+)
+
+;; ----- mise en forme -----
 (defun iba:trace-nettoyer (pts / r)
   (foreach p pts
     (cond ((null r) (setq r (list p)))
@@ -3401,7 +3536,6 @@
           (T (setq r (cons p r)))))
   (reverse r)
 )
-;; sommets (point bombement) avec un raccord à chaque angle
 (defun iba:trace-raccords (pts rayon / v n i a b c a1 a2 dev d d1 d2 ajouter)
   (defun ajouter (p bu)
     (if (and v (< (distance p (car (car v))) 1e-6))
@@ -3424,8 +3558,8 @@
   (ajouter (last pts) 0.0)
   (reverse v)
 )
-;; arcs de croisement : là où un tronçon droit du nouveau câble coupe un câble du calque
-(defun iba:trace-sauts (v exist rs / r a b q l d ang sens x ok)
+;; croisements avec tous les autres câbles, quel que soit leur calque : un arc (pont), ou une coupure (bombement = COUPE)
+(defun iba:trace-croisements (v exist lay rs / r a b q l d ang sens x ok)
   (while v
     (setq a (car (car v)) r (cons (car v) r))
     (if (and (cdr v) (equal (cadr (car v)) 0.0 1e-9))
@@ -3443,25 +3577,22 @@
           (progn
             ;; la bosse de l'arc vers le haut de l'écran (vers la gauche pour un câble vertical)
             (setq ang (angle a b) x (- ang (gf:lecture))
-                  sens (cond ((> (cos x) 1e-6) -1.0) ((< (cos x) -1e-6) 1.0) ((> (sin x) 0.0) -1.0) (T 1.0)))
+                  sens (cond ((= *trace-crois* "coupe") 'COUPE)
+                             ((>= (abs (cos x)) (abs (sin x))) (if (> (cos x) 0.0) -1.0 1.0))
+                             ((> (sin x) 0.0) -1.0) (T 1.0)))
             (foreach d (iba:trier l)
               (setq r (cons (list (polar a ang (- d rs)) sens) r)
                     r (cons (list (polar a ang (+ d rs)) 0.0) r)))))))
     (setq v (cdr v)))
   (reverse r)
 )
-;; tri croissant d'une courte liste de nombres (sans fonction vl-)
-(defun iba:trier (l / r m)
-  (while l
-    (setq m (apply 'min l) r (cons m r) l (iba:retirer m l)))
-  (reverse r)
+(defun iba:trace-polyligne (v lay asp)
+  (if (cdr v)
+    (entmake (append (list '(0 . "LWPOLYLINE") '(100 . "AcDbEntity") (cons 8 lay)) asp
+                     (list '(100 . "AcDbPolyline") (cons 90 (length v)) '(70 . 0))
+                     (apply 'append (mapcar '(lambda (x) (list (list 10 (car (car x)) (cadr (car x))) (cons 42 (cadr x)))) v)))))
 )
-(defun iba:retirer (x l / r fait)
-  (foreach y l (if (and (not fait) (= y x)) (setq fait T) (setq r (cons y r))))
-  (reverse r)
-)
-;; point de connexion (bloc du dessin, sinon créé)
-(defun iba:trace-connex (p lay / nom ech ss)
+(defun iba:trace-connex (p lay asp / nom ech ss i deja)
   (setq nom (car *IBA:TRACE-CONNEX*) ech (cadr *IBA:TRACE-CONNEX*))
   (if (not (tblsearch "BLOCK" nom))
     (progn
@@ -3469,78 +3600,153 @@
       (entmake '((0 . "LWPOLYLINE") (100 . "AcDbEntity") (8 . "0") (62 . 0) (100 . "AcDbPolyline") (90 . 2) (70 . 1) (43 . 0.06)
                  (10 -0.03 0.0) (42 . 1.0) (10 0.03 0.0) (42 . 1.0)))
       (entmake '((0 . "ENDBLK"))))
-    ;; même taille que les points de connexion déjà posés sur le plan
     (if (setq ss (ssget "_X" (list '(0 . "INSERT") (cons 2 nom))))
-      (setq ech (abs (cdr (assoc 41 (entget (ssname ss 0))))))))
-  (entmake (list '(0 . "INSERT") (cons 2 nom) (cons 8 lay) (list 10 (car p) (cadr p) 0.0)
-                 (cons 41 ech) (cons 42 ech) (cons 43 ech) '(50 . 0.0)))
+      (progn
+        (setq ech (abs (cdr (assoc 41 (entget (ssname ss 0))))) i 0)
+        ;; pas deux points au même endroit
+        (while (< i (sslength ss))
+          (if (< (distance (list (car p) (cadr p))
+                           (list (cadr (assoc 10 (entget (ssname ss i)))) (caddr (assoc 10 (entget (ssname ss i))))))
+                 0.02)
+            (setq deja T))
+          (setq i (1+ i))))))
+  (if (not deja)
+    (entmake (append (list '(0 . "INSERT") (cons 8 lay)) asp
+                     (list (cons 2 nom) (list 10 (car p) (cadr p) 0.0)
+                           (cons 41 ech) (cons 42 ech) (cons 43 ech) '(50 . 0.0)))))
 )
-;; dessine un câble à partir des points cliqués ; renvoie T si le câble est tracé
-(defun iba:trace-dessiner (clics lay / pts exist deb fin v rayon rs m1 m2 monde)
-  (defun monde (p) (gf:2d (trans (list (car p) (cadr p) 0.0) 1 0)))
-  (setq exist (iba:trace-existants lay)
-        rayon (atof *IBA:TRACE-RAYON*) rs (atof *IBA:TRACE-SAUT*))
-  ;; départ et arrivée accrochés aux câbles existants
-  (setq deb (iba:trace-accrocher (monde (car clics)) exist) fin (iba:trace-accrocher (monde (last clics)) exist))
-  ;; une dérivation quitte (ou rejoint) le câble d'équerre, jamais en le longeant
-  (if (and (cadr deb) (/= *trace-mode* "0"))
-    (setq m1 (if (> (abs (cos (- (caddr deb) (gf:lecture)))) 0.7) "2" "1")))
-  (if (and (cadr fin) (/= *trace-mode* "0"))
-    (setq m2 (if (> (abs (cos (- (caddr fin) (gf:lecture)))) 0.7) "1" "2")))
-  (setq clics (append (list (trans (list (car (car deb)) (cadr (car deb)) 0.0) 0 1))
-                      (cdr (reverse (cdr (reverse clics))))
-                      (list (trans (list (car (car fin)) (cadr (car fin)) 0.0) 0 1))))
-  (setq pts (iba:trace-nettoyer (iba:trace-trajet clics *trace-mode* m1 m2)))
+
+;; ----- dessin d'un câble -----
+;; dep = (calque boîte nil aspect) ou (calque nil point aspect) ; clics = points suivants, dans le plan
+;; aspect = couleur / type de ligne de l'étiquette ou du câble de départ, repris par le nouveau câble
+;; départ ou arrivée sur l'angle arrondi d'un câble du même calque : comme sur les plans IBA,
+;; l'angle redevient droit et reçoit le point de connexion. Renvoie le sommet de l'angle, ou nil.
+;; lim : distance maximale entre le clic et le sommet de l'angle
+(defun iba:trace-coin (p lay lim / ss i ed v n k a b c d q trouve tete fini)
+  (if (setq ss (ssget "_X" (list '(0 . "LWPOLYLINE") (cons 8 lay))))
+    (progn
+      (setq i 0)
+      (while (and (< i (sslength ss)) (null trouve))
+        (setq ed (entget (ssname ss i)) v nil i (1+ i))
+        (foreach x ed
+          (cond ((= (car x) 10) (setq v (cons (list (gf:2d (cdr x)) 0.0) v)))
+                ((and (= (car x) 42) v) (setq v (cons (list (car (car v)) (cdr x)) (cdr v))))))
+        (setq v (reverse v) n (length v) k 1)
+        (while (and (< k (- n 2)) (null trouve))
+          (setq a (nth (1- k) v) b (nth k v) c (nth (1+ k) v) d (nth (+ k 2) v))
+          (if (and (equal (cadr a) 0.0 1e-9) (equal (cadr c) 0.0 1e-9)
+                   (> (abs (cadr b)) 1e-6) (< (abs (cadr b)) 0.9)
+                   (setq q (inters (car a) (car b) (car c) (car d) nil))
+                   (<= (distance (gf:2d p) q) lim))
+            (setq trouve (list ed k q)))
+          (setq k (1+ k))))))
+  (if trouve
+    (progn
+      (setq ed (car trouve) k (cadr trouve) q (caddr trouve) i 0 a nil)
+      (foreach x ed (if (= (car x) 10) (setq fini T)) (if (not fini) (setq tete (cons x tete))))
+      (foreach x v
+        (cond ((= i k) (setq a (cons (list q 0.0) a)))
+              ((/= i (1+ k)) (setq a (cons x a))))
+        (setq i (1+ i)))
+      (setq a (reverse a))
+      (entmod (append (subst (cons 90 (length a)) (assoc 90 ed) (reverse tete))
+                      (apply 'append (mapcar '(lambda (x) (list (list 10 (car (car x)) (cadr (car x))) (cons 42 (cadr x)))) a))))
+      q))
+)
+(defun iba:trace-dessiner (dep clics / lay asp exist deb fin a1 a2 pts v cur rayon rs x cd cf ok)
+  (setq lay (car dep) asp (iba:trace-aspect-voulu (cadddr dep)) rayon (atof *IBA:TRACE-RAYON*) rs (atof *IBA:TRACE-SAUT*))
+  (command "_.UNDO" "_BEGIN")
+  ;; un clic sur l'angle arrondi d'un câble (plus près de l'angle que de tout tronçon droit) : l'angle redevient droit
+  (setq exist (iba:trace-existants))
+  (if (null (cadr dep))
+    (setq x (iba:trace-accrocher (caddr dep) exist lay)
+          cd (iba:trace-coin (caddr dep) lay (if (cadddr x) (distance (gf:2d (caddr dep)) (car x)) *IBA:TRACE-TOL*))))
+  (setq x (iba:trace-accrocher (last clics) exist lay)
+        cf (iba:trace-coin (last clics) lay (if (cadddr x) (distance (gf:2d (last clics)) (car x)) *IBA:TRACE-TOL*)))
+  (if (or cd cf) (setq exist (iba:trace-existants)))
+  ;; départ : côté de l'étiquette tourné vers le premier clic, ou dérivation d'un câble
+  (cond
+    ((cadr dep) (setq x (iba:trace-cote (cadr dep) (car clics)) deb (list (car x) nil) a1 (iba:trace-axe (cadr x))))
+    (cd (setq deb (list cd nil nil T)))
+    (T (setq deb (iba:trace-accrocher (caddr dep) exist lay))
+       (if (cadr deb) (setq a1 (if (= (iba:trace-axe (caddr deb)) "H") "V" "H")))))
+  ;; arrivée sur un câble du calque : on le rejoint d'équerre
+  (if cf
+    (setq fin (list cf nil nil T))
+    (progn
+      (setq fin (iba:trace-accrocher (last clics) exist lay))
+      (if (cadr fin) (setq a2 (if (= (iba:trace-axe (caddr fin)) "H") "V" "H")))))
+  ;; un petit trait posé à cheval sur un câble : on le laisse tel quel
+  (if (and (null (cdr clics)) (< (distance (car deb) (car fin)) 1e-3) (null (cadr dep)))
+    (setq deb (list (caddr dep) nil nil nil) fin (list (car clics) nil nil nil) a1 nil a2 nil))
+  (setq pts (append (list (car deb)) (reverse (cdr (reverse clics))) (list (car fin))))
+  (setq pts (mapcar 'iba:plan (iba:trace-router (mapcar 'iba:ecran pts) exist lay a1 a2)))
+  (setq pts (iba:trace-nettoyer pts))
   (if (cdr pts)
     (progn
       (setq v (iba:trace-raccords pts rayon))
-      (if (and (= *trace-sauts* "1") (> rs 0.0)) (setq v (iba:trace-sauts v exist rs)))
-      (command "_.UNDO" "_BEGIN")
-      (entmake (append (list '(0 . "LWPOLYLINE") '(100 . "AcDbEntity") (cons 8 lay) '(100 . "AcDbPolyline")
-                             (cons 90 (length v)) '(70 . 0))
-                       (apply 'append (mapcar '(lambda (x) (list (list 10 (car (car x)) (cadr (car x))) (cons 42 (cadr x)))) v))))
-      (if (= *trace-connex* "1")
-        (progn (if (cadr deb) (iba:trace-connex (car deb) lay))
-               (if (cadr fin) (iba:trace-connex (car fin) lay))))
-      (command "_.UNDO" "_END")
-      T))
+      (if (> rs 0.0) (setq v (iba:trace-croisements v exist lay rs)))
+      ;; une coupure sépare le câble en plusieurs polylignes
+      (foreach x v
+        (if (= (cadr x) 'COUPE)
+          (progn (iba:trace-polyligne (reverse (cons (list (car x) 0.0) cur)) lay asp) (setq cur nil))
+          (setq cur (cons x cur))))
+      (iba:trace-polyligne (reverse cur) lay asp)
+      ;; un point de connexion partout où le câble part d'un autre ou le rejoint (même par son bout)
+      (if (cadddr deb) (iba:trace-connex (car deb) lay asp))
+      (if (cadddr fin) (iba:trace-connex (car fin) lay asp))
+      (setq ok T)))
+  (command "_.UNDO" "_END")
+  ok
 )
-;; trace des câbles à la suite, jusqu'à Entrée au départ ; renvoie le nombre de câbles
-(defun iba:trace-boucle (lay / n clics)
-  (setq n 0)
-  (princ (strcat "\nCâbles tracés sur le calque \"" lay "\". Les accrochages aux objets restent actifs."))
-  (while (setq clics (iba:trace-saisir))
-    (if (iba:trace-dessiner clics lay) (setq n (1+ n))))
+;; saisie des points après le départ ; renvoie les points (plan), dans l'ordre
+(defun iba:trace-saisir (base / pts p fin der)
+  (setq der (trans (list (car base) (cadr base) 0.0) 0 1))
+  (while (not fin)
+    (initget "Annuler")
+    (setq p (getpoint der (if pts "\nÉquipement ou point suivant [Annuler le dernier point] <terminer le câble> : "
+                                  "\nPremier équipement (ou point de passage) : ")))
+    (cond ((null p) (setq fin T))
+          ((= p "Annuler")
+           (if pts (setq pts (cdr pts)))
+           (setq der (if pts (trans (list (car (car pts)) (cadr (car pts)) 0.0) 0 1)
+                             (trans (list (car base) (cadr base) 0.0) 0 1))))
+          (T (setq pts (cons (gf:2d (trans p 1 0)) pts) der p))))
+  (reverse pts)
+)
+;; trace des câbles à la suite ; renvoie le nombre de câbles
+(defun iba:trace-boucle (/ n dep clics base)
+  (setq n 0 *cab-noms* nil)
+  (while (setq dep (iba:trace-depart))
+    (setq base (if (cadr dep) (iba:cab-milieu (cadr dep)) (caddr dep)))
+    (princ (strcat "\nCalque du câble : " (car dep)))
+    (if (setq clics (iba:trace-saisir base))
+      (if (iba:trace-dessiner dep clics) (setq n (1+ n)))))
   n
 )
-;; calques proposés : ceux de câblage (tous les calques s'il n'y en a aucun)
-(defun iba:trace-calques (/ l)
-  (foreach x *gf-liste-cal* (if (iba:cab-calque-p x) (setq l (cons x l))))
-  (if l (reverse l) *gf-liste-cal*)
-)
 (defun iba:trace-lire ()
-  (setq *trace-cal* (nth (atoi (get_tile "calque")) (iba:trace-calques))
-        *trace-mode* (cond ((= (get_tile "m1") "1") "1") ((= (get_tile "m2") "1") "2") (T "0"))
+  (setq *trace-mode* (if (= (get_tile "m0") "1") "0" "1")
+        *trace-aspect* (cond ((= (get_tile "a1") "1") "1") ((= (get_tile "a2") "1") "2") (T "0"))
+        *trace-crois* (if (= (get_tile "coupe") "1") "coupe" "arc")
         *IBA:TRACE-RAYON* (get_tile "rayon") *IBA:TRACE-SAUT* (get_tile "saut")
-        *trace-sauts* (get_tile "sauts") *trace-connex* (get_tile "connex"))
+        *IBA:TRACE-ESPACE* (get_tile "espace"))
 )
 (defun iba:trace-defauts ()
   (if (null *trace-mode*) (setq *trace-mode* "1"))
-  (if (null *trace-sauts*) (setq *trace-sauts* "1"))
-  (if (null *trace-connex*) (setq *trace-connex* "1"))
+  (if (null *trace-crois*) (setq *trace-crois* "arc"))
+  (if (null *trace-aspect*) (setq *trace-aspect* "0"))
 )
-(defun iba:page-tracer (/ res fin info cals n)
+(defun iba:page-tracer (/ res fin info n)
   (iba:trace-defauts)
-  (setq cals (iba:trace-calques))
-  (if (or (null *trace-cal*) (null (gf:position *trace-cal* cals)))
-    (setq *trace-cal* (if (gf:position (getvar "CLAYER") cals) (getvar "CLAYER") (car cals))))
+  ;; première ouverture sur ce dessin : on reprend son style
+  (if (/= *trace-dessin* (strcat (getvar "DWGPREFIX") (getvar "DWGNAME")))
+    (setq info (iba:trace-style) *trace-dessin* (strcat (getvar "DWGPREFIX") (getvar "DWGNAME"))))
   (while (not fin)
     (new_dialog "iba_tracer" *gf-dcl*)
-    (gf:remplir "calque" cals)
-    (set_tile "calque" (itoa (cond ((gf:position *trace-cal* cals)) (0))))
-    (set_tile (cond ((= *trace-mode* "1") "m1") ((= *trace-mode* "2") "m2") (T "m0")) "1")
-    (set_tile "rayon" *IBA:TRACE-RAYON*) (set_tile "saut" *IBA:TRACE-SAUT*)
-    (set_tile "sauts" *trace-sauts*) (set_tile "connex" *trace-connex*)
+    (set_tile (if (= *trace-mode* "0") "m0" "m1") "1")
+    (set_tile (if (= *trace-crois* "coupe") "coupe" "arc") "1")
+    (set_tile (strcat "a" *trace-aspect*) "1")
+    (set_tile "rayon" *IBA:TRACE-RAYON*) (set_tile "saut" *IBA:TRACE-SAUT*) (set_tile "espace" *IBA:TRACE-ESPACE*)
     (if info (set_tile "info" info))
     (action_tile "accept" "(iba:trace-lire) (done_dialog 1)")
     (action_tile "retour" "(iba:trace-lire) (done_dialog 5)")
@@ -3549,40 +3755,42 @@
     (setq res (start_dialog))
     (cond
       ((= res 9) (iba:voir-plan))
-      ((= res 1)
-       (setq n (iba:trace-boucle *trace-cal*)
-             info (strcat (itoa n) " câble(s) tracé(s) sur le calque " *trace-cal* ".")))
+      ((= res 1) (setq n (iba:trace-boucle) info (strcat (itoa n) " câble(s) tracé(s).")))
       ((= res 5) (setq fin "lisp"))
       (T (setq fin "fin"))))
   fin
 )
-(defun iba:ligne-tracer (/ lay)
+(defun iba:ligne-tracer ()
   (iba:trace-defauts)
-  (setq lay (getvar "CLAYER"))
-  (if (not (iba:cab-calque-p lay))
-    (setq lay (gf:choisir-calque "Calque du câble" "le calque câblage sur lequel tracer")))
-  (princ (strcat "\n" (itoa (iba:trace-boucle lay)) " câble(s) tracé(s)."))
+  (princ (strcat "\n" (iba:trace-style)))
+  (princ (strcat "\n" (itoa (iba:trace-boucle)) " câble(s) tracé(s)."))
 )
 
 (setq *IBA:DCL-NOUVEAUX*
   (list
     "iba_tracer : dialog { label = \"IBA - Tracer un câble\";"
-    "  : text { label = \"Cliquez le départ, puis les équipements ou les angles dans l'ordre. Entrée termine le câble.\"; }"
-    "  : text { label = \"Le câble est dessiné avec ses raccords, sur le calque choisi. Vous pouvez en tracer plusieurs à la suite.\"; }"
-    "  : boxed_column { label = \"Étape 1 sur 3 : le calque du câble\";"
-    "    : popup_list { key = \"calque\"; width = 70; } }"
-    "  : boxed_column { label = \"Étape 2 sur 3 : le trajet entre deux clics\";"
+    "  : boxed_column { label = \"Comment faire\";"
+    "    : text { label = \"1. Posez l'étiquette (le repère) du câble sur son calque, comme d'habitude.\"; }"
+    "    : text { label = \"2. Cliquez « Tracer », sélectionnez l'étiquette : le câble prend son calque et sa couleur, et part de son bord.\"; }"
+    "    : text { label = \"3. Cliquez les équipements dans l'ordre, puis Entrée. Recommencez avec une autre étiquette, ou Entrée pour revenir.\"; }"
+    "    : text { label = \"Pour une dérivation, sélectionnez un câble à la place de l'étiquette : un point de connexion est posé.\"; } }"
+    "  : boxed_column { label = \"Le trajet\";"
     "    : radio_column { key = \"mode\";"
-    "      : radio_button { key = \"m1\"; label = \"En équerre : horizontal d'abord, puis vertical\"; }"
-    "      : radio_button { key = \"m2\"; label = \"En équerre : vertical d'abord, puis horizontal\"; }"
-    "      : radio_button { key = \"m0\"; label = \"Direct : le câble va tout droit d'un clic à l'autre\"; } } }"
-    "  : boxed_column { label = \"Étape 3 sur 3 : les réglages\";"
-    "    : row { : edit_box { key = \"rayon\"; label = \"Rayon des raccords (m) :\"; edit_width = 8; }"
-    "            : edit_box { key = \"saut\"; label = \"Rayon de l'arc de croisement (m) :\"; edit_width = 8; } }"
-    "    : toggle { key = \"sauts\"; label = \"Faire un arc quand le câble croise un câble du même calque\"; }"
-    "    : toggle { key = \"connex\"; label = \"Poser un point de connexion quand le câble part d'un autre câble ou y arrive\"; } }"
-    "  : text { key = \"info\"; width = 80; }"
-    "  : row { : button { key = \"accept\"; label = \"   Tracer un câble  <   \"; is_default = true; fixed_width = true; }"
+    "      : radio_button { key = \"m1\"; label = \"En équerre, choisi tout seul pour ne pas longer les autres câbles\"; }"
+    "      : radio_button { key = \"m0\"; label = \"Direct : tout droit d'un clic à l'autre\"; } }"
+    "    : edit_box { key = \"espace\"; label = \"Espace à garder entre deux câbles qui se longent (m) :\"; edit_width = 8; } }"
+    "  : boxed_column { label = \"Le style (repris du plan à l'ouverture)\";"
+    "    : edit_box { key = \"rayon\"; label = \"Rayon des raccords (m) :\"; edit_width = 8; }"
+    "    : radio_row { key = \"crois\"; label = \"Quand le câble croise un autre câble (tous calques)\";"
+    "      : radio_button { key = \"arc\"; label = \"Un pont (arc)\"; }"
+    "      : radio_button { key = \"coupe\"; label = \"Une coupure\"; } }"
+    "    : edit_box { key = \"saut\"; label = \"Rayon de l'arc, ou demi-largeur de la coupure (m) :\"; edit_width = 8; }"
+    "    : radio_row { key = \"aspect\"; label = \"Couleur et type de ligne du câble\";"
+    "      : radio_button { key = \"a0\"; label = \"Couleur de l'étiquette ou du câble de départ\"; }"
+    "      : radio_button { key = \"a1\"; label = \"En pointillé\"; }"
+    "      : radio_button { key = \"a2\"; label = \"En violet\"; } } }"
+    "  : text { key = \"info\"; width = 90; }"
+    "  : row { : button { key = \"accept\"; label = \"   Tracer  <   \"; is_default = true; fixed_width = true; }"
     "          : button { key = \"retour\"; label = \"  Retour aux outils  \"; fixed_width = true; }"
     "          : button { key = \"voir\"; label = \"Voir le plan  <\"; fixed_width = true; }"
     "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
