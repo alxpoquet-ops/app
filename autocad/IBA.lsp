@@ -2,7 +2,7 @@
 ;;;  IBA  -  Outils AutoCAD LT 2024 / AutoCAD 2024  -  dessin en MÈTRES
 ;;;
 ;;;  Chargement : APPLOAD -> IBA.lsp (ou glisser le fichier dans le dessin).
-;;;  Une seule commande : IBALISP. Elle ouvre une fenêtre à deux onglets :
+;;;  Une seule commande : IBALISP. Elle ouvre le menu des outils :
 ;;;
 ;;;   GRAND FRAIS (rails lumière)
 ;;;     - Pose sur un tracé  : transforme des rectangles / lignes / polylignes
@@ -880,9 +880,8 @@
 (setq *GF:DCL-ONGLETS*
   (list
     "  : row { fixed_width = true; alignment = centered;"
-    "    : button { key = \"ong_lisp\"; label = \"     LISP     \"; }"
-    "    : button { key = \"ong_gf\";   label = \"     GRAND FRAIS     \"; } }"
-    "  : row { fixed_width = true; alignment = centered;"
+    "    : button { key = \"ong_lisp\"; label = \"<  Retour aux outils\"; }"
+    "    : spacer { width = 3; }"
     "    : button { key = \"ong_pose\";   label = \"  Pose sur un tracé  \"; }"
     "    : button { key = \"ong_manuel\"; label = \"  Ajout manuel  \"; }"
     "    : button { key = \"ong_metre\";  label = \"  Rails à commander  \"; } }"
@@ -995,7 +994,6 @@
 ;; boutons d'onglets : l'onglet courant est grisé
 (defun gf:init-onglets (actuel)
   (mode_tile (strcat "ong_" actuel) 1)
-  (mode_tile "ong_gf" 1)
   (action_tile "ong_lisp"   "(gf:lire-tiles) (done_dialog 21)")
   (action_tile "ong_pose"   "(gf:lire-tiles) (done_dialog 10)")
   (action_tile "ong_manuel" "(gf:lire-tiles) (done_dialog 11)")
@@ -1282,15 +1280,16 @@
 ;;;  ONGLET "LISP" : outils divers. Premier outil : LÉGENDE DES SYMBOLES
 ;;; ===========================================================================
 ;;; Pour ajouter un outil : une ligne (titre  description  fonction-à-lancer  icône).
-;;; Icônes dessinées par iba:icone : LEGENDE, TABLEAU (autre = simple cadre).
+;;; Icônes dessinées par iba:icone : LEGENDE, TABLEAU, RAIL (autre = simple cadre).
 ;;; La fonction renvoie le nom de la page suivante ("lisp", "fin", ...).
 (setq *IBA:OUTILS*
-  '(("Légende des symboles"
-     "Compte les symboles du plan et dessine la légende : symbole, quantité, description."
+  '(("Légende et tableau"
+     "Légende des symboles du plan (symbole, quantité, description) ou tableau vierge."
      iba:page-legende LEGENDE)
-    ("Tableau vierge"
-     "Dessine un tableau de légende vide : vous choisissez le nombre de lignes."
-     iba:page-tableau TABLEAU)))
+    ("Grand Frais"
+     "Rails lumière : pose sur un tracé, ajout manuel, rails à commander."
+     iba:ouvrir-grand-frais RAIL)))
+(defun iba:ouvrir-grand-frais () "pose")
 
 ;;; Symboles DÉCOCHÉS d'office dans la liste (on peut les recocher) :
 ;;; repères, connexions, blocs collés, annotations... (MAJUSCULES, jokers AutoCAD)
@@ -1963,6 +1962,13 @@
         (fill_image (- (/ (+ x0 xc) 2) 3) (- y 3) 7 7 5)
         (vector_image (+ xc 5) y (- x1 (+ 6 (* 6 k))) y 5)
         (setq k (1+ k)))))
+  (if (= type 'RAIL)
+    (progn
+      ;; un rail (bleu) avec deux connecteurs
+      (setq y (/ (+ y0 y1) 2))
+      (foreach k '(-1 0 1) (vector_image (+ x0 6) (+ y k) (- x1 6) (+ y k) 5))
+      (fill_image (- (+ x0 (/ (- x1 x0) 3)) 3) (- y 4) 7 9 -16)
+      (fill_image (- (+ x0 (/ (* 2 (- x1 x0)) 3)) 3) (- y 4) 7 9 -16)))
   (end_image)
 )
 
@@ -1982,10 +1988,6 @@
 (setq *IBA:DCL-LISP*
   (append (list
     "iba_lisp : dialog { label = \"IBA\";"
-    "  : row { fixed_width = true; alignment = centered;"
-    "    : button { key = \"ong_lisp\"; label = \"     LISP     \"; }"
-    "    : button { key = \"ong_gf\";   label = \"     GRAND FRAIS     \"; } }"
-    "  : spacer { height = 0.5; }"
     "  : boxed_column { label = \"Outils disponibles\";"
     "    : spacer { height = 0.3; }")
     (iba:dcl-outils)
@@ -2007,7 +2009,7 @@
     "            : edit_box { key = \"titre\"; label = \"Titre :\"; edit_width = 30; } } }"
     "  : text { key = \"info\"; width = 70; }"
     "  : row { : button { key = \"accept\"; label = \"   Placer le tableau dans le plan  <   \"; is_default = true; fixed_width = true; }"
-    "          : button { key = \"retour\"; label = \"  Retour aux outils  \"; fixed_width = true; }"
+    "          : button { key = \"retour\"; label = \"  Retour à la légende  \"; fixed_width = true; }"
     "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
     "}"
     "iba_legende : dialog { label = \"IBA - Légende des symboles\";"
@@ -2034,6 +2036,7 @@
     "            : toggle { key = \"rempl\"; label = \"Remplacer la légende déjà posée\"; } } }"
     "  : text { key = \"info\"; width = 100; }"
     "  : row { : button { key = \"accept\"; label = \"   Placer la légende dans le plan  <   \"; is_default = true; fixed_width = true; }"
+    "          : button { key = \"vierge\"; label = \"  Tableau vierge...  \"; fixed_width = true; }"
     "          : button { key = \"retour\"; label = \"  Retour aux outils  \"; fixed_width = true; }"
     "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
     "}")))
@@ -2042,8 +2045,6 @@
 (defun iba:page-lisp (/ res fin k)
   (while (not fin)
     (new_dialog "iba_lisp" *gf-dcl*)
-    (mode_tile "ong_lisp" 1)
-    (action_tile "ong_gf" "(done_dialog 20)")
     (setq k 0)
     (foreach o *IBA:OUTILS*
       (iba:icone (strcat "ico" (itoa k)) (cadddr o))
@@ -2053,7 +2054,6 @@
     (action_tile "cancel" "(done_dialog 0)")
     (setq res (start_dialog))
     (cond ((>= res 100) (setq fin (apply (caddr (nth (- res 100) *IBA:OUTILS*)) nil)))
-          ((= res 20) (setq fin "pose"))
           (T (setq fin "fin"))))
   fin
 )
@@ -2258,9 +2258,12 @@
     (action_tile "tout"   "(iba:lire-legende) (done_dialog 4)")
     (action_tile "accept" "(iba:lire-legende) (if *iba-leg* (done_dialog 1) (set_tile \"info\" \"Comptez d'abord une zone ou tout le dessin.\"))")
     (action_tile "retour" "(iba:lire-legende) (done_dialog 5)")
+    (action_tile "vierge" "(iba:lire-legende) (done_dialog 6)")
     (action_tile "cancel" "(done_dialog 0)")
     (setq res (start_dialog))
     (cond
+      ;; tableau vierge : sa propre page, puis retour ici
+      ((= res 6) (if (= (iba:page-tableau) "fin") (setq fin "fin")))
       ((= res 2) (if (setq ss (iba:selection-blocs)) (setq *iba-brut* (iba:compter ss) *iba-leg* (iba:regrouper) *iba-page* 0 info nil)))
       ((= res 4) (if (setq ss (iba:tous-les-blocs)) (setq *iba-brut* (iba:compter ss) *iba-leg* (iba:regrouper) *iba-page* 0 info nil)))
       ((= res 1)
