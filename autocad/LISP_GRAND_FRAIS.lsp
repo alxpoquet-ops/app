@@ -1,5 +1,5 @@
 ;;; ===========================================================================
-;;;  LISP GRAND FRAIS  -  Rails lumière : pose automatique, ajout manuel, métré
+;;;  IBA GRAND FRAIS  -  Rails lumière : pose automatique, ajout manuel, métré
 ;;;  AutoCAD LT 2024 / AutoCAD 2024  -  dessin en MÈTRES
 ;;;
 ;;;  Chargement : APPLOAD -> LISP_GRAND_FRAIS.lsp (ou glisser le fichier dans
@@ -883,7 +883,7 @@
       (foreach l
         (append
           ;; ----- onglet 1 : pose sur un tracé -----
-          (list "gf_pose : dialog { label = \"Lisp Grand Frais\";")
+          (list "gf_pose : dialog { label = \"IBA Grand Frais\";")
           *GF:DCL-ONGLETS*
           (list
             "  : boxed_column { label = \"Étape 1 sur 4 : formes à transformer\";"
@@ -907,7 +907,7 @@
             "          : button { key = \"cancel\"; label = \"Fermer\"; is_cancel = true; fixed_width = true; } }"
             "}"
           ;; ----- onglet 2 : ajout manuel -----
-            "gf_manuel : dialog { label = \"Lisp Grand Frais\";")
+            "gf_manuel : dialog { label = \"IBA Grand Frais\";")
           *GF:DCL-ONGLETS*
           (list
             "  : text { label = \"Cochez les côtés à poser (ou cliquez dessus sur le schéma), tapez les longueurs de rail, puis cliquez sur Placer.\"; }"
@@ -940,7 +940,7 @@
             "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
             "}"
           ;; ----- onglet 3 : rails à commander -----
-            "gf_metre : dialog { label = \"Lisp Grand Frais\";")
+            "gf_metre : dialog { label = \"IBA Grand Frais\";")
           *GF:DCL-ONGLETS*
           (list
             "  : row { : button { key = \"zone\"; label = \"Compter une zone  <\"; fixed_width = true; }"
@@ -953,7 +953,7 @@
             "  : text { key = \"info\"; width = 80; }"
             "}"
           ;; ----- fin de pose -----
-            "gf_fin : dialog { label = \"Lisp Grand Frais - Pose terminée\";"
+            "gf_fin : dialog { label = \"IBA Grand Frais - Pose terminée\";"
             "  : text { key = \"titre\"; width = 80; }"
             "  : list_box { key = \"liste\"; height = 18; width = 80; tabs = \"50\"; }"
             "  : toggle { key = \"suppr\"; label = \"Supprimer le tracé d'origine (décochez pour le garder)\"; }"
@@ -1276,5 +1276,5 @@
 )
 (defun c:GRANDFRAIS () (gf:lancer "pose"))
 
-(princ "\nLISP GRAND FRAIS chargé : tapez GRANDFRAIS.")
+(princ "\nIBA Grand Frais chargé : tapez GRANDFRAIS.")
 (princ)
