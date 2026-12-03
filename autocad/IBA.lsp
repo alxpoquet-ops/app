@@ -1284,6 +1284,13 @@
      "Compte tous les symboles (blocs) du plan et dessine une légende : symbole, quantité, description."
      iba:page-legende)))
 
+;;; Symboles DÉCOCHÉS d'office dans la liste (on peut les recocher) :
+;;; repères, connexions, blocs collés, annotations... (MAJUSCULES, jokers AutoCAD)
+(setq *IBA:LEGENDE-BLOCS-DECOCHES*   "REPERE*,REP?RE*,CONNEX*,A$C*,DANGER,*FLECHE*,*FL?CHE*,*NORD*,*COTE*,*CARTOUCHE*,*TITRE*,_*")
+(setq *IBA:LEGENDE-CALQUES-DECOCHES* "*C?BLAGE*,*ANNOTATION*,*COTE*,*COTATION*,*TEXTE*,*REPERE*,*REP?RE*,DEFPOINTS")
+;;; Les blocs sans dessin (vides, ou faits seulement de points / d'attributs)
+;;; ne sont jamais listés.
+
 ;;; Familles : les symboles sont regroupés par calque. Le nom de la famille
 ;;; est le nom du calque sans ces débuts de nom :
 (setq *IBA:PREFIXES-CALQUE* '("_IBA - " "_IBA-" "IBA - " "_"))
@@ -1321,22 +1328,80 @@
   (iba:comp (list (* co sx) (- (* si sy)) (car ins) (* si sx) (* co sy) (cadr ins))
             (list 1.0 0.0 (- (car bp)) 0.0 1.0 (- (cadr bp))))
 )
-;; points caractéristiques d'une entité (blocs imbriqués parcourus, 4 niveaux)
-(defun iba:points (e m niv / ed typ pts c r)
+;; points d'un arc de cercle : ses deux bouts + les points cardinaux qu'il traverse
+(defun iba:pts-arc (c r a0 a1 / pts q)
+  (setq pts (list (polar c a0 r) (polar c a1 r)))
+  (if (< a1 a0) (setq a1 (+ a1 (* 2.0 pi))))
+  (foreach q (list 0.0 (* 0.5 pi) pi (* 1.5 pi) (* 2.0 pi) (* 2.5 pi) (* 3.0 pi) (* 3.5 pi))
+    (if (and (> q a0) (< q a1)) (setq pts (cons (polar c q r) pts))))
+  pts
+)
+;; points d'une polyligne, avec le sommet des arcs (segments bombés)
+(defun iba:pts-poly (ed / pts p b prev pb d res)
+  (foreach g ed
+    (cond ((= (car g) 10) (setq pts (cons (list (cadr g) (caddr g) 0.0) pts)))
+          ((= (car g) 42) (setq pts (cons (append (list (car (car pts)) (cadr (car pts))) (list (cdr g))) (cdr pts))))))
+  (setq pts (reverse pts))
+  (if (= 1 (logand 1 (cdr (assoc 70 ed)))) (setq pts (append pts (list (car pts)))))
+  (foreach p pts
+    (setq res (cons (list (car p) (cadr p)) res))
+    (if (and prev (/= (caddr prev) 0.0))
+      (progn
+        ;; flèche de l'arc = bombement x demi-corde, à droite du sens prev -> p
+        (setq d (distance (list (car prev) (cadr prev)) (list (car p) (cadr p))))
+        (setq res (cons (polar (polar (list (car prev) (cadr prev)) (angle prev p) (/ d 2.0))
+                               (- (angle prev p) (* 0.5 pi))
+                               (* (caddr prev) (/ d 2.0)))
+                        res))))
+    (setq prev p))
+  res
+)
+;; points du contour d'une hachure (entre le point d'élévation et les points de départ)
+(defun iba:pts-hachure (ed / pts n fin)
+  (setq n 0)
+  (foreach g ed
+    (cond ((member (car g) '(75 98)) (setq fin T))
+          ((and (not fin) (member (car g) '(10 11)))
+           (if (> n 0) (setq pts (cons (list (cadr g) (caddr g)) pts)))
+           (setq n (1+ n)))))
+  pts
+)
+;; points caractéristiques d'une entité (blocs imbriqués parcourus, 4 niveaux).
+;; Ignorés : points isolés, attributs, objets invisibles, calque Defpoints.
+(defun iba:points (e m niv / ed typ pts c r v k h)
   (setq ed (entget e) typ (cdr (assoc 0 ed)))
+  (if (or (= (cdr (assoc 60 ed)) 1) (= (strcase (cdr (assoc 8 ed))) "DEFPOINTS"))
+    (setq typ "INVISIBLE"))
+  (setq pts
+    (cond
+      ((= typ "LINE") (list (cdr (assoc 10 ed)) (cdr (assoc 11 ed))))
+      ((= typ "LWPOLYLINE") (iba:pts-poly ed))
+      ((= typ "VERTEX") (list (cdr (assoc 10 ed))))
+      ((= typ "SPLINE")
+       (foreach g ed (if (member (car g) '(10 11)) (setq v (cons (cdr g) v))))
+       v)
+      ((= typ "CIRCLE")
+       (iba:pts-arc (cdr (assoc 10 ed)) (cdr (assoc 40 ed)) 0.0 (* 2.0 pi)))
+      ((= typ "ARC")
+       (iba:pts-arc (cdr (assoc 10 ed)) (cdr (assoc 40 ed)) (cdr (assoc 50 ed)) (cdr (assoc 51 ed))))
+      ((= typ "ELLIPSE")
+       ;; centre +/- grand axe et +/- petit axe
+       (setq c (cdr (assoc 10 ed)) v (cdr (assoc 11 ed)) k (cdr (assoc 40 ed)))
+       (list (list (+ (car c) (car v)) (+ (cadr c) (cadr v)))
+             (list (- (car c) (car v)) (- (cadr c) (cadr v)))
+             (list (- (car c) (* k (cadr v))) (+ (cadr c) (* k (car v))))
+             (list (+ (car c) (* k (cadr v))) (- (cadr c) (* k (car v))))))
+      ((= typ "SOLID") (mapcar '(lambda (k) (cdr (assoc k ed))) '(10 11 12 13)))
+      ((= typ "HATCH") (iba:pts-hachure ed))
+      ((member typ '("TEXT" "MTEXT"))
+       ;; encombrement estimé du texte : longueur x 0,8 x hauteur
+       (setq c (cdr (assoc 10 ed)) h (cond ((cdr (assoc 40 ed))) (0.0))
+             r (cond ((cdr (assoc 50 ed))) (0.0)))
+       (if (and c (cdr (assoc 1 ed)))
+         (list c (polar c r (* 0.8 h (strlen (cdr (assoc 1 ed))))) (polar c (+ r (* 0.5 pi)) h))))
+      (T nil)))
   (cond
-    ((= typ "LINE") (list (iba:app m (cdr (assoc 10 ed))) (iba:app m (cdr (assoc 11 ed)))))
-    ((= typ "LWPOLYLINE")
-     (foreach g ed (if (= (car g) 10) (setq pts (cons (iba:app m (cdr g)) pts))))
-     pts)
-    ((member typ '("CIRCLE" "ARC"))
-     (setq c (cdr (assoc 10 ed)) r (cdr (assoc 40 ed)))
-     (mapcar '(lambda (a) (iba:app m (polar c a r))) (list 0.0 (* 0.5 pi) pi (* 1.5 pi))))
-    ((= typ "ELLIPSE")
-     (setq c (cdr (assoc 10 ed)) r (distance '(0.0 0.0) (cdr (assoc 11 ed))))
-     (mapcar '(lambda (a) (iba:app m (polar c a r))) (list 0.0 (* 0.5 pi) pi (* 1.5 pi))))
-    ((= typ "SOLID")
-     (mapcar '(lambda (k) (iba:app m (cdr (assoc k ed)))) '(10 11 12 13)))
+    (pts (mapcar '(lambda (q) (iba:app m q)) pts))
     ((and (= typ "INSERT") (< niv 4) (tblsearch "BLOCK" (cdr (assoc 2 ed))))
      (iba:points-bloc (cdr (assoc 2 ed)) (iba:comp m (iba:m-insert ed)) (1+ niv)))
     (T nil))
@@ -1347,14 +1412,32 @@
     (setq pts (append (iba:points e m niv) pts) e (entnext e)))
   pts
 )
-;; encombrement (x0 y0 x1 y1) d'un bloc, dans son propre repère ; nil si vide
-(defun iba:boite-bloc (nom / pts x0 y0 x1 y1)
-  (if (setq pts (iba:points-bloc nom *iba-id* 0))
+;; encombrement (x0 y0 x1 y1) d'un bloc, dans son propre repère ; nil si vide.
+;; Les objets égarés très loin du dessin (à plus de 3 écarts-types du centre)
+;; ne comptent pas : sinon le symbole serait décentré et minuscule.
+(defun iba:boite-bloc (nom / x pts n mx my sx sy x0 y0 x1 y1 bb)
+  (if (setq x (assoc nom *iba-boites*))
+    (cdr x)
     (progn
-      (setq x0 (car (car pts)) x1 x0 y0 (cadr (car pts)) y1 y0)
-      (foreach p pts
-        (setq x0 (min x0 (car p)) x1 (max x1 (car p)) y0 (min y0 (cadr p)) y1 (max y1 (cadr p))))
-      (list x0 y0 x1 y1)))
+      (if (setq pts (iba:points-bloc nom *iba-id* 0))
+        (progn
+          (setq n (float (length pts)) mx 0.0 my 0.0 sx 0.0 sy 0.0)
+          (foreach p pts (setq mx (+ mx (car p)) my (+ my (cadr p))))
+          (setq mx (/ mx n) my (/ my n))
+          (foreach p pts
+            (setq sx (+ sx (* (- (car p) mx) (- (car p) mx)))
+                  sy (+ sy (* (- (cadr p) my) (- (cadr p) my)))))
+          (if (>= n 20.0)
+            (setq sx (* 3.0 (sqrt (/ sx n))) sy (* 3.0 (sqrt (/ sy n))))
+            (setq sx 1e99 sy 1e99))
+          (foreach p pts
+            (if (and (<= (abs (- (car p) mx)) (+ sx 1e-9)) (<= (abs (- (cadr p) my)) (+ sy 1e-9)))
+              (if x0
+                (setq x0 (min x0 (car p)) x1 (max x1 (car p)) y0 (min y0 (cadr p)) y1 (max y1 (cadr p)))
+                (setq x0 (car p) x1 x0 y0 (cadr p) y1 y0))))
+          (if x0 (setq bb (list x0 y0 x1 y1)))))
+      (setq *iba-boites* (cons (cons nom bb) *iba-boites*))
+      bb))
 )
 
 ;;; ---------------------------------------------------------------------------
@@ -1391,14 +1474,18 @@
               cle (strcat (strcase lay) "|" (strcase eff)))
         (if (setq x (assoc cle cpt))
           (setq cpt (subst (cons cle (cons (cadr x) (cons (1+ (caddr x)) (cdddr x)))) x cpt))
-          (setq cpt (cons (list cle eff 1 T lay nom
+          (setq cpt (cons (list cle eff 1
+                                (not (or (wcmatch (strcase eff) *IBA:LEGENDE-BLOCS-DECOCHES*)
+                                         (wcmatch (strcase lay) *IBA:LEGENDE-CALQUES-DECOCHES*)))
+                                lay nom
                                 (abs (cond ((cdr (assoc 41 ed))) (1.0)))
                                 (abs (cond ((cdr (assoc 42 ed))) (1.0))))
                           cpt)))))
     (setq i (1+ i)))
-  ;; tri par calque puis par nom de bloc
+  ;; tri par calque puis par nom de bloc ; les blocs sans dessin sont écartés
   (foreach k (acad_strlsort (mapcar 'car cpt))
-    (setq r (cons (cdr (assoc k cpt)) r)))
+    (if (iba:boite-bloc (nth 5 (assoc k cpt)))
+      (setq r (cons (cdr (assoc k cpt)) r))))
   (reverse r)
 )
 (defun iba:tous-les-blocs ()
@@ -1827,7 +1914,8 @@
     (princ))
   (setq oldecho (getvar "CMDECHO"))
   (setvar "CMDECHO" 0)
-  (setq *gf-ss* nil *gf-tab-pt* nil *gf-metre-tab* nil *gf-metre-lignes* nil *iba-leg* nil)
+  (setq *gf-ss* nil *gf-tab-pt* nil *gf-metre-tab* nil *gf-metre-lignes* nil *iba-leg* nil
+        *iba-boites* nil *iba-apercus* nil)
   (if (gf:dcl)
     (gf:interface onglet)
     (progn
