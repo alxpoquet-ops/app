@@ -62,6 +62,15 @@
      (("Alimentation" 0.01 EXT) ("ALIM BOUCHERIE" 1.0 INT))
      ((3.0 (("rail 3m" 1.0))) (2.0 (("rail 2m" 1.0)))))))
 
+
+;;; Gamme reconnue d'après le nom du calque des rails (en MAJUSCULES, jokers
+;;; AutoCAD : * = n'importe quoi, ? = un caractère). Sinon : Standard.
+(setq *GF:GAMME-CALQUE*
+  '(("*F&L*,*F & L*,*F ET L*,*FRUITS ET L*"                   . "F&L")
+    ("*CR?MERIE*"                                              . "Crémerie")
+    ("*FRUITS SECS*,*- FS *,*- FS,* FS ?CLAIRAGE*,*?PICERIE*"  . "Épicerie / Fruits secs")
+    ("*BOUCHERIE*"                                             . "Boucherie")))
+
 (setq *GF:T1*      '(("epicerie T1" 1.0)))   ; T : dérivation à GAUCHE
 (setq *GF:T2*      '(("epicerie T2" 1.0)))   ; T : dérivation à DROITE
 (setq *GF:DANGER*  '(("Danger" 0.0007)))     ; picto "!"
@@ -87,9 +96,8 @@
 (setq *GF:HAUTEUR-TABLEAU* 0.30)   ; hauteur de texte du tableau de métré
 
 ;;; Mémoire des derniers choix (pré-remplis la fois suivante)
-(if (null *gf-gamme*)    (setq *gf-gamme* 0))
 (if (null *gf-tab-mode*) (setq *gf-tab-mode* "Clic"))
-(if (null *gf-fermes*)   (setq *gf-fermes* "1"))
+(setq *gf-fermes* "1")            ; "1" = alimentation au coin des cadres fermés, "0" = aucune
 
 ;;; ---------------------------------------------------------------------------
 ;;; Outils
@@ -137,6 +145,16 @@
 (defun gf:position (x l / i r)
   (setq i 0)
   (foreach y l (if (and (null r) (= (strcase x) (strcase y))) (setq r i)) (setq i (1+ i)))
+  r
+)
+
+;; index de la gamme correspondant à un nom de calque
+(defun gf:gamme-du-calque (lay / nom i r)
+  (foreach x *GF:GAMME-CALQUE*
+    (if (and (null nom) (wcmatch (strcase lay) (car x))) (setq nom (cdr x))))
+  (if (null nom) (setq nom "Standard"))
+  (setq i 0)
+  (foreach g *GF:GAMMES* (if (= (car g) nom) (setq r i)) (setq i (1+ i)))
   r
 )
 
@@ -575,35 +593,34 @@
   (if (setq f (open fic "w"))
     (progn
       (foreach l
-        '("gf_pose : dialog { label = \"Lisp Grand Frais - Pose automatique des rails\";"
-          "  : text { label = \"Remplissez les 4 étapes dans l'ordre, puis cliquez sur Lancer la pose.\"; }"
-          "  : boxed_column { label = \"Étape 1 / 4  -  Les formes à transformer en rails\";"
-          "    : text { label = \"Rectangles, lignes ou polylignes dessinés dans l'AXE des rails.\"; }"
-          "    : text { key = \"nbsel\"; width = 70; }"
-          "    : button { key = \"sel\"; label = \"Sélectionner les formes dans le plan  <\"; fixed_width = true; }"
+        '("gf_pose : dialog { label = \"Lisp Grand Frais - Pose des rails\";"
+          "  : boxed_column { label = \"Étape 1 sur 4 : formes à transformer\";"
+          "    : text { label = \"Sélectionnez les rectangles, lignes ou polylignes tracés dans l'axe des rails.\"; }"
+          "    : row { : button { key = \"sel\"; label = \"Sélectionner  <\"; fixed_width = true; }"
+          "            : text { key = \"nbsel\"; width = 40; } }"
           "  }"
-          "  : boxed_column { label = \"Étape 2 / 4  -  La gamme de rails\";"
-          "    : popup_list { key = \"gamme\"; width = 45; }"
+          "  : boxed_column { label = \"Étape 2 sur 4 : calque des rails\";"
+          "    : popup_list { key = \"calrail\"; width = 60; }"
+          "    : text { key = \"gammeinfo\"; width = 60; }"
           "  }"
-          "  : boxed_column { label = \"Étape 3 / 4  -  Les calques (calques déjà existants dans le plan)\";"
-          "    : popup_list { key = \"calrail\"; label = \"Calque des rails et des pièces :\"; width = 70; }"
-          "    : popup_list { key = \"calpicto\"; label = \"Calque des pictos ! et des textes de découpe :\"; width = 70; }"
+          "  : boxed_column { label = \"Étape 3 sur 4 : calque des annotations\";"
+          "    : text { label = \"Pictos ! et textes des rails coupés.\"; }"
+          "    : popup_list { key = \"calpicto\"; width = 60; }"
           "  }"
-          "  : boxed_column { label = \"Étape 4 / 4  -  Où est le tableau électrique ? (côté alimentation)\";"
+          "  : boxed_column { label = \"Étape 4 sur 4 : emplacement du tableau électrique\";"
           "    : radio_column { key = \"tab\";"
           "      : radio_button { key = \"Clic\";   label = \"Je clique sur le tableau dans le plan\"; }"
-          "      : radio_button { key = \"Haut\";   label = \"Le tableau est vers le HAUT de la feuille\"; }"
-          "      : radio_button { key = \"Bas\";    label = \"Le tableau est vers le BAS de la feuille\"; }"
-          "      : radio_button { key = \"Gauche\"; label = \"Le tableau est vers la GAUCHE de la feuille\"; }"
-          "      : radio_button { key = \"Droite\"; label = \"Le tableau est vers la DROITE de la feuille\"; }"
-          "      : radio_button { key = \"Aucun\";  label = \"Pas d'alimentation (des bouchons partout)\"; }"
+          "      : radio_button { key = \"Haut\";   label = \"En haut de la feuille\"; }"
+          "      : radio_button { key = \"Bas\";    label = \"En bas de la feuille\"; }"
+          "      : radio_button { key = \"Gauche\"; label = \"À gauche de la feuille\"; }"
+          "      : radio_button { key = \"Droite\"; label = \"À droite de la feuille\"; }"
+          "      : radio_button { key = \"Aucun\";  label = \"Pas d'alimentation\"; }"
           "    }"
-          "    : row { : button { key = \"pick\"; label = \"Cliquer le tableau  <\"; fixed_width = true; }"
-          "            : text { key = \"tabinfo\"; width = 40; } }"
-          "    : toggle { key = \"fermes\"; label = \"Mettre aussi une alimentation sur les cadres fermés (au coin côté tableau)\"; }"
+          "    : row { : button { key = \"pick\"; label = \"Cliquer sur le tableau  <\"; fixed_width = true; }"
+          "            : text { key = \"tabinfo\"; width = 30; } }"
           "  }"
-          "  : text { key = \"err\"; width = 70; }"
-          "  : row { : button { key = \"accept\"; label = \"Lancer la pose\"; is_default = true; fixed_width = true; }"
+          "  : text { key = \"err\"; width = 60; }"
+          "  : row { : button { key = \"accept\"; label = \"Poser les rails\"; is_default = true; fixed_width = true; }"
           "          : button { key = \"cancel\"; label = \"Annuler\"; is_cancel = true; fixed_width = true; } }"
           "}"
           "gf_fin : dialog { label = \"Lisp Grand Frais - Pose terminée\";"
@@ -633,35 +650,35 @@
 
 (defun gf:info-tableau ()
   (cond ((= *gf-tab-mode* "Aucun") "Aucune alimentation ne sera posée.")
-        ((/= *gf-tab-mode* "Clic") (strcat "Tableau vers : " *gf-tab-mode*))
-        (*gf-tab-pt* "Tableau cliqué : OK")
-        (T "Tableau pas encore cliqué"))
+        ((/= *gf-tab-mode* "Clic") "")
+        (*gf-tab-pt* "Tableau indiqué.")
+        (T "Tableau pas encore indiqué."))
+)
+(defun gf:info-gamme (lay)
+  (strcat "Gamme reconnue d'après le nom du calque : " (car (nth (gf:gamme-du-calque lay) *GF:GAMMES*)))
 )
 
 (defun gf:lire-tiles ()
-  (setq *gf-gamme*    (atoi (get_tile "gamme"))
-        *gf-cal-rail*  (nth (atoi (get_tile "calrail")) *gf-liste-cal*)
+  (setq *gf-cal-rail*  (nth (atoi (get_tile "calrail")) *gf-liste-cal*)
         *gf-cal-picto* (nth (atoi (get_tile "calpicto")) *gf-liste-cal*)
-        *gf-tab-mode* (get_tile "tab")
-        *gf-fermes*   (get_tile "fermes"))
+        *gf-tab-mode*  (get_tile "tab"))
 )
 (defun gf:valide ()
   (cond ((null *gf-ss*) (set_tile "err" "Étape 1 : sélectionnez d'abord les formes à transformer.") nil)
         ((and (= *gf-tab-mode* "Clic") (null *gf-tab-pt*))
-         (set_tile "err" "Étape 4 : cliquez le tableau, ou choisissez une direction.") nil)
+         (set_tile "err" "Étape 4 : cliquez sur le tableau ou choisissez une direction.") nil)
         (T T))
 )
 
 ;; Étape 1 : sélection des formes
 (defun gf:selectionner ()
-  (princ "\n\nÉtape 1 / 4 : sélectionnez les formes à transformer en rails.")
-  (princ "\n  Ce sont les rectangles, lignes ou polylignes dessinés dans l'AXE des rails.")
-  (princ "\n  Faites une fenêtre autour (seuls les lignes et polylignes sont gardés), puis Entrée.")
+  (princ "\n\nÉtape 1 sur 4 : sélectionnez les rectangles, lignes ou polylignes tracés dans l'axe des rails,")
+  (princ "\npuis appuyez sur Entrée.")
   (setq *gf-ss* (ssget '((0 . "LINE,LWPOLYLINE"))))
 )
-;; Étape 4 : clic du tableau
+;; Étape 4 : clic sur le tableau
 (defun gf:cliquer-tableau (/ p)
-  (if (setq p (getpoint "\n\nÉtape 4 / 4 : cliquez sur le tableau électrique dans le plan (ou un point dans sa direction) : "))
+  (if (setq p (getpoint "\n\nÉtape 4 sur 4 : cliquez sur le tableau électrique (ou sur un point dans sa direction) : "))
     (setq *gf-tab-pt* (gf:2d p) *gf-tab-mode* "Clic"))
 )
 
@@ -672,22 +689,22 @@
   (if (null *gf-cal-picto*) (setq *gf-cal-picto* (getvar "CLAYER")))
   (while (not fin)
     (new_dialog "gf_pose" *gf-dcl*)
-    (set_tile "nbsel" (if *gf-ss* (strcat (itoa (sslength *gf-ss*)) " forme(s) sélectionnée(s).")
-                                  "Aucune forme sélectionnée pour l'instant."))
-    (gf:remplir "gamme" (mapcar 'car *GF:GAMMES*))
-    (set_tile "gamme" (itoa *gf-gamme*))
+    (set_tile "nbsel" (cond ((null *gf-ss*) "Aucune forme sélectionnée.")
+                            ((= (sslength *gf-ss*) 1) "1 forme sélectionnée.")
+                            (T (strcat (itoa (sslength *gf-ss*)) " formes sélectionnées."))))
     (gf:remplir "calrail" *gf-liste-cal*)
     (set_tile "calrail" (itoa (cond ((gf:position *gf-cal-rail* *gf-liste-cal*)) (0))))
+    (set_tile "gammeinfo" (gf:info-gamme *gf-cal-rail*))
     (gf:remplir "calpicto" *gf-liste-cal*)
     (set_tile "calpicto" (itoa (cond ((gf:position *gf-cal-picto* *gf-liste-cal*)) (0))))
     (set_tile "tab" *gf-tab-mode*)
     (set_tile "tabinfo" (gf:info-tableau))
-    (set_tile "fermes" *gf-fermes*)
-    (action_tile "sel"    "(gf:lire-tiles) (done_dialog 2)")
-    (action_tile "pick"   "(gf:lire-tiles) (done_dialog 3)")
-    (action_tile "tab"    "(setq *gf-tab-mode* $value) (set_tile \"tabinfo\" (gf:info-tableau))")
-    (action_tile "accept" "(gf:lire-tiles) (if (gf:valide) (done_dialog 1))")
-    (action_tile "cancel" "(done_dialog 0)")
+    (action_tile "sel"     "(gf:lire-tiles) (done_dialog 2)")
+    (action_tile "pick"    "(gf:lire-tiles) (done_dialog 3)")
+    (action_tile "calrail" "(set_tile \"gammeinfo\" (gf:info-gamme (nth (atoi $value) *gf-liste-cal*)))")
+    (action_tile "tab"     "(setq *gf-tab-mode* $value) (set_tile \"tabinfo\" (gf:info-tableau))")
+    (action_tile "accept"  "(gf:lire-tiles) (if (gf:valide) (done_dialog 1))")
+    (action_tile "cancel"  "(done_dialog 0)")
     (setq res (start_dialog))
     (cond ((= res 2) (gf:selectionner))
           ((= res 3) (gf:cliquer-tableau))
@@ -699,38 +716,30 @@
 ;; mêmes questions en ligne de commande (si le DCL n'est pas disponible)
 (defun gf:choisir-calque (etape quoi / e r l i)
   (setq l (gf:calques))
-  (princ (strcat "\n\n" etape " : choisissez le calque " quoi "."))
+  (princ (strcat "\n\n" etape " : " quoi "."))
   (initget "Liste")
-  (setq e (entsel "\n  Cliquez un objet qui est déjà sur ce calque, ou tapez L pour voir la liste [Liste] : "))
+  (setq e (entsel "\nCliquez sur un objet déjà posé sur ce calque, ou tapez L pour afficher la liste [Liste] : "))
   (cond
     ((= e "Liste")
      (setq i 0)
      (foreach x l (princ (strcat "\n    " (itoa (setq i (1+ i))) " - " x)))
      (initget 7)
-     (setq i (getint (strcat "\n  Numéro du calque (1 à " (itoa (length l)) ") : ")))
+     (setq i (getint (strcat "\nNuméro du calque (de 1 à " (itoa (length l)) ") : ")))
      (setq r (nth (1- (max 1 (min i (length l)))) l)))
     (e (setq r (cdr (assoc 8 (entget (car e))))))
     (T (setq r (getvar "CLAYER"))))
-  (princ (strcat "  -> calque \"" r "\""))
+  (princ (strcat "\nCalque retenu : " r))
   r
 )
-(defun gf:questions-ligne (/ i k)
+(defun gf:questions-ligne (/ k)
   (gf:selectionner)
-  (princ "\n\nÉtape 2 / 4 : choisissez la gamme de rails :")
-  (setq i 0)
-  (foreach g *GF:GAMMES* (princ (strcat "\n    " (itoa (setq i (1+ i))) " - " (car g))))
-  (initget 6)
-  (setq k (getint (strcat "\n  Numéro de la gamme <" (itoa (1+ *gf-gamme*)) "> : ")))
-  (if k (setq *gf-gamme* (1- (min k (length *GF:GAMMES*)))))
-  (setq *gf-cal-rail*  (gf:choisir-calque "Étape 3a / 4" "où poser les rails et les pièces")
-        *gf-cal-picto* (gf:choisir-calque "Étape 3b / 4" "où poser les pictos ! et les textes de découpe"))
+  (setq *gf-cal-rail* (gf:choisir-calque "Étape 2 sur 4" "choisissez le calque des rails"))
+  (princ (strcat "\n" (gf:info-gamme *gf-cal-rail*)))
+  (setq *gf-cal-picto* (gf:choisir-calque "Étape 3 sur 4" "choisissez le calque des annotations (pictos ! et textes des rails coupés)"))
   (initget "Clic Haut Bas Gauche Droite Aucun")
-  (setq k (getkword "\n\nÉtape 4 / 4 : où est le tableau électrique ? [Clic/Haut/Bas/Gauche/Droite/Aucun] <Clic> : "))
+  (setq k (getkword "\n\nÉtape 4 sur 4 : où se trouve le tableau électrique ? [Clic/Haut/Bas/Gauche/Droite/Aucun] <Clic> : "))
   (setq *gf-tab-mode* (if k k "Clic"))
   (if (= *gf-tab-mode* "Clic") (gf:cliquer-tableau))
-  (if (/= *gf-tab-mode* "Aucun")
-    (progn (initget "Oui Non")
-           (setq *gf-fermes* (if (= (getkword "\n  Mettre aussi une alimentation sur les cadres fermés ? [Oui/Non] <Oui> : ") "Non") "0" "1"))))
   (and *gf-ss* (or (/= *gf-tab-mode* "Clic") *gf-tab-pt*))
 )
 
@@ -756,7 +765,8 @@
       (setq *gf-cnt* nil *gf-coupes* nil *gf-alertes* nil *gf-total* 0.0
             *gf-crees* (ssadd) *gf-devant* (ssadd))
       ;; gamme et blocs disponibles dans ce dessin
-      (setq g (nth *gf-gamme* *GF:GAMMES*)
+      (setq *gf-gamme* (gf:gamme-du-calque *gf-cal-rail*)
+            g (nth *gf-gamme* *GF:GAMMES*)
             *gf-coude*   (gf:choisir (nth 1 g))
             *gf-decal*   (nth 2 g)
             *gf-conn*    (gf:choisir (nth 3 g))
@@ -782,7 +792,7 @@
       (if (> (sslength *gf-devant*) 0)
         (command "_.DRAWORDER" *gf-devant* "" "_F"))
       ;; bilan
-      (setq lignes (list (strcat "Gamme :\t" (car g))
+      (setq lignes (list (strcat "Gamme (d'après le calque " *gf-cal-rail* ") :\t" (car g))
                          (strcat "Longueur totale de rail :\t" (rtos *gf-total* 2 2) " m")
                          ""))
       (foreach x *gf-rails*
