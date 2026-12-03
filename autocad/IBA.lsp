@@ -1610,7 +1610,7 @@
     ("Vérification du câblage"
      "Contrôle que les équipements, les câbles et les repères sont bien reliés."
      iba:page-cablage CABLAGE
-     "Chaque anomalie reçoit un point rouge sur le calque « Erreur », non imprimé.")
+     "Chaque anomalie reçoit un point rouge sur le calque « Erreur », non imprimé ; orange = à vérifier (3G1,5 en force).")
     ("Grand Frais"
      "Rails lumière : pose sur un tracé, ajout manuel, rails à commander."
      iba:ouvrir-grand-frais RAIL
@@ -3391,6 +3391,12 @@
 (setq *IBA:CAB-ERREUR*      "Erreur")         ; calque des points rouges (non imprimé)
 (setq *IBA:CAB-DIAMETRE*    1.0)              ; diamètre du point rouge (m)
 (setq *IBA:CAB-PLEIN*       nil)              ; T = disque plein, nil = anneau (on voit l'erreur au centre)
+;; Section à vérifier : une étiquette d'éclairage est souvent en 3G1,5, une
+;; étiquette de force rarement. Sur un calque de force, une étiquette 3G1,5
+;; est entourée en ORANGE ("à vérifier") : ce n'est pas forcément une erreur.
+(setq *IBA:CAB-FORCE*         "*FORCE*")   ; calques de câblage force (majuscules)
+(setq *IBA:CAB-SECTION-ECL*   "3G1,5")     ; section habituelle de l'éclairage ("" = pas de contrôle)
+(setq *IBA:CAB-COULEUR-VERIF* 30)          ; orange
 ;; équipements qui ne reçoivent pas de câble (pièces de rail, pictos...)
 (setq *IBA:CAB-IGNORES*
   "DANGER,RAIL*,GF RAIL*,GF T *,GF BOUCHON,*ANGLE*,*JONCTION*,*EMBOUT*,*CONNECTEUR*,CONN *,EPICERIE*,CREMERIE*,NL24*,SUSPENSION*,FERM *,A$C*")
@@ -3493,6 +3499,27 @@
   (if (/= a b) (setq *cab-comp* (mapcar '(lambda (c) (if (= c b) a c)) *cab-comp*)))
 )
 (defun iba:cab-erreur (pt cat txt) (setq *cab-err* (cons (list pt cat txt) *cab-err*)))
+;; l'étiquette porte-t-elle la section "3G1,5" ? (écrite 3G1,5 / 3G1.5 / 3 G 1,5 ;
+;; 3G1,5 dans 13G1,5 ou dans 3G1,50 ne compte pas)
+(defun iba:cab-section-p (txt sec / s i c n ok av ap)
+  (setq s "" i 1 txt (strcase txt) sec (strcase sec))
+  (while (<= i (strlen txt))
+    (setq c (substr txt i 1) i (1+ i))
+    (if (/= c " ") (setq s (strcat s (if (= c ".") "," c)))))
+  (setq i 1 n (strlen sec))
+  (while (and (not ok) (> n 0) (<= (+ i n -1) (strlen s)))
+    (if (= (substr s i n) sec)
+      (progn
+        (setq av (if (> i 1) (substr s (1- i) 1) "")
+              ap (if (<= (+ i n) (strlen s)) (substr s (+ i n) 1) ""))
+        (if (not (or (member av '("0" "1" "2" "3" "4" "5" "6" "7" "8" "9"))
+                     (member ap '("0" "1" "2" "3" "4" "5" "6" "7" "8" "9"))))
+          (setq ok T))))
+    (setq i (1+ i)))
+  ok
+)
+;; une ligne "à vérifier" (orange) et non une anomalie (rouge) ?
+(defun iba:cab-verif-p (cat) (= (substr cat 1 10) "À vérifier"))
 
 ;; ----- la vérification : renvoie la liste des anomalies (point catégorie texte) -----
 (defun iba:cab-verifier (ss tol ignores / i e ed typ lay nom cables reperes connex equip calcab x n k j c d
@@ -3692,6 +3719,11 @@
        (iba:cab-erreur (iba:cab-milieu bb) "Repère pas sur le calque de son câble"
                        (strcat (cadddr x) " : repère sur " (cadr x) ", câble sur " (cadr (nth (car autres) cables))))))
     (foreach j (append memes autres) (setq vus (cons (nth j *cab-comp*) vus)))
+    ;; section d'éclairage sur un circuit force : à vérifier (orange)
+    (if (and (/= *IBA:CAB-SECTION-ECL* "") (wcmatch (strcase (cadr x)) *IBA:CAB-FORCE*)
+             (iba:cab-section-p (cadddr x) *IBA:CAB-SECTION-ECL*))
+      (iba:cab-erreur (iba:cab-milieu bb) (strcat "À vérifier : " *IBA:CAB-SECTION-ECL* " sur un circuit force")
+                      (strcat (cadddr x) " (calque " (cadr x) ")")))
     ;; doublons
     (setq cle (strcase (cadddr x)))
     (if (/= cle "")
@@ -3730,28 +3762,34 @@
   (if (setq ss (ssget "_X" (list (cons 8 *IBA:CAB-ERREUR*))))
     (progn (setq i 0) (repeat (sslength ss) (entdel (ssname ss i)) (setq i (1+ i)))))
 )
-(defun iba:cab-marquer (errs / r w p)
+(defun iba:cab-marquer (errs / r w p coul x)
   (iba:cab-calque-erreur)
   (setq w (if *IBA:CAB-PLEIN* (/ *IBA:CAB-DIAMETRE* 2.0) (/ *IBA:CAB-DIAMETRE* 5.0))
         r (- (/ *IBA:CAB-DIAMETRE* 2.0) (/ w 2.0)))
   (foreach x errs
-    (setq p (car x))
-    (entmake (list '(0 . "LWPOLYLINE") '(100 . "AcDbEntity") (cons 8 *IBA:CAB-ERREUR*) '(62 . 256)
+    (setq p (car x) coul (if (iba:cab-verif-p (cadr x)) *IBA:CAB-COULEUR-VERIF* 256))
+    (entmake (list '(0 . "LWPOLYLINE") '(100 . "AcDbEntity") (cons 8 *IBA:CAB-ERREUR*) (cons 62 coul)
                    '(100 . "AcDbPolyline") '(90 . 2) '(70 . 1) (cons 43 w)
                    (list 10 (- (car p) r) (cadr p)) '(42 . 1.0)
                    (list 10 (+ (car p) r) (cadr p)) '(42 . 1.0)))
-    (entmake (list '(0 . "TEXT") (cons 8 *IBA:CAB-ERREUR*) '(62 . 256)
+    (entmake (list '(0 . "TEXT") (cons 8 *IBA:CAB-ERREUR*) (cons 62 coul)
                    (list 10 (+ (car p) (* 0.6 *IBA:CAB-DIAMETRE*)) (- (cadr p) 0.08) 0.0)
                    '(40 . 0.16) (cons 1 (cadr x)))))
 )
 ;; bilan : une ligne par type d'anomalie
-(defun iba:cab-bilan (errs / l c)
+(defun iba:cab-bilan (errs / l c x na nv)
+  (setq na 0 nv 0)
   (foreach x errs
+    (if (iba:cab-verif-p (cadr x)) (setq nv (1+ nv)) (setq na (1+ na)))
     (if (setq c (assoc (cadr x) l))
       (setq l (subst (cons (cadr x) (1+ (cdr c))) c l))
       (setq l (append l (list (cons (cadr x) 1))))))
   (if l
-    (cons (strcat (itoa (length errs)) " anomalie(s) : un point rouge sur chacune, calque \"" *IBA:CAB-ERREUR* "\" (non imprimé).")
+    (cons (strcat (if (> na 0)
+                    (strcat (itoa na) " anomalie(s) : un point rouge sur chacune")
+                    "Aucune anomalie")
+                  (if (> nv 0) (strcat " ; " (itoa nv) " point(s) orange à vérifier") "")
+                  ", calque \"" *IBA:CAB-ERREUR* "\" (non imprimé).")
           (mapcar '(lambda (c) (strcat "   " (itoa (cdr c)) "  x  " (car c))) l))
     (list "Aucune anomalie trouvée."))
 )
