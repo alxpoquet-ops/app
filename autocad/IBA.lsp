@@ -1148,10 +1148,134 @@
 )
 
 ;;; ---------------------------------------------------------------------------
+;;; Habillage commun des fenêtres : bandeau, voyants d'étape, petits schémas
+;;; ---------------------------------------------------------------------------
+;; bandeau en haut de chaque fenêtre (dessiné par iba:bandeau)
+(setq *IBA:DCL-BANDEAU* "  : image { key = \"bandeau\"; width = 60; height = 2.8; fixed_height = true; color = 250; }")
+(setq *IBA:COULEUR-BANDEAU* 250)    ; fond du bandeau (gris très foncé)
+(setq *IBA:COULEUR-ACCENT*  30)     ; pavé « IBA », filet, étape à faire (orange)
+(setq *IBA:COULEUR-FAIT*    94)     ; étape faite (vert)
+;; voyant d'une étape : petite image, verte et cochée quand l'étape est faite
+(defun iba:dcl-voyant (k)
+  (strcat ": image { key = \"" k "\"; width = 3.4; height = 1.5; fixed_width = true; fixed_height = true; color = -15; }")
+)
+;; petite police en traits pour écrire dans les images : (code tracé tracé ...) ;
+;; un tracé est une suite de points "xy" sur une grille de 4 x 6, y vers le bas
+(setq *IBA:POLICE*
+  '((65 "0602204246" "0343") (66 "00063645443303" "0030414233") (67 "4130100105163645")
+    (68 "00062644422000") (69 "40000646" "0333") (70 "400006" "0333")
+    (71 "41301001051636454323") (72 "0006" "4046" "0343") (73 "2026" "1030" "1636")
+    (74 "4045361605") (75 "0006" "400346") (76 "000646") (77 "0600234046") (78 "06004640")
+    (79 "103041453616050110") (80 "06003041423303") (81 "103041453616050110" "2446")
+    (82 "06003041423303" "2346") (83 "413010010213334445361605") (84 "0040" "2026")
+    (85 "000516364540") (86 "002640") (87 "0016233640") (88 "0046" "4006") (89 "002340" "2326")
+    (90 "00400646")
+    (48 "103041453616050110") (49 "112026" "1636") (50 "01103041420646")
+    (51 "0110304142334445361605" "2333") (52 "300444" "3036") (53 "400003334445361605")
+    (54 "30100105163645443303") (55 "004016") (56 "103041423313020110" "1304051636454433")
+    (57 "43130201103041453616") (45 "1333") (47 "0640") (46 "2526") (39 "2021") (43 "1333" "2224")
+    (33 "2024" "2526") (63 "011030414223" "2526")))
+(defun iba:glyphe (x y s code c gras / g i xa ya xb yb)
+  (foreach g (cdr (assoc code *IBA:POLICE*))
+    (setq i 1 xa nil)
+    (while (< i (strlen g))
+      (setq xb (+ x (fix (+ 0.5 (* s (- (ascii (substr g i 1)) 48)))))
+            yb (+ y (fix (+ 0.5 (* s (- (ascii (substr g (1+ i) 1)) 48))))))
+      (if xa
+        (progn (vector_image xa ya xb yb c)
+               (if gras (vector_image (1+ xa) ya (1+ xb) yb c))))
+      (setq xa xb ya yb i (+ i 2))))
+)
+;; écrit "str" (MAJUSCULES sans accent, chiffres) dans l'image ouverte ; s = pixels par case
+(defun iba:ecrire (x y s str c gras / i)
+  (setq i 1)
+  (repeat (strlen str)
+    (iba:glyphe x y s (ascii (substr str i 1)) c gras)
+    (setq x (+ x (fix (+ 0.5 (* s 5.8)))) i (1+ i)))
+  x
+)
+;; bandeau : pavé « IBA », puis le nom de la page (MAJUSCULES sans accent)
+(defun iba:bandeau (titre / w h s st y)
+  (setq w (dimx_tile "bandeau") h (dimy_tile "bandeau")
+        s (/ (* 0.38 h) 6.0)
+        st (min s (/ (- w (* 33.0 s) 10.0) (* 5.8 (max 1 (strlen titre)))))
+        y (fix (* 0.29 h)))
+  (start_image "bandeau")
+  (fill_image 0 0 w h *IBA:COULEUR-BANDEAU*)
+  (fill_image 0 0 (fix (* s 27)) h *IBA:COULEUR-ACCENT*)
+  (fill_image 0 (- h 2) w 3 *IBA:COULEUR-ACCENT*)
+  (iba:ecrire (fix (* s 5)) y s "IBA" *IBA:COULEUR-BANDEAU* T)
+  (iba:ecrire (fix (* s 33)) (+ y (fix (* 3.0 (- s st)))) st titre 255 T)
+  (end_image)
+)
+;; disque plein dans l'image ouverte
+(defun iba:disque (cx cy r c / dy dx)
+  (setq dy (- r))
+  (while (<= dy r)
+    (setq dx (fix (sqrt (- (* r r) (* dy dy)))))
+    (fill_image (- cx dx) (+ cy dy) (1+ (* 2 dx)) 1 c)
+    (setq dy (1+ dy)))
+)
+;; voyant d'étape : fait = T -> vert avec une coche ; sinon orange avec le numéro
+(defun iba:voyant (key fait num / w h cx cy r s k)
+  (setq w (dimx_tile key) h (dimy_tile key) cx (/ w 2) cy (/ h 2) r (max 4 (1- (min cx cy))))
+  (start_image key)
+  (fill_image 0 0 w h -15)
+  (iba:disque cx cy r (if fait *IBA:COULEUR-FAIT* *IBA:COULEUR-ACCENT*))
+  (if fait
+    (foreach k '(0 1)
+      (vector_image (- cx (/ r 2)) (+ cy k) (- cx (/ r 6)) (+ cy (/ r 3) k) 255)
+      (vector_image (- cx (/ r 6)) (+ cy (/ r 3) k) (+ cx (/ r 2)) (+ (- cy (/ r 2)) k) 255))
+    (progn
+      (setq s (/ r 5.0))
+      (iba:glyphe (- cx (fix (* 2.0 s))) (- cy (fix (* 3.0 s))) s (+ 48 num) 255 T)))
+  (end_image)
+)
+;; anneau de couleur (rappel des points posés par la vérification du câblage)
+(defun iba:anneau (key c / w h cx cy r)
+  (setq w (dimx_tile key) h (dimy_tile key) cx (/ w 2) cy (/ h 2) r (max 4 (1- (min cx cy))))
+  (start_image key)
+  (fill_image 0 0 w h -15)
+  (iba:disque cx cy r c)
+  (iba:disque cx cy (max 1 (- r 3)) -15)
+  (end_image)
+)
+;; bouton principal grisé tant qu'il manque une étape ; "reste" dit laquelle (nil = tout est prêt)
+(defun iba:pret (reste)
+  (mode_tile "accept" (if reste 1 0))
+  (set_tile "err" (if reste (strcat "Il reste à faire :  " reste) ""))
+)
+;; trait de 2 pixels et suite de traits (pleine ou en tirets) dans l'image ouverte
+(defun iba:im-trait (a b c / xa ya xb yb)
+  (setq xa (fix (car a)) ya (fix (cadr a)) xb (fix (car b)) yb (fix (cadr b)))
+  (vector_image xa ya xb yb c)
+  (vector_image (1+ xa) ya (1+ xb) yb c)
+  (vector_image xa (1+ ya) xb (1+ yb) c)
+)
+(defun iba:im-poly (pts c tirets / a b d k)
+  (setq a (car pts))
+  (foreach b (cdr pts)
+    (if tirets
+      (progn
+        (setq d (distance a b) k 0.0)
+        (while (< k d)
+          (iba:im-trait (polar a (angle a b) k) (polar a (angle a b) (min d (+ k 6.0))) c)
+          (setq k (+ k 10.0))))
+      (iba:im-trait a b c))
+    (setq a b))
+)
+;; cadre fin autour de l'image ouverte
+(defun iba:im-cadre (w h c)
+  (vector_image 0 0 (1- w) 0 c) (vector_image 0 (1- h) (1- w) (1- h) c)
+  (vector_image 0 0 0 (1- h) c) (vector_image (1- w) 0 (1- w) (1- h) c)
+)
+
+;;; ---------------------------------------------------------------------------
 ;;; Fenêtre à onglets (DCL écrit dans le dossier temporaire)
 ;;; ---------------------------------------------------------------------------
 (setq *GF:DCL-ONGLETS*
   (list
+    *IBA:DCL-BANDEAU*
     "  : row { fixed_width = true; alignment = centered;"
     "    : button { key = \"ong_lisp\"; label = \"<  Retour aux outils\"; }"
     "    : spacer { width = 3; }"
@@ -1162,58 +1286,59 @@
 
 (setq *GF:DCL-CALQUES*
   (list
-    "  : boxed_column { label = \"Étape 2 sur 4 : rayon et calque des rails\";"
-    "    : popup_list { key = \"gamme\"; label = \"Rayon :\"; width = 60; }"
-    "    : text { label = \"Le rayon donne les blocs IBA et la couleur des rails, comme sur vos plans.\"; }"
-    "    : popup_list { key = \"calrail\"; label = \"Calque :\"; width = 60; } }"
-    "  : boxed_column { label = \"Étape 3 sur 4 : calque des annotations\";"
-    "    : text { label = \"Pictos ! et textes des rails coupés.\"; }"
-    "    : popup_list { key = \"calpicto\"; width = 60; } }"))
+    "  : boxed_column { label = \"Étape 2 sur 4 : le rayon et le calque des rails\";"
+    (strcat "    : row { " (iba:dcl-voyant "v2"))
+    "      : column {"
+    "        : popup_list { key = \"gamme\"; label = \"Rayon :\"; width = 60; }"
+    "        : popup_list { key = \"calrail\"; label = \"Calque :\"; width = 60; } } }"
+    "    : text { label = \"Le rayon donne les blocs IBA et la couleur des rails, comme sur vos plans.\"; } }"
+    "  : boxed_column { label = \"Étape 3 sur 4 : le calque des annotations (pictos ! et textes des rails coupés)\";"
+    (strcat "    : row { " (iba:dcl-voyant "v3"))
+    "      : popup_list { key = \"calpicto\"; label = \"Calque :\"; width = 60; } } }"))
 
-(defun gf:dcl (/ f fic)
+(defun gf:dcl (/ f fic l)
   (setq fic (strcat (getvar "TEMPPREFIX") "LispGrandFrais.dcl"))
   (if (setq f (open fic "w"))
     (progn
       (foreach l
         (append
           ;; ----- onglet 1 : pose sur un tracé -----
-          (list "gf_pose : dialog { label = \"IBA - Grand Frais\";")
+          (list "gf_pose : dialog { label = \"IBA - Grand Frais - Pose sur un tracé\";")
           *GF:DCL-ONGLETS*
           (list
-            "  : text { label = \"Les pièces posées sont vos blocs IBA du rayon choisi (rail, angle, T, connecteur, bouchon, alimentation).\"; }"
-            "  : text { label = \"S'ils ne sont pas encore dans le dessin, ils sont créés automatiquement.\"; }"
-            "  : boxed_column { label = \"Étape 1 sur 4 : formes à transformer\";"
-            "    : text { label = \"Sélectionnez les rectangles, lignes ou polylignes tracés dans l'axe des rails.\"; }"
-            "    : row { : button { key = \"sel\"; label = \"Sélectionner  <\"; fixed_width = true; }"
-            "            : text { key = \"nbsel\"; width = 40; } } }")
+            "  : text { label = \"Transforme vos tracés en rails IBA du rayon choisi : rails, angles, T, connecteurs, bouchons, alimentations.\"; }"
+            "  : boxed_column { label = \"Étape 1 sur 4 : les formes à transformer\";"
+            (strcat "    : row { " (iba:dcl-voyant "v1"))
+            "      : button { key = \"sel\"; label = \"Sélectionner sur le plan  <\"; fixed_width = true; }"
+            "      : text { key = \"nbsel\"; width = 50; } }"
+            "    : text { label = \"Rectangles, lignes ou polylignes tracés dans l'axe des rails.\"; } }")
           *GF:DCL-CALQUES*
           (list
-            "  : boxed_column { label = \"Étape 4 sur 4 : emplacement du tableau électrique\";"
-            "    : text { label = \"Le tableau donne la direction des alimentations : elles sont posées de ce côté.\"; }"
-            "    : text { label = \"À l'opposé, le rail se termine par un bouchon.\"; }"
-            "    : radio_column { key = \"tab\";"
-            "      : radio_button { key = \"Clic\";   label = \"Je clique sur le tableau dans le plan\"; }"
-            "      : radio_button { key = \"Haut\";   label = \"En haut de la feuille\"; }"
-            "      : radio_button { key = \"Bas\";    label = \"En bas de la feuille\"; }"
-            "      : radio_button { key = \"Gauche\"; label = \"À gauche de la feuille\"; }"
-            "      : radio_button { key = \"Droite\"; label = \"À droite de la feuille\"; }"
-            "      : radio_button { key = \"Aucun\";  label = \"Pas d'alimentation\"; } }"
-            "    : row { : button { key = \"pick\"; label = \"Cliquer sur le tableau  <\"; fixed_width = true; }"
-            "            : text { key = \"tabinfo\"; width = 30; } } }"
-            "  : text { key = \"err\"; width = 60; }"
-            "  : row { : button { key = \"accept\"; label = \"Poser les rails\"; is_default = true; fixed_width = true; }"
+            "  : boxed_column { label = \"Étape 4 sur 4 : où est le tableau électrique ?\";"
+            (strcat "    : row { " (iba:dcl-voyant "v4"))
+            "      : radio_column { key = \"tab\";"
+            "        : radio_button { key = \"Clic\";   label = \"Je clique sur le tableau dans le plan\"; }"
+            "        : radio_button { key = \"Haut\";   label = \"En haut de la feuille\"; }"
+            "        : radio_button { key = \"Bas\";    label = \"En bas de la feuille\"; }"
+            "        : radio_button { key = \"Gauche\"; label = \"À gauche de la feuille\"; }"
+            "        : radio_button { key = \"Droite\"; label = \"À droite de la feuille\"; }"
+            "        : radio_button { key = \"Aucun\";  label = \"Pas d'alimentation\"; } }"
+            "      : column { children_alignment = centered;"
+            "        : image { key = \"tabimg\"; width = 26; height = 6; fixed_width = true; fixed_height = true; color = -15; }"
+            "        : button { key = \"pick\"; label = \"Cliquer sur le tableau  <\"; fixed_width = true; } } }"
+            "    : text { key = \"tabinfo\"; width = 80; } }"
+            "  : text { key = \"err\"; width = 80; }"
+            "  : row { : button { key = \"accept\"; label = \"   Poser les rails   \"; is_default = true; fixed_width = true; }"
             "          : button { key = \"voir\"; label = \"Voir le plan  <\"; fixed_width = true; }"
-            "          : button { key = \"cancel\"; label = \"Fermer\"; is_cancel = true; fixed_width = true; } }"
+            "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
             "}"
           ;; ----- onglet 2 : ajout manuel -----
-            "gf_manuel : dialog { label = \"IBA - Grand Frais\";")
+            "gf_manuel : dialog { label = \"IBA - Grand Frais - Ajout manuel\";")
           *GF:DCL-ONGLETS*
           (list
-            "  : text { label = \"Les pièces posées sont vos blocs IBA du rayon choisi (rail, angle, T, connecteur, bouchon, alimentation).\"; }"
-            "  : text { label = \"S'ils ne sont pas encore dans le dessin, ils sont créés automatiquement.\"; }"
-            "  : text { label = \"Cochez les côtés à poser (ou cliquez dessus sur le schéma), tapez les longueurs de rail, puis cliquez sur Placer.\"; }"
+            "  : text { label = \"Cochez les côtés à poser (ou cliquez-les sur le schéma), tapez les longueurs de rail, puis « Placer ».\"; }"
             "  : row {"
-            "    : boxed_column { label = \"Forme (cochez ou cliquez sur les côtés)\"; children_alignment = centered;"
+            "    : boxed_column { label = \"1. La forme : cochez ou cliquez les côtés\"; children_alignment = centered;"
             "      : toggle { key = \"haut\"; label = \"Haut\"; fixed_width = true; alignment = centered; }"
             "      : row { children_alignment = centered; fixed_width = true; alignment = centered;"
             "        : toggle { key = \"gauche\"; label = \"Gauche\"; fixed_width = true; }"
@@ -1223,7 +1348,7 @@
             "      : toggle { key = \"milieu\"; label = \"Rail au milieu (horizontal)\"; fixed_width = true; alignment = centered; }"
             "      : text { key = \"txtlong\"; alignment = centered; width = 50; }"
             "    }"
-            "    : boxed_column { label = \"Dimensions et calques\";"
+            "    : boxed_column { label = \"2. Les dimensions et les calques\";"
             "      : edit_box { key = \"long\"; label = \"LONGUEUR (haut, bas, milieu) en m :\"; edit_width = 7; }"
             "      : edit_box { key = \"larg\"; label = \"LARGEUR (gauche, droite) en m :\"; edit_width = 7; }"
             "      : text { label = \"Ce sont des longueurs de rail : les angles sont ajoutés.\"; }"
@@ -1243,25 +1368,32 @@
             "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
             "}"
           ;; ----- onglet 3 : rails à commander -----
-            "gf_metre : dialog { label = \"IBA - Grand Frais\";")
+            "gf_metre : dialog { label = \"IBA - Grand Frais - Rails à commander\";")
           *GF:DCL-ONGLETS*
           (list
-            "  : row { : button { key = \"zone\"; label = \"Compter une zone  <\"; fixed_width = true; }"
-            "          : button { key = \"tout\"; label = \"Compter tout le dessin\"; fixed_width = true; } }"
-            "  : text { label = \"Un rail coupé de 2 m ou moins = un rail de 2 m à tailler ; au-delà = un rail de 3 m à tailler.\"; }"
-            "  : list_box { key = \"liste\"; height = 20; width = 80; tabs = \"55\"; }"
-            "  : row { : button { key = \"table\"; label = \"Mettre le tableau dans le plan  <\"; }"
-            "          : button { key = \"csv\";   label = \"Enregistrer pour Excel\"; }"
-            "          : button { key = \"voir\"; label = \"Voir le plan  <\"; fixed_width = true; }"
-            "          : button { key = \"cancel\"; label = \"Fermer\"; is_cancel = true; } }"
+            "  : boxed_column { label = \"Étape 1 sur 2 : compter les rails\";"
+            (strcat "    : row { " (iba:dcl-voyant "v1"))
+            "      : button { key = \"zone\"; label = \"Compter une zone  <\"; fixed_width = true; }"
+            "      : button { key = \"tout\"; label = \"Compter tout le dessin\"; fixed_width = true; }"
+            "      : text { label = \"\"; width = 30; } }"
+            "    : text { label = \"Un rail coupé de 2 m ou moins = un rail de 2 m à tailler ; au-delà = un rail de 3 m à tailler.\"; } }"
+            "  : list_box { key = \"liste\"; height = 18; width = 80; tabs = \"55\"; }"
+            "  : boxed_column { label = \"Étape 2 sur 2 : utiliser le résultat\";"
+            (strcat "    : row { " (iba:dcl-voyant "v2"))
+            "      : button { key = \"table\"; label = \"Mettre le tableau dans le plan  <\"; fixed_width = true; }"
+            "      : button { key = \"csv\";   label = \"Enregistrer pour Excel\"; fixed_width = true; }"
+            "      : text { label = \"\"; width = 20; } } }"
             "  : text { key = \"info\"; width = 80; }"
+            "  : row { : button { key = \"voir\"; label = \"Voir le plan  <\"; fixed_width = true; }"
+            "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
             "}"
           ;; ----- fin de pose -----
             "gf_fin : dialog { label = \"IBA - Grand Frais - Pose terminée\";"
+            *IBA:DCL-BANDEAU*
             "  : text { key = \"titre\"; width = 80; }"
             "  : list_box { key = \"liste\"; height = 18; width = 80; tabs = \"50\"; }"
             "  : toggle { key = \"suppr\"; label = \"Supprimer le tracé d'origine (décochez pour le garder)\"; }"
-            "  : button { key = \"accept\"; label = \"Terminer\"; is_default = true; is_cancel = true; fixed_width = true; alignment = centered; }"
+            "  : button { key = \"accept\"; label = \"   Terminer   \"; is_default = true; is_cancel = true; fixed_width = true; alignment = centered; }"
             "}")
           *IBA:DCL-LISP* *IBA:DCL-NOUVEAUX*)
         ;; une barre foncée au-dessus de chaque cadre d'étape (les bordures des
@@ -1314,10 +1446,49 @@
 )
 
 (defun gf:info-tableau ()
-  (cond ((= *gf-tab-mode* "Aucun") "Aucune alimentation ne sera posée.")
-        ((/= *gf-tab-mode* "Clic") "")
-        (*gf-tab-pt* "Tableau indiqué.")
-        (T "Tableau pas encore indiqué."))
+  (cond ((= *gf-tab-mode* "Aucun") "Aucune alimentation ne sera posée : des bouchons aux deux bouts.")
+        ((/= *gf-tab-mode* "Clic") "Les alimentations sont posées de ce côté, les bouchons à l'opposé.")
+        (*gf-tab-pt* "Tableau indiqué : les alimentations sont posées de son côté, les bouchons à l'opposé.")
+        (T "Tableau pas encore indiqué : cliquez sur le bouton, puis sur le tableau dans le plan."))
+)
+;; petit dessin de la feuille avec le tableau (pavé orange « T ») du côté choisi
+(defun gf:tab-image (/ w h m x0 y0 x1 y1 cx cy px py c s k)
+  (setq w (dimx_tile "tabimg") h (dimy_tile "tabimg") m (max 14 (/ h 5))
+        x0 m y0 m x1 (- w m 1) y1 (- h m 1) cx (/ w 2) cy (/ h 2))
+  (start_image "tabimg")
+  (fill_image 0 0 w h -15)
+  ;; la feuille et deux rails
+  (fill_image x0 y0 (- x1 x0) (- y1 y0) 255)
+  (vector_image x0 y0 x1 y0 250) (vector_image x0 y1 x1 y1 250)
+  (vector_image x0 y0 x0 y1 250) (vector_image x1 y0 x1 y1 250)
+  (foreach k (list (+ y0 (/ (- y1 y0) 3)) (- y1 (/ (- y1 y0) 3)))
+    (iba:im-trait (list (+ x0 (/ (- x1 x0) 5)) k) (list (- x1 (/ (- x1 x0) 5)) k) 5))
+  ;; le tableau
+  (setq px cx py cy c *IBA:COULEUR-ACCENT*)
+  (cond ((= *gf-tab-mode* "Haut")   (setq py (/ m 2)))
+        ((= *gf-tab-mode* "Bas")    (setq py (- h (/ m 2) 1)))
+        ((= *gf-tab-mode* "Gauche") (setq px (/ m 2)))
+        ((= *gf-tab-mode* "Droite") (setq px (- w (/ m 2) 1)))
+        ((= *gf-tab-mode* "Aucun")  (setq c nil))
+        ((null *gf-tab-pt*)         (setq c 253)))
+  (if c
+    (progn
+      (setq s (/ (- m 5) 2))
+      (fill_image (- px s) (- py s) (1+ (* 2 s)) (1+ (* 2 s)) c)
+      (iba:glyphe (- px (fix (* 0.2 s 2.0))) (- py (fix (* 0.2 s 3.0))) (* 0.2 s) (if (and (= *gf-tab-mode* "Clic") (null *gf-tab-pt*)) 63 84) 255 T)))
+  (end_image)
+)
+;; voyants, dessin et bouton principal de la page « Pose sur un tracé »
+(defun gf:pose-etat (/ ok4)
+  (setq ok4 (or (/= *gf-tab-mode* "Clic") *gf-tab-pt*))
+  (iba:voyant "v1" (if *gf-ss* T) 1)
+  (iba:voyant "v2" T 2)
+  (iba:voyant "v3" T 3)
+  (iba:voyant "v4" (if ok4 T) 4)
+  (gf:tab-image)
+  (set_tile "tabinfo" (gf:info-tableau))
+  (iba:pret (cond ((null *gf-ss*) "étape 1, sélectionner les formes à transformer.")
+                  ((not ok4) "étape 4, cliquer sur le tableau, ou choisir un côté de la feuille.")))
 )
 
 ;; Étape 1 : sélection des formes
@@ -1335,6 +1506,7 @@
 ;; fenêtre de fin de pose ; renvoie "1" si on supprime le tracé d'origine
 (defun gf:fenetre-fin (lignes / suppr)
   (new_dialog "gf_fin" *gf-dcl*)
+  (iba:bandeau "POSE TERMINEE")
   (set_tile "titre" (strcat "Pose terminée : " (itoa (sslength *gf-crees*)) " objets créés. Vérifiez le plan."))
   (gf:remplir "liste" lignes)
   (set_tile "suppr" "1")
@@ -1347,16 +1519,17 @@
 (defun gf:onglet-pose (/ res fin lignes)
   (while (not fin)
     (new_dialog "gf_pose" *gf-dcl*)
+    (iba:bandeau "GRAND FRAIS - POSE SUR UN TRACE")
     (gf:init-onglets "pose")
     (set_tile "nbsel" (cond ((null *gf-ss*) "Aucune forme sélectionnée.")
                             ((= (sslength *gf-ss*) 1) "1 forme sélectionnée.")
                             (T (strcat (itoa (sslength *gf-ss*)) " formes sélectionnées."))))
     (gf:init-calques)
     (set_tile "tab" *gf-tab-mode*)
-    (set_tile "tabinfo" (gf:info-tableau))
+    (gf:pose-etat)
     (action_tile "sel"    "(gf:lire-tiles) (done_dialog 2)")
     (action_tile "pick"   "(gf:lire-tiles) (done_dialog 3)")
-    (action_tile "tab"    "(setq *gf-tab-mode* $value) (set_tile \"tabinfo\" (gf:info-tableau))")
+    (action_tile "tab"    "(setq *gf-tab-mode* $value) (gf:pose-etat)")
     (action_tile "accept" "(gf:lire-tiles) (cond ((null *gf-ss*) (set_tile \"err\" \"Étape 1 : sélectionnez d'abord les formes à transformer.\")) ((and (= *gf-tab-mode* \"Clic\") (null *gf-tab-pt*)) (set_tile \"err\" \"Étape 4 : cliquez sur le tableau ou choisissez une direction.\")) (T (done_dialog 1)))")
     (action_tile "voir"   "(gf:lire-tiles) (done_dialog 9)")
     (action_tile "cancel" "(done_dialog 0)")
@@ -1407,6 +1580,11 @@
 (defun gf:basculer (k v)
   (setq *gf-cotes* (subst (cons k v) (assoc k *gf-cotes*) *gf-cotes*))
   (gf:schema)
+  (gf:manuel-etat)
+)
+(defun gf:manuel-etat ()
+  (iba:pret (if (not (or (gf:cote "haut") (gf:cote "bas") (gf:cote "gauche") (gf:cote "droite") (gf:cote "milieu")))
+              "cocher au moins un côté de la forme."))
 )
 ;; clic sur le schéma : le côté le plus proche du clic est coché / décoché
 (defun gf:clic-schema (x y / w h dist best k ym)
@@ -1432,6 +1610,7 @@
 (defun gf:onglet-manuel (/ res fin info)
   (while (not fin)
     (new_dialog "gf_manuel" *gf-dcl*)
+    (iba:bandeau "GRAND FRAIS - AJOUT MANUEL")
     (gf:init-onglets "manuel")
     (foreach c *gf-cotes*
       (set_tile (car c) (cdr c))
@@ -1442,6 +1621,7 @@
     (set_tile "alim" (itoa *gf-man-alim*))
     (gf:init-calques)
     (gf:schema)
+    (gf:manuel-etat)
     (if info (set_tile "info" info))
     (action_tile "schema" "(gf:clic-schema $x $y)")
     (action_tile "long"   "(gf:schema)")
@@ -1465,17 +1645,25 @@
 (defun gf:onglet-metre (/ res fin info p ss)
   (while (not fin)
     (new_dialog "gf_metre" *gf-dcl*)
+    (iba:bandeau "GRAND FRAIS - RAILS A COMMANDER")
     (gf:init-onglets "metre")
     (gf:remplir "liste" (if *gf-metre-lignes* *gf-metre-lignes*
-                            (list "Cliquez sur \"Compter une zone\" ou sur \"Compter tout le dessin\".")))
-    (if info (set_tile "info" info))
+                            (list "Rien de compté pour l'instant."
+                                  "Cliquez sur « Compter une zone » ou sur « Compter tout le dessin ».")))
+    ;; étape 2 grisée tant que rien n'est compté
+    (iba:voyant "v1" (if *gf-metre-tab* T) 1)
+    (iba:voyant "v2" nil 2)
+    (mode_tile "table" (if *gf-metre-tab* 0 1))
+    (mode_tile "csv"   (if *gf-metre-tab* 0 1))
+    (set_tile "info" (cond (info) (*gf-metre-tab* "Compté. Vous pouvez mettre le tableau dans le plan ou l'enregistrer pour Excel.")
+                           (T "Il reste à faire :  étape 1, compter une zone ou tout le dessin.")))
     (action_tile "zone"   "(done_dialog 2)")
     (action_tile "tout"   "(done_dialog 4)")
     (action_tile "table"  "(if *gf-metre-tab* (done_dialog 5) (set_tile \"info\" \"Comptez d'abord une zone ou tout le dessin.\"))")
     (action_tile "csv"    "(set_tile \"info\" (cond ((null *gf-metre-tab*) \"Comptez d'abord une zone ou tout le dessin.\") ((setq p (gf:csv *gf-metre-tab*)) (strcat \"Fichier enregistré : \" p)) (T \"Impossible d'écrire le fichier : enregistrez d'abord le dessin.\")))")
     (action_tile "voir"   "(done_dialog 9)")
     (action_tile "cancel" "(done_dialog 0)")
-    (setq res (start_dialog))
+    (setq res (start_dialog) info nil)
     (cond
       ((= res 9) (iba:voir-plan))
       ((= res 2) (if (setq ss (gf:selection-metre)) (gf:calculer-metre ss)))
@@ -1586,35 +1774,35 @@
 ;;; ===========================================================================
 ;;;  ONGLET "LISP" : outils divers. Premier outil : LÉGENDE DES SYMBOLES
 ;;; ===========================================================================
-;;; Pour ajouter un outil : (titre  description  fonction-à-lancer  icône  précision).
-;;; Description et précision : 95 caractères au plus, pour rester alignées.
-;;; Icônes dessinées par iba:icone : LEGENDE, TABLEAU, RAIL, RACCORD, LUMINAIRE.
+;;; Pour ajouter un outil : (titre  ligne-1  fonction-à-lancer  icône  ligne-2).
+;;; Lignes 1 et 2 : ce que fait l'outil, 40 caractères au plus chacune (une carte de l'accueil).
+;;; Icônes dessinées par iba:icone : LEGENDE, RACCORD, LUMINAIRE, TRACER, CABLAGE, RAIL.
 ;;; La fonction renvoie le nom de la page suivante ("lisp", "fin", ...).
 (setq *IBA:OUTILS*
   '(("Légende et tableau"
-     "Légende des symboles du plan (symbole, quantité, description) ou tableau vierge."
+     "Compte les symboles du plan et dessine"
      iba:page-legende LEGENDE
-     "Les symboles sont comptés par calque, à la taille du plan.")
+     "la légende IBA, ou un tableau vierge.")
     ("Raccords multiples"
-     "Arrondit tous les angles des polylignes choisies (ou de calques entiers)."
+     "Arrondit d'un coup tous les angles"
      iba:page-raccords RACCORD
-     "Essaie 0.5, puis 0.4, 0.3... et garde le plus grand rayon qui tient.")
+     "des polylignes (câbles, tracés).")
     ("Placement de luminaires"
-     "Répartit un luminaire dans une pièce : colonnes, lignes, règle d'espacement."
+     "Répartit un luminaire dans une pièce :"
      iba:page-luminaires LUMINAIRE
-     "Le luminaire est posé par son centre, dans le sens choisi.")
+     "colonnes, lignes, règle d'espacement.")
     ("Tracer un câble"
-     "Dessine le câble qui part d'une étiquette, d'équipement en équipement, dans le style du plan."
+     "Dessine le câble de l'étiquette aux"
      iba:page-tracer TRACER
-     "Sélectionnez l'étiquette, puis cliquez les équipements dans l'ordre ; Entrée termine le câble.")
+     "équipements, dans le style du plan.")
     ("Vérification du câblage"
-     "Contrôle que les équipements, les câbles et les repères sont bien reliés."
+     "Point rouge sur chaque anomalie,"
      iba:page-cablage CABLAGE
-     "Chaque anomalie reçoit un point rouge sur le calque « Erreur », non imprimé ; orange = à vérifier (3G1,5 en force).")
+     "point orange sur ce qui est à vérifier.")
     ("Grand Frais"
-     "Rails lumière : pose sur un tracé, ajout manuel, rails à commander."
+     "Rails lumière : pose sur un tracé,"
      iba:ouvrir-grand-frais RAIL
-     "Sur un plan vierge, les pièces du kit IBA intégré sont créées toutes seules.")))
+     "ajout manuel, rails à commander.")))
 (defun iba:ouvrir-grand-frais () "pose")
 
 ;;; Symboles DÉCOCHÉS d'office dans la liste (on peut les recocher) :
@@ -2573,19 +2761,23 @@
 ;;; ---------------------------------------------------------------------------
 ;;; Fenêtres de l'onglet LISP
 ;;; ---------------------------------------------------------------------------
-;; page LISP : pour chaque outil, une icône, son titre, sa description, un bouton
-(defun iba:dcl-outils (/ k l)
-  (setq k 0)
-  (foreach o *IBA:OUTILS*
-    (setq l (append l
-              (list (strcat "    : row { : image_button { key = \"ico" (itoa k) "\"; width = 11; height = 3.4; color = -15; fixed_width = true; fixed_height = true; }")
-                    "      : column { width = 96; fixed_width = true; alignment = left;"
-                    (strcat "        : text { label = \"" (strcase (car o)) "\"; width = 96; fixed_width = true; alignment = left; }")
-                    (strcat "        : text { label = \"" (cadr o) "\"; width = 96; fixed_width = true; alignment = left; }")
-                    (strcat "        : text { label = \"" (cond ((nth 4 o)) (" ")) "\"; width = 96; fixed_width = true; alignment = left; } }")
-                    (strcat "      : button { key = \"outil" (itoa k) "\"; label = \"   Lancer   \"; fixed_width = true; height = 2; } }")
-                    "    : spacer { height = 0.6; }"))
-          k (1+ k)))
+;; page LISP : une carte par outil (icône cliquable, deux lignes, bouton), deux cartes par rangée
+(defun iba:dcl-carte (o k)
+  (list (strcat "      : boxed_row { label = \"" (itoa (1+ k)) ".  " (strcase (car o)) "\";")
+        (strcat "        : image_button { key = \"ico" (itoa k) "\"; width = 13; height = 3.6; color = 255; fixed_width = true; fixed_height = true; }")
+        "        : column {"
+        (strcat "          : text { label = \"" (cadr o) "\"; width = 44; }")
+        (strcat "          : text { label = \"" (cond ((nth 4 o)) (" ")) "\"; width = 44; } }")
+        (strcat "        : button { key = \"outil" (itoa k) "\"; label = \" Ouvrir  > \"; fixed_width = true; height = 2; } }"))
+)
+(defun iba:dcl-outils (/ k l n)
+  (setq k 0 n (length *IBA:OUTILS*))
+  (while (< k n)
+    (setq l (append l (list "    : row {") (iba:dcl-carte (nth k *IBA:OUTILS*) k)))
+    (if (< (1+ k) n)
+      (setq l (append l (iba:dcl-carte (nth (1+ k) *IBA:OUTILS*) (1+ k))))
+      (setq l (append l (list "      : spacer { width = 60; }"))))
+    (setq l (append l (list "    }")) k (+ k 2)))
   l
 )
 ;; icône d'un outil, dessinée dans une image de la fenêtre
@@ -2593,16 +2785,16 @@
   (setq w (dimx_tile key) h (dimy_tile key)
         x0 6 y0 5 x1 (- w 7) y1 (- h 6) xc (+ x0 (/ (- x1 x0) 3)) dy (/ (- y1 y0) 3))
   (start_image key)
-  (fill_image 0 0 w h -15)
+  (fill_image 0 0 w h 255)
   ;; cadre + 3 lignes + séparation de colonne (tableau)
   (foreach k '(0 1)
-    (vector_image (+ x0 k) (+ y0 k) (- x1 k) (+ y0 k) -16) (vector_image (+ x0 k) (- y1 k) (- x1 k) (- y1 k) -16)
-    (vector_image (+ x0 k) (+ y0 k) (+ x0 k) (- y1 k) -16) (vector_image (- x1 k) (+ y0 k) (- x1 k) (- y1 k) -16))
+    (vector_image (+ x0 k) (+ y0 k) (- x1 k) (+ y0 k) 250) (vector_image (+ x0 k) (- y1 k) (- x1 k) (- y1 k) 250)
+    (vector_image (+ x0 k) (+ y0 k) (+ x0 k) (- y1 k) 250) (vector_image (- x1 k) (+ y0 k) (- x1 k) (- y1 k) 250))
   (if (member type '(LEGENDE TABLEAU))
     (progn
-      (vector_image xc y0 xc y1 -16)
+      (vector_image xc y0 xc y1 250)
       (setq k 1)
-      (repeat 2 (vector_image x0 (+ y0 (* k dy)) x1 (+ y0 (* k dy)) -16) (setq k (1+ k)))))
+      (repeat 2 (vector_image x0 (+ y0 (* k dy)) x1 (+ y0 (* k dy)) 250) (setq k (1+ k)))))
   (if (= type 'LEGENDE)
     (progn
       ;; un petit symbole (bleu) et un trait de texte par ligne
@@ -2647,8 +2839,8 @@
       ;; un rail (bleu) avec deux connecteurs
       (setq y (/ (+ y0 y1) 2))
       (foreach k '(-1 0 1) (vector_image (+ x0 6) (+ y k) (- x1 6) (+ y k) 5))
-      (fill_image (- (+ x0 (/ (- x1 x0) 3)) 3) (- y 4) 7 9 -16)
-      (fill_image (- (+ x0 (/ (* 2 (- x1 x0)) 3)) 3) (- y 4) 7 9 -16)))
+      (fill_image (- (+ x0 (/ (- x1 x0) 3)) 3) (- y 4) 7 9 250)
+      (fill_image (- (+ x0 (/ (* 2 (- x1 x0)) 3)) 3) (- y 4) 7 9 250)))
   (end_image)
 )
 
@@ -2668,32 +2860,27 @@
 (setq *IBA:DCL-LISP*
   (append (list
     "iba_lisp : dialog { label = \"IBA - Outils LISP\";"
-    "  : spacer { height = 0.4; }"
-    "  : text { label = \"I B A   -   O U T I L S   L I S P\"; alignment = centered; }"
-    "  : text { label = \"Des outils conçus par IBA, pour les équipes IBA.\"; alignment = centered; }"
-    "  : text { label = \"Un Lisp est une automatisation : il enchaîne à votre place des manipulations que vous pourriez faire à la main.\"; alignment = centered; }"
-    "  : text { label = \"Usage strictement interne : merci de ne pas les diffuser en dehors de l'entreprise.\"; alignment = centered; }"
-    "  : spacer { height = 0.6; }"
-    "  : boxed_column { label = \"Outils disponibles\";"
-    "    : spacer { height = 0.3; }")
+    *IBA:DCL-BANDEAU*
+    "  : text { label = \"Cliquez sur un outil (son image ou « Ouvrir »). Chaque page vous guide étape par étape.\"; alignment = centered; }"
+    "  : column {")
     (iba:dcl-outils)
     (list
-    "    : spacer { height = 0.3; } }"
-    "  : boxed_column { label = \"À garder en tête\";"
-    "    : text { label = \"Un dessin mal tenu (blocs éclatés, calques mélangés, objets superposés) peut conduire\"; }"
-    "    : text { label = \"à un symbole mal lu, mal compté ou mal interprété. L'outil aide, il ne remplace pas votre contrôle.\"; } }"
-    "  : spacer { height = 0.3; }"
+    "  }"
+    "  : text { label = \"Voyant vert = étape faite, voyant orange = étape à faire. « Voir le plan » masque la fenêtre le temps de zoomer.\"; alignment = centered; }"
+    "  : text { label = \"Usage interne IBA. L'outil aide, il ne remplace pas votre contrôle du plan.\"; alignment = centered; }"
     "  : button { key = \"cancel\"; label = \"   Fermer   \"; is_cancel = true; is_default = true; fixed_width = true; alignment = centered; }"
     "}"
     "iba_tableau : dialog { label = \"IBA - Tableau vierge\";"
+    *IBA:DCL-BANDEAU*
     "  : boxed_column { label = \"Étape 1 sur 2 : nombre de lignes\";"
-    "    : row { fixed_width = true;"
+    (strcat "    : row { fixed_width = true; " (iba:dcl-voyant "v1"))
     "      : button { key = \"moins\"; label = \"  -  \"; fixed_width = true; }"
     "      : edit_box { key = \"nb\"; label = \"Lignes vides :\"; edit_width = 5; fixed_width = true; }"
     "      : button { key = \"plus\"; label = \"  +  \"; fixed_width = true; } }"
     "    : text { label = \"Colonnes des plans IBA : Qté, Symbole, Référence, Désignation.\"; } }"
     "  : boxed_column { label = \"Étape 2 sur 2 : présentation\";"
-    "    : popup_list { key = \"calleg\"; label = \"Calque du tableau :\"; width = 55; }"
+    (strcat "    : row { " (iba:dcl-voyant "v2"))
+    "      : popup_list { key = \"calleg\"; label = \"Calque du tableau :\"; width = 55; } }"
     "    : row { : edit_box { key = \"haut\"; label = \"Hauteur du texte :\"; edit_width = 6; }"
     "            : edit_box { key = \"titre\"; label = \"Titre :\"; edit_width = 30; } } }"
     "  : text { key = \"info\"; width = 70; }"
@@ -2703,15 +2890,18 @@
     "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
     "}"
     "iba_legende : dialog { label = \"IBA - Légende des symboles\";"
+    *IBA:DCL-BANDEAU*
     "  : boxed_column { label = \"Étape 1 sur 3 : compter les symboles du plan\";"
-    "    : row { : button { key = \"zone\"; label = \"Compter une zone  <\"; fixed_width = true; }"
+    (strcat "    : row { " (iba:dcl-voyant "v1"))
+    "            : button { key = \"zone\"; label = \"Compter une zone  <\"; fixed_width = true; }"
     "            : button { key = \"tout\"; label = \"Compter tout le dessin\"; fixed_width = true; }"
-    "            : text { label = \"\"; width = 40; } }"
+    "            : text { key = \"compte\"; width = 50; } }"
     "    : radio_row { key = \"genre\";"
     "      : radio_button { key = \"detail\"; label = \"Légende détaillée : un tableau par rayon, puis par calque\"; }"
     "      : radio_button { key = \"global\"; label = \"Légende globale : un symbole, une ligne\"; } } }"
     "  : boxed_column { label = \"Étape 2 sur 3 : cochez les symboles à mettre dans la légende\";"
-    "    : text { label = \"   Garder   Aperçu                    Quantité    Symbole    (Famille)\"; }")
+    (strcat "    : row { " (iba:dcl-voyant "v2"))
+    "            : text { label = \"Garder    Aperçu                   Quantité    Symbole    (Famille)\"; width = 90; } }")
     (iba:dcl-lignes)
     (list
     "    : row { : button { key = \"prec\"; label = \"<  Page précédente\"; fixed_width = true; }"
@@ -2721,10 +2911,11 @@
     "            : button { key = \"aucun\"; label = \"Tout décocher\"; fixed_width = true; }"
     "            : button { key = \"fam\"; label = \"Cocher / décocher les familles de cette page\"; fixed_width = true; } } }"
     "  : boxed_column { label = \"Étape 3 sur 3 : présentation\";"
-    "    : popup_list { key = \"calleg\"; label = \"Calque de la légende :\"; width = 60; }"
+    (strcat "    : row { " (iba:dcl-voyant "v3"))
+    "            : popup_list { key = \"calleg\"; label = \"Calque de la légende :\"; width = 60; } }"
     "    : toggle { key = \"avecdesc\"; label = \"Avec les références et désignations IBA (sinon le nom du symbole). Décoché : colonnes vides.\"; }"
     "    : text { label = \"Clips et plaques de renfort : quantités estimées, écrites en orange, à vérifier.\"; } }"
-    "  : text { key = \"info\"; width = 100; }"
+    "  : text { key = \"err\"; width = 100; }"
     "  : row { : button { key = \"accept\"; label = \"   Placer la légende dans le plan  <   \"; is_default = true; fixed_width = true; }"
     "          : button { key = \"vierge\"; label = \"  Tableau vierge...  \"; fixed_width = true; }"
     "          : button { key = \"retour\"; label = \"  Retour aux outils  \"; fixed_width = true; }"
@@ -2741,6 +2932,7 @@
   (setq *iba-direct* nil)
   (while (not fin)
     (new_dialog "iba_lisp" *gf-dcl*)
+    (iba:bandeau "OUTILS LISP")
     (setq k 0)
     (foreach o *IBA:OUTILS*
       (iba:icone (strcat "ico" (itoa k)) (cadddr o))
@@ -2768,6 +2960,9 @@
   (if (null *iba-nb-lignes*) (setq *iba-nb-lignes* "10"))
   (while (not fin)
     (new_dialog "iba_tableau" *gf-dcl*)
+    (iba:bandeau "TABLEAU VIERGE")
+    (iba:voyant "v1" T 1)
+    (iba:voyant "v2" T 2)
     (set_tile "nb" *iba-nb-lignes*)
     (gf:remplir "calleg" *gf-liste-cal*)
     (set_tile "calleg" (itoa (cond ((gf:position *iba-cal-leg* *gf-liste-cal*)) (0))))
@@ -2882,7 +3077,7 @@
         (set_tile (strcat "c" (itoa k)) (if (caddr it) "1" "0"))
         (iba:apercu (strcat "i" (itoa k)) (nth 4 it))
         (set_tile (strcat "t" (itoa k))
-                  (strcat (itoa (cadr it)) "  x     " (car it)
+                  (strcat (itoa (cadr it)) "  x     " (if (wcmatch (car it) "`*U*") "Bloc dynamique sans nom (voir l'aperçu)" (car it))
                           (if (= (nth 7 it) "") "" (strcat "     (" (iba:une-ligne (nth 7 it)) ")")))))
       (progn
         (set_tile (strcat "c" (itoa k)) "0")
@@ -2894,6 +3089,16 @@
                      (strcat "Page " (itoa (1+ *iba-page*)) " sur " (itoa np) "   -   "
                              (itoa nc) " symboles cochés sur " (itoa n))
                      "Rien de compté pour l'instant."))
+  ;; boutons de page grisés en bout de liste ; voyants et bouton principal
+  (mode_tile "prec" (if (> *iba-page* 0) 0 1))
+  (mode_tile "suiv" (if (< *iba-page* (1- np)) 0 1))
+  (foreach k '("tous" "aucun" "fam") (mode_tile k (if (> n 0) 0 1)))
+  (set_tile "compte" (if (> n 0) (strcat (itoa n) " symboles différents trouvés.") "Rien de compté pour l'instant."))
+  (iba:voyant "v1" (if (> n 0) T) 1)
+  (iba:voyant "v2" (if (> nc 0) T) 2)
+  (iba:voyant "v3" T 3)
+  (iba:pret (cond ((= n 0) "étape 1, compter une zone ou tout le dessin.")
+                  ((= nc 0) "étape 2, cocher au moins un symbole.")))
 )
 ;; coche / décoche : la ligne i, ou toutes (i = nil), ou une liste de familles
 (defun iba:cocher (i val fams / k r)
@@ -2935,6 +3140,7 @@
   (setq *iba-titre* *IBA:LEGENDE-TITRE* *iba-rempl* "1")
   (while (not fin)
     (new_dialog "iba_legende" *gf-dcl*)
+    (iba:bandeau "LEGENDE DES SYMBOLES")
     (gf:remplir "calleg" *gf-liste-cal*)
     (set_tile "calleg" (itoa (cond ((gf:position *iba-cal-leg* *gf-liste-cal*)) (0))))
     (set_tile "avecdesc" (if (= *iba-desc-mode* "1") "0" "1"))
@@ -2952,10 +3158,10 @@
     (action_tile "tous"   "(iba:cocher nil T nil) (iba:afficher-page)")
     (action_tile "aucun"  "(iba:cocher nil nil nil) (iba:afficher-page)")
     (action_tile "fam"    "(iba:familles-page)")
-    (if info (set_tile "info" info))
+    (if info (set_tile "err" info))
     (action_tile "zone"   "(iba:lire-legende) (done_dialog 2)")
     (action_tile "tout"   "(iba:lire-legende) (done_dialog 4)")
-    (action_tile "accept" "(iba:lire-legende) (if *iba-leg* (done_dialog 1) (set_tile \"info\" \"Comptez d'abord une zone ou tout le dessin.\"))")
+    (action_tile "accept" "(iba:lire-legende) (if *iba-leg* (done_dialog 1) (set_tile \"err\" \"Comptez d'abord une zone ou tout le dessin.\"))")
     (action_tile "retour" "(iba:lire-legende) (done_dialog 5)")
     (action_tile "vierge" "(iba:lire-legende) (done_dialog 6)")
     (action_tile "voir"   "(iba:lire-legende) (done_dialog 9)")
@@ -3142,17 +3348,53 @@
 )
 
 ;; ----- page -----
+;; petit dessin avant / après : les angles vifs (gris) deviennent des raccords (bleu)
+(defun iba:rac-image (/ w h m bw x y0 y1 r k)
+  (setq w (dimx_tile "avap") h (dimy_tile "avap") m 14
+        bw (/ (- w (* 4 m) 30) 2) y0 (+ m 2) y1 (- h m 2) r (max 6.0 (/ (- y1 y0) 2.5)))
+  (start_image "avap")
+  (fill_image 0 0 w h 255)
+  (iba:im-cadre w h 254)
+  ;; avant
+  (setq x m)
+  (iba:im-poly (list (list x y1) (list x y0) (list (+ x bw) y0) (list (+ x bw) y1)) 8 nil)
+  ;; flèche
+  (setq x (+ m bw m))
+  (iba:im-trait (list x (/ h 2)) (list (+ x 30) (/ h 2)) *IBA:COULEUR-ACCENT*)
+  (iba:im-trait (list (+ x 22) (- (/ h 2) 6)) (list (+ x 30) (/ h 2)) *IBA:COULEUR-ACCENT*)
+  (iba:im-trait (list (+ x 22) (+ (/ h 2) 6)) (list (+ x 30) (/ h 2)) *IBA:COULEUR-ACCENT*)
+  ;; après
+  (setq x (+ x 30 m))
+  (iba:im-poly
+    (append (list (list x y1))
+            (mapcar '(lambda (k) (list (- (+ x r) (* r (cos k))) (- (+ y0 r) (* r (sin k))))) (list 0.0 0.39 0.79 1.18 (* 0.5 pi)))
+            (mapcar '(lambda (k) (list (+ (- (+ x bw) r) (* r (sin k))) (- (+ y0 r) (* r (cos k))))) (list 0.0 0.39 0.79 1.18 (* 0.5 pi)))
+            (list (list (+ x bw) y1)))
+    5 nil)
+  (end_image)
+)
+;; voyants et bouton principal de la page
+(defun iba:rac-etat (/ ok)
+  (setq ok (or *iba-rac-ss* (/= (get_tile "calques") "")))
+  (iba:voyant "v1" (if ok T) 1)
+  (iba:voyant "v2" T 2)
+  (iba:pret (if (not ok) "étape 1, sélectionner des polylignes ou cocher au moins un calque."))
+)
 (defun iba:page-raccords (/ res fin info ss cals l)
   (while (not fin)
     (new_dialog "iba_raccords" *gf-dcl*)
+    (iba:bandeau "RACCORDS MULTIPLES")
+    (iba:rac-image)
     (set_tile "nbsel" (cond ((null *iba-rac-ss*) "Aucune polyligne sélectionnée.")
                             (T (strcat (itoa (sslength *iba-rac-ss*)) " polyligne(s) sélectionnée(s)."))))
     (gf:remplir "calques" *gf-liste-cal*)
     (if *iba-rac-cal* (set_tile "calques" *iba-rac-cal*))
     (set_tile "rayons" *IBA:RACCORD-RAYONS*)
-    (if info (progn (start_list "bilan") (foreach x info (add_list x)) (end_list)))
+    (gf:remplir "bilan" (cond (info) ((list "Le bilan s'affichera ici : nombre d'angles arrondis, et ceux qui n'ont pas pu l'être."))))
+    (iba:rac-etat)
+    (action_tile "calques" "(iba:rac-etat)")
     (action_tile "sel"    "(setq *iba-rac-cal* (get_tile \"calques\") *IBA:RACCORD-RAYONS* (get_tile \"rayons\")) (done_dialog 2)")
-    (action_tile "accept" "(setq *iba-rac-cal* (get_tile \"calques\") *IBA:RACCORD-RAYONS* (get_tile \"rayons\")) (cond ((null (iba:nombres *IBA:RACCORD-RAYONS*)) (set_tile \"err\" \"Indiquez au moins un rayon, par exemple 0.5 0.4 0.3\")) ((and (null *iba-rac-ss*) (= *iba-rac-cal* \"\")) (set_tile \"err\" \"Sélectionnez des polylignes ou cochez au moins un calque.\")) (T (done_dialog 1)))")
+    (action_tile "accept" "(setq *iba-rac-cal* (get_tile \"calques\") *IBA:RACCORD-RAYONS* (get_tile \"rayons\")) (cond ((null (iba:nombres *IBA:RACCORD-RAYONS*)) (set_tile \"err\" \"Étape 2 : indiquez au moins un rayon, par exemple 0.5 0.4 0.3\")) ((and (null *iba-rac-ss*) (= *iba-rac-cal* \"\")) (set_tile \"err\" \"Étape 1 : sélectionnez des polylignes ou cochez au moins un calque.\")) (T (done_dialog 1)))")
     (action_tile "retour" "(done_dialog 5)")
     (action_tile "voir"   "(setq *iba-rac-cal* (get_tile \"calques\") *IBA:RACCORD-RAYONS* (get_tile \"rayons\")) (done_dialog 9)")
     (action_tile "cancel" "(done_dialog 0)")
@@ -3317,10 +3559,57 @@
 )
 
 ;; ----- page -----
+;; dessin de la pièce avec les luminaires, mis à jour à chaque réglage
+(defun iba:lum-grille (/ w h m nc nl x0 y0 x1 y1 i j px py lw lh k regle)
+  (setq w (dimx_tile "grille") h (dimy_tile "grille") m 10
+        nc (max 1 (min 40 (atoi (get_tile "col")))) nl (max 1 (min 40 (atoi (get_tile "lig"))))
+        regle (get_tile "regle")
+        x0 m y0 m x1 (- w m 1) y1 (- h m 1)
+        lw (max 3 (min 18 (/ (- x1 x0) (* 2 nc)) (/ (* 3 (- y1 y0)) (* 2 nl))))
+        lh (max 2 (/ lw 3)))
+  ;; luminaire tourné d'un quart de tour : dessiné debout
+  (if (> (abs (sin (gf:rad *lum-ang*))) 0.7)
+    (setq lh (max 3 (min 18 (/ (- y1 y0) (* 2 nl)) (/ (* 3 (- x1 x0)) (* 2 nc)))) lw (max 2 (/ lh 3))))
+  (start_image "grille")
+  (fill_image 0 0 w h 255)
+  ;; repères d'espacement (gris clair), puis les murs
+  (setq i 0)
+  (repeat nc
+    (setq px (fix (+ x0 (* (- x1 x0) (if (= regle "B") (/ (+ i 1.0) (+ nc 1.0)) (/ (+ i 0.5) nc))))) i (1+ i))
+    (vector_image px y0 px y1 254))
+  (setq j 0)
+  (repeat nl
+    (setq py (fix (+ y0 (* (- y1 y0) (if (= regle "B") (/ (+ j 1.0) (+ nl 1.0)) (/ (+ j 0.5) nl))))) j (1+ j))
+    (vector_image x0 py x1 py 254))
+  (foreach k '(0 1)
+    (vector_image (+ x0 k) (+ y0 k) (- x1 k) (+ y0 k) 250) (vector_image (+ x0 k) (- y1 k) (- x1 k) (- y1 k) 250)
+    (vector_image (+ x0 k) (+ y0 k) (+ x0 k) (- y1 k) 250) (vector_image (- x1 k) (+ y0 k) (- x1 k) (- y1 k) 250))
+  ;; les luminaires
+  (setq i 0)
+  (repeat nc
+    (setq px (+ x0 (* (- x1 x0) (if (= regle "B") (/ (+ i 1.0) (+ nc 1.0)) (/ (+ i 0.5) nc)))) j 0)
+    (repeat nl
+      (setq py (+ y0 (* (- y1 y0) (if (= regle "B") (/ (+ j 1.0) (+ nl 1.0)) (/ (+ j 0.5) nl)))))
+      (fill_image (fix (- px (/ lw 2.0))) (fix (- py (/ lh 2.0))) lw lh 5)
+      (setq j (1+ j)))
+    (setq i (1+ i)))
+  (end_image)
+  (set_tile "grilleinfo" (strcat (itoa nc) " x " (itoa nl) "  =  " (itoa (* nc nl)) " luminaires par zone"))
+)
 (defun iba:lum-afficher ()
   (iba:apercu-angle "apercu" *lum-nom* *lum-ang*)
   (set_tile "angle" (strcat "Sens : " (rtos *lum-ang* 2 0) " degrés" (if *lum-src* "   (luminaire pris sur le plan)" "")))
   (set_tile "nom" (if *lum-nom* (strcat "Luminaire : " *lum-nom*) "Aucun luminaire choisi."))
+  (iba:lum-grille)
+  (iba:voyant "v1" (if *lum-nom* T) 1)
+  (iba:voyant "v2" T 2)
+  (iba:voyant "v3" T 3)
+  (iba:pret (if (null *lum-nom*) "étape 1, choisir un luminaire sur le plan ou dans la liste."))
+)
+;; boutons + et - des colonnes et des lignes
+(defun iba:lum-pas (key d)
+  (set_tile key (itoa (max 1 (+ d (atoi (get_tile key))))))
+  (iba:lum-grille)
 )
 (defun iba:lum-lire ()
   (setq *lum-cal* (nth (atoi (get_tile "calque")) *gf-liste-cal*)
@@ -3332,8 +3621,9 @@
   (if (null *lum-cal*) (setq *lum-cal* (getvar "CLAYER")))
   (while (not fin)
     (new_dialog "iba_luminaires" *gf-dcl*)
-    (gf:remplir "blocs" blocs)
-    (if (and *lum-nom* (gf:position *lum-nom* blocs)) (set_tile "blocs" (itoa (gf:position *lum-nom* blocs))))
+    (iba:bandeau "PLACEMENT DE LUMINAIRES")
+    (gf:remplir "blocs" (cons "(choisir dans la liste)" blocs))
+    (set_tile "blocs" (itoa (if (and *lum-nom* (gf:position *lum-nom* blocs)) (1+ (gf:position *lum-nom* blocs)) 0)))
     (gf:remplir "calque" *gf-liste-cal*)
     (set_tile "calque" (itoa (cond ((gf:position *lum-cal* *gf-liste-cal*)) (0))))
     (set_tile "col" *lum-col*) (set_tile "lig" *lum-lig*)
@@ -3341,11 +3631,18 @@
     (iba:lum-afficher)
     (if info (set_tile "info" info))
     (action_tile "plan"   "(iba:lum-lire) (done_dialog 2)")
-    (action_tile "blocs"  "(setq *lum-nom* (nth (atoi $value) blocs) *lum-src* nil *lum-ang* 0.0) (iba:lum-afficher)")
+    (action_tile "blocs"  "(if (> (atoi $value) 0) (setq *lum-nom* (nth (1- (atoi $value)) blocs) *lum-src* nil *lum-ang* 0.0)) (iba:lum-afficher)")
     (action_tile "g90"    "(setq *lum-ang* (iba:deg-norm (+ *lum-ang* 90.0))) (iba:lum-afficher)")
     (action_tile "d90"    "(setq *lum-ang* (iba:deg-norm (- *lum-ang* 90.0))) (iba:lum-afficher)")
     (action_tile "g15"    "(setq *lum-ang* (iba:deg-norm (+ *lum-ang* 15.0))) (iba:lum-afficher)")
     (action_tile "d15"    "(setq *lum-ang* (iba:deg-norm (- *lum-ang* 15.0))) (iba:lum-afficher)")
+    (action_tile "col"    "(iba:lum-grille)")
+    (action_tile "lig"    "(iba:lum-grille)")
+    (action_tile "regle"  "(iba:lum-grille)")
+    (action_tile "colm"   "(iba:lum-pas \"col\" -1)")
+    (action_tile "colp"   "(iba:lum-pas \"col\" 1)")
+    (action_tile "ligm"   "(iba:lum-pas \"lig\" -1)")
+    (action_tile "ligp"   "(iba:lum-pas \"lig\" 1)")
     (action_tile "accept" "(iba:lum-lire) (cond ((null *lum-nom*) (set_tile \"err\" \"Étape 1 : choisissez d'abord un luminaire.\")) ((or (< (atoi *lum-col*) 1) (< (atoi *lum-lig*) 1)) (set_tile \"err\" \"Étape 3 : indiquez au moins 1 colonne et 1 ligne.\")) (T (done_dialog 1)))")
     (action_tile "retour" "(iba:lum-lire) (done_dialog 5)")
     (action_tile "voir"   "(iba:lum-lire) (done_dialog 9)")
@@ -3494,6 +3791,44 @@
 )
 (defun iba:cab-milieu (bb) (list (/ (+ (car bb) (caddr bb)) 2.0) (/ (+ (cadr bb) (cadddr bb)) 2.0)))
 ;; réunit deux circuits (numéros dans *cab-comp*)
+;; ----- index des câbles par bandes verticales : on ne compare que des voisins -----
+(setq *IBA:CAB-BANDE* 5.0)   ; largeur d'une bande (m)
+;; renvoie ((bande (j . câble) ...) ...) : dans chaque bande, les câbles dont la boîte la
+;; touche, j croissant. "L" = câbles très étendus (dans toutes les recherches), "T" = tous.
+(defun iba:cab-bandes (cables / j cj k k1 c r tous larges)
+  (setq j (length cables))
+  (foreach cj (reverse cables)
+    (setq j (1- j) tous (cons (cons j cj) tous)
+          k  (fix (/ (car (cadddr cj)) *IBA:CAB-BANDE*))
+          k1 (fix (/ (caddr (cadddr cj)) *IBA:CAB-BANDE*)))
+    (if (> (- k1 k) 400)
+      (setq larges (cons (cons j cj) larges))
+      (while (<= k k1)
+        (if (setq c (assoc k r))
+          (setq r (subst (cons k (cons (cons j cj) (cdr c))) c r))
+          (setq r (cons (list k (cons j cj)) r)))
+        (setq k (1+ k)))))
+  (cons (cons "T" tous) (cons (cons "L" larges) r))
+)
+;; fusion de deux listes ((j . câble) ...) triées par j, sans doublon
+(defun iba:cab-fusion (a b / r)
+  (while (and a b)
+    (cond ((< (car (car a)) (car (car b))) (setq r (cons (car a) r) a (cdr a)))
+          ((> (car (car a)) (car (car b))) (setq r (cons (car b) r) b (cdr b)))
+          (T (setq r (cons (car a) r) a (cdr a) b (cdr b)))))
+  (append (reverse r) a b)
+)
+;; câbles dont la boîte peut toucher l'intervalle x0..x1, dans l'ordre de la liste des câbles
+(defun iba:cab-voisins (bandes x0 x1 / k k1 r)
+  (setq k (fix (/ x0 *IBA:CAB-BANDE*)) k1 (fix (/ x1 *IBA:CAB-BANDE*)))
+  (if (> (- k1 k) 400)
+    (cdr (assoc "T" bandes))
+    (progn
+      (setq r (cdr (assoc "L" bandes)))
+      (while (<= k k1)
+        (setq r (iba:cab-fusion r (cdr (assoc k bandes))) k (1+ k)))
+      r))
+)
 (defun iba:cab-unir (i j / a b)
   (setq a (nth i *cab-comp*) b (nth j *cab-comp*))
   (if (/= a b) (setq *cab-comp* (mapcar '(lambda (c) (if (= c b) a c)) *cab-comp*)))
@@ -3524,7 +3859,7 @@
 ;; ----- la vérification : renvoie la liste des anomalies (point catégorie texte) -----
 (defun iba:cab-verifier (ss tol ignores / i e ed typ lay nom cables reperes connex equip calcab x n k j c d
                             bb segs p q m pts touche memes autres cle vus ok a1 a2 dev ci cj si sj ni nj
-                            s1 s2 fin libelle sansrep y rails ponts tolc)
+                            s1 s2 fin libelle sansrep y rails ponts tolc bandes pj mg)
   (setq *cab-err* nil *cab-noms* nil i 0 tolc (min tol 0.05))
   ;; calques de câblage existants (pour reconnaître les calques d'équipements associés)
   (foreach x (gf:calques) (if (iba:cab-calque-p x) (setq calcab (cons (strcase x) calcab))))
@@ -3595,7 +3930,9 @@
       (setq equip (reverse y) vus nil m nil)))
   (setq n (length cables) *cab-comp* nil k 0)
   (repeat n (setq *cab-comp* (cons k *cab-comp*) k (1+ k)))
-  (setq *cab-comp* (reverse *cab-comp*))
+  (setq *cab-comp* (reverse *cab-comp*)
+        bandes (iba:cab-bandes cables)
+        mg (+ (max tol *IBA:CAB-COUPURE*) 0.01))
   (princ (strcat "\nVérification : " (itoa n) " câbles, " (itoa (length reperes)) " repères, "
                  (itoa (length equip)) " équipements..."))
   ;; 3. câbles entre eux (même calque) : liaisons et croisements
@@ -3603,8 +3940,9 @@
   (foreach ci cables
     (setq si (caddr ci) j 0)
     (foreach k '(0 1)
-      (setq p (if (= k 0) (car (car si)) (cadr (last si))) j 0)
-      (foreach cj cables
+      (setq p (if (= k 0) (car (car si)) (cadr (last si))))
+      (foreach pj (iba:cab-voisins bandes (- (car p) mg) (+ (car p) mg))
+        (setq j (car pj) cj (cdr pj))
         ;; une extrémité posée sur un autre câble est une liaison, même d'un calque à l'autre
         (if (and (/= i j) (iba:cab-dans p (cadddr cj) tol))
           (progn
@@ -3627,11 +3965,10 @@
               (if (and (> d tol) (<= d *IBA:CAB-COUPURE*)
                        (< (abs (iba:angle-norm (- (angle p q) a1))) 0.2)
                        (> (abs (iba:angle-norm (- a2 a1))) (- pi 0.3)))
-                (iba:cab-unir i j)))))
-        (setq j (1+ j))))
+                (iba:cab-unir i j)))))))
     ;; croisements droits (sans arc) avec les câbles suivants du même calque, et avec lui-même
-    (setq j 0)
-    (foreach cj cables
+    (foreach pj (iba:cab-voisins bandes (- (car (cadddr ci)) 0.01) (+ (caddr (cadddr ci)) 0.01))
+      (setq j (car pj) cj (cdr pj))
       (if (and (>= j i) (= (cadr ci) (cadr cj)) (iba:cab-recouvre (cadddr ci) (cadddr cj) 0.0))
         (progn
           (setq ni 0)
@@ -3652,8 +3989,7 @@
                         (iba:cab-unir i j)
                         (iba:cab-erreur (gf:2d q) "Croisement sans arc" (strcat "calque " (cadr ci))))))
                   (setq nj (1+ nj)))))
-            (setq ni (1+ ni)))))
-      (setq j (1+ j)))
+            (setq ni (1+ ni))))))
     (setq i (1+ i)))
   ;; 4. équipements : chacun doit toucher un câble, ou être collé à un équipement
   ;;    qui en touche un (prises côte à côte, potelet...). Un équipement, ou un
@@ -3671,15 +4007,15 @@
     (setq i (1+ i)))
   (setq i 0 m nil)
   (foreach x equip
-    (setq bb (caddr x) touche nil j 0)
-    (foreach cj cables
+    (setq bb (caddr x) touche nil)
+    (foreach pj (iba:cab-voisins bandes (- (car bb) tol 0.01) (+ (caddr bb) tol 0.01))
+      (setq j (car pj) cj (cdr pj))
       (if (iba:cab-recouvre bb (cadddr cj) tol)
         (progn
           (setq ok nil)
           (foreach s (caddr cj)
             (if (and (not ok) (or (iba:cab-dans (car s) bb tol) (iba:cab-dans (cadr s) bb tol))) (setq ok T)))
-          (if ok (setq touche (cons j touche)))))
-      (setq j (1+ j)))
+          (if ok (setq touche (cons j touche))))))
     (setq k (nth i *cab-grp*))
     (if touche
       (if (setq c (assoc k m))
@@ -3694,24 +4030,23 @@
     (setq i (1+ i)))
   ;; les autres blocs traversés par des câbles les relient aussi entre eux
   (foreach bb ponts
-    (setq touche nil j 0)
-    (foreach cj cables
+    (setq touche nil)
+    (foreach pj (iba:cab-voisins bandes (- (car bb) tol 0.01) (+ (caddr bb) tol 0.01))
+      (setq j (car pj) cj (cdr pj))
       (if (iba:cab-recouvre bb (cadddr cj) tol)
         (progn
           (setq ok nil)
           (foreach s (caddr cj)
             (if (and (not ok) (or (iba:cab-dans (car s) bb tol) (iba:cab-dans (cadr s) bb tol))) (setq ok T)))
-          (if ok (setq touche (cons j touche)))))
-      (setq j (1+ j)))
+          (if ok (setq touche (cons j touche))))))
     (foreach j (cdr touche) (iba:cab-unir (car touche) j)))
   ;; 5. repères : reliés à un câble de leur calque, tous différents
   (foreach x reperes
-    (setq bb (caddr x) memes nil autres nil j 0)
-    (foreach cj cables
-      (setq sj (caddr cj))
+    (setq bb (caddr x) memes nil autres nil)
+    (foreach pj (iba:cab-voisins bandes (- (car bb) tol 0.01) (+ (caddr bb) tol 0.01))
+      (setq j (car pj) cj (cdr pj) sj (caddr cj))
       (if (or (iba:cab-dans (car (car sj)) bb tol) (iba:cab-dans (cadr (last sj)) bb tol))
-        (if (= (cadr cj) (cadr x)) (setq memes (cons j memes)) (setq autres (cons j autres))))
-      (setq j (1+ j)))
+        (if (= (cadr cj) (cadr x)) (setq memes (cons j memes)) (setq autres (cons j autres)))))
     (cond
       ((and (null memes) (null autres))
        (iba:cab-erreur (iba:cab-milieu bb) "Repère relié à aucun câble" (strcat (cadddr x) " (calque " (cadr x) ")")))
@@ -3817,15 +4152,24 @@
 (defun iba:page-cablage (/ res fin info ss k)
   (while (not fin)
     (new_dialog "iba_cablage" *gf-dcl*)
+    (iba:bandeau "VERIFICATION DU CABLAGE")
+    (iba:anneau "rouge" 1)
+    (iba:anneau "orange" *IBA:CAB-COULEUR-VERIF*)
     (set_tile "tol" *IBA:CAB-TOL*)
     (set_tile "ignores" *IBA:CAB-IGNORES*)
-    (if info (gf:remplir "bilan" info))
+    (gf:remplir "bilan" (cond (info) ((list "Rien de vérifié pour l'instant : cliquez sur « Vérifier tout le dessin » ou « Vérifier une zone »."))))
     (if *cab-liste*
-      (progn (gf:remplir "erreurs" (mapcar '(lambda (x) (strcat (cadr x) "  -  " (caddr x))) *cab-liste*))
+      (progn (gf:remplir "erreurs" (mapcar '(lambda (x) (strcat (if (iba:cab-verif-p (cadr x)) "ORANGE" "ROUGE") "\t" (cadr x) "  -  " (caddr x))) *cab-liste*))
              (set_tile "erreurs" (itoa (cond (*cab-choix*) (0))))))
+    ;; « Aller voir » grisé tant qu'il n'y a pas de liste
+    (iba:voyant "v1" (if info T) 1)
+    (iba:voyant "v2" (if (and info (null *cab-liste*)) T) 2)
+    (mode_tile "aller" (if *cab-liste* 0 1))
     (action_tile "accept"  "(iba:cab-lire) (done_dialog 1)")
     (action_tile "zone"    "(iba:cab-lire) (done_dialog 2)")
     (action_tile "aller"   "(iba:cab-lire) (if *cab-liste* (done_dialog 3) (set_tile \"err\" \"Lancez d'abord une vérification.\"))")
+    ;; double-clic sur une ligne = aller la voir
+    (action_tile "erreurs" "(if (and (= $reason 4) *cab-liste*) (progn (iba:cab-lire) (done_dialog 3)))")
     (action_tile "effacer" "(iba:cab-lire) (done_dialog 4)")
     (action_tile "retour"  "(iba:cab-lire) (done_dialog 5)")
     (action_tile "voir"    "(iba:cab-lire) (done_dialog 9)")
@@ -3838,7 +4182,7 @@
        (princ "\nSélectionnez la zone à vérifier (équipements, câbles et repères), puis Entrée :")
        (if (setq ss (ssget)) (setq info (iba:cab-lancer ss) *cab-choix* 0)))
       ((= res 3) (iba:cab-aller (cond (*cab-choix*) (0))))
-      ((= res 4) (iba:cab-effacer) (setq *cab-liste* nil info (list "Points rouges effacés.")))
+      ((= res 4) (iba:cab-effacer) (setq *cab-liste* nil info (list "Points rouges et orange effacés.")))
       ((= res 5) (setq fin "lisp"))
       (T (setq fin "fin"))))
   fin
@@ -4323,18 +4667,73 @@
   (if (null *trace-crois*) (setq *trace-crois* "arc"))
   (if (null *trace-aspect*) (setq *trace-aspect* "0"))
 )
-(defun iba:page-tracer (/ res fin info n)
+;; schéma du câble tel qu'il sera tracé avec les réglages cochés : l'étiquette en bas à gauche,
+;; deux équipements (carrés), un câble déjà là (gris) que le nouveau câble croise
+(defun iba:trace-schema (/ w h m dep e1 e2 xc r pts a b i u c tir direct coupe k)
+  (setq w (dimx_tile "schema") h (dimy_tile "schema") m 12
+        direct (= (get_tile "m0") "1") coupe (= (get_tile "coupe") "1")
+        c (if (= (get_tile "a2") "1") *IBA:TRACE-VIOLET* 5) tir (= (get_tile "a1") "1")
+        dep (list (+ m 38.0) (- h m 9.0))             ; bord droit de l'étiquette
+        e1  (list (* 0.60 w) (* 0.24 h))              ; premier équipement
+        e2  (list (- w m 10.0) (* 0.68 h))            ; second équipement
+        xc  (* 0.38 w) r 8.0)
+  (start_image "schema")
+  (fill_image 0 0 w h 255)
+  (iba:im-cadre w h 254)
+  ;; le câble déjà là
+  (iba:im-trait (list xc m) (list xc (- h m)) 8)
+  ;; trajet : direct, ou en équerre avec ses raccords
+  (setq pts
+    (if direct
+      (list dep e1 e2)
+      (append (list dep)
+              (mapcar '(lambda (k) (list (+ (- (car e1) r) (* r (sin k))) (+ (- (cadr dep) r) (* r (cos k))))) (list 0.0 0.52 1.05 (* 0.5 pi)))
+              (list e1)
+              (mapcar '(lambda (k) (list (+ (- (car e2) r) (* r (sin k))) (- (+ (cadr e1) r) (* r (cos k))))) (list 0.0 0.52 1.05 (* 0.5 pi)))
+              (list e2))))
+  ;; croisement avec le câble gris, sur le premier tronçon : un pont ou une coupure
+  (setq a (car pts) b (cadr pts)
+        i (list xc (+ (cadr a) (* (- (cadr b) (cadr a)) (/ (- xc (car a)) (- (car b) (car a))))))
+        u (angle a b))
+  (if coupe
+    (progn (iba:im-poly (list a (polar i u (- r))) c tir)
+           (iba:im-poly (cons (polar i u r) (cdr pts)) c tir))
+    (iba:im-poly (append (list a)
+                         (mapcar '(lambda (k) (polar i (+ u pi k) r)) (list 0.0 0.52 1.05 (* 0.5 pi) 2.09 2.62 pi))
+                         (cdr pts))
+                 c tir))
+  ;; l'étiquette et les équipements, par-dessus
+  (fill_image m (- h m 18) 38 18 255)
+  (iba:im-poly (list (list m (- h m 18)) (list (+ m 38) (- h m 18)) (list (+ m 38) (- h m)) (list m (- h m)) (list m (- h m 18))) 250 nil)
+  (iba:ecrire (+ m 8) (- h m 14) 1.4 "D11" 250 nil)
+  (foreach k (list e1 e2)
+    (fill_image (fix (- (car k) 7)) (fix (- (cadr k) 7)) 15 15 255)
+    (iba:im-poly (list (list (- (car k) 7) (- (cadr k) 7)) (list (+ (car k) 7) (- (cadr k) 7)) (list (+ (car k) 7) (+ (cadr k) 7))
+                       (list (- (car k) 7) (+ (cadr k) 7)) (list (- (car k) 7) (- (cadr k) 7))) 250 nil)
+    (vector_image (fix (- (car k) 7)) (fix (- (cadr k) 7)) (fix (+ (car k) 7)) (fix (+ (cadr k) 7)) 250)
+    (vector_image (fix (- (car k) 7)) (fix (+ (cadr k) 7)) (fix (+ (car k) 7)) (fix (- (cadr k) 7)) 250))
+  (end_image)
+  (set_tile "schemainfo"
+    (strcat (if direct "Trajet direct" "Trajet en équerre") ", "
+            (if coupe "coupure" "pont") " au croisement, "
+            (cond (tir "en pointillé (alimentation principale).") ((= c 5) "à la couleur de l'étiquette.") (T "en violet (commande)."))))
+)
+(defun iba:page-tracer (/ res fin info n k)
   (iba:trace-defauts)
   ;; première ouverture sur ce dessin : on reprend son style
   (if (/= *trace-dessin* (strcat (getvar "DWGPREFIX") (getvar "DWGNAME")))
     (setq info (iba:trace-style) *trace-dessin* (strcat (getvar "DWGPREFIX") (getvar "DWGNAME"))))
   (while (not fin)
     (new_dialog "iba_tracer" *gf-dcl*)
+    (iba:bandeau "TRACER UN CABLE")
     (set_tile (if (= *trace-mode* "0") "m0" "m1") "1")
     (set_tile (if (= *trace-crois* "coupe") "coupe" "arc") "1")
     (set_tile (strcat "a" *trace-aspect*) "1")
     (set_tile "rayon" *IBA:TRACE-RAYON*) (set_tile "saut" *IBA:TRACE-SAUT*) (set_tile "espace" *IBA:TRACE-ESPACE*)
     (if info (set_tile "info" info))
+    (iba:trace-schema)
+    ;; le schéma suit chaque réglage
+    (foreach k '("mode" "crois" "aspect") (action_tile k "(iba:trace-schema)"))
     (action_tile "accept" "(iba:trace-lire) (done_dialog 1)")
     (action_tile "retour" "(iba:trace-lire) (done_dialog 5)")
     (action_tile "voir"   "(iba:trace-lire) (done_dialog 9)")
@@ -4342,7 +4741,7 @@
     (setq res (start_dialog))
     (cond
       ((= res 9) (iba:voir-plan))
-      ((= res 1) (setq n (iba:trace-boucle) info (strcat (itoa n) " câble(s) tracé(s).")))
+      ((= res 1) (setq n (iba:trace-boucle) info (strcat (itoa n) " câble(s) tracé(s). Vous pouvez en tracer d'autres.")))
       ((= res 5) (setq fin "lisp"))
       (T (setq fin "fin"))))
   fin
@@ -4356,27 +4755,35 @@
 (setq *IBA:DCL-NOUVEAUX*
   (list
     "iba_tracer : dialog { label = \"IBA - Tracer un câble\";"
-    "  : boxed_column { label = \"Comment faire\";"
-    "    : text { label = \"1. Posez l'étiquette (le repère) du câble sur son calque, comme d'habitude.\"; }"
-    "    : text { label = \"2. Cliquez « Tracer », sélectionnez l'étiquette : le câble prend son calque et sa couleur, et part de son bord.\"; }"
-    "    : text { label = \"3. Cliquez les équipements dans l'ordre, puis Entrée. Recommencez avec une autre étiquette, ou Entrée pour revenir.\"; }"
-    "    : text { label = \"Pour une dérivation, sélectionnez un câble à la place de l'étiquette : un point de connexion est posé.\"; } }"
-    "  : boxed_column { label = \"Le trajet\";"
-    "    : radio_column { key = \"mode\";"
-    "      : radio_button { key = \"m1\"; label = \"En équerre, choisi tout seul pour ne pas longer les autres câbles\"; }"
-    "      : radio_button { key = \"m0\"; label = \"Direct : tout droit d'un clic à l'autre\"; } }"
-    "    : edit_box { key = \"espace\"; label = \"Espace à garder entre deux câbles qui se longent (m) :\"; edit_width = 8; } }"
-    "  : boxed_column { label = \"Le style (repris du plan à l'ouverture)\";"
-    "    : edit_box { key = \"rayon\"; label = \"Rayon des raccords (m) :\"; edit_width = 8; }"
-    "    : radio_row { key = \"crois\"; label = \"Quand le câble croise un autre câble (tous calques)\";"
-    "      : radio_button { key = \"arc\"; label = \"Un pont (arc)\"; }"
-    "      : radio_button { key = \"coupe\"; label = \"Une coupure\"; } }"
-    "    : edit_box { key = \"saut\"; label = \"Rayon de l'arc, ou demi-largeur de la coupure (m) :\"; edit_width = 8; }"
-    "    : radio_row { key = \"aspect\"; label = \"Couleur et type de ligne du câble\";"
-    "      : radio_button { key = \"a0\"; label = \"Couleur de l'étiquette ou du câble de départ\"; }"
-    "      : radio_button { key = \"a1\"; label = \"En pointillé (alimentation principale)\"; }"
-    "      : radio_button { key = \"a2\"; label = \"En violet (commande)\"; } }"
-    "    : text { label = \"Une commande en violet met toute seule en pointillé le câble d'étiquette d'où elle part.\"; } }"
+    *IBA:DCL-BANDEAU*
+    "  : boxed_column { label = \"Comment faire, en 3 gestes\";"
+    "    : text { label = \"1.  Cliquez « Tracer », puis sélectionnez l'étiquette du câble : il prend son calque et sa couleur.\"; }"
+    "    : text { label = \"2.  Cliquez les équipements dans l'ordre, puis Entrée. Recommencez avec une autre étiquette, ou Entrée pour revenir.\"; }"
+    "    : text { label = \"3.  Pour une dérivation, sélectionnez un câble à la place de l'étiquette : un point de connexion est posé.\"; } }"
+    "  : row {"
+    "    : column {"
+    "      : boxed_column { label = \"Le trajet\";"
+    "        : radio_column { key = \"mode\";"
+    "          : radio_button { key = \"m1\"; label = \"En équerre, sans longer les autres câbles\"; }"
+    "          : radio_button { key = \"m0\"; label = \"Direct : tout droit d'un clic à l'autre\"; } }"
+    "        : edit_box { key = \"espace\"; label = \"Espace entre deux câbles qui se longent (m) :\"; edit_width = 8; } }"
+    "      : boxed_column { label = \"Le style (repris du plan à l'ouverture)\";"
+    "        : edit_box { key = \"rayon\"; label = \"Rayon des raccords (m) :\"; edit_width = 8; }"
+    "        : radio_row { key = \"crois\"; label = \"Quand le câble en croise un autre\";"
+    "          : radio_button { key = \"arc\"; label = \"Un pont (arc)\"; }"
+    "          : radio_button { key = \"coupe\"; label = \"Une coupure\"; } }"
+    "        : edit_box { key = \"saut\"; label = \"Rayon du pont, ou demi-coupure (m) :\"; edit_width = 8; }"
+    "        : radio_column { key = \"aspect\"; label = \"Couleur et type de ligne\";"
+    "          : radio_button { key = \"a0\"; label = \"Couleur de l'étiquette (ou du câble de départ)\"; }"
+    "          : radio_button { key = \"a1\"; label = \"En pointillé : alimentation principale\"; }"
+    "          : radio_button { key = \"a2\"; label = \"En violet : commande\"; } } } }"
+    "    : boxed_column { label = \"Ce que ça donne\";"
+    "      : image { key = \"schema\"; width = 46; height = 11; fixed_width = true; fixed_height = true; color = 255; }"
+    "      : text { key = \"schemainfo\"; width = 46; }"
+    "      : text { label = \"En bas à gauche : l'étiquette. Carrés : les équipements.\"; }"
+    "      : text { label = \"En gris : un câble déjà tracé, que le nouveau croise.\"; }"
+    "      : text { label = \"Une commande en violet met en pointillé le câble\"; }"
+    "      : text { label = \"d'étiquette d'où elle part.\"; } } }"
     "  : text { key = \"info\"; width = 90; }"
     "  : row { : button { key = \"accept\"; label = \"   Tracer  <   \"; is_default = true; fixed_width = true; }"
     "          : button { key = \"retour\"; label = \"  Retour aux outils  \"; fixed_width = true; }"
@@ -4384,46 +4791,63 @@
     "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
     "}"
     "iba_cablage : dialog { label = \"IBA - Vérification du câblage\";"
-    "  : boxed_column { label = \"Ce qui est contrôlé\";"
-    "    : text { label = \"Calques dont le nom contient « câblage » : les câbles et leurs repères. Même nom sans « câblage » : les équipements.\"; }"
-    "    : text { label = \"1. Chaque équipement touche un câble, et chaque câble mène à un repère.\"; }"
-    "    : text { label = \"2. Un calque câblage ne contient que des câbles et des repères ; le repère est sur le calque de son câble.\"; }"
-    "    : text { label = \"3. Aucun repère en double. Pas de croisement sans arc entre deux câbles d'un même calque.\"; }"
-    "    : text { label = \"Les rails et les luminaires posés dessus ne sont pas contrôlés.\"; } }"
-    "  : boxed_column { label = \"Réglages\";"
+    *IBA:DCL-BANDEAU*
+    "  : boxed_column { label = \"Étape 1 sur 2 : lancer la vérification\";"
+    (strcat "    : row { " (iba:dcl-voyant "v1"))
+    "      : button { key = \"accept\"; label = \"   Vérifier tout le dessin   \"; is_default = true; fixed_width = true; }"
+    "      : button { key = \"zone\"; label = \"Vérifier une zone  <\"; fixed_width = true; }"
+    "      : text { label = \"\"; width = 40; } }"
+    "    : row { : image { key = \"rouge\"; width = 3.4; height = 1.5; fixed_width = true; fixed_height = true; color = -15; }"
+    "            : text { label = \"Rouge : anomalie à corriger.\"; width = 30; }"
+    "            : image { key = \"orange\"; width = 3.4; height = 1.5; fixed_width = true; fixed_height = true; color = -15; }"
+    "            : text { label = \"Orange : à vérifier (3G1,5 sur un circuit force).\"; width = 50; } }"
+    "    : text { label = \"Les points sont posés sur le calque « Erreur », qui ne s'imprime pas.\"; } }"
+    "  : list_box { key = \"bilan\"; label = \"Bilan\"; height = 7; width = 100; }"
+    "  : boxed_column { label = \"Étape 2 sur 2 : corriger, une anomalie après l'autre\";"
+    (strcat "    : row { " (iba:dcl-voyant "v2"))
+    "      : text { label = \"Double-cliquez sur une ligne (ou choisissez-la puis « Aller voir ») : le plan zoome dessus.\"; width = 90; } }"
+    "    : list_box { key = \"erreurs\"; height = 10; width = 100; tabs = \"10\"; }"
+    "    : row { : button { key = \"aller\"; label = \"   Aller voir  <   \"; fixed_width = true; }"
+    "            : button { key = \"effacer\"; label = \"Effacer les points rouges et orange\"; fixed_width = true; }"
+    "            : text { key = \"err\"; width = 40; } } }"
+    "  : boxed_column { label = \"Ce qui est contrôlé, et les réglages\";"
+    "    : text { label = \"Calques « ... câblage » : les câbles et leurs repères. Même nom sans « câblage » : les équipements.\"; }"
+    "    : text { label = \"Contrôles : chaque équipement touche un câble, chaque câble mène à un repère, pas de repère en double,\"; }"
+    "    : text { label = \"pas de croisement sans pont sur un même calque. Rails et luminaires posés sur un rail : non contrôlés.\"; }"
     "    : edit_box { key = \"tol\"; label = \"Écart toléré entre un câble et ce qu'il touche (m) :\"; edit_width = 8; }"
     "    : edit_box { key = \"ignores\"; label = \"Blocs sans câble (pièces de rail, pictos...) :\"; edit_width = 70; edit_limit = 250; } }"
-    "  : row { : button { key = \"accept\"; label = \"   Vérifier tout le dessin   \"; is_default = true; fixed_width = true; }"
-    "          : button { key = \"zone\"; label = \"Vérifier une zone  <\"; fixed_width = true; } }"
-    "  : text { key = \"err\"; width = 80; }"
-    "  : list_box { key = \"bilan\"; label = \"Bilan\"; height = 8; width = 100; }"
-    "  : list_box { key = \"erreurs\"; label = \"Anomalies (choisissez-en une puis « Aller voir »)\"; height = 10; width = 100; }"
-    "  : row { : button { key = \"aller\"; label = \"Aller voir  <\"; fixed_width = true; }"
-    "          : button { key = \"effacer\"; label = \"Effacer les points rouges\"; fixed_width = true; }"
-    "          : button { key = \"retour\"; label = \"  Retour aux outils  \"; fixed_width = true; }"
+    "  : row { : button { key = \"retour\"; label = \"  Retour aux outils  \"; fixed_width = true; }"
     "          : button { key = \"voir\"; label = \"Voir le plan  <\"; fixed_width = true; }"
     "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
     "}"
     "iba_raccords : dialog { label = \"IBA - Raccords multiples\";"
-    "  : text { label = \"Arrondit tous les angles des polylignes. Chaque angle reçoit le plus grand rayon qui tient.\"; }"
+    *IBA:DCL-BANDEAU*
+    "  : row {"
+    "    : column {"
+    "      : text { label = \"Arrondit tous les angles des polylignes.\"; }"
+    "      : text { label = \"Chaque angle reçoit le plus grand rayon qui tient.\"; } }"
+    "    : image { key = \"avap\"; width = 40; height = 3.6; fixed_width = true; fixed_height = true; color = 255; } }"
     "  : boxed_column { label = \"Étape 1 sur 2 : les polylignes\";"
-    "    : row { : button { key = \"sel\"; label = \"Sélectionner sur le plan  <\"; fixed_width = true; }"
+    (strcat "    : row { " (iba:dcl-voyant "v1"))
+    "            : button { key = \"sel\"; label = \"Sélectionner sur le plan  <\"; fixed_width = true; }"
     "            : text { key = \"nbsel\"; width = 45; } }"
-    "    : text { label = \"ou bien : cochez les calques (plusieurs possibles) - toutes leurs polylignes seront traitées\"; }"
+    "    : text { label = \"ou bien : cliquez les calques (Ctrl + clic pour plusieurs) - toutes leurs polylignes seront traitées\"; }"
     "    : list_box { key = \"calques\"; height = 9; width = 70; multiple_select = true; } }"
     "  : boxed_column { label = \"Étape 2 sur 2 : les rayons à essayer, du plus grand au plus petit\";"
-    "    : edit_box { key = \"rayons\"; label = \"Rayons :\"; edit_width = 40; }"
+    (strcat "    : row { " (iba:dcl-voyant "v2"))
+    "            : edit_box { key = \"rayons\"; label = \"Rayons (m) :\"; edit_width = 40; } }"
     "    : text { label = \"Si le premier rayon ne tient pas sur l'angle, le suivant est essayé, et ainsi de suite.\"; } }"
     "  : text { key = \"err\"; width = 80; }"
-    "  : list_box { key = \"bilan\"; height = 6; width = 70; }"
+    "  : list_box { key = \"bilan\"; label = \"Bilan\"; height = 6; width = 70; }"
     "  : row { : button { key = \"accept\"; label = \"   Faire les raccords   \"; is_default = true; fixed_width = true; }"
     "          : button { key = \"retour\"; label = \"  Retour aux outils  \"; fixed_width = true; }"
     "          : button { key = \"voir\"; label = \"Voir le plan  <\"; fixed_width = true; }"
     "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
     "}"
     "iba_luminaires : dialog { label = \"IBA - Placement de luminaires\";"
-    "  : boxed_column { label = \"Étape 1 sur 4 : le luminaire et son sens\";"
-    "    : row {"
+    *IBA:DCL-BANDEAU*
+    "  : boxed_column { label = \"Étape 1 sur 3 : le luminaire et son sens\";"
+    (strcat "    : row { " (iba:dcl-voyant "v1"))
     "      : column {"
     "        : button { key = \"plan\"; label = \"Choisir sur le plan  <\"; }"
     "        : popup_list { key = \"blocs\"; label = \"ou dans la liste :\"; width = 45; }"
@@ -4434,17 +4858,27 @@
     "        : row { : button { key = \"g15\"; label = \"+ 15 degrés\"; }"
     "                : button { key = \"d15\"; label = \"- 15 degrés\"; } } }"
     "      : column { : text { label = \"Aperçu (croix rouge = centre de pose)\"; }"
-    "                 : image { key = \"apercu\"; width = 34; height = 10; color = -15; fixed_width = true; fixed_height = true; } } } }"
-    "  : boxed_column { label = \"Étape 2 sur 4 : le calque\";"
-    "    : popup_list { key = \"calque\"; width = 60; } }"
-    "  : boxed_column { label = \"Étape 3 sur 4 : combien, et quelle règle d'espacement\";"
-    "    : row { : edit_box { key = \"col\"; label = \"Colonnes (gauche - droite) :\"; edit_width = 5; }"
-    "            : edit_box { key = \"lig\"; label = \"Lignes (haut - bas) :\"; edit_width = 5; } }"
-    "    : radio_column { key = \"regle\";"
-    "      : radio_button { key = \"A\"; label = \"1/4 - 1/2 - 1/4 : demi-espace entre le mur et le premier luminaire\"; }"
-    "      : radio_button { key = \"B\"; label = \"1/3 - 1/3 - 1/3 : espaces tous égaux, murs compris\"; } } }"
-    "  : boxed_column { label = \"Étape 4 sur 4 : la zone\";"
-    "    : text { label = \"Cliquez sur le bouton, puis deux coins opposés de la pièce. Rien n'est tracé.\"; } }"
+    "                 : image { key = \"apercu\"; width = 34; height = 9; color = -15; fixed_width = true; fixed_height = true; } } } }"
+    "  : boxed_column { label = \"Étape 2 sur 3 : le calque\";"
+    (strcat "    : row { " (iba:dcl-voyant "v2"))
+    "      : popup_list { key = \"calque\"; width = 60; } } }"
+    "  : boxed_column { label = \"Étape 3 sur 3 : combien, et quelle règle d'espacement\";"
+    (strcat "    : row { " (iba:dcl-voyant "v3"))
+    "      : column {"
+    "        : row { fixed_width = true;"
+    "          : edit_box { key = \"col\"; label = \"Colonnes (gauche - droite) :\"; edit_width = 4; fixed_width = true; }"
+    "          : button { key = \"colm\"; label = \" - \"; fixed_width = true; }"
+    "          : button { key = \"colp\"; label = \" + \"; fixed_width = true; } }"
+    "        : row { fixed_width = true;"
+    "          : edit_box { key = \"lig\"; label = \"Lignes (haut - bas) :\"; edit_width = 4; fixed_width = true; }"
+    "          : button { key = \"ligm\"; label = \" - \"; fixed_width = true; }"
+    "          : button { key = \"ligp\"; label = \" + \"; fixed_width = true; } }"
+    "        : radio_column { key = \"regle\";"
+    "          : radio_button { key = \"A\"; label = \"1/4 - 1/2 - 1/4 : demi-espace entre le mur et le 1er luminaire\"; }"
+    "          : radio_button { key = \"B\"; label = \"1/3 - 1/3 - 1/3 : espaces tous égaux, murs compris\"; } } }"
+    "      : column { : image { key = \"grille\"; width = 34; height = 8; color = 255; fixed_width = true; fixed_height = true; }"
+    "                 : text { key = \"grilleinfo\"; width = 34; } } } }"
+    "  : text { label = \"Ensuite : cliquez « Dessiner la zone et placer », puis deux coins opposés de la pièce. Rien n'est tracé.\"; }"
     "  : text { key = \"err\"; width = 80; }"
     "  : text { key = \"info\"; width = 80; }"
     "  : row { : button { key = \"accept\"; label = \"   Dessiner la zone et placer  <   \"; is_default = true; fixed_width = true; }"
