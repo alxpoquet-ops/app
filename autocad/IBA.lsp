@@ -3414,9 +3414,7 @@
 (defun iba:trace-aspect-voulu (asp / r)
   (cond
     ((= *trace-aspect* "1")
-     (if (not (tblsearch "LTYPE" *IBA:TRACE-POINTILLE*))
-       (command "_.-LINETYPE" "_L" *IBA:TRACE-POINTILLE* "acadiso.lin" ""))
-     (if (tblsearch "LTYPE" *IBA:TRACE-POINTILLE*)
+     (if (iba:trace-charger-pointille)
        (progn
          (foreach x asp (if (/= (car x) 6) (setq r (cons x r))))
          (append (reverse r) (list (cons 6 *IBA:TRACE-POINTILLE*))))
@@ -3619,6 +3617,44 @@
 ;; ----- dessin d'un câble -----
 ;; dep = (calque boîte nil aspect) ou (calque nil point aspect) ; clics = points suivants, dans le plan
 ;; aspect = couleur / type de ligne de l'étiquette ou du câble de départ, repris par le nouveau câble
+;; Un câble de commande (violet) part de l'alimentation principale : celle-ci (le câble qui va de
+;; l'étiquette à la première jonction) passe en pointillé, comme sur les plans IBA.
+(defun iba:trace-charger-pointille ()
+  (if (not (tblsearch "LTYPE" *IBA:TRACE-POINTILLE*))
+    (command "_.-LINETYPE" "_L" *IBA:TRACE-POINTILLE* "acadiso.lin" ""))
+  (tblsearch "LTYPE" *IBA:TRACE-POINTILLE*)
+)
+(defun iba:trace-principal (p lay / ss i ed boites pts sur fin r)
+  (if (setq ss (ssget "_X" (list '(0 . "INSERT") (cons 8 lay))))
+    (progn
+      (setq i 0)
+      (repeat (sslength ss)
+        (setq ed (entget (ssname ss i)) i (1+ i))
+        (if (and (wcmatch (iba:cab-nom (cdr (assoc 2 ed))) *IBA:CAB-REPERES*) (setq r (iba:cab-boite-insert ed)))
+          (setq boites (cons r boites))))))
+  (if (and boites (setq ss (ssget "_X" (list '(0 . "LWPOLYLINE") (cons 8 lay)))))
+    (progn
+      (setq i 0)
+      (while (and (< i (sslength ss)) (null fin))
+        (setq ed (entget (ssname ss i)) i (1+ i) pts nil sur nil)
+        (foreach s (iba:cab-segs ed)
+          (if (<= (iba:cab-dist p (car s) (cadr s)) *IBA:TRACE-TOL*) (setq sur T)))
+        (if sur
+          (progn
+            (foreach x ed (if (= (car x) 10) (setq pts (cons (gf:2d (cdr x)) pts))))
+            (setq sur nil)
+            (foreach b boites
+              (if (or (iba:cab-dans (car pts) b *IBA:TRACE-TOL*) (iba:cab-dans (last pts) b *IBA:TRACE-TOL*)) (setq sur T)))
+            (if (and sur (null (assoc 6 ed)) (iba:trace-charger-pointille))
+              (progn
+                (setq r nil)
+                (foreach x ed
+                  (setq r (cons x r))
+                  (if (= (car x) 8) (setq r (cons (cons 6 *IBA:TRACE-POINTILLE*) r))))
+                (entmod (reverse r))))
+            (if sur (setq fin T)))))))
+  fin
+)
 ;; départ ou arrivée sur l'angle arrondi d'un câble du même calque : comme sur les plans IBA,
 ;; l'angle redevient droit et reçoit le point de connexion. Renvoie le sommet de l'angle, ou nil.
 ;; lim : distance maximale entre le clic et le sommet de l'angle
@@ -3695,6 +3731,8 @@
       ;; un point de connexion partout où le câble part d'un autre ou le rejoint (même par son bout)
       (if (cadddr deb) (iba:trace-connex (car deb) lay asp))
       (if (cadddr fin) (iba:trace-connex (car fin) lay asp))
+      ;; une commande (violet) qui part d'un câble : son alimentation principale passe en pointillé
+      (if (and (= *trace-aspect* "2") (null (cadr dep)) (cadddr deb)) (iba:trace-principal (car deb) lay))
       (setq ok T)))
   (command "_.UNDO" "_END")
   ok
@@ -3787,8 +3825,9 @@
     "    : edit_box { key = \"saut\"; label = \"Rayon de l'arc, ou demi-largeur de la coupure (m) :\"; edit_width = 8; }"
     "    : radio_row { key = \"aspect\"; label = \"Couleur et type de ligne du câble\";"
     "      : radio_button { key = \"a0\"; label = \"Couleur de l'étiquette ou du câble de départ\"; }"
-    "      : radio_button { key = \"a1\"; label = \"En pointillé\"; }"
-    "      : radio_button { key = \"a2\"; label = \"En violet\"; } } }"
+    "      : radio_button { key = \"a1\"; label = \"En pointillé (alimentation principale)\"; }"
+    "      : radio_button { key = \"a2\"; label = \"En violet (commande)\"; } }"
+    "    : text { label = \"Une commande en violet met toute seule en pointillé le câble d'étiquette d'où elle part.\"; } }"
     "  : text { key = \"info\"; width = 90; }"
     "  : row { : button { key = \"accept\"; label = \"   Tracer  <   \"; is_default = true; fixed_width = true; }"
     "          : button { key = \"retour\"; label = \"  Retour aux outils  \"; fixed_width = true; }"
