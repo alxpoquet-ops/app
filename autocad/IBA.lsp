@@ -1283,16 +1283,19 @@
 ;;; ===========================================================================
 ;;;  ONGLET "LISP" : outils divers. Premier outil : LÉGENDE DES SYMBOLES
 ;;; ===========================================================================
-;;; Pour ajouter un outil : une ligne (titre  description  fonction-à-lancer  icône).
+;;; Pour ajouter un outil : (titre  description  fonction-à-lancer  icône  précision).
+;;; Description et précision : 95 caractères au plus, pour rester alignées.
 ;;; Icônes dessinées par iba:icone : LEGENDE, TABLEAU, RAIL (autre = simple cadre).
 ;;; La fonction renvoie le nom de la page suivante ("lisp", "fin", ...).
 (setq *IBA:OUTILS*
   '(("Légende et tableau"
      "Légende des symboles du plan (symbole, quantité, description) ou tableau vierge."
-     iba:page-legende LEGENDE)
+     iba:page-legende LEGENDE
+     "Les symboles sont comptés par calque, à la taille du plan.")
     ("Grand Frais"
-     "Rails lumière : pose, ajout manuel, rails à commander. Il faut un exemplaire de chaque pièce dans le dessin."
-     iba:ouvrir-grand-frais RAIL)))
+     "Rails lumière : pose sur un tracé, ajout manuel, rails à commander."
+     iba:ouvrir-grand-frais RAIL
+     "Il faut un exemplaire de chaque pièce de rail dans le dessin.")))
 (defun iba:ouvrir-grand-frais () "pose")
 
 ;;; Symboles DÉCOCHÉS d'office dans la liste (on peut les recocher) :
@@ -1937,8 +1940,10 @@
   (foreach o *IBA:OUTILS*
     (setq l (append l
               (list (strcat "    : row { : image_button { key = \"ico" (itoa k) "\"; width = 11; height = 3.4; color = -15; fixed_width = true; fixed_height = true; }")
-                    (strcat "      : column { : text { label = \"" (strcase (car o)) "\"; width = 80; }")
-                    (strcat "                 : text { label = \"" (cadr o) "\"; width = 80; } }")
+                    "      : column { width = 96; fixed_width = true; alignment = left;"
+                    (strcat "        : text { label = \"" (strcase (car o)) "\"; width = 96; fixed_width = true; alignment = left; }")
+                    (strcat "        : text { label = \"" (cadr o) "\"; width = 96; fixed_width = true; alignment = left; }")
+                    (strcat "        : text { label = \"" (cond ((nth 4 o)) (" ")) "\"; width = 96; fixed_width = true; alignment = left; } }")
                     (strcat "      : button { key = \"outil" (itoa k) "\"; label = \"   Lancer   \"; fixed_width = true; height = 2; } }")
                     "    : spacer { height = 0.6; }"))
           k (1+ k)))
@@ -2006,7 +2011,6 @@
     (list
     "    : spacer { height = 0.3; } }"
     "  : boxed_column { label = \"À garder en tête\";"
-    "    : text { label = \"Vérifiez toujours le résultat avant de l'utiliser.\"; }"
     "    : text { label = \"Un dessin mal tenu (blocs éclatés, calques mélangés, objets superposés) peut conduire\"; }"
     "    : text { label = \"à un symbole mal lu, mal compté ou mal interprété. L'outil aide, il ne remplace pas votre contrôle.\"; } }"
     "  : spacer { height = 0.3; }"
@@ -2332,6 +2336,9 @@
   (princ)
 )
 (defun c:IBALISP () (gf:lancer "lisp"))
+;; une seule commande : les anciennes sont retirées, même si un ancien fichier
+;; a été chargé avant celui-ci dans la session
+(setq c:IBA nil c:GRANDFRAIS nil c:RAILS nil c:GFMANUEL nil c:RAILSMETRES nil c:RAILAUTO nil)
 
 (princ "\nIBA chargé : tapez IBALISP.")
 (princ)
