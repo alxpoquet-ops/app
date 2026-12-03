@@ -2862,8 +2862,7 @@
 (setq *IBA:CAB-CALQUE*      "*C?BLAGE*")      ; calques de câblage (majuscules, ? = lettre accentuée)
 (setq *IBA:CAB-REPERES*     "REPERE*,REP?RE*") ; blocs étiquette / repère de câble
 (setq *IBA:CAB-CONNEX*      "CONNEX*")        ; blocs point de connexion
-(setq *IBA:CAB-TOL*         "0.05")           ; écart toléré entre un câble et ce qu'il touche (m)
-(setq *IBA:CAB-ANGLE*       0.05)             ; angle (radians) à partir duquel un coin est signalé
+(setq *IBA:CAB-TOL*         "0.10")           ; écart toléré entre un câble et ce qu'il touche (m)
 (setq *IBA:CAB-ANNOTATIONS* '("MTEXT" "TEXT" "MULTILEADER" "LEADER" "DIMENSION"))  ; tolérés sur un calque câblage
 (setq *IBA:CAB-ERREUR*      "Erreur")         ; calque des points rouges (non imprimé)
 (setq *IBA:CAB-DIAMETRE*    1.0)              ; diamètre du point rouge (m)
@@ -2875,6 +2874,7 @@
 ;; (les alimentations de rail, elles, doivent toujours recevoir un câble)
 (setq *IBA:CAB-RAILS*
   "RAIL*,GF RAIL*,GF T *,*ANGLE*,*JONCTION*,EPICERIE*,CREMERIE*,NL24*")
+(setq *IBA:CAB-RAIL-MARGE* 0.35)   ; un luminaire à moins de cette distance d'un rail est "sur le rail" (m)
 
 (defun iba:cab-calque-p (lay) (wcmatch (strcase lay) *IBA:CAB-CALQUE*))
 
@@ -2973,8 +2973,8 @@
 ;; ----- la vérification : renvoie la liste des anomalies (point catégorie texte) -----
 (defun iba:cab-verifier (ss tol ignores / i e ed typ lay nom cables reperes connex equip calcab x n k j c d
                             bb segs p q m pts touche memes autres cle vus ok a1 a2 dev ci cj si sj ni nj
-                            s1 s2 fin libelle sansrep y rails)
-  (setq *cab-err* nil *cab-noms* nil i 0)
+                            s1 s2 fin libelle sansrep y rails ponts tolc)
+  (setq *cab-err* nil *cab-noms* nil i 0 tolc (min tol 0.05))
   ;; calques de câblage existants (pour reconnaître les calques d'équipements associés)
   (foreach x (gf:calques) (if (iba:cab-calque-p x) (setq calcab (cons (strcase x) calcab))))
   ;; 1. tri des objets
@@ -2990,6 +2990,7 @@
               (setq reperes (cons (list e lay bb (iba:cab-contenu e)) reperes))))
            ((wcmatch nom *IBA:CAB-CONNEX*)
             (setq connex (cons (gf:2d (cdr (assoc 10 ed))) connex)))
+           ((or (wcmatch nom "*ALIM*") (and (/= ignores "") (wcmatch nom (strcase ignores)))))   ; pièces de rail : rien à signaler
            (T (iba:cab-erreur (gf:2d (cdr (assoc 10 ed))) "Équipement sur un calque câblage"
                               (strcat nom " (calque " lay ")")))))
         ((member typ '("LWPOLYLINE" "LINE" "ARC"))
@@ -3014,70 +3015,53 @@
              ;; équipement : seulement si son calque a un calque "câblage" associé
              (setq ok nil n (strlen lay))
              (foreach x calcab (if (and (> (strlen x) n) (= (substr x 1 n) (strcase lay))) (setq ok T)))
-             (if (and ok (setq bb (iba:cab-boite-insert ed)))
-               (setq equip (cons (list e lay bb nom) equip)))))))))
-  ;; luminaires posés sur un rail : pas de câble attendu
+             (if (setq bb (iba:cab-boite-insert ed))
+               (progn
+                 ;; tout bloc de taille raisonnable peut relier deux câbles (luminaires en chaîne...)
+                 (if (and (< (- (caddr bb) (car bb)) 15.0) (< (- (cadddr bb) (cadr bb)) 15.0))
+                   (setq ponts (cons bb ponts)))
+                 (if ok (setq equip (cons (list e lay bb nom) equip)))))))))))
+  ;; luminaires posés sur un rail : pas de câble attendu. Un modèle de luminaire
+  ;; dont au moins la moitié des exemplaires est sur un rail est un luminaire de
+  ;; rail : aucun de ses exemplaires n'est contrôlé.
   (if rails
     (progn
-      (setq m nil)
+      (setq m nil vus nil)
       (foreach x equip
-        (setq ok T)
+        (setq ok nil)
         (if (not (wcmatch (cadddr x) "*ALIM*"))
-          (foreach bb rails (if (and ok (iba:cab-recouvre (caddr x) bb 0.0)) (setq ok nil))))
-        (if ok (setq m (cons x m))))
-      (setq equip (reverse m))))
+          (foreach bb rails (if (and (not ok) (iba:cab-recouvre (caddr x) bb *IBA:CAB-RAIL-MARGE*)) (setq ok T))))
+        (setq m (cons ok m))
+        (if (setq c (assoc (cadddr x) vus))
+          (setq vus (subst (list (cadddr x) (+ (cadr c) (if ok 1 0)) (1+ (caddr c))) c vus))
+          (setq vus (cons (list (cadddr x) (if ok 1 0) 1) vus))))
+      (setq m (reverse m) y nil)
+      (foreach x equip
+        (setq c (assoc (cadddr x) vus))
+        (if (not (or (car m) (and (> (cadr c) 0) (>= (* 2 (cadr c)) (caddr c)))))
+          (setq y (cons x y)))
+        (setq m (cdr m)))
+      (setq equip (reverse y) vus nil m nil)))
   (setq n (length cables) *cab-comp* nil k 0)
   (repeat n (setq *cab-comp* (cons k *cab-comp*) k (1+ k)))
   (setq *cab-comp* (reverse *cab-comp*))
   (princ (strcat "\nVérification : " (itoa n) " câbles, " (itoa (length reperes)) " repères, "
                  (itoa (length equip)) " équipements..."))
-  ;; 2. angles vifs à l'intérieur d'un câble
-  (foreach c cables
-    (setq segs (caddr c))
-    (while (cdr segs)
-      (setq s1 (car segs) s2 (cadr segs))
-      (if (and (equal (caddr s1) 0.0 1e-9) (equal (caddr s2) 0.0 1e-9)
-               (< (distance (cadr s1) (car s2)) 1e-6))
-        (progn
-          (setq dev (abs (iba:angle-norm (- (angle (car s2) (cadr s2)) (angle (car s1) (cadr s1))))))
-          (if (> dev *IBA:CAB-ANGLE*)
-            (iba:cab-erreur (cadr s1) "Angle sans raccord" (strcat "calque " (cadr c))))))
-      (setq segs (cdr segs))))
-  ;; 3. câbles entre eux (même calque) : liaisons, coins entre deux câbles, croisements
+  ;; 3. câbles entre eux (même calque) : liaisons et croisements
   (setq i 0)
   (foreach ci cables
     (setq si (caddr ci) j 0)
     (foreach k '(0 1)
-      (setq p (if (= k 0) (car (car si)) (cadr (last si))) touche nil j 0)
+      (setq p (if (= k 0) (car (car si)) (cadr (last si))) j 0)
       (foreach cj cables
-        (if (and (/= i j) (= (cadr ci) (cadr cj)) (iba:cab-dans p (cadddr cj) tol))
+        ;; une extrémité posée sur un autre câble est une liaison, même d'un calque à l'autre
+        (if (and (/= i j) (iba:cab-dans p (cadddr cj) tol))
           (progn
             (setq ok nil)
             (foreach s (caddr cj) (if (and (not ok) (<= (iba:cab-dist p (car s) (cadr s)) tol)) (setq ok T)))
             (if ok
-              (progn
-                (iba:cab-unir i j)
-                (setq sj (caddr cj))
-                (setq touche (cons (list j (cond ((<= (distance p (car (car sj))) tol) 0)
-                                                 ((<= (distance p (cadr (last sj))) tol) 1)
-                                                 (T nil)))
-                                   touche))))))
-        (setq j (1+ j)))
-      ;; coin formé par deux câbles qui se suivent bout à bout, sans point de connexion
-      (if (and (= (length touche) 1) (cadr (car touche)) (< i (car (car touche))))
-        (progn
-          (setq cj (nth (car (car touche)) cables) sj (caddr cj)
-                s1 (if (= k 0) (car si) (last si))
-                s2 (if (= (cadr (car touche)) 0) (car sj) (last sj))
-                ok T)
-          (foreach q connex (if (<= (distance p q) (max tol 0.1)) (setq ok nil)))
-          (if (and ok (equal (caddr s1) 0.0 1e-9) (equal (caddr s2) 0.0 1e-9))
-            (progn
-              (setq a1 (if (= k 0) (angle (car s1) (cadr s1)) (angle (cadr s1) (car s1)))
-                    a2 (if (= (cadr (car touche)) 0) (angle (car s2) (cadr s2)) (angle (cadr s2) (car s2)))
-                    dev (- pi (abs (iba:angle-norm (- a1 a2)))))
-              (if (> dev *IBA:CAB-ANGLE*)
-                (iba:cab-erreur p "Angle sans raccord" (strcat "entre deux câbles, calque " (cadr ci)))))))))
+              (iba:cab-unir i j))))
+        (setq j (1+ j))))
     ;; croisements droits (sans arc) avec les câbles suivants du même calque, et avec lui-même
     (setq j 0)
     (foreach cj cables
@@ -3091,8 +3075,8 @@
                 (foreach s2 (caddr cj)
                   (if (and (equal (caddr s2) 0.0 1e-9) (or (/= i j) (> nj (1+ ni)))
                            (setq q (inters (car s1) (cadr s1) (car s2) (cadr s2) T))
-                           (> (distance q (car s1)) tol) (> (distance q (cadr s1)) tol)
-                           (> (distance q (car s2)) tol) (> (distance q (cadr s2)) tol))
+                           (> (distance q (car s1)) tolc) (> (distance q (cadr s1)) tolc)
+                           (> (distance q (car s2)) tolc) (> (distance q (cadr s2)) tolc))
                     (progn
                       ;; un point de connexion sur le croisement : c'est une jonction, pas un croisement
                       (setq ok nil)
@@ -3141,6 +3125,18 @@
     (if (null (assoc (nth i *cab-grp*) m))
       (iba:cab-erreur (iba:cab-milieu (caddr x)) "Équipement sans câble" (strcat (cadddr x) " (calque " (cadr x) ")")))
     (setq i (1+ i)))
+  ;; les autres blocs traversés par des câbles les relient aussi entre eux
+  (foreach bb ponts
+    (setq touche nil j 0)
+    (foreach cj cables
+      (if (iba:cab-recouvre bb (cadddr cj) tol)
+        (progn
+          (setq ok nil)
+          (foreach s (caddr cj)
+            (if (and (not ok) (or (iba:cab-dans (car s) bb tol) (iba:cab-dans (cadr s) bb tol))) (setq ok T)))
+          (if ok (setq touche (cons j touche)))))
+      (setq j (1+ j)))
+    (foreach j (cdr touche) (iba:cab-unir (car touche) j)))
   ;; 5. repères : reliés à un câble de leur calque, tous différents
   (foreach x reperes
     (setq bb (caddr x) memes nil autres nil j 0)
@@ -3221,7 +3217,7 @@
 )
 (defun iba:cab-lancer (ss / tol)
   (setq tol (atof *IBA:CAB-TOL*))
-  (if (<= tol 0.0) (setq tol 0.05))
+  (if (<= tol 0.0) (setq tol 0.1))
   (command "_.UNDO" "_BEGIN")
   (iba:cab-effacer)
   (setq *cab-liste* (if ss (iba:cab-verifier ss tol *IBA:CAB-IGNORES*)))
@@ -3285,7 +3281,8 @@
     "    : text { label = \"Calques dont le nom contient « câblage » : les câbles et leurs repères. Même nom sans « câblage » : les équipements.\"; }"
     "    : text { label = \"1. Chaque équipement touche un câble, et chaque câble mène à un repère.\"; }"
     "    : text { label = \"2. Un calque câblage ne contient que des câbles et des repères ; le repère est sur le calque de son câble.\"; }"
-    "    : text { label = \"3. Aucun repère en double. Pas de croisement sans arc sur un même calque. Aucun angle sans raccord.\"; } }"
+    "    : text { label = \"3. Aucun repère en double. Pas de croisement sans arc entre deux câbles d'un même calque.\"; }"
+    "    : text { label = \"Les rails et les luminaires posés dessus ne sont pas contrôlés.\"; } }"
     "  : boxed_column { label = \"Réglages\";"
     "    : edit_box { key = \"tol\"; label = \"Écart toléré entre un câble et ce qu'il touche (m) :\"; edit_width = 8; }"
     "    : edit_box { key = \"ignores\"; label = \"Blocs sans câble (pièces de rail, pictos...) :\"; edit_width = 70; edit_limit = 250; } }"
