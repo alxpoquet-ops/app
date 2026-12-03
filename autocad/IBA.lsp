@@ -2036,7 +2036,10 @@
     "  : boxed_column { label = \"Étape 1 sur 3 : compter les symboles du plan\";"
     "    : row { : button { key = \"zone\"; label = \"Compter une zone  <\"; fixed_width = true; }"
     "            : button { key = \"tout\"; label = \"Compter tout le dessin\"; fixed_width = true; }"
-    "            : text { label = \"\"; width = 40; } } }"
+    "            : text { label = \"\"; width = 40; } }"
+    "    : radio_row { key = \"genre\";"
+    "      : radio_button { key = \"detail\"; label = \"Légende détaillée : par calque\"; }"
+    "      : radio_button { key = \"global\"; label = \"Légende globale : un symbole, une ligne\"; } } }"
     "  : boxed_column { label = \"Étape 2 sur 3 : cochez les symboles à mettre dans la légende\";"
     "    : text { label = \"   Garder   Aperçu                    Quantité    Symbole    (Famille)\"; }")
     (iba:dcl-lignes)
@@ -2237,13 +2240,16 @@
 (defun iba:page-legende (/ res fin info ss n k)
   (if (null *iba-cal-leg*) (setq *iba-cal-leg* (getvar "CLAYER")))
   (if (null *iba-desc-mode*) (setq *iba-desc-mode* "0"))
-  ;; toujours : une famille par calque, titre standard, la légende précédente est remplacée
-  (setq *iba-titre* *IBA:LEGENDE-TITRE* *iba-rempl* "1" *iba-groupe* "0")
+  ;; détaillée (une famille par calque) ou globale (un symbole, une ligne) ;
+  ;; titre standard, la légende précédente est remplacée
+  (if (not (member *iba-groupe* '("0" "2"))) (setq *iba-groupe* "0"))
+  (setq *iba-titre* *IBA:LEGENDE-TITRE* *iba-rempl* "1")
   (while (not fin)
     (new_dialog "iba_legende" *gf-dcl*)
     (gf:remplir "calleg" *gf-liste-cal*)
     (set_tile "calleg" (itoa (cond ((gf:position *iba-cal-leg* *gf-liste-cal*)) (0))))
     (set_tile "avecdesc" (if (= *iba-desc-mode* "1") "0" "1"))
+    (set_tile "genre" (if (= *iba-groupe* "2") "global" "detail"))
     (if (null *iba-page*) (setq *iba-page* 0))
     (iba:afficher-page)
     (setq k 0)
@@ -2251,6 +2257,7 @@
       (action_tile (strcat "c" (itoa k))
                    (strcat "(iba:cocher (+ (* *iba-page* *IBA:LEG-PAR-PAGE*) " (itoa k) ") (= $value \"1\") nil) (iba:afficher-page)"))
       (setq k (1+ k)))
+    (action_tile "genre"  "(setq *iba-groupe* (if (= $value \"global\") \"2\" \"0\") *iba-leg* (iba:regrouper) *iba-page* 0) (iba:afficher-page)")
     (action_tile "prec"   "(setq *iba-page* (1- *iba-page*)) (iba:afficher-page)")
     (action_tile "suiv"   "(setq *iba-page* (1+ *iba-page*)) (iba:afficher-page)")
     (action_tile "tous"   "(iba:cocher nil T nil) (iba:afficher-page)")
@@ -2296,7 +2303,8 @@
   (if (null (setq ss (iba:selection-blocs))) (setq ss (iba:tous-les-blocs)))
   (if ss
     (progn
-      (setq *iba-groupe* "0")
+      (initget "Detaillee Globale")
+      (setq *iba-groupe* (if (= (getkword "\nLégende [Detaillee (par calque)/Globale (un symbole, une ligne)] <Detaillee> : ") "Globale") "2" "0"))
       (setq *iba-brut* (iba:compter ss) *iba-leg* (iba:regrouper))
       (foreach it *iba-leg* (princ (strcat "\n  " (itoa (cadr it)) "\t" (car it) "\t" (nth 7 it))))
       (setq *iba-cal-leg* (gf:choisir-calque "Légende" "choisissez le calque de la légende"))
