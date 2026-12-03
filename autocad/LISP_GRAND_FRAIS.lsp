@@ -912,17 +912,15 @@
           (list
             "  : text { label = \"Cochez les côtés à poser (ou cliquez dessus sur le schéma), tapez les longueurs de rail, puis cliquez sur Placer.\"; }"
             "  : row {"
-            "    : boxed_column { label = \"Forme\";"
-            "      : row { alignment = centered; fixed_width = true; : toggle { key = \"haut\"; label = \"Haut\"; } }"
-            "      : row {"
-            "        : column { : spacer { height = 3; } : toggle { key = \"gauche\"; label = \"Gauche\"; } }"
-            "        : column {"
-            "          : image_button { key = \"schema\"; width = 46; height = 14; color = -15; fixed_width = true; fixed_height = true; }"
-            "          : text { key = \"txtlong\"; alignment = centered; width = 46; } }"
-            "        : column { : spacer { height = 3; } : toggle { key = \"droite\"; label = \"Droite\"; }"
-            "                   : text { key = \"txtlarg\"; width = 18; } } }"
-            "      : row { alignment = centered; fixed_width = true; : toggle { key = \"bas\"; label = \"Bas\"; } }"
-            "      : row { alignment = centered; fixed_width = true; : toggle { key = \"milieu\"; label = \"Rail au milieu (horizontal)\"; } }"
+            "    : boxed_column { label = \"Forme (cochez ou cliquez sur les côtés)\"; children_alignment = centered;"
+            "      : toggle { key = \"haut\"; label = \"Haut\"; fixed_width = true; alignment = centered; }"
+            "      : row { children_alignment = centered; fixed_width = true; alignment = centered;"
+            "        : toggle { key = \"gauche\"; label = \"Gauche\"; fixed_width = true; }"
+            "        : image_button { key = \"schema\"; width = 40; height = 12; color = -15; fixed_width = true; fixed_height = true; }"
+            "        : toggle { key = \"droite\"; label = \"Droite\"; fixed_width = true; } }"
+            "      : toggle { key = \"bas\"; label = \"Bas\"; fixed_width = true; alignment = centered; }"
+            "      : toggle { key = \"milieu\"; label = \"Rail au milieu (horizontal)\"; fixed_width = true; alignment = centered; }"
+            "      : text { key = \"txtlong\"; alignment = centered; width = 50; }"
             "    }"
             "    : boxed_column { label = \"Dimensions et calques\";"
             "      : edit_box { key = \"long\"; label = \"LONGUEUR (haut, bas, milieu) en m :\"; edit_width = 7; }"
@@ -1088,8 +1086,7 @@
   ;; T du rail du milieu
   (if (and mm gg) (gf:point x0 ym 1)) (if (and mm dd) (gf:point x1 ym 1))
   (end_image)
-  (set_tile "txtlong" (strcat "<----------  LONGUEUR : " (get_tile "long") " m  ---------->"))
-  (set_tile "txtlarg" (strcat "LARGEUR : " (get_tile "larg") " m"))
+  (set_tile "txtlong" (strcat "LONGUEUR (horizontal) : " (get_tile "long") " m     LARGEUR (vertical) : " (get_tile "larg") " m"))
 )
 (defun gf:basculer (k v)
   (setq *gf-cotes* (subst (cons k v) (assoc k *gf-cotes*) *gf-cotes*))
