@@ -1555,8 +1555,21 @@
 ;;; ---------------------------------------------------------------------------
 ;;; Fenêtres de l'onglet LISP
 ;;; ---------------------------------------------------------------------------
+(setq *IBA:LEG-PAR-PAGE* 8)          ; symboles affichés par page dans la fenêtre
+;; lignes de la fenêtre : case à cocher + aperçu du symbole + quantité et nom
+(defun iba:dcl-lignes (/ k l)
+  (setq k 0)
+  (repeat *IBA:LEG-PAR-PAGE*
+    (setq l (append l
+              (list (strcat "    : row { : toggle { key = \"c" (itoa k) "\"; width = 3; fixed_width = true; }")
+                    (strcat "            : image { key = \"i" (itoa k) "\"; width = 16; height = 2.4; fixed_width = true; fixed_height = true; color = -15; }")
+                    (strcat "            : text { key = \"t" (itoa k) "\"; width = 75; } }")))
+          k (1+ k)))
+  l
+)
+
 (setq *IBA:DCL-LISP*
-  (list
+  (append (list
     "iba_lisp : dialog { label = \"IBA\";"
     "  : row { fixed_width = true; alignment = centered;"
     "    : button { key = \"ong_gf\";   label = \"     GRAND FRAIS     \"; }"
@@ -1572,11 +1585,17 @@
     "  : boxed_column { label = \"Étape 1 sur 3 : compter les symboles du plan\";"
     "    : row { : button { key = \"zone\"; label = \"Compter une zone  <\"; fixed_width = true; }"
     "            : button { key = \"tout\"; label = \"Compter tout le dessin\"; fixed_width = true; }"
-    "            : text { key = \"nb\"; width = 40; } } }"
-    "  : boxed_column { label = \"Étape 2 sur 3 : vérifier la liste (x = dans la légende)\";"
-    "    : list_box { key = \"liste\"; height = 16; width = 100; tabs = \"5 12 55\"; }"
-    "    : row { : button { key = \"incl\"; label = \"Garder / retirer la ligne\"; fixed_width = true; }"
-    "            : text { label = \"(ou double-clic sur la ligne)\"; } } }"
+    "            : text { label = \"\"; width = 40; } } }"
+    "  : boxed_column { label = \"Étape 2 sur 3 : cochez les symboles à mettre dans la légende\";"
+    "    : text { label = \"   Garder   Aperçu                    Quantité    Symbole    (Famille)\"; }")
+    (iba:dcl-lignes)
+    (list
+    "    : row { : button { key = \"prec\"; label = \"<  Page précédente\"; fixed_width = true; }"
+    "            : text { key = \"page\"; width = 40; alignment = centered; }"
+    "            : button { key = \"suiv\"; label = \"Page suivante  >\"; fixed_width = true; } }"
+    "    : row { : button { key = \"tous\"; label = \"Tout cocher\"; fixed_width = true; }"
+    "            : button { key = \"aucun\"; label = \"Tout décocher\"; fixed_width = true; }"
+    "            : button { key = \"fam\"; label = \"Cocher / décocher les familles de cette page\"; fixed_width = true; } } }"
     "  : boxed_column { label = \"Étape 3 sur 3 : présentation\";"
     "    : row { : popup_list { key = \"calleg\"; label = \"Calque de la légende :\"; width = 55; }"
     "            : edit_box { key = \"haut\"; label = \"Hauteur du texte :\"; edit_width = 6; } }"
@@ -1587,7 +1606,7 @@
     "  : row { : button { key = \"accept\"; label = \"   Placer la légende dans le plan  <   \"; is_default = true; fixed_width = true; }"
     "          : button { key = \"retour\"; label = \"  Retour aux outils  \"; fixed_width = true; }"
     "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
-    "}"))
+    "}")))
 
 ;; ----- page : liste des outils -----
 (defun iba:page-lisp (/ res fin choix)
@@ -1610,26 +1629,121 @@
 )
 
 ;; ----- page : légende -----
-(defun iba:ligne-liste (it)
-  (strcat (if (caddr it) " x" "  ") "\t" (itoa (cadr it)) "\t" (car it) "\t" (iba:famille (nth 3 it)))
+;; segments d'un bloc pour l'aperçu : liste de ((x1 y1) (x2 y2)), gardée en mémoire
+(defun iba:segs-ent (e m niv / ed typ pts c r a0 a1 k n)
+  (setq ed (entget e) typ (cdr (assoc 0 ed)))
+  (cond
+    ((= typ "LINE") (list (list (iba:app m (cdr (assoc 10 ed))) (iba:app m (cdr (assoc 11 ed))))))
+    ((= typ "LWPOLYLINE")
+     (foreach g ed (if (= (car g) 10) (setq pts (cons (iba:app m (cdr g)) pts))))
+     (setq pts (reverse pts))
+     (if (= 1 (logand 1 (cdr (assoc 70 ed)))) (setq pts (append pts (list (car pts)))))
+     (mapcar 'list pts (cdr pts)))
+    ((member typ '("CIRCLE" "ARC" "ELLIPSE"))
+     (setq c (cdr (assoc 10 ed))
+           r (if (= typ "ELLIPSE") (distance '(0.0 0.0) (cdr (assoc 11 ed))) (cdr (assoc 40 ed)))
+           a0 (if (= typ "ARC") (cdr (assoc 50 ed)) 0.0)
+           a1 (if (= typ "ARC") (cdr (assoc 51 ed)) (* 2.0 pi)))
+     (if (< a1 a0) (setq a1 (+ a1 (* 2.0 pi))))
+     (setq n 12 k 0)
+     (repeat (1+ n)
+       (setq pts (cons (iba:app m (polar c (+ a0 (* (/ (- a1 a0) n) k)) r)) pts) k (1+ k)))
+     (mapcar 'list pts (cdr pts)))
+    ((= typ "SOLID")
+     (setq pts (mapcar '(lambda (k) (iba:app m (cdr (assoc k ed)))) '(10 11 13 12 10)))
+     (mapcar 'list pts (cdr pts)))
+    ((and (= typ "INSERT") (< niv 4) (tblsearch "BLOCK" (cdr (assoc 2 ed))))
+     (iba:segs-bloc (cdr (assoc 2 ed)) (iba:comp m (iba:m-insert ed)) (1+ niv)))
+    (T nil))
 )
-(defun iba:remplir-liste (sel)
-  (start_list "liste")
-  (foreach it *iba-leg* (add_list (iba:ligne-liste it)))
-  (end_list)
-  (if (and sel *iba-leg*) (set_tile "liste" (itoa sel)))
-  (set_tile "nb" (if *iba-leg* (strcat (itoa (length *iba-leg*)) " symboles différents trouvés.") "Rien de compté pour l'instant."))
+(defun iba:segs-bloc (nom m niv / e r)
+  (setq e (entnext (tblobjname "BLOCK" nom)))
+  (while (and e (/= (cdr (assoc 0 (entget e))) "ENDBLK") (< (length r) 600))
+    (setq r (append (iba:segs-ent e m niv) r) e (entnext e)))
+  r
 )
-;; garde / retire la ligne sélectionnée
-(defun iba:basculer-ligne (/ i k r)
-  (if (and *iba-leg* (/= (get_tile "liste") ""))
+(defun iba:segs (nom / x)
+  (if (setq x (assoc nom *iba-apercus*))
+    (cdr x)
+    (progn (setq x (iba:segs-bloc nom *iba-id* 0)
+                 *iba-apercus* (cons (cons nom x) *iba-apercus*))
+           x))
+)
+;; dessine l'aperçu d'un bloc dans une image de la fenêtre (nil = image vide)
+(defun iba:apercu (key nom / w h sg x0 y0 x1 y1 s ox oy)
+  (setq w (dimx_tile key) h (dimy_tile key))
+  (start_image key)
+  (fill_image 0 0 w h -15)
+  (if (and nom (setq sg (iba:segs nom)))
     (progn
-      (setq i (atoi (get_tile "liste")) k 0)
-      (foreach it *iba-leg*
-        (setq r (cons (if (= k i) (append (list (car it) (cadr it) (not (caddr it))) (cdddr it)) it) r)
-              k (1+ k)))
-      (setq *iba-leg* (reverse r))
-      (iba:remplir-liste i)))
+      (setq x0 (car (car (car sg))) x1 x0 y0 (cadr (car (car sg))) y1 y0)
+      (foreach g sg
+        (foreach p g
+          (setq x0 (min x0 (car p)) x1 (max x1 (car p)) y0 (min y0 (cadr p)) y1 (max y1 (cadr p)))))
+      (setq s  (min (/ (- w 8.0) (max (- x1 x0) 1e-9)) (/ (- h 6.0) (max (- y1 y0) 1e-9)))
+            ox (- (/ w 2.0) (* s (/ (+ x0 x1) 2.0)))
+            oy (+ (/ h 2.0) (* s (/ (+ y0 y1) 2.0))))
+      (foreach g sg
+        (vector_image (fix (+ ox (* s (car (car g)))))  (fix (- oy (* s (cadr (car g)))))
+                      (fix (+ ox (* s (car (cadr g))))) (fix (- oy (* s (cadr (cadr g)))))
+                      -16))))
+  (end_image)
+)
+
+;; affiche la page courante : cases, aperçus, textes
+(defun iba:afficher-page (/ k i it n np nc)
+  (setq n (length *iba-leg*) np (max 1 (/ (+ n *IBA:LEG-PAR-PAGE* -1) *IBA:LEG-PAR-PAGE*)))
+  (if (>= *iba-page* np) (setq *iba-page* (1- np)))
+  (if (< *iba-page* 0) (setq *iba-page* 0))
+  (setq k 0 nc 0)
+  (foreach it *iba-leg* (if (caddr it) (setq nc (1+ nc))))
+  (repeat *IBA:LEG-PAR-PAGE*
+    (setq i (+ (* *iba-page* *IBA:LEG-PAR-PAGE*) k))
+    (if (< i n)
+      (progn
+        (setq it (nth i *iba-leg*))
+        (mode_tile (strcat "c" (itoa k)) 0)
+        (set_tile (strcat "c" (itoa k)) (if (caddr it) "1" "0"))
+        (iba:apercu (strcat "i" (itoa k)) (nth 4 it))
+        (set_tile (strcat "t" (itoa k))
+                  (strcat (itoa (cadr it)) "  x     " (car it) "     (" (iba:famille (nth 3 it)) ")")))
+      (progn
+        (set_tile (strcat "c" (itoa k)) "0")
+        (mode_tile (strcat "c" (itoa k)) 1)
+        (iba:apercu (strcat "i" (itoa k)) nil)
+        (set_tile (strcat "t" (itoa k)) "")))
+    (setq k (1+ k)))
+  (set_tile "page" (if (> n 0)
+                     (strcat "Page " (itoa (1+ *iba-page*)) " sur " (itoa np) "   -   "
+                             (itoa nc) " symboles cochés sur " (itoa n))
+                     "Rien de compté pour l'instant."))
+)
+;; coche / décoche : la ligne i, ou toutes (i = nil), ou une liste de familles
+(defun iba:cocher (i val fams / k r)
+  (setq k 0)
+  (foreach it *iba-leg*
+    (setq r (cons (if (or (and i (= k i))
+                          (and (null i) (null fams))
+                          (and fams (member (nth 3 it) fams)))
+                    (append (list (car it) (cadr it) val) (cdddr it))
+                    it)
+                  r)
+          k (1+ k)))
+  (setq *iba-leg* (reverse r))
+)
+;; coche ou décoche d'un coup toutes les familles visibles sur la page
+(defun iba:familles-page (/ k i fams it tout)
+  (setq k 0 tout T)
+  (repeat *IBA:LEG-PAR-PAGE*
+    (setq i (+ (* *iba-page* *IBA:LEG-PAR-PAGE*) k))
+    (if (< i (length *iba-leg*))
+      (progn (setq it (nth i *iba-leg*))
+             (if (not (member (nth 3 it) fams)) (setq fams (cons (nth 3 it) fams)))))
+    (setq k (1+ k)))
+  ;; si tout est déjà coché dans ces familles, on décoche ; sinon on coche
+  (foreach it *iba-leg* (if (and (member (nth 3 it) fams) (not (caddr it))) (setq tout nil)))
+  (if fams (iba:cocher nil (not tout) fams))
+  (iba:afficher-page)
 )
 (defun iba:lire-legende ()
   (setq *iba-cal-leg* (nth (atoi (get_tile "calleg")) *gf-liste-cal*)
@@ -1638,7 +1752,7 @@
         *iba-desc-mode* (get_tile "descmode")
         *iba-rempl* (get_tile "rempl"))
 )
-(defun iba:page-legende (/ res fin info ss n)
+(defun iba:page-legende (/ res fin info ss n k)
   (if (null *iba-cal-leg*) (setq *iba-cal-leg* (getvar "CLAYER")))
   (if (null *iba-titre*) (setq *iba-titre* *IBA:LEGENDE-TITRE*))
   (if (null *iba-rempl*) (setq *iba-rempl* "1"))
@@ -1652,19 +1766,28 @@
     (gf:remplir "descmode" '("Automatique : nom du bloc, à compléter ensuite" "Vierge : case laissée vide"))
     (set_tile "descmode" *iba-desc-mode*)
     (set_tile "rempl" *iba-rempl*)
-    (iba:remplir-liste (if *iba-leg* 0))
+    (if (null *iba-page*) (setq *iba-page* 0))
+    (iba:afficher-page)
+    (setq k 0)
+    (repeat *IBA:LEG-PAR-PAGE*
+      (action_tile (strcat "c" (itoa k))
+                   (strcat "(iba:cocher (+ (* *iba-page* *IBA:LEG-PAR-PAGE*) " (itoa k) ") (= $value \"1\") nil) (iba:afficher-page)"))
+      (setq k (1+ k)))
+    (action_tile "prec"   "(setq *iba-page* (1- *iba-page*)) (iba:afficher-page)")
+    (action_tile "suiv"   "(setq *iba-page* (1+ *iba-page*)) (iba:afficher-page)")
+    (action_tile "tous"   "(iba:cocher nil T nil) (iba:afficher-page)")
+    (action_tile "aucun"  "(iba:cocher nil nil nil) (iba:afficher-page)")
+    (action_tile "fam"    "(iba:familles-page)")
     (if info (set_tile "info" info))
     (action_tile "zone"   "(iba:lire-legende) (done_dialog 2)")
     (action_tile "tout"   "(iba:lire-legende) (done_dialog 4)")
-    (action_tile "liste"  "(if (= $reason 4) (iba:basculer-ligne))")
-    (action_tile "incl"   "(iba:basculer-ligne)")
     (action_tile "accept" "(iba:lire-legende) (if *iba-leg* (done_dialog 1) (set_tile \"info\" \"Comptez d'abord une zone ou tout le dessin.\"))")
     (action_tile "retour" "(iba:lire-legende) (done_dialog 5)")
     (action_tile "cancel" "(done_dialog 0)")
     (setq res (start_dialog))
     (cond
-      ((= res 2) (if (setq ss (iba:selection-blocs)) (setq *iba-leg* (iba:compter ss) info nil)))
-      ((= res 4) (if (setq ss (iba:tous-les-blocs)) (setq *iba-leg* (iba:compter ss) info nil)))
+      ((= res 2) (if (setq ss (iba:selection-blocs)) (setq *iba-leg* (iba:compter ss) *iba-page* 0 info nil)))
+      ((= res 4) (if (setq ss (iba:tous-les-blocs)) (setq *iba-leg* (iba:compter ss) *iba-page* 0 info nil)))
       ((= res 1)
        (setq info (if (setq n (iba:legende-placer))
                     (strcat "Légende posée : " (itoa n) " lignes.")
