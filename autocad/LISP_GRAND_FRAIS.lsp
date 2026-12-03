@@ -104,7 +104,8 @@
 (setq *GF:T-INVERSER*      nil)    ; T = inverse T gauche / T droit
 
 ;;; Dessin
-(setq *GF:ANGLE-LECTURE*   90.0)   ; sens de lecture dans l'objet (90 = fenêtres IBA à 270°)
+(setq *GF:ANGLE-LECTURE*   nil)    ; nil = suit l'affichage (rotation de la vue en cours)
+                                    ; ou un angle fixe en degrés (90 = fenêtres IBA à 270°)
 (setq *GF:LARGEUR-RAIL*    0.04)   ; largeur du rail coupé dessiné
 (setq *GF:HAUTEUR-TEXTE*   0.10)   ; texte "Rail de ..."
 (setq *GF:COULEUR-FOND*    2)      ; fond du texte : 2 = jaune
@@ -125,6 +126,17 @@
 (defun gf:2d (p) (list (car p) (cadr p)))
 (defun gf:3d (p) (list (car p) (cadr p) 0.0))
 (defun gf:rad (d) (* pi (/ d 180.0)))
+
+;; direction "vers la droite de l'écran", dans le dessin (repère général) :
+;; tient compte de la rotation de la vue (VIEWTWIST), donc d'une fenêtre de
+;; présentation tournée ou d'un plan affiché tourné.
+(defun gf:lecture ()
+  (if *GF:ANGLE-LECTURE*
+    (gf:rad *GF:ANGLE-LECTURE*)
+    (rem (- (* 4.0 pi) (getvar "VIEWTWIST")) (* 2.0 pi)))
+)
+;; point cliqué (repère courant SCU) -> repère général SCG, en 2D
+(defun gf:scg (p) (if p (gf:2d (trans p 1 0))))
 (defun gf:nom (s) (car s))
 (defun gf:ech (s) (cadr s))
 
@@ -283,7 +295,7 @@
 
 ;; une direction est "lisible" sur la feuille
 (defun gf:lisible (ang / lec)
-  (setq lec (gf:rad *GF:ANGLE-LECTURE*))
+  (setq lec (gf:lecture))
   (or (> (cos (- ang lec)) 0.01) (and (>= (cos (- ang lec)) -0.01) (> (sin (- ang lec)) 0.0)))
 )
 
@@ -490,7 +502,7 @@
   (setq ang (angle p1 p2) n (+ ang (* 0.5 pi)) w (/ *GF:LARGEUR-RAIL* 2.0))
   (gf:pl (list (polar p1 n (- w)) (polar p2 n (- w)) (polar p2 n w) (polar p1 n w)) T *gf-cal-rail*)
   (gf:pl (list p1 p2) nil *gf-cal-rail*)
-  (setq lec (gf:rad *GF:ANGLE-LECTURE*)
+  (setq lec (gf:lecture)
         bas (- lec (* 0.5 pi))
         m   (polar p1 ang (/ (distance p1 p2) 2.0))
         pd  (polar m bas 0.085))
@@ -509,7 +521,7 @@
 ;; la découpe va-t-elle au DÉBUT du tronçon a->b ?  (règle : à droite et en bas
 ;; de la feuille)
 (defun gf:coupe-au-debut (ang / lec)
-  (setq lec (gf:rad *GF:ANGLE-LECTURE*))
+  (setq lec (gf:lecture))
   (if (>= (abs (cos (- ang lec))) 0.7)
     (< (cos (- ang lec)) 0.0)                    ; horizontal : découpe à droite
     (< (cos (- ang (- lec (* 0.5 pi)))) 0.0))    ; vertical : découpe en bas
@@ -669,19 +681,21 @@
   (reverse tab)
 )
 
-(defun gf:dessiner-tableau (tab p / h y x0 c1 c2 l)
-  (setq h *GF:HAUTEUR-TABLEAU* x0 (car p) y (cadr p)
-        c1 (* h 34) c2 (* h 7))
-  (defun l (a b) (entmake (list '(0 . "LINE") (cons 8 (getvar "CLAYER")) (cons 10 (gf:3d a)) (cons 11 (gf:3d b)))))
-  (defun tx (pt s) (entmake (list '(0 . "TEXT") (cons 8 (getvar "CLAYER")) (cons 10 (gf:3d pt)) (cons 40 h) (cons 1 s))))
+;; tableau du métré dans le plan, dans le sens de l'écran ; p = coin haut-gauche
+(defun gf:dessiner-tableau (tab p / h y c1 c2 lec up)
+  (setq h *GF:HAUTEUR-TABLEAU* y 0.0 c1 (* h 34) c2 (* h 7)
+        lec (gf:lecture) up (+ lec (* 0.5 pi)))
+  (defun gf:tuv (u v) (polar (polar p lec u) up v))
+  (defun gf:tl (a b) (entmake (list '(0 . "LINE") (cons 8 (getvar "CLAYER")) (cons 10 (gf:3d a)) (cons 11 (gf:3d b)))))
+  (defun gf:tx (pt s) (entmake (list '(0 . "TEXT") (cons 8 (getvar "CLAYER")) (cons 10 (gf:3d pt)) (cons 40 h) (cons 1 s) (cons 50 lec))))
   (foreach r (cons (list "Désignation" "Qté") (mapcar '(lambda (x) (list (car x) (itoa (cadr x)))) tab))
-    (l (list x0 y) (list (+ x0 c1 c2) y))
-    (tx (list (+ x0 (* 0.3 h)) (- y (* 1.4 h))) (car r))
-    (tx (list (+ x0 c1 (* 0.3 h)) (- y (* 1.4 h))) (cadr r))
+    (gf:tl (gf:tuv 0.0 y) (gf:tuv (+ c1 c2) y))
+    (gf:tx (gf:tuv (* 0.3 h) (- y (* 1.4 h))) (car r))
+    (gf:tx (gf:tuv (+ c1 (* 0.3 h)) (- y (* 1.4 h))) (cadr r))
     (setq y (- y (* 2.0 h))))
-  (l (list x0 y) (list (+ x0 c1 c2) y))
+  (gf:tl (gf:tuv 0.0 y) (gf:tuv (+ c1 c2) y))
   (foreach dx (list 0.0 c1 (+ c1 c2))
-    (l (list (+ x0 dx) (cadr p)) (list (+ x0 dx) y)))
+    (gf:tl (gf:tuv dx 0.0) (gf:tuv dx y)))
 )
 
 (defun gf:csv (tab / fic f)
@@ -730,7 +744,7 @@
 
 ;; position du tableau d'après le choix de l'étape 4
 (defun gf:tableau (/ lec)
-  (setq lec (gf:rad *GF:ANGLE-LECTURE*))
+  (setq lec (gf:lecture))
   (cond ((= *gf-tab-mode* "Droite") lec)
         ((= *gf-tab-mode* "Gauche") (+ lec pi))
         ((= *gf-tab-mode* "Haut")   (+ lec (* 0.5 pi)))
@@ -757,9 +771,9 @@
 )
 
 ;; direction choisie par l'utilisateur (Entrée = horizontale de la feuille)
-(defun gf:direction (p0 msg / a)
-  (setq a (getangle p0 msg))
-  (if a a (gf:rad *GF:ANGLE-LECTURE*))
+(defun gf:direction (p0 msg / p2)
+  (setq p2 (getpoint p0 msg))
+  (if p2 (angle (gf:scg p0) (gf:scg p2)) (gf:lecture))
 )
 
 ;; place la forme choisie ; renvoie le bilan ou nil
@@ -778,7 +792,7 @@
 ;; Les longueurs saisies sont des longueurs de RAIL : la place des angles
 ;; (6,3 cm) est ajoutée seulement là où deux côtés cochés se rejoignent.
 (defun gf:manuel-placer (/ ra lec up h b g d m L W Lax Wax p0 tmp tab res)
-  (setq ra *GF:RETRAIT-ANGLE* lec (gf:rad *GF:ANGLE-LECTURE*) up (+ lec (* 0.5 pi))
+  (setq ra *GF:RETRAIT-ANGLE* lec (gf:lecture) up (+ lec (* 0.5 pi))
         h (gf:cote "haut") b (gf:cote "bas") g (gf:cote "gauche") d (gf:cote "droite") m (gf:cote "milieu")
         L (atof *gf-man-long*) W (atof *gf-man-larg*)
         Lax (+ L (gf:bout-horiz g h b m) (gf:bout-horiz d h b m))
@@ -786,7 +800,7 @@
         tmp (ssadd))
   (if (setq p0 (getpoint "\nCliquez le coin EN BAS À GAUCHE de la forme (comme sur le schéma) : "))
     (progn
-      (setq p0 (gf:2d p0))
+      (setq p0 (gf:scg p0))
       (defun gf:uv (u v) (polar (polar p0 lec u) up v))
       (if b (ssadd (gf:tmp-pl (list (gf:uv 0.0 0.0) (gf:uv Lax 0.0)) nil) tmp))
       (if h (ssadd (gf:tmp-pl (list (gf:uv 0.0 Wax) (gf:uv Lax Wax)) nil) tmp))
@@ -1015,7 +1029,7 @@
 ;; Étape 4 : clic sur le tableau
 (defun gf:cliquer-tableau (/ p)
   (if (setq p (getpoint "\n\nÉtape 4 sur 4 : cliquez sur le tableau électrique (ou sur un point dans sa direction) : "))
-    (setq *gf-tab-pt* (gf:2d p) *gf-tab-mode* "Clic"))
+    (setq *gf-tab-pt* (gf:scg p) *gf-tab-mode* "Clic"))
 )
 
 ;; fenêtre de fin de pose ; renvoie "1" si on supprime le tracé d'origine
@@ -1162,7 +1176,7 @@
       ((= res 4) (if (setq ss (gf:tout-le-dessin)) (gf:calculer-metre ss)))
       ((= res 5)
        (if (setq p (getpoint "\nCliquez le coin haut-gauche du tableau dans le plan : "))
-         (progn (gf:dessiner-tableau *gf-metre-tab* p) (setq info "Tableau placé dans le plan."))))
+         (progn (gf:dessiner-tableau *gf-metre-tab* (gf:scg p)) (setq info "Tableau placé dans le plan."))))
       ((gf:onglet-code res) (setq fin (gf:onglet-code res)))
       (T (setq fin "fin"))))
   fin
@@ -1245,7 +1259,7 @@
       (foreach l *gf-metre-lignes* (princ (strcat "\n" l)))
       (initget "Tableau Excel Non")
       (setq r (getkword "\n\nMettre le tableau dans le plan ou enregistrer pour Excel ? [Tableau/Excel/Non] <Non> : "))
-      (cond ((= r "Tableau") (if (setq p (getpoint "\nCoin haut-gauche du tableau : ")) (gf:dessiner-tableau *gf-metre-tab* p)))
+      (cond ((= r "Tableau") (if (setq p (getpoint "\nCoin haut-gauche du tableau : ")) (gf:dessiner-tableau *gf-metre-tab* (gf:scg p))))
             ((= r "Excel") (princ (strcat "\nFichier : " (cond ((gf:csv *gf-metre-tab*)) ("impossible à écrire")))))))
     (princ "\nRien à compter."))
 )
