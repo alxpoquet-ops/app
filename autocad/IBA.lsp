@@ -1297,6 +1297,9 @@
 ;;; Taille maximale d'un symbole dans la légende, en nombre de hauteurs de
 ;;; texte. Un symbole plus petit garde sa taille du plan ; un plus grand est réduit.
 (setq *IBA:LEGENDE-SYMBOLE-MAX* '(20.0 8.0))   ; (largeur hauteur)
+;;; Taille minimale (plus grand côté) : un symbole plus petit est agrandi pour
+;;; rester lisible (connecteurs, bouchons...).
+(setq *IBA:LEGENDE-SYMBOLE-MIN* 1.6)
 (setq *IBA:LEGENDE-TITRE*   "LÉGENDE")
 (setq *IBA:LEGENDE-HAUTEUR* "0.20")   ; hauteur du texte (unités du dessin)
 (setq *IBA:LEGENDE-LIGNES*  22)       ; lignes par colonne avant de passer à la suivante
@@ -1392,7 +1395,7 @@
              (list (- (car c) (* k (cadr v))) (+ (cadr c) (* k (car v))))
              (list (+ (car c) (* k (cadr v))) (- (cadr c) (* k (car v))))))
       ((= typ "SOLID") (mapcar '(lambda (k) (cdr (assoc k ed))) '(10 11 12 13)))
-      ((= typ "HATCH") (iba:pts-hachure ed))
+      ((and (= typ "HATCH") *iba-hachures*) (iba:pts-hachure ed))
       ((member typ '("TEXT" "MTEXT"))
        ;; encombrement estimé du texte : longueur x 0,8 x hauteur
        (setq c (cdr (assoc 10 ed)) h (cond ((cdr (assoc 40 ed))) (0.0))
@@ -1412,33 +1415,49 @@
     (setq pts (append (iba:points e m niv) pts) e (entnext e)))
   pts
 )
-;; encombrement (x0 y0 x1 y1) d'un bloc, dans son propre repère ; nil si vide.
-;; Les objets égarés très loin du dessin (à plus de 3 écarts-types du centre)
+;; points du dessin d'un bloc. Les hachures ne comptent que si le bloc n'a
+;; rien d'autre : leur contour contient des points de construction (centres
+;; d'arcs) qui décaleraient le symbole.
+(defun iba:pts (nom m / r)
+  (setq *iba-hachures* nil)
+  (if (null (setq r (iba:points-bloc nom m 0)))
+    (progn (setq *iba-hachures* T r (iba:points-bloc nom m 0) *iba-hachures* nil)))
+  r
+)
+
+;; encombrement (x0 y0 x1 y1) d'une liste de points ; nil si vide.
+;; Les points égarés très loin du dessin (à plus de 3 écarts-types du centre)
 ;; ne comptent pas : sinon le symbole serait décentré et minuscule.
-(defun iba:boite-bloc (nom / x pts n mx my sx sy x0 y0 x1 y1 bb)
+(defun iba:boite-pts (pts / n mx my sx sy x0 y0 x1 y1)
+  (if pts
+    (progn
+      (setq n (float (length pts)) mx 0.0 my 0.0 sx 0.0 sy 0.0)
+      (foreach p pts (setq mx (+ mx (car p)) my (+ my (cadr p))))
+      (setq mx (/ mx n) my (/ my n))
+      (foreach p pts
+        (setq sx (+ sx (* (- (car p) mx) (- (car p) mx)))
+              sy (+ sy (* (- (cadr p) my) (- (cadr p) my)))))
+      (if (>= n 20.0)
+        (setq sx (* 3.0 (sqrt (/ sx n))) sy (* 3.0 (sqrt (/ sy n))))
+        (setq sx 1e99 sy 1e99))
+      (foreach p pts
+        (if (and (<= (abs (- (car p) mx)) (+ sx 1e-9)) (<= (abs (- (cadr p) my)) (+ sy 1e-9)))
+          (if x0
+            (setq x0 (min x0 (car p)) x1 (max x1 (car p)) y0 (min y0 (cadr p)) y1 (max y1 (cadr p)))
+            (setq x0 (car p) x1 x0 y0 (cadr p) y1 y0))))
+      (if x0 (list x0 y0 x1 y1))))
+)
+;; encombrement d'un bloc dans son propre repère (gardé en mémoire) ; nil si vide
+(defun iba:boite-bloc (nom / x bb)
   (if (setq x (assoc nom *iba-boites*))
     (cdr x)
     (progn
-      (if (setq pts (iba:points-bloc nom *iba-id* 0))
-        (progn
-          (setq n (float (length pts)) mx 0.0 my 0.0 sx 0.0 sy 0.0)
-          (foreach p pts (setq mx (+ mx (car p)) my (+ my (cadr p))))
-          (setq mx (/ mx n) my (/ my n))
-          (foreach p pts
-            (setq sx (+ sx (* (- (car p) mx) (- (car p) mx)))
-                  sy (+ sy (* (- (cadr p) my) (- (cadr p) my)))))
-          (if (>= n 20.0)
-            (setq sx (* 3.0 (sqrt (/ sx n))) sy (* 3.0 (sqrt (/ sy n))))
-            (setq sx 1e99 sy 1e99))
-          (foreach p pts
-            (if (and (<= (abs (- (car p) mx)) (+ sx 1e-9)) (<= (abs (- (cadr p) my)) (+ sy 1e-9)))
-              (if x0
-                (setq x0 (min x0 (car p)) x1 (max x1 (car p)) y0 (min y0 (cadr p)) y1 (max y1 (cadr p)))
-                (setq x0 (car p) x1 x0 y0 (cadr p) y1 y0))))
-          (if x0 (setq bb (list x0 y0 x1 y1)))))
-      (setq *iba-boites* (cons (cons nom bb) *iba-boites*))
+      (setq bb (iba:boite-pts (iba:pts nom *iba-id*))
+            *iba-boites* (cons (cons nom bb) *iba-boites*))
       bb))
 )
+(defun iba:rot (a) (list (cos a) (- (sin a)) 0.0 (sin a) (cos a) 0.0))
+(defun iba:aire (bb) (if bb (* (- (caddr bb) (car bb)) (- (cadddr bb) (cadr bb))) 0.0))
 
 ;;; ---------------------------------------------------------------------------
 ;;; Comptage des symboles
@@ -1523,28 +1542,75 @@
   (entmake (list '(0 . "TEXT") (cons 8 *iba-cal-leg*) (cons 10 (gf:3d pt)) (cons 11 (gf:3d pt))
                  (cons 40 h) (cons 1 str) (cons 50 *iba-lec*) (cons 72 al) '(73 . 2) (iba:xd)))
 )
-;; encombrement du symbole : (largeur hauteur cx cy facteur)
-;; taille du plan, réduite seulement si elle dépasse la taille maximale
-(defun iba:taille (it h / bb w hh f)
-  (if (setq bb (iba:boite-bloc (nth 4 it)))
+;; Angle dont il faut tourner un bloc pour qu'il soit DROIT dans la légende :
+;;  1. si ses traits sont en biais (bloc dessiné de travers), on le redresse ;
+;;  2. s'il est nettement plus haut que large (réglette dessinée debout),
+;;     on le couche à l'horizontale.
+;; Gardé en mémoire par bloc.
+(defun iba:orientation (nom / x sg tot bins a L k best bw sa th bb pas)
+  (if (setq x (assoc nom *iba-orients*))
+    (cdr x)
     (progn
-      (setq w  (* (nth 5 it) (- (caddr bb) (car bb)))
-            hh (* (nth 6 it) (- (cadddr bb) (cadr bb)))
-            f  (min 1.0 (/ (* h (car *IBA:LEGENDE-SYMBOLE-MAX*)) (max w 1e-6))
-                        (/ (* h (cadr *IBA:LEGENDE-SYMBOLE-MAX*)) (max hh 1e-6))))
-      (list (* f w) (* f hh) (/ (+ (car bb) (caddr bb)) 2.0) (/ (+ (cadr bb) (cadddr bb)) 2.0) f))
-    (list 0.0 0.0 0.0 0.0 1.0))
+      (setq sg (iba:segs nom) tot 0.0 pas (/ pi 90.0) th 0.0)     ; classes de 2 degrés
+      ;; 1. direction dominante des traits, à 90 degrés près
+      (foreach g sg
+        (setq L (distance (car g) (cadr g)))
+        (if (> L 1e-9)
+          (progn
+            (setq a (rem (+ (angle (car g) (cadr g)) (/ pas 2.0)) (* 0.5 pi))
+                  k (fix (/ a pas))
+                  tot (+ tot L))
+            (if (setq x (assoc k bins))
+              (setq bins (subst (list k (+ (cadr x) L) (+ (caddr x) (* L a))) x bins))
+              (setq bins (cons (list k L (* L a)) bins))))))
+      (foreach b bins (if (or (null best) (> (cadr b) bw)) (setq best b bw (cadr b))))
+      (if (and best (> (car best) 0) (>= bw (* 0.35 tot)))
+        (progn
+          (setq a (- (/ (caddr best) bw) (/ pas 2.0)))            ; angle moyen des traits dominants
+          (setq th (if (<= a (* 0.25 pi)) (- a) (- (* 0.5 pi) a)))
+          ;; on ne redresse que si le symbole devient nettement plus compact :
+          ;; une croix ou un losange (traits à 45 degrés voulus) reste tel quel
+          (if (not (< (iba:aire (iba:boite-pts (iba:pts nom (iba:rot th))))
+                      (* 0.85 (iba:aire (iba:boite-pts (iba:pts nom *iba-id*))))))
+            (setq th 0.0))))
+      ;; 2. bloc debout -> couché
+      (if (setq bb (iba:boite-pts (iba:pts nom (iba:rot th))))
+        (if (> (- (cadddr bb) (cadr bb)) (* 1.5 (- (caddr bb) (car bb))))
+          (setq th (- th (* 0.5 pi)))))
+      (setq *iba-orients* (cons (cons nom th) *iba-orients*))
+      th))
 )
-;; symbole inséré à l'échelle du plan (x facteur), centré en c
-(defun iba:leg-symbole (it tl c / bp sx sy dx dy)
-  (setq bp (cdr (assoc 10 (tblsearch "BLOCK" (nth 4 it))))
-        sx (* (nth 4 tl) (nth 5 it)) sy (* (nth 4 tl) (nth 6 it))
-        dx (* sx (- (caddr tl) (car bp)))       ; du point de base au centre
-        dy (* sy (- (cadddr tl) (cadr bp))))
+
+;; encombrement du symbole dans la légende : (largeur hauteur cx cy facteur angle)
+;; - taille du plan ;
+;; - réduit s'il dépasse la taille maximale, agrandi s'il est trop petit pour être lu ;
+;; - cx cy = centre du dessin, mesuré depuis le point de base, symbole redressé.
+(defun iba:taille (it h / nom th bp m bb w hh f)
+  (setq nom (nth 4 it) th (iba:orientation nom)
+        bp  (cdr (assoc 10 (tblsearch "BLOCK" nom)))
+        m   (iba:comp (iba:rot th)
+                      (iba:comp (list (nth 5 it) 0.0 0.0 0.0 (nth 6 it) 0.0)
+                                (list 1.0 0.0 (- (car bp)) 0.0 1.0 (- (cadr bp))))))
+  (if (setq bb (iba:boite-pts (iba:pts nom m)))
+    (progn
+      (setq w (- (caddr bb) (car bb)) hh (- (cadddr bb) (cadr bb))
+            f (min 1.0 (/ (* h (car *IBA:LEGENDE-SYMBOLE-MAX*)) (max w 1e-6))
+                       (/ (* h (cadr *IBA:LEGENDE-SYMBOLE-MAX*)) (max hh 1e-6))))
+      (if (< (max w hh) (* h *IBA:LEGENDE-SYMBOLE-MIN*))
+        (setq f (/ (* h *IBA:LEGENDE-SYMBOLE-MIN*) (max w hh 1e-6))))
+      (list (* f w) (* f hh)
+            (* f (/ (+ (car bb) (caddr bb)) 2.0)) (* f (/ (+ (cadr bb) (cadddr bb)) 2.0))
+            f th))
+    (list 0.0 0.0 0.0 0.0 1.0 0.0))
+)
+;; symbole inséré droit, centré en c
+(defun iba:leg-symbole (it tl c)
   (entmake (list '(0 . "INSERT") (cons 2 (nth 4 it)) (cons 8 (nth 3 it))
-                 (cons 10 (gf:3d (polar (polar c *iba-lec* (- dx)) (+ *iba-lec* (* 0.5 pi)) (- dy))))
-                 (cons 41 sx) (cons 42 sy) (cons 43 sx)
-                 (cons 50 *iba-lec*) (iba:xd)))
+                 (cons 10 (gf:3d (polar (polar c *iba-lec* (- (caddr tl)))
+                                        (+ *iba-lec* (* 0.5 pi)) (- (cadddr tl)))))
+                 (cons 41 (* (nth 4 tl) (nth 5 it))) (cons 42 (* (nth 4 tl) (nth 6 it)))
+                 (cons 43 (* (nth 4 tl) (nth 5 it)))
+                 (cons 50 (+ *iba-lec* (nth 5 tl))) (iba:xd)))
 )
 
 ;; découpe la liste en colonnes de *IBA:LEGENDE-LIGNES* lignes ; chaque
@@ -1757,12 +1823,15 @@
            x))
 )
 ;; dessine l'aperçu d'un bloc dans une image de la fenêtre (nil = image vide)
-(defun iba:apercu (key nom / w h sg x0 y0 x1 y1 s ox oy)
+(defun iba:apercu (key nom / w h sg x0 y0 x1 y1 s ox oy m)
   (setq w (dimx_tile key) h (dimy_tile key))
   (start_image key)
   (fill_image 0 0 w h -15)
   (if (and nom (setq sg (iba:segs nom)))
     (progn
+      ;; même redressement que dans la légende
+      (setq m (iba:rot (iba:orientation nom))
+            sg (mapcar '(lambda (g) (list (iba:app m (car g)) (iba:app m (cadr g)))) sg))
       (setq x0 (car (car (car sg))) x1 x0 y0 (cadr (car (car sg))) y1 y0)
       (foreach g sg
         (foreach p g
@@ -1915,7 +1984,7 @@
   (setq oldecho (getvar "CMDECHO"))
   (setvar "CMDECHO" 0)
   (setq *gf-ss* nil *gf-tab-pt* nil *gf-metre-tab* nil *gf-metre-lignes* nil *iba-leg* nil
-        *iba-boites* nil *iba-apercus* nil)
+        *iba-boites* nil *iba-apercus* nil *iba-orients* nil)
   (if (gf:dcl)
     (gf:interface onglet)
     (progn
