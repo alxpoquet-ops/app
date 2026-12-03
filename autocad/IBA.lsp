@@ -905,6 +905,8 @@
           (list "gf_pose : dialog { label = \"IBA - Grand Frais\";")
           *GF:DCL-ONGLETS*
           (list
+            "  : text { label = \"Ce Lisp ne crée pas les pièces de zéro : il lui faut, déjà présent dans le dessin, un exemplaire de chaque élément\"; }"
+            "  : text { label = \"(rail 3 m, rail 2 m, angle, T gauche, T droit, connecteur, bouchon, alimentation). Il les recopie ensuite.\"; }"
             "  : boxed_column { label = \"Étape 1 sur 4 : formes à transformer\";"
             "    : text { label = \"Sélectionnez les rectangles, lignes ou polylignes tracés dans l'axe des rails.\"; }"
             "    : row { : button { key = \"sel\"; label = \"Sélectionner  <\"; fixed_width = true; }"
@@ -929,6 +931,8 @@
             "gf_manuel : dialog { label = \"IBA - Grand Frais\";")
           *GF:DCL-ONGLETS*
           (list
+            "  : text { label = \"Ce Lisp ne crée pas les pièces de zéro : il lui faut, déjà présent dans le dessin, un exemplaire de chaque élément\"; }"
+            "  : text { label = \"(rail 3 m, rail 2 m, angle, T gauche, T droit, connecteur, bouchon, alimentation). Il les recopie ensuite.\"; }"
             "  : text { label = \"Cochez les côtés à poser (ou cliquez dessus sur le schéma), tapez les longueurs de rail, puis cliquez sur Placer.\"; }"
             "  : row {"
             "    : boxed_column { label = \"Forme (cochez ou cliquez sur les côtés)\"; children_alignment = centered;"
@@ -1287,7 +1291,7 @@
      "Légende des symboles du plan (symbole, quantité, description) ou tableau vierge."
      iba:page-legende LEGENDE)
     ("Grand Frais"
-     "Rails lumière : pose sur un tracé, ajout manuel, rails à commander."
+     "Rails lumière : pose, ajout manuel, rails à commander. Il faut un exemplaire de chaque pièce dans le dessin."
      iba:ouvrir-grand-frais RAIL)))
 (defun iba:ouvrir-grand-frais () "pose")
 
@@ -1993,6 +1997,7 @@
     "  : spacer { height = 0.4; }"
     "  : text { label = \"I B A   -   O U T I L S   L I S P\"; alignment = centered; }"
     "  : text { label = \"Des outils conçus par IBA, pour les équipes IBA.\"; alignment = centered; }"
+    "  : text { label = \"Un Lisp est une automatisation : il enchaîne à votre place des manipulations que vous pourriez faire à la main.\"; alignment = centered; }"
     "  : text { label = \"Usage strictement interne : merci de ne pas les diffuser en dehors de l'entreprise.\"; alignment = centered; }"
     "  : spacer { height = 0.6; }"
     "  : boxed_column { label = \"Outils disponibles\";"
