@@ -124,6 +124,91 @@
 (if (null *gf-man-long*)   (setq *gf-man-long* "14"))
 
 ;;; ---------------------------------------------------------------------------
+;;; KIT IBA INTÉGRÉ : dessin des pièces de rail, repris des blocs IBA. Il sert
+;;; quand le dessin ne contient encore aucun bloc IBA (plan vierge).
+;;; (liste produite automatiquement à partir des blocs : ne pas modifier à la main)
+;;; ---------------------------------------------------------------------------
+(setq *GF:KIT*
+  '(
+    (RAIL3   ; d'après "rail 3m"
+     ((0 . "LINE") (8 . "0") (62 . 0) (10 0.0 -0.02 0.0) (11 3.0 -0.02001 0.0))
+     ((0 . "LINE") (8 . "0") (62 . 0) (10 3.0 -0.02001 0.0) (11 3.0 0.01999 0.0))
+     ((0 . "LINE") (8 . "0") (62 . 0) (10 3.0 0.01999 0.0) (11 0.0 0.02 0.0))
+     ((0 . "LINE") (8 . "0") (62 . 0) (10 0.0 0.02 0.0) (11 0.0 -0.02 0.0))
+     ((0 . "MTEXT") (100 . "AcDbEntity") (8 . "0") (62 . 0) (100 . "AcDbMText") (10 0.0 0.10192 0.0) (40 . 0.05) (41 . 0.83884) (71 . 1) (72 . 1) (1 . "3m") (50 . 0.0))
+     ((0 . "LWPOLYLINE") (100 . "AcDbEntity") (8 . "0") (62 . 0) (100 . "AcDbPolyline") (90 . 2) (70 . 0) (10 0.0 0.0) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 3.0 -0.00001) (40 . 0.0) (41 . 0.0) (42 . 0.0))
+    )
+    (RAIL2   ; d'après "rail 2m"
+     ((0 . "LINE") (8 . "0") (62 . 0) (10 0.0 -0.02 0.0) (11 2.0 -0.02001 0.0))
+     ((0 . "LINE") (8 . "0") (62 . 0) (10 2.0 -0.02001 0.0) (11 2.0 0.01999 0.0))
+     ((0 . "LINE") (8 . "0") (62 . 0) (10 2.0 0.01999 0.0) (11 0.0 0.02 0.0))
+     ((0 . "LINE") (8 . "0") (62 . 0) (10 0.0 0.02 0.0) (11 0.0 -0.02 0.0))
+     ((0 . "MTEXT") (100 . "AcDbEntity") (8 . "0") (62 . 0) (100 . "AcDbMText") (10 0.0 0.10652 0.0) (40 . 0.05) (41 . 0.99269) (71 . 1) (72 . 1) (1 . "2m") (50 . 0.0))
+     ((0 . "LWPOLYLINE") (100 . "AcDbEntity") (8 . "0") (62 . 0) (100 . "AcDbPolyline") (90 . 2) (70 . 0) (10 0.0 0.0) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 2.0 -0.00001) (40 . 0.0) (41 . 0.0) (42 . 0.0))
+    )
+    (ANGLE   ; d'après "angle fl"
+     ((0 . "LWPOLYLINE") (100 . "AcDbEntity") (8 . "0") (62 . 8) (100 . "AcDbPolyline") (90 . 3) (70 . 0) (10 0.0 0.063) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 0.0 0.0) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 0.063 0.0) (40 . 0.0) (41 . 0.0) (42 . 0.0))
+     ((0 . "LWPOLYLINE") (100 . "AcDbEntity") (8 . "0") (62 . 0) (100 . "AcDbPolyline") (90 . 3) (70 . 0) (10 0.063 0.0) (40 . 0.00525) (41 . 0.00525) (42 . 0.0) (10 0.0 0.0) (40 . 0.00525) (41 . 0.00525) (42 . 0.0) (10 0.0 0.063) (40 . 0.0) (41 . 0.0) (42 . 0.0))
+     ((0 . "LWPOLYLINE") (100 . "AcDbEntity") (8 . "0") (62 . 0) (100 . "AcDbPolyline") (90 . 7) (70 . 0) (10 -0.021 -0.021) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 0.063 -0.021) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 0.063 0.021) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 0.021 0.021) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 0.021 0.063) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.021 0.063) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.021 -0.021) (40 . 0.0) (41 . 0.0) (42 . 0.0))
+     ((0 . "LINE") (8 . "0") (62 . 0) (10 0.021 0.021 0.0) (11 -0.021 0.021 0.0))
+     ((0 . "LINE") (8 . "0") (62 . 0) (10 0.021 0.021 0.0) (11 0.021 -0.021 0.0))
+    )
+    (TG   ; d'après "epicerie T1"
+     ((0 . "LWPOLYLINE") (100 . "AcDbEntity") (8 . "0") (62 . 0) (100 . "AcDbPolyline") (90 . 2) (70 . 0) (10 -0.02 0.08) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.02 0.0) (40 . 0.0) (41 . 0.0) (42 . 0.0))
+     ((0 . "LWPOLYLINE") (100 . "AcDbEntity") (8 . "0") (62 . 0) (100 . "AcDbPolyline") (90 . 2) (70 . 0) (10 0.02 0.04) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.06 0.04) (40 . 0.0) (41 . 0.0) (42 . 0.0))
+     ((0 . "HATCH") (100 . "AcDbEntity") (8 . "0") (62 . 256) (100 . "AcDbHatch") (10 0.0 0.0 0.0) (210 0.0 0.0 1.0) (2 . "SOLID") (70 . 1) (71 . 0) (91 . 1) (92 . 1) (93 . 4) (72 . 1) (10 -0.06 0.08) (11 -0.02 0.04) (72 . 1) (10 -0.02 0.04) (11 -0.06 0.04) (72 . 1) (10 -0.06 0.04) (11 -0.02 0.08) (72 . 1) (10 -0.02 0.08) (11 -0.06 0.08) (97 . 0) (75 . 0) (76 . 1) (98 . 0))
+     ((0 . "HATCH") (100 . "AcDbEntity") (8 . "0") (62 . 256) (100 . "AcDbHatch") (10 0.0 0.0 0.0) (210 0.0 0.0 1.0) (2 . "SOLID") (70 . 1) (71 . 0) (91 . 1) (92 . 1) (93 . 4) (72 . 1) (10 0.02 0.04) (11 -0.02 0.0) (72 . 1) (10 -0.02 0.0) (11 -0.02 0.04) (72 . 1) (10 -0.02 0.04) (11 0.02 0.0) (72 . 1) (10 0.02 0.0) (11 0.02 0.04) (97 . 0) (75 . 0) (76 . 1) (98 . 0))
+     ((0 . "HATCH") (100 . "AcDbEntity") (8 . "0") (62 . 256) (100 . "AcDbHatch") (10 0.0 0.0 0.0) (210 0.0 0.0 1.0) (2 . "SOLID") (70 . 1) (71 . 0) (91 . 1) (92 . 1) (93 . 4) (72 . 1) (10 0.02 0.08) (11 0.06 0.04) (72 . 1) (10 0.06 0.04) (11 0.02 0.04) (72 . 1) (10 0.02 0.04) (11 0.06 0.08) (72 . 1) (10 0.06 0.08) (11 0.02 0.08) (97 . 0) (75 . 0) (76 . 1) (98 . 0))
+     ((0 . "LWPOLYLINE") (100 . "AcDbEntity") (8 . "0") (62 . 256) (100 . "AcDbPolyline") (90 . 3) (70 . 0) (10 0.06 0.0775) (40 . 0.005) (41 . 0.005) (42 . 0.0) (10 -0.0175 0.0775) (40 . 0.005) (41 . 0.005) (42 . 0.0) (10 -0.0175 0.0) (40 . 0.0) (41 . 0.0) (42 . 0.0))
+     ((0 . "LWPOLYLINE") (100 . "AcDbEntity") (8 . "0") (62 . 256) (100 . "AcDbPolyline") (90 . 2) (70 . 0) (10 -0.0175 0.0775) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.06 0.0775) (40 . 0.0) (41 . 0.0) (42 . 0.0))
+    )
+    (TD   ; d'après "epicerie T2"
+     ((0 . "LWPOLYLINE") (100 . "AcDbEntity") (8 . "0") (62 . 0) (100 . "AcDbPolyline") (90 . 2) (70 . 0) (10 -0.02 0.08) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.02 0.0) (40 . 0.0) (41 . 0.0) (42 . 0.0))
+     ((0 . "LWPOLYLINE") (100 . "AcDbEntity") (8 . "0") (62 . 0) (100 . "AcDbPolyline") (90 . 2) (70 . 0) (10 0.02 0.04) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.06 0.04) (40 . 0.0) (41 . 0.0) (42 . 0.0))
+     ((0 . "HATCH") (100 . "AcDbEntity") (8 . "0") (62 . 256) (100 . "AcDbHatch") (10 0.0 0.0 0.0) (210 0.0 0.0 1.0) (2 . "SOLID") (70 . 1) (71 . 0) (91 . 1) (92 . 1) (93 . 4) (72 . 1) (10 -0.06 0.08) (11 -0.02 0.04) (72 . 1) (10 -0.02 0.04) (11 -0.06 0.04) (72 . 1) (10 -0.06 0.04) (11 -0.02 0.08) (72 . 1) (10 -0.02 0.08) (11 -0.06 0.08) (97 . 0) (75 . 0) (76 . 1) (98 . 0))
+     ((0 . "HATCH") (100 . "AcDbEntity") (8 . "0") (62 . 256) (100 . "AcDbHatch") (10 0.0 0.0 0.0) (210 0.0 0.0 1.0) (2 . "SOLID") (70 . 1) (71 . 0) (91 . 1) (92 . 1) (93 . 4) (72 . 1) (10 0.02 0.04) (11 -0.02 0.0) (72 . 1) (10 -0.02 0.0) (11 -0.02 0.04) (72 . 1) (10 -0.02 0.04) (11 0.02 0.0) (72 . 1) (10 0.02 0.0) (11 0.02 0.04) (97 . 0) (75 . 0) (76 . 1) (98 . 0))
+     ((0 . "LWPOLYLINE") (100 . "AcDbEntity") (8 . "0") (62 . 256) (100 . "AcDbPolyline") (90 . 3) (70 . 0) (10 -0.06 0.0775) (40 . 0.005) (41 . 0.005) (42 . 0.0) (10 0.0175 0.0775) (40 . 0.005) (41 . 0.005) (42 . 0.0) (10 0.0175 0.0) (40 . 0.0) (41 . 0.0) (42 . 0.0))
+     ((0 . "HATCH") (100 . "AcDbEntity") (8 . "0") (62 . 256) (100 . "AcDbHatch") (10 0.0 0.0 0.0) (210 0.0 0.0 1.0) (2 . "SOLID") (70 . 1) (71 . 0) (91 . 1) (92 . 1) (93 . 4) (72 . 1) (10 0.02 0.08) (11 0.06 0.04) (72 . 1) (10 0.06 0.04) (11 0.02 0.04) (72 . 1) (10 0.02 0.04) (11 0.06 0.08) (72 . 1) (10 0.06 0.08) (11 0.02 0.08) (97 . 0) (75 . 0) (76 . 1) (98 . 0))
+     ((0 . "LWPOLYLINE") (100 . "AcDbEntity") (8 . "0") (62 . 256) (100 . "AcDbPolyline") (90 . 2) (70 . 0) (10 0.0175 0.0775) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 0.06 0.0775) (40 . 0.0) (41 . 0.0) (42 . 0.0))
+    )
+    (CONN   ; d'après "jonction f et l"
+     ((0 . "HATCH") (100 . "AcDbEntity") (8 . "0") (62 . 255) (100 . "AcDbHatch") (10 0.0 0.0 0.0) (210 0.0 0.0 1.0) (2 . "SOLID") (70 . 1) (71 . 0) (91 . 1) (92 . 1) (93 . 4) (72 . 1) (10 -0.03676 0.00795) (11 0.03676 0.00795) (72 . 1) (10 0.03676 0.00795) (11 0.03676 -0.00795) (72 . 1) (10 0.03676 -0.00795) (11 -0.03676 -0.00795) (72 . 1) (10 -0.03676 -0.00795) (11 -0.03676 0.00795) (97 . 0) (75 . 0) (76 . 1) (98 . 0))
+     ((0 . "LINE") (8 . "0") (62 . 0) (10 0.0 0.0175 0.0) (11 0.0 -0.0175 0.0))
+     ((0 . "LWPOLYLINE") (100 . "AcDbEntity") (8 . "0") (62 . 0) (100 . "AcDbPolyline") (90 . 4) (70 . 1) (10 -0.03676 0.0175) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 0.03676 0.0175) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 0.03676 -0.0175) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.03676 -0.0175) (40 . 0.0) (41 . 0.0) (42 . 0.0))
+     ((0 . "LINE") (8 . "0") (62 . 0) (10 -0.03676 -0.0175 0.0) (11 -0.03676 0.0175 0.0))
+     ((0 . "LINE") (8 . "0") (62 . 0) (10 0.03676 -0.0175 0.0) (11 0.03676 0.0175 0.0))
+     ((0 . "LWPOLYLINE") (100 . "AcDbEntity") (8 . "0") (62 . 0) (100 . "AcDbPolyline") (90 . 4) (70 . 1) (10 -0.03676 0.00795) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 0.03676 0.00795) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 0.03676 -0.00795) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.03676 -0.00795) (40 . 0.0) (41 . 0.0) (42 . 0.0))
+    )
+    (BOUCHON   ; d'après "ferm f et l"
+     ((0 . "LINE") (8 . "0") (62 . 0) (10 0.0 -0.011 0.0) (11 0.0 0.011 0.0))
+     ((0 . "HATCH") (100 . "AcDbEntity") (8 . "0") (62 . 0) (100 . "AcDbHatch") (10 0.0 0.0 0.0) (210 0.0 0.0 1.0) (2 . "SOLID") (70 . 1) (71 . 0) (91 . 1) (92 . 1) (93 . 8) (72 . 1) (10 -0.03676 0.00795) (11 -0.00477 0.00795) (72 . 1) (10 -0.00477 0.00795) (11 -0.00477 0.0175) (72 . 1) (10 -0.00477 0.0175) (11 0.0 0.0175) (72 . 1) (10 0.0 0.0175) (11 0.0 -0.0175) (72 . 1) (10 0.0 -0.0175) (11 -0.00477 -0.0175) (72 . 1) (10 -0.00477 -0.0175) (11 -0.00477 -0.00795) (72 . 1) (10 -0.00477 -0.00795) (11 -0.03676 -0.00795) (72 . 1) (10 -0.03676 -0.00795) (11 -0.03676 0.00795) (97 . 0) (75 . 0) (76 . 1) (98 . 0))
+     ((0 . "LWPOLYLINE") (100 . "AcDbEntity") (8 . "0") (62 . 0) (100 . "AcDbPolyline") (90 . 9) (70 . 0) (10 -0.03676 0.00795) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.00477 0.00795) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.00477 0.0175) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 0.0 0.0175) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 0.0 -0.0175) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.00477 -0.0175) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.00477 -0.00795) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.03676 -0.00795) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.03676 0.00795) (40 . 0.0) (41 . 0.0) (42 . 0.0))
+    )
+    (ALIM   ; d'après "ALIM BOUCHERIE"
+     ((0 . "LWPOLYLINE") (100 . "AcDbEntity") (8 . "0") (62 . 256) (100 . "AcDbPolyline") (90 . 4) (70 . 1) (10 -0.086 0.02046) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 0.0 0.02047) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 0.0 -0.02047) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.086 -0.02048) (40 . 0.0) (41 . 0.0) (42 . 0.0))
+     ((0 . "HATCH") (100 . "AcDbEntity") (8 . "0") (62 . 255) (100 . "AcDbHatch") (10 0.0 0.0 0.0) (210 0.0 0.0 1.0) (2 . "SOLID") (70 . 1) (71 . 0) (91 . 3) (92 . 1) (93 . 3) (72 . 1) (10 -0.043 0.0) (11 0.0 -0.02047) (72 . 1) (10 0.0 -0.02047) (11 0.0 0.02047) (72 . 1) (10 0.0 0.02047) (11 -0.043 0.0) (97 . 0) (92 . 1) (93 . 3) (72 . 1) (10 -0.043 0.0) (11 -0.086 -0.02048) (72 . 1) (10 -0.086 -0.02048) (11 -0.086 0.02046) (72 . 1) (10 -0.086 0.02046) (11 -0.043 0.0) (97 . 0) (92 . 1) (93 . 2) (72 . 1) (10 0.0 0.02047) (11 -0.086 -0.02048) (72 . 1) (10 -0.086 0.02046) (11 0.0 -0.02047) (97 . 0) (75 . 0) (76 . 1) (98 . 0))
+     ((0 . "LINE") (8 . "0") (62 . 256) (10 -0.086 0.02046 0.0) (11 0.0 -0.02047 0.0))
+     ((0 . "LINE") (8 . "0") (62 . 256) (10 0.0 0.02047 0.0) (11 -0.086 -0.02048 0.0))
+     ((0 . "LINE") (8 . "0") (62 . 256) (10 -0.086 0.02046 0.0) (11 -0.043 0.0 0.0))
+     ((0 . "LINE") (8 . "0") (62 . 256) (10 -0.043 0.0 0.0) (11 -0.086 -0.02048 0.0))
+     ((0 . "LINE") (8 . "0") (62 . 256) (10 -0.086 -0.02048 0.0) (11 -0.086 0.02046 0.0))
+     ((0 . "LINE") (8 . "0") (62 . 256) (10 0.0 0.02047 0.0) (11 -0.043 0.0 0.0))
+     ((0 . "LINE") (8 . "0") (62 . 256) (10 -0.043 0.0 0.0) (11 0.0 -0.02047 0.0))
+     ((0 . "LINE") (8 . "0") (62 . 256) (10 0.0 -0.02047 0.0) (11 0.0 0.02047 0.0))
+     ((0 . "LWPOLYLINE") (100 . "AcDbEntity") (8 . "0") (62 . 0) (100 . "AcDbPolyline") (90 . 2) (70 . 0) (10 -0.086 0.01814) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 0.0 0.01815) (40 . 0.0) (41 . 0.0) (42 . 0.0))
+     ((0 . "HATCH") (100 . "AcDbEntity") (8 . "0") (62 . 0) (100 . "AcDbHatch") (10 0.0 0.0 0.0) (210 0.0 0.0 1.0) (2 . "SOLID") (70 . 1) (71 . 0) (91 . 2) (92 . 1) (93 . 3) (72 . 1) (10 -0.03115 0.12426) (11 -0.06754 0.10725) (72 . 1) (10 -0.06754 0.10725) (11 -0.04296 0.08317) (72 . 1) (10 -0.04296 0.08317) (11 -0.03115 0.12426) (97 . 0) (92 . 1) (93 . 6) (72 . 1) (10 -0.05525 0.09521) (11 -0.08549 0.0638) (72 . 1) (10 -0.08549 0.0638) (11 -0.03745 0.00264) (72 . 1) (10 -0.03745 0.00264) (11 -0.06468 -0.12135) (72 . 1) (10 -0.06468 -0.12135) (11 -0.0215 0.01023) (72 . 1) (10 -0.0215 0.01023) (11 -0.07557 0.06333) (72 . 1) (10 -0.07557 0.06333) (11 -0.05525 0.09521) (97 . 0) (75 . 0) (76 . 1) (98 . 0))
+     ((0 . "LWPOLYLINE") (100 . "AcDbEntity") (8 . "0") (62 . 256) (100 . "AcDbPolyline") (90 . 7) (70 . 0) (10 -0.05525 0.09521) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.08549 0.0638) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.03745 0.00264) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.06468 -0.12135) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.0215 0.01023) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.07557 0.06333) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.05525 0.09521) (40 . 0.0) (41 . 0.0) (42 . 0.0))
+     ((0 . "LWPOLYLINE") (100 . "AcDbEntity") (8 . "0") (62 . 256) (100 . "AcDbPolyline") (90 . 4) (70 . 0) (10 -0.03115 0.12426) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.06754 0.10725) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.04296 0.08317) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -0.03115 0.12426) (40 . 0.0) (41 . 0.0) (42 . 0.0))
+    )
+    (DANGER   ; d'après "Danger"
+     ((0 . "HATCH") (100 . "AcDbEntity") (8 . "0") (62 . 1) (100 . "AcDbHatch") (10 0.0 0.0 0.0) (210 0.0 0.0 1.0) (2 . "SOLID") (70 . 1) (71 . 0) (91 . 2) (92 . 1) (93 . 3) (72 . 1) (10 0.0 256.02673) (11 131.21669 28.75275) (72 . 1) (10 131.21669 28.75275) (11 -131.21669 28.75275) (72 . 1) (10 -131.21669 28.75275) (11 0.0 256.02673) (97 . 0) (92 . 1) (93 . 6) (72 . 1) (10 160.1757 23.96674) (11 7.73662 287.99897) (72 . 2) (10 0.0 283.53223) (40 . 8.93348) (50 . 30.0) (51 . 150.0) (73 . 1) (72 . 1) (10 -7.73662 287.99897) (11 -160.1757 23.96674) (72 . 2) (10 -149.841 18.0) (40 . 11.93348) (50 . 150.0) (51 . 270.0) (73 . 1) (72 . 1) (10 -149.841 6.06652) (11 149.841 6.06652) (72 . 2) (10 149.841 18.0) (40 . 11.93348) (50 . 270.0) (51 . 390.0) (73 . 1) (97 . 0) (75 . 0) (76 . 1) (98 . 0))
+     ((0 . "LWPOLYLINE") (100 . "AcDbEntity") (8 . "0") (62 . 250) (100 . "AcDbPolyline") (90 . 6) (70 . 1) (10 12.99038 291.03223) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 165.42946 27.0) (40 . 0.0) (41 . 0.0) (42 . -0.57735) (10 149.841 0.0) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -149.841 0.0) (40 . 0.0) (41 . 0.0) (42 . -0.57735) (10 -165.42946 27.0) (40 . 0.0) (41 . 0.0) (42 . 0.0) (10 -12.99038 291.03223) (40 . 0.0) (41 . 0.0) (42 . -0.57735))
+     ((0 . "HATCH") (100 . "AcDbEntity") (8 . "0") (62 . 250) (100 . "AcDbHatch") (10 0.0 0.0 0.0) (210 0.0 0.0 1.0) (2 . "SOLID") (70 . 1) (71 . 0) (91 . 2) (92 . 1) (93 . 4) (72 . 2) (10 0.0 91.84477) (40 . 8.14075) (50 . 187.53925) (51 . 352.46075) (73 . 1) (72 . 1) (10 8.07037 90.77666) (11 20.09684 181.64576) (72 . 2) (10 0.0 184.30557) (40 . 20.27209) (50 . -7.53925) (51 . 187.53925) (73 . 1) (72 . 1) (10 -20.09684 181.64576) (11 -8.07037 90.77666) (97 . 0) (92 . 1) (93 . 1) (72 . 2) (10 0.0 58.77238) (40 . 15.0) (50 . -9.28019) (51 . 350.71981) (73 . 1) (97 . 0) (75 . 0) (76 . 1) (98 . 0))
+     ((0 . "HATCH") (100 . "AcDbEntity") (8 . "0") (62 . 7) (100 . "AcDbHatch") (10 0.0 0.0 0.0) (210 0.0 0.0 1.0) (2 . "SOLID") (70 . 1) (71 . 0) (91 . 1) (92 . 3) (72 . 1) (73 . 1) (93 . 6) (10 12.99038 291.03223) (42 . 0.57735) (10 -12.99038 291.03223) (42 . 0.0) (10 -165.42946 27.0) (42 . 0.57735) (10 -149.841 0.0) (42 . 0.0) (10 149.841 0.0) (42 . 0.57735) (10 165.42946 27.0) (42 . 0.0) (97 . 0) (75 . 0) (76 . 1) (98 . 0))
+    )
+   ))
+
+;;; ---------------------------------------------------------------------------
 ;;; Outils
 ;;; ---------------------------------------------------------------------------
 (defun gf:2d (p) (list (car p) (cadr p)))
@@ -238,15 +323,21 @@
     (progn
       (foreach s (caddr def) (if (and (null src) (tblsearch "BLOCK" (car s))) (setq src s)))
       (entmake (list '(0 . "BLOCK") (cons 2 nom) '(70 . 0) '(10 0.0 0.0 0.0)))
-      (if src
-        (entmake (list '(0 . "INSERT") '(8 . "0") '(62 . 0) (cons 2 (car src))
-                       (list 10 (nth 2 src) (nth 3 src) 0.0)
-                       (cons 41 (cadr src)) (cons 42 (cadr src)) (cons 43 (cadr src))
-                       (cons 50 (gf:rad (nth 4 src)))))
-        (foreach e (gf:provisoire key) (entmake e)))
+      (cond
+        ;; 1. un bloc IBA existe dans le dessin : il sert de modèle
+        (src
+         (entmake (list '(0 . "INSERT") '(8 . "0") '(62 . 0) (cons 2 (car src))
+                        (list 10 (nth 2 src) (nth 3 src) 0.0)
+                        (cons 41 (cadr src)) (cons 42 (cadr src)) (cons 43 (cadr src))
+                        (cons 50 (gf:rad (nth 4 src))))))
+        ;; 2. plan vierge : dessin du kit IBA intégré
+        ((cdr (assoc key *GF:KIT*))
+         (foreach e (cdr (assoc key *GF:KIT*)) (entmake e)))
+        ;; 3. dernier recours : symbole provisoire
+        (T (foreach e (gf:provisoire key) (entmake e))))
       (entmake '((0 . "ENDBLK")))
-      (if (null src)
-        (gf:alerte (strcat "Aucun bloc IBA trouvé pour \"" nom "\" : symbole provisoire créé.")))))
+      (if (and (null src) (null (assoc key *GF:KIT*)))
+        (gf:alerte (strcat "Aucun modèle pour \"" nom "\" : symbole provisoire créé.")))))
   (list nom 1.0)
 )
 
@@ -260,10 +351,12 @@
         *gf-t1*      (gf:piece 'TG)
         *gf-t2*      (gf:piece 'TD)
         *gf-danger*  (gf:choisir *GF:DANGER*))
-  (gf:def-bloc *gf-danger*
-    (append (gf:bl-contour '((-0.115 0.0) (0.115 0.0) (0.0 0.2)) (gf:ech *gf-danger*))
-            (list (gf:bl-line '(0.0 0.15) '(0.0 0.06) (gf:ech *gf-danger*))
-                  (gf:bl-line '(0.0 0.04) '(0.0 0.03) (gf:ech *gf-danger*)))))
+  ;; picto absent du dessin : celui du kit IBA intégré
+  (if (not (tblsearch "BLOCK" (gf:nom *gf-danger*)))
+    (progn
+      (entmake (list '(0 . "BLOCK") (cons 2 (gf:nom *gf-danger*)) '(70 . 0) '(10 0.0 0.0 0.0)))
+      (foreach e (cdr (assoc 'DANGER *GF:KIT*)) (entmake e))
+      (entmake '((0 . "ENDBLK")))))
 )
 
 ;; insertion de bloc ; devant = T -> mis au premier plan à la fin
@@ -905,8 +998,8 @@
           (list "gf_pose : dialog { label = \"IBA - Grand Frais\";")
           *GF:DCL-ONGLETS*
           (list
-            "  : text { label = \"Ce Lisp ne crée pas les pièces de zéro : il lui faut, déjà présent dans le dessin, un exemplaire de chaque élément\"; }"
-            "  : text { label = \"(rail 3 m, rail 2 m, angle, T gauche, T droit, connecteur, bouchon, alimentation). Il les recopie ensuite.\"; }"
+            "  : text { label = \"Si le dessin contient déjà les blocs IBA (rail, angle, T, connecteur, bouchon, alimentation), ils servent de modèle.\"; }"
+            "  : text { label = \"Sur un plan vierge, les pièces du kit IBA intégré sont créées automatiquement.\"; }"
             "  : boxed_column { label = \"Étape 1 sur 4 : formes à transformer\";"
             "    : text { label = \"Sélectionnez les rectangles, lignes ou polylignes tracés dans l'axe des rails.\"; }"
             "    : row { : button { key = \"sel\"; label = \"Sélectionner  <\"; fixed_width = true; }"
@@ -931,8 +1024,8 @@
             "gf_manuel : dialog { label = \"IBA - Grand Frais\";")
           *GF:DCL-ONGLETS*
           (list
-            "  : text { label = \"Ce Lisp ne crée pas les pièces de zéro : il lui faut, déjà présent dans le dessin, un exemplaire de chaque élément\"; }"
-            "  : text { label = \"(rail 3 m, rail 2 m, angle, T gauche, T droit, connecteur, bouchon, alimentation). Il les recopie ensuite.\"; }"
+            "  : text { label = \"Si le dessin contient déjà les blocs IBA (rail, angle, T, connecteur, bouchon, alimentation), ils servent de modèle.\"; }"
+            "  : text { label = \"Sur un plan vierge, les pièces du kit IBA intégré sont créées automatiquement.\"; }"
             "  : text { label = \"Cochez les côtés à poser (ou cliquez dessus sur le schéma), tapez les longueurs de rail, puis cliquez sur Placer.\"; }"
             "  : row {"
             "    : boxed_column { label = \"Forme (cochez ou cliquez sur les côtés)\"; children_alignment = centered;"
@@ -982,7 +1075,7 @@
             "  : toggle { key = \"suppr\"; label = \"Supprimer le tracé d'origine (décochez pour le garder)\"; }"
             "  : button { key = \"accept\"; label = \"Terminer\"; is_default = true; is_cancel = true; fixed_width = true; alignment = centered; }"
             "}")
-          *IBA:DCL-LISP*)
+          *IBA:DCL-LISP* *IBA:DCL-NOUVEAUX*)
         ;; une barre foncée au-dessus de chaque cadre d'étape (les bordures des
         ;; cadres eux-mêmes ne sont pas réglables dans les fenêtres AutoCAD)
         (if (wcmatch l "  : boxed_*")
@@ -1285,17 +1378,25 @@
 ;;; ===========================================================================
 ;;; Pour ajouter un outil : (titre  description  fonction-à-lancer  icône  précision).
 ;;; Description et précision : 95 caractères au plus, pour rester alignées.
-;;; Icônes dessinées par iba:icone : LEGENDE, TABLEAU, RAIL (autre = simple cadre).
+;;; Icônes dessinées par iba:icone : LEGENDE, TABLEAU, RAIL, RACCORD, LUMINAIRE.
 ;;; La fonction renvoie le nom de la page suivante ("lisp", "fin", ...).
 (setq *IBA:OUTILS*
   '(("Légende et tableau"
      "Légende des symboles du plan (symbole, quantité, description) ou tableau vierge."
      iba:page-legende LEGENDE
      "Les symboles sont comptés par calque, à la taille du plan.")
+    ("Raccords multiples"
+     "Arrondit tous les angles des polylignes choisies (ou de calques entiers)."
+     iba:page-raccords RACCORD
+     "Essaie 0.5, puis 0.4, 0.3... et garde le plus grand rayon qui tient.")
+    ("Placement de luminaires"
+     "Répartit un luminaire dans une pièce : colonnes, lignes, règle d'espacement."
+     iba:page-luminaires LUMINAIRE
+     "Le luminaire est posé par son centre, dans le sens choisi.")
     ("Grand Frais"
      "Rails lumière : pose sur un tracé, ajout manuel, rails à commander."
      iba:ouvrir-grand-frais RAIL
-     "Il faut un exemplaire de chaque pièce de rail dans le dessin.")))
+     "Sur un plan vierge, les pièces du kit IBA intégré sont créées toutes seules.")))
 (defun iba:ouvrir-grand-frais () "pose")
 
 ;;; Symboles DÉCOCHÉS d'office dans la liste (on peut les recocher) :
@@ -1973,6 +2074,22 @@
         (fill_image (- (/ (+ x0 xc) 2) 3) (- y 3) 7 7 5)
         (vector_image (+ xc 5) y (- x1 (+ 6 (* 6 k))) y 5)
         (setq k (1+ k)))))
+  (if (= type 'RACCORD)
+    (progn
+      ;; un angle arrondi (bleu)
+      (foreach k '(0 1)
+        (vector_image (+ x0 8) (+ y0 6 k) (- x1 22) (+ y0 6 k) 5)
+        (vector_image (- x1 22) (+ y0 6 k) (- x1 14) (+ y0 9 k) 5)
+        (vector_image (- x1 14) (+ y0 9 k) (- x1 10) (+ y0 16 k) 5)
+        (vector_image (- x1 10 k) (+ y0 16) (- x1 10 k) (- y1 5) 5))))
+  (if (= type 'LUMINAIRE)
+    (progn
+      ;; une pièce avec 4 luminaires
+      (foreach k (list (list (+ x0 (/ (- x1 x0) 4)) (+ y0 (/ (- y1 y0) 4)))
+                       (list (- x1 (/ (- x1 x0) 4)) (+ y0 (/ (- y1 y0) 4)))
+                       (list (+ x0 (/ (- x1 x0) 4)) (- y1 (/ (- y1 y0) 4)))
+                       (list (- x1 (/ (- x1 x0) 4)) (- y1 (/ (- y1 y0) 4))))
+        (fill_image (- (car k) 5) (- (cadr k) 2) 11 5 5))))
   (if (= type 'RAIL)
     (progn
       ;; un rail (bleu) avec deux connecteurs
@@ -2315,6 +2432,421 @@
     (princ "\nAucun symbole trouvé."))
 )
 
+;;; ===========================================================================
+;;;  OUTIL : RACCORDS MULTIPLES
+;;;  Arrondit tous les angles des polylignes choisies. Pour chaque angle, on
+;;;  essaie les rayons du plus grand au plus petit (0.5, puis 0.4, 0.3...) et on
+;;;  garde le premier qui tient sur les deux côtés de l'angle.
+;;; ===========================================================================
+(setq *IBA:RACCORD-RAYONS* "0.5 0.4 0.3 0.2 0.1")   ; rayons essayés, dans l'ordre
+
+;; "0.5 0,4 ; 0.3" -> (0.5 0.4 0.3)   (séparateurs : espace, point-virgule ; virgule = décimale)
+(defun iba:nombres (s / i c mot r v)
+  (setq i 1 mot "")
+  (while (<= i (1+ (strlen s)))
+    (setq c (if (<= i (strlen s)) (substr s i 1) " "))
+    (if (wcmatch c "#,.,`,")
+      (setq mot (strcat mot (if (= c ",") "." c)))
+      (progn (if (and (/= mot "") (> (setq v (atof mot)) 0.0)) (setq r (cons v r)))
+             (setq mot "")))
+    (setq i (1+ i)))
+  (reverse r)
+)
+
+;; angle ramené entre -pi et pi
+(defun iba:angle-norm (a)
+  (while (> a pi) (setq a (- a (* 2.0 pi))))
+  (while (<= a (- pi)) (setq a (+ a (* 2.0 pi))))
+  a
+)
+
+;; raccorde les angles d'une polyligne ; renvoie (nombre-par-rayon ... impossibles)
+;; sous la forme d'une liste de rayons utilisés (0.0 = angle impossible)
+(defun iba:raccorder (e rayons / ed tete queue vs v n ferme i prv nxt a1 a2 d L1 L2 av1 av2 r ok tg res nv coin b)
+  (setq ed (entget e) ferme (= 1 (logand 1 (cdr (assoc 70 ed)))))
+  ;; découpage : en-tête, sommets (point largeur-début largeur-fin bombement), fin
+  (foreach g ed
+    (cond
+      ((= (car g) 10) (if v (setq vs (cons v vs))) (setq v (list (list (cadr g) (caddr g)) 0.0 0.0 0.0)))
+      ((and v (= (car g) 40)) (setq v (list (car v) (cdr g) (caddr v) (cadddr v))))
+      ((and v (= (car g) 41)) (setq v (list (car v) (cadr v) (cdr g) (cadddr v))))
+      ((and v (= (car g) 42)) (setq v (list (car v) (cadr v) (caddr v) (cdr g))))
+      ((and v (= (car g) 91)) nil)
+      ((and v (= (car g) 210)) (setq queue (append queue (list g))))
+      (v (setq queue (append queue (list g))))
+      (T (setq tete (append tete (list g))))))
+  (if v (setq vs (cons v vs)))
+  (setq vs (reverse vs) n (length vs) i 0)
+  ;; un sommet est un "coin" si les deux segments qui s'y rejoignent sont droits
+  (defun coin (k / p q)
+    (and (or ferme (and (> k 0) (< k (1- n))))
+         (> n 2)
+         (setq p (nth (if (= k 0) (1- n) (1- k)) vs))
+         (= (cadddr p) 0.0)
+         (= (cadddr (nth k vs)) 0.0)))
+  (while (< i n)
+    (setq v (nth i vs))
+    (if (coin i)
+      (progn
+        (setq prv (if (= i 0) (1- n) (1- i)) nxt (if (= i (1- n)) 0 (1+ i))
+              a1 (angle (car (nth prv vs)) (car v))
+              a2 (angle (car v) (car (nth nxt vs)))
+              d  (iba:angle-norm (- a2 a1))
+              L1 (distance (car (nth prv vs)) (car v))
+              L2 (distance (car v) (car (nth nxt vs)))
+              ;; un côté partagé avec un autre coin : chacun peut en prendre la moitié
+              av1 (* L1 (if (coin prv) 0.5 1.0))
+              av2 (* L2 (if (coin nxt) 0.5 1.0))
+              ok nil)
+        (if (and (> (abs d) (/ pi 180.0)) (< (abs d) (* pi (/ 179.0 180.0))))
+          (progn
+            (foreach r rayons
+              (if (null ok)
+                (progn
+                  (setq tg (* r (/ (sin (/ (abs d) 2.0)) (cos (/ (abs d) 2.0)))))    ; longueur prise sur chaque côté
+                  (if (and (<= tg (- av1 1e-6)) (<= tg (- av2 1e-6))) (setq ok r)))))
+            (if ok
+              (progn
+                (setq tg (* ok (/ (sin (/ (abs d) 2.0)) (cos (/ (abs d) 2.0))))
+                      b  (/ (sin (/ d 4.0)) (cos (/ d 4.0))))                        ; bombement de l'arc
+                (setq nv (append nv (list (list (polar (car v) (+ a1 pi) tg) (cadr v) (caddr v) b)
+                                          (list (polar (car v) a2 tg) (cadr v) (caddr v) 0.0)))
+                      res (cons ok res)))
+              (setq nv (append nv (list v)) res (cons 0.0 res))))
+          (setq nv (append nv (list v)))))
+      (setq nv (append nv (list v))))
+    (setq i (1+ i)))
+  ;; réécriture de la polyligne si au moins un raccord a été fait
+  (if (> (length nv) n)
+    (progn
+      (setq tete (subst (cons 90 (length nv)) (assoc 90 tete) tete))
+      (foreach x nv
+        (setq tete (append tete (list (cons 10 (car x)) (cons 40 (cadr x)) (cons 41 (caddr x)) (cons 42 (cadddr x))))))
+      (entmod (append tete queue))))
+  res
+)
+
+;; polylignes des calques donnés (espace courant)
+(defun iba:polylignes-calques (cals / f ss)
+  (if cals
+    (progn
+      (setq f (car cals))
+      (foreach c (cdr cals) (setq f (strcat f "," c)))
+      (ssget "_X" (list '(0 . "LWPOLYLINE") (cons 8 f) (cons 410 (getvar "CTAB"))))))
+)
+
+;; lance les raccords sur une sélection ; renvoie les lignes du bilan
+(defun iba:raccords-executer (ss / rayons i res r n l imp)
+  (setq rayons (iba:nombres *IBA:RACCORD-RAYONS*) i 0)
+  (command "_.UNDO" "_BEGIN")
+  (while (< i (sslength ss))
+    (setq res (append (iba:raccorder (ssname ss i) rayons) res) i (1+ i)))
+  (command "_.UNDO" "_END")
+  (setq l (list (strcat (itoa (sslength ss)) " polyligne(s) traitée(s).")))
+  (foreach r rayons
+    (setq n 0)
+    (foreach x res (if (equal x r 1e-9) (setq n (1+ n))))
+    (if (> n 0) (setq l (append l (list (strcat "Raccords de " (rtos r 2 2) " : " (itoa n)))))))
+  (setq imp 0)
+  (foreach x res (if (= x 0.0) (setq imp (1+ imp))))
+  (if (> imp 0) (setq l (append l (list (strcat "Angles trop courts, laissés tels quels : " (itoa imp))))))
+  (if (= (length l) 1) (setq l (append l (list "Aucun angle à raccorder (déjà arrondis ou segments alignés)."))))
+  l
+)
+
+;; liste des index cochés d'une liste à choix multiple ("0 3 5" -> (0 3 5))
+(defun iba:index (s) (mapcar 'fix (iba:nombres-zero s)))
+(defun iba:nombres-zero (s / i c mot r)
+  (setq i 1 mot "")
+  (while (<= i (1+ (strlen s)))
+    (setq c (if (<= i (strlen s)) (substr s i 1) " "))
+    (if (wcmatch c "#")
+      (setq mot (strcat mot c))
+      (progn (if (/= mot "") (setq r (cons (atof mot) r))) (setq mot "")))
+    (setq i (1+ i)))
+  (reverse r)
+)
+
+;; ----- page -----
+(defun iba:page-raccords (/ res fin info ss cals l)
+  (while (not fin)
+    (new_dialog "iba_raccords" *gf-dcl*)
+    (set_tile "nbsel" (cond ((null *iba-rac-ss*) "Aucune polyligne sélectionnée.")
+                            (T (strcat (itoa (sslength *iba-rac-ss*)) " polyligne(s) sélectionnée(s)."))))
+    (gf:remplir "calques" *gf-liste-cal*)
+    (if *iba-rac-cal* (set_tile "calques" *iba-rac-cal*))
+    (set_tile "rayons" *IBA:RACCORD-RAYONS*)
+    (if info (progn (start_list "bilan") (foreach x info (add_list x)) (end_list)))
+    (action_tile "sel"    "(setq *iba-rac-cal* (get_tile \"calques\") *IBA:RACCORD-RAYONS* (get_tile \"rayons\")) (done_dialog 2)")
+    (action_tile "accept" "(setq *iba-rac-cal* (get_tile \"calques\") *IBA:RACCORD-RAYONS* (get_tile \"rayons\")) (cond ((null (iba:nombres *IBA:RACCORD-RAYONS*)) (set_tile \"err\" \"Indiquez au moins un rayon, par exemple 0.5 0.4 0.3\")) ((and (null *iba-rac-ss*) (= *iba-rac-cal* \"\")) (set_tile \"err\" \"Sélectionnez des polylignes ou cochez au moins un calque.\")) (T (done_dialog 1)))")
+    (action_tile "retour" "(done_dialog 5)")
+    (action_tile "cancel" "(done_dialog 0)")
+    (setq res (start_dialog))
+    (cond
+      ((= res 2)
+       (princ "\nSélectionnez les polylignes dont il faut arrondir les angles, puis Entrée :")
+       (setq *iba-rac-ss* (ssget '((0 . "LWPOLYLINE"))) info nil))
+      ((= res 1)
+       ;; polylignes sélectionnées, sinon toutes celles des calques cochés
+       (setq ss *iba-rac-ss*)
+       (if (null ss)
+         (setq ss (iba:polylignes-calques
+                    (mapcar '(lambda (k) (nth k *gf-liste-cal*)) (iba:index *iba-rac-cal*)))))
+       (setq info (if ss (iba:raccords-executer ss) (list "Aucune polyligne sur les calques choisis."))
+             *iba-rac-ss* nil))
+      ((= res 5) (setq fin "lisp"))
+      (T (setq fin "fin"))))
+  fin
+)
+(defun iba:ligne-raccords (/ ss v)
+  (princ "\nSélectionnez les polylignes dont il faut arrondir les angles, puis Entrée :")
+  (if (setq ss (ssget '((0 . "LWPOLYLINE"))))
+    (progn
+      (setq v (getstring T (strcat "\nRayons à essayer, du plus grand au plus petit <" *IBA:RACCORD-RAYONS* "> : ")))
+      (if (/= v "") (setq *IBA:RACCORD-RAYONS* v))
+      (foreach x (iba:raccords-executer ss) (princ (strcat "\n" x))))
+    (princ "\nAucune polyligne sélectionnée."))
+)
+
+;;; ===========================================================================
+;;;  OUTIL : PLACEMENT DE LUMINAIRES
+;;;  On choisit un luminaire (sur le plan ou dans la liste des blocs), son sens,
+;;;  le calque, le nombre de colonnes et de lignes, la règle d'espacement, puis
+;;;  on dessine la zone (2 coins, rien n'est tracé). Les luminaires sont posés
+;;;  par leur CENTRE, dans le sens de l'écran.
+;;;   règle "A" : 1/4 - 1/2 - 1/4   (demi-espace entre le bord et le 1er luminaire)
+;;;   règle "B" : 1/3 - 1/3 - 1/3   (espaces tous égaux, bords compris)
+;;; ===========================================================================
+(if (null *lum-col*)   (setq *lum-col* "2"))
+(if (null *lum-lig*)   (setq *lum-lig* "2"))
+(if (null *lum-regle*) (setq *lum-regle* "A"))
+(if (null *lum-ang*)   (setq *lum-ang* 0.0))     ; degrés, par rapport à l'écran
+
+;; blocs du dessin qu'on peut poser (ni xref, ni blocs anonymes)
+(defun iba:blocs (/ e r)
+  (setq e (tblnext "BLOCK" T))
+  (while e
+    (if (and (not (wcmatch (cdr (assoc 2 e)) "`**,*|*"))
+             (= 0 (logand 4 (cdr (assoc 70 e)))))
+      (setq r (cons (cdr (assoc 2 e)) r)))
+    (setq e (tblnext "BLOCK")))
+  (acad_strlsort r)
+)
+
+;; aperçu d'un bloc tourné de "ang" degrés (sens où il sera posé à l'écran)
+(defun iba:apercu-angle (key nom ang / w h sg m x0 y0 x1 y1 s ox oy)
+  (setq w (dimx_tile key) h (dimy_tile key))
+  (start_image key)
+  (fill_image 0 0 w h -15)
+  (if (and nom (tblsearch "BLOCK" nom) (setq sg (iba:segs nom)))
+    (progn
+      (setq m (iba:rot (gf:rad ang))
+            sg (mapcar '(lambda (g) (list (iba:app m (car g)) (iba:app m (cadr g)))) sg)
+            x0 (car (car (car sg))) x1 x0 y0 (cadr (car (car sg))) y1 y0)
+      (foreach g sg
+        (foreach p g
+          (setq x0 (min x0 (car p)) x1 (max x1 (car p)) y0 (min y0 (cadr p)) y1 (max y1 (cadr p)))))
+      (setq s  (min (/ (- w 16.0) (max (- x1 x0) 1e-9)) (/ (- h 12.0) (max (- y1 y0) 1e-9)))
+            ox (- (/ w 2.0) (* s (/ (+ x0 x1) 2.0)))
+            oy (+ (/ h 2.0) (* s (/ (+ y0 y1) 2.0))))
+      (foreach g sg
+        (vector_image (fix (+ ox (* s (car (car g)))))  (fix (- oy (* s (cadr (car g)))))
+                      (fix (+ ox (* s (car (cadr g))))) (fix (- oy (* s (cadr (cadr g)))))
+                      -16))
+      ;; croix du centre de pose
+      (vector_image (- (/ w 2) 5) (/ h 2) (+ (/ w 2) 5) (/ h 2) 1)
+      (vector_image (/ w 2) (- (/ h 2) 5) (/ w 2) (+ (/ h 2) 5) 1)))
+  (end_image)
+)
+
+;; choix d'un luminaire en cliquant sur le plan
+(defun iba:lum-choisir (/ e ed)
+  (if (and (setq e (entsel "\nCliquez sur le luminaire à reproduire (un bloc du plan) : "))
+           (= (cdr (assoc 0 (setq ed (entget (car e))))) "INSERT"))
+    (setq *lum-src* (car e)
+          *lum-nom* (cdr (assoc 2 ed))
+          *lum-cal* (cdr (assoc 8 ed))
+          ;; sens actuel du luminaire, vu à l'écran
+          *lum-ang* (iba:deg-norm (* 180.0 (/ (- (cdr (assoc 50 ed)) (gf:lecture)) pi))))
+    (princ "\nCe n'est pas un bloc : rien n'a changé."))
+)
+(defun iba:deg-norm (a)
+  (while (>= a 360.0) (setq a (- a 360.0)))
+  (while (< a 0.0) (setq a (+ a 360.0)))
+  (if (< (abs (- a (fix (+ a 0.5)))) 0.01) (float (fix (+ a 0.5))) a)
+)
+
+;; positions le long d'un côté : n luminaires entre a et b, selon la règle
+(defun iba:lum-positions (a b n / i r)
+  (setq i 0)
+  (repeat n
+    (setq r (cons (if (= *lum-regle* "B")
+                    (+ a (* (- b a) (/ (+ i 1.0) (+ n 1.0))))      ; 1/3 - 1/3 - 1/3
+                    (+ a (* (- b a) (/ (+ i 0.5) n))))             ; 1/4 - 1/2 - 1/4
+                  r)
+          i (1+ i)))
+  (reverse r)
+)
+
+;; pose les luminaires dans la zone ; renvoie le nombre posé ou nil
+(defun iba:lum-placer (/ p1 p2 lec up w1 w2 u1 u2 v1 v2 src tmp ed ins r0 sx sy bp bb cx cy d cs cible delta nb g gu ancien e2 nc nl)
+  (setq nc (max 1 (atoi *lum-col*)) nl (max 1 (atoi *lum-lig*)))
+  (if (and (setq p1 (getpoint "\nZone à équiper : cliquez un premier coin de la pièce : "))
+           (setq p2 (getcorner p1 "\nCliquez le coin opposé : ")))
+    (progn
+      (setq lec (gf:lecture) up (+ lec (* 0.5 pi))
+            w1 (gf:scg p1) w2 (gf:scg p2)
+            ;; coordonnées "écran" des deux coins
+            u1 (+ (* (car w1) (cos lec)) (* (cadr w1) (sin lec))) u2 (+ (* (car w2) (cos lec)) (* (cadr w2) (sin lec)))
+            v1 (+ (* (car w1) (cos up)) (* (cadr w1) (sin up)))   v2 (+ (* (car w2) (cos up)) (* (cadr w2) (sin up)))
+            cible (+ lec (gf:rad *lum-ang*)))
+      (command "_.UNDO" "_BEGIN")
+      ;; luminaire modèle : celui cliqué sur le plan, sinon un exemplaire provisoire
+      (if (and *lum-src* (entget *lum-src*))
+        (setq src *lum-src*)
+        (progn
+          (entmake (list '(0 . "INSERT") (cons 2 *lum-nom*) (cons 8 *lum-cal*) (list 10 (car w1) (cadr w1) 0.0)
+                         '(41 . 1.0) '(42 . 1.0) '(43 . 1.0) (cons 50 cible)))
+          (setq src (entlast) tmp T)))
+      (setq ed (entget src) ins (cdr (assoc 10 ed)) r0 (cdr (assoc 50 ed))
+            sx (cond ((cdr (assoc 41 ed))) (1.0)) sy (cond ((cdr (assoc 42 ed))) (1.0))
+            bp (cdr (assoc 10 (tblsearch "BLOCK" (cdr (assoc 2 ed)))))
+            bb (iba:boite-pts (iba:pts (cdr (assoc 2 ed)) *iba-id*)))
+      ;; centre du dessin du luminaire modèle, dans le plan
+      (if bb
+        (setq cx (/ (+ (car bb) (caddr bb)) 2.0) cy (/ (+ (cadr bb) (cadddr bb)) 2.0))
+        (setq cx (car bp) cy (cadr bp)))
+      (setq d  (list (* sx (- cx (car bp))) (* sy (- cy (cadr bp))))
+            cs (list (+ (car ins) (- (* (car d) (cos r0)) (* (cadr d) (sin r0))))
+                     (+ (cadr ins) (+ (* (car d) (sin r0)) (* (cadr d) (cos r0)))))
+            delta (- cible r0)
+            ancien (getvar "COPYMODE") nb 0)
+      (setvar "COPYMODE" 1)
+      (foreach u (iba:lum-positions (min u1 u2) (max u1 u2) nc)
+        (foreach v (iba:lum-positions (min v1 v2) (max v1 v2) nl)
+          (setq g  (polar (polar '(0.0 0.0) lec u) up v)          ; centre voulu (repère général)
+                gu (trans (list (car g) (cadr g) 0.0) 0 1))
+          ;; copie du modèle, centre sur le point, puis mise dans le bon sens
+          (command "_.COPY" src "" "_non" (trans (list (car cs) (cadr cs) 0.0) 0 1) "_non" gu)
+          (setq e2 (entlast))
+          (if (> (abs (sin (/ delta 2.0))) 1e-6)
+            (command "_.ROTATE" e2 "" "_non" gu "_R" "_non" gu "_non" (polar gu 0.0 1.0) "_non" (polar gu delta 1.0)))
+          (setq ed (entget e2))
+          (if (/= (cdr (assoc 8 ed)) *lum-cal*) (entmod (subst (cons 8 *lum-cal*) (assoc 8 ed) ed)))
+          (setq nb (1+ nb))))
+      (setvar "COPYMODE" ancien)
+      (if tmp (entdel src))
+      (command "_.UNDO" "_END")
+      nb))
+)
+
+;; ----- page -----
+(defun iba:lum-afficher ()
+  (iba:apercu-angle "apercu" *lum-nom* *lum-ang*)
+  (set_tile "angle" (strcat "Sens : " (rtos *lum-ang* 2 0) " degrés" (if *lum-src* "   (luminaire pris sur le plan)" "")))
+  (set_tile "nom" (if *lum-nom* (strcat "Luminaire : " *lum-nom*) "Aucun luminaire choisi."))
+)
+(defun iba:lum-lire ()
+  (setq *lum-cal* (nth (atoi (get_tile "calque")) *gf-liste-cal*)
+        *lum-col* (get_tile "col") *lum-lig* (get_tile "lig")
+        *lum-regle* (get_tile "regle"))
+)
+(defun iba:page-luminaires (/ res fin info blocs n)
+  (setq blocs (iba:blocs))
+  (if (null *lum-cal*) (setq *lum-cal* (getvar "CLAYER")))
+  (while (not fin)
+    (new_dialog "iba_luminaires" *gf-dcl*)
+    (gf:remplir "blocs" blocs)
+    (if (and *lum-nom* (gf:position *lum-nom* blocs)) (set_tile "blocs" (itoa (gf:position *lum-nom* blocs))))
+    (gf:remplir "calque" *gf-liste-cal*)
+    (set_tile "calque" (itoa (cond ((gf:position *lum-cal* *gf-liste-cal*)) (0))))
+    (set_tile "col" *lum-col*) (set_tile "lig" *lum-lig*)
+    (set_tile "regle" *lum-regle*)
+    (iba:lum-afficher)
+    (if info (set_tile "info" info))
+    (action_tile "plan"   "(iba:lum-lire) (done_dialog 2)")
+    (action_tile "blocs"  "(setq *lum-nom* (nth (atoi $value) blocs) *lum-src* nil *lum-ang* 0.0) (iba:lum-afficher)")
+    (action_tile "g90"    "(setq *lum-ang* (iba:deg-norm (+ *lum-ang* 90.0))) (iba:lum-afficher)")
+    (action_tile "d90"    "(setq *lum-ang* (iba:deg-norm (- *lum-ang* 90.0))) (iba:lum-afficher)")
+    (action_tile "g15"    "(setq *lum-ang* (iba:deg-norm (+ *lum-ang* 15.0))) (iba:lum-afficher)")
+    (action_tile "d15"    "(setq *lum-ang* (iba:deg-norm (- *lum-ang* 15.0))) (iba:lum-afficher)")
+    (action_tile "accept" "(iba:lum-lire) (cond ((null *lum-nom*) (set_tile \"err\" \"Étape 1 : choisissez d'abord un luminaire.\")) ((or (< (atoi *lum-col*) 1) (< (atoi *lum-lig*) 1)) (set_tile \"err\" \"Étape 3 : indiquez au moins 1 colonne et 1 ligne.\")) (T (done_dialog 1)))")
+    (action_tile "retour" "(iba:lum-lire) (done_dialog 5)")
+    (action_tile "cancel" "(done_dialog 0)")
+    (setq res (start_dialog))
+    (cond
+      ((= res 2) (iba:lum-choisir) (setq info nil))
+      ((= res 1)
+       (setq info (if (setq n (iba:lum-placer))
+                    (strcat (itoa n) " luminaires posés. Vous pouvez dessiner une autre zone.")
+                    "Placement annulé.")))
+      ((= res 5) (setq fin "lisp"))
+      (T (setq fin "fin"))))
+  fin
+)
+(defun iba:ligne-luminaires (/ v n)
+  (iba:lum-choisir)
+  (if *lum-nom*
+    (progn
+      (if (setq v (getint (strcat "\nNombre de colonnes <" *lum-col* "> : "))) (setq *lum-col* (itoa v)))
+      (if (setq v (getint (strcat "\nNombre de lignes <" *lum-lig* "> : "))) (setq *lum-lig* (itoa v)))
+      (initget "Quart Tiers")
+      (setq *lum-regle* (if (= (getkword "\nRègle d'espacement [Quart (1/4 - 1/2 - 1/4)/Tiers (1/3 - 1/3 - 1/3)] <Quart> : ") "Tiers") "B" "A"))
+      (if (setq n (iba:lum-placer)) (princ (strcat "\n" (itoa n) " luminaires posés.")))))
+)
+
+;;; ---------------------------------------------------------------------------
+;;; Fenêtres des deux outils
+;;; ---------------------------------------------------------------------------
+(setq *IBA:DCL-NOUVEAUX*
+  (list
+    "iba_raccords : dialog { label = \"IBA - Raccords multiples\";"
+    "  : text { label = \"Arrondit tous les angles des polylignes. Chaque angle reçoit le plus grand rayon qui tient.\"; }"
+    "  : boxed_column { label = \"Étape 1 sur 2 : les polylignes\";"
+    "    : row { : button { key = \"sel\"; label = \"Sélectionner sur le plan  <\"; fixed_width = true; }"
+    "            : text { key = \"nbsel\"; width = 45; } }"
+    "    : text { label = \"ou bien : cochez les calques (plusieurs possibles) - toutes leurs polylignes seront traitées\"; }"
+    "    : list_box { key = \"calques\"; height = 9; width = 70; multiple_select = true; } }"
+    "  : boxed_column { label = \"Étape 2 sur 2 : les rayons à essayer, du plus grand au plus petit\";"
+    "    : edit_box { key = \"rayons\"; label = \"Rayons :\"; edit_width = 40; }"
+    "    : text { label = \"Si le premier rayon ne tient pas sur l'angle, le suivant est essayé, et ainsi de suite.\"; } }"
+    "  : text { key = \"err\"; width = 80; }"
+    "  : list_box { key = \"bilan\"; height = 6; width = 70; }"
+    "  : row { : button { key = \"accept\"; label = \"   Faire les raccords   \"; is_default = true; fixed_width = true; }"
+    "          : button { key = \"retour\"; label = \"  Retour aux outils  \"; fixed_width = true; }"
+    "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
+    "}"
+    "iba_luminaires : dialog { label = \"IBA - Placement de luminaires\";"
+    "  : boxed_column { label = \"Étape 1 sur 4 : le luminaire et son sens\";"
+    "    : row {"
+    "      : column {"
+    "        : button { key = \"plan\"; label = \"Choisir sur le plan  <\"; }"
+    "        : popup_list { key = \"blocs\"; label = \"ou dans la liste :\"; width = 45; }"
+    "        : text { key = \"nom\"; width = 55; }"
+    "        : text { key = \"angle\"; width = 55; }"
+    "        : row { : button { key = \"g90\"; label = \"Tourner à gauche\"; }"
+    "                : button { key = \"d90\"; label = \"Tourner à droite\"; } }"
+    "        : row { : button { key = \"g15\"; label = \"+ 15 degrés\"; }"
+    "                : button { key = \"d15\"; label = \"- 15 degrés\"; } } }"
+    "      : column { : text { label = \"Aperçu (croix rouge = centre de pose)\"; }"
+    "                 : image { key = \"apercu\"; width = 34; height = 10; color = -15; fixed_width = true; fixed_height = true; } } } }"
+    "  : boxed_column { label = \"Étape 2 sur 4 : le calque\";"
+    "    : popup_list { key = \"calque\"; width = 60; } }"
+    "  : boxed_column { label = \"Étape 3 sur 4 : combien, et quelle règle d'espacement\";"
+    "    : row { : edit_box { key = \"col\"; label = \"Colonnes (gauche - droite) :\"; edit_width = 5; }"
+    "            : edit_box { key = \"lig\"; label = \"Lignes (haut - bas) :\"; edit_width = 5; } }"
+    "    : radio_column { key = \"regle\";"
+    "      : radio_button { key = \"A\"; label = \"1/4 - 1/2 - 1/4 : demi-espace entre le mur et le premier luminaire\"; }"
+    "      : radio_button { key = \"B\"; label = \"1/3 - 1/3 - 1/3 : espaces tous égaux, murs compris\"; } } }"
+    "  : boxed_column { label = \"Étape 4 sur 4 : la zone\";"
+    "    : text { label = \"Cliquez sur le bouton, puis deux coins opposés de la pièce. Rien n'est tracé.\"; } }"
+    "  : text { key = \"err\"; width = 80; }"
+    "  : text { key = \"info\"; width = 80; }"
+    "  : row { : button { key = \"accept\"; label = \"   Dessiner la zone et placer  <   \"; is_default = true; fixed_width = true; }"
+    "          : button { key = \"retour\"; label = \"  Retour aux outils  \"; fixed_width = true; }"
+    "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
+    "}"))
+
 ;;; ---------------------------------------------------------------------------
 ;;; Commandes
 ;;; ---------------------------------------------------------------------------
@@ -2328,13 +2860,16 @@
   (setq oldecho (getvar "CMDECHO"))
   (setvar "CMDECHO" 0)
   (setq *gf-ss* nil *gf-tab-pt* nil *gf-metre-tab* nil *gf-metre-lignes* nil *iba-leg* nil *iba-brut* nil
-        *iba-boites* nil *iba-apercus* nil *iba-orients* nil *iba-empreintes* nil)
+        *iba-boites* nil *iba-apercus* nil *iba-orients* nil *iba-empreintes* nil
+        *iba-rac-ss* nil *lum-src* nil)
   (if (gf:dcl)
     (gf:interface onglet)
     (progn
-      (initget "Legende Tableau Pose Manuel Commander")
-      (setq onglet (getkword "\nQue voulez-vous faire ? [Legende des symboles/Tableau vierge/Pose de rails sur un tracé/Manuel (ajout de rails)/Commander (rails à commander)] <Legende> : "))
+      (initget "Legende Tableau Raccords Luminaires Pose Manuel Commander")
+      (setq onglet (getkword "\nQue voulez-vous faire ? [Legende des symboles/Tableau vierge/Raccords multiples/Luminaires (placement)/Pose de rails sur un tracé/Manuel (ajout de rails)/Commander (rails à commander)] <Legende> : "))
       (cond ((= onglet "Manuel")    (gf:ligne-manuel))
+            ((= onglet "Raccords")  (iba:ligne-raccords))
+            ((= onglet "Luminaires") (iba:ligne-luminaires))
             ((= onglet "Commander") (gf:ligne-metre))
             ((= onglet "Pose")      (gf:ligne-pose))
             ((= onglet "Tableau")   (iba:ligne-tableau))
