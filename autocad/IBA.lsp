@@ -1328,12 +1328,13 @@
 ;;; Familles : les symboles sont regroupés par calque. Le nom de la famille
 ;;; est le nom du calque sans ces débuts de nom :
 (setq *IBA:PREFIXES-CALQUE* '("_IBA - " "_IBA-" "IBA - " "_"))
-;;; Taille maximale d'un symbole dans la légende, en nombre de hauteurs de
-;;; texte. Un symbole plus petit garde sa taille du plan ; un plus grand est réduit.
-(setq *IBA:LEGENDE-SYMBOLE-MAX* '(20.0 8.0))   ; (largeur hauteur)
+;;; Les symboles sont dessinés à la MÊME TAILLE que sur le plan.
+;;; Seule exception : un symbole démesuré (plus de 60 hauteurs de texte de large
+;;; ou 30 de haut, par exemple un chemin de câble) est réduit pour tenir.
+(setq *IBA:LEGENDE-SYMBOLE-MAX* '(60.0 30.0))  ; (largeur hauteur)
 ;;; Taille minimale (plus grand côté) : un symbole plus petit est agrandi pour
 ;;; rester lisible (connecteurs, bouchons...).
-(setq *IBA:LEGENDE-SYMBOLE-MIN* 1.6)
+(setq *IBA:LEGENDE-SYMBOLE-MIN* 0.0)   ; 0 = jamais agrandi : taille exacte du plan
 ;;; Largeur de la colonne Description quand elle est laissée vierge, et du
 ;;; tableau vierge (en nombre de hauteurs de texte).
 (setq *IBA:LEGENDE-LARGEUR-VIERGE* 45.0)
@@ -1433,7 +1434,7 @@
              (list (+ (car c) (* k (cadr v))) (- (cadr c) (* k (car v))))))
       ((= typ "SOLID") (mapcar '(lambda (k) (cdr (assoc k ed))) '(10 11 12 13)))
       ((and (= typ "HATCH") *iba-hachures*) (iba:pts-hachure ed))
-      ((member typ '("TEXT" "MTEXT"))
+      ((and (member typ '("TEXT" "MTEXT")) *iba-hachures*)
        ;; encombrement estimé du texte : longueur x 0,8 x hauteur
        (setq c (cdr (assoc 10 ed)) h (cond ((cdr (assoc 40 ed))) (0.0))
              r (cond ((cdr (assoc 50 ed))) (0.0)))
@@ -1452,9 +1453,10 @@
     (setq pts (append (iba:points e m niv) pts) e (entnext e)))
   pts
 )
-;; points du dessin d'un bloc. Les hachures ne comptent que si le bloc n'a
-;; rien d'autre : leur contour contient des points de construction (centres
-;; d'arcs) qui décaleraient le symbole.
+;; points du dessin d'un bloc. Les hachures et les textes ne comptent que si
+;; le bloc n'a rien d'autre : le contour des hachures contient des points de
+;; construction, et une étiquette posée à côté du symbole ("23W" à côté d'un
+;; spot) le décalerait dans sa case. C'est le dessin lui-même qui est centré.
 (defun iba:pts (nom m / r)
   (setq *iba-hachures* nil)
   (if (null (setq r (iba:points-bloc nom m 0)))
@@ -2016,8 +2018,7 @@
     "  : boxed_column { label = \"Étape 1 sur 3 : compter les symboles du plan\";"
     "    : row { : button { key = \"zone\"; label = \"Compter une zone  <\"; fixed_width = true; }"
     "            : button { key = \"tout\"; label = \"Compter tout le dessin\"; fixed_width = true; }"
-    "            : text { label = \"\"; width = 40; } }"
-    "    : popup_list { key = \"groupe\"; label = \"Regroupement :\"; width = 75; } }"
+    "            : text { label = \"\"; width = 40; } } }"
     "  : boxed_column { label = \"Étape 2 sur 3 : cochez les symboles à mettre dans la légende\";"
     "    : text { label = \"   Garder   Aperçu                    Quantité    Symbole    (Famille)\"; }")
     (iba:dcl-lignes)
@@ -2029,11 +2030,8 @@
     "            : button { key = \"aucun\"; label = \"Tout décocher\"; fixed_width = true; }"
     "            : button { key = \"fam\"; label = \"Cocher / décocher les familles de cette page\"; fixed_width = true; } } }"
     "  : boxed_column { label = \"Étape 3 sur 3 : présentation\";"
-    "    : row { : popup_list { key = \"calleg\"; label = \"Calque de la légende :\"; width = 55; }"
-    "            : edit_box { key = \"haut\"; label = \"Hauteur du texte :\"; edit_width = 6; } }"
-    "    : popup_list { key = \"descmode\"; label = \"Colonne Description :\"; width = 70; }"
-    "    : row { : edit_box { key = \"titre\"; label = \"Titre :\"; edit_width = 30; }"
-    "            : toggle { key = \"rempl\"; label = \"Remplacer la légende déjà posée\"; } } }"
+    "    : popup_list { key = \"calleg\"; label = \"Calque de la légende :\"; width = 60; }"
+    "    : toggle { key = \"avecdesc\"; label = \"Avec la description (nom du symbole, à compléter). Décoché : colonne vide, plus large.\"; } }"
     "  : text { key = \"info\"; width = 100; }"
     "  : row { : button { key = \"accept\"; label = \"   Placer la légende dans le plan  <   \"; is_default = true; fixed_width = true; }"
     "          : button { key = \"vierge\"; label = \"  Tableau vierge...  \"; fixed_width = true; }"
@@ -2216,30 +2214,18 @@
 )
 (defun iba:lire-legende ()
   (setq *iba-cal-leg* (nth (atoi (get_tile "calleg")) *gf-liste-cal*)
-        *IBA:LEGENDE-HAUTEUR* (get_tile "haut")
-        *iba-titre* (get_tile "titre")
-        *iba-desc-mode* (get_tile "descmode")
-        *iba-rempl* (get_tile "rempl"))
+        *iba-desc-mode* (if (= (get_tile "avecdesc") "1") "0" "1"))
 )
 (defun iba:page-legende (/ res fin info ss n k)
   (if (null *iba-cal-leg*) (setq *iba-cal-leg* (getvar "CLAYER")))
-  (if (null *iba-titre*) (setq *iba-titre* *IBA:LEGENDE-TITRE*))
-  (if (null *iba-rempl*) (setq *iba-rempl* "1"))
   (if (null *iba-desc-mode*) (setq *iba-desc-mode* "0"))
-  (if (null *iba-groupe*) (setq *iba-groupe* "1"))
+  ;; toujours : une famille par calque, titre standard, la légende précédente est remplacée
+  (setq *iba-titre* *IBA:LEGENDE-TITRE* *iba-rempl* "1" *iba-groupe* "0")
   (while (not fin)
     (new_dialog "iba_legende" *gf-dcl*)
     (gf:remplir "calleg" *gf-liste-cal*)
     (set_tile "calleg" (itoa (cond ((gf:position *iba-cal-leg* *gf-liste-cal*)) (0))))
-    (set_tile "haut" *IBA:LEGENDE-HAUTEUR*)
-    (set_tile "titre" *iba-titre*)
-    (gf:remplir "descmode" '("Automatique : nom du bloc, à compléter ensuite" "Vierge : case laissée vide"))
-    (set_tile "descmode" *iba-desc-mode*)
-    (set_tile "rempl" *iba-rempl*)
-    (gf:remplir "groupe" '("Par calque : une famille par calque"
-                           "Par type d'équipement : luminaires, rails et accessoires, prises..."
-                           "Tout rassemblé : une seule ligne par symbole, sans familles"))
-    (set_tile "groupe" *iba-groupe*)
+    (set_tile "avecdesc" (if (= *iba-desc-mode* "1") "0" "1"))
     (if (null *iba-page*) (setq *iba-page* 0))
     (iba:afficher-page)
     (setq k 0)
@@ -2247,7 +2233,6 @@
       (action_tile (strcat "c" (itoa k))
                    (strcat "(iba:cocher (+ (* *iba-page* *IBA:LEG-PAR-PAGE*) " (itoa k) ") (= $value \"1\") nil) (iba:afficher-page)"))
       (setq k (1+ k)))
-    (action_tile "groupe" "(setq *iba-groupe* $value *iba-leg* (iba:regrouper) *iba-page* 0) (iba:afficher-page)")
     (action_tile "prec"   "(setq *iba-page* (1- *iba-page*)) (iba:afficher-page)")
     (action_tile "suiv"   "(setq *iba-page* (1+ *iba-page*)) (iba:afficher-page)")
     (action_tile "tous"   "(iba:cocher nil T nil) (iba:afficher-page)")
@@ -2293,16 +2278,12 @@
   (if (null (setq ss (iba:selection-blocs))) (setq ss (iba:tous-les-blocs)))
   (if ss
     (progn
-      (initget "Calque Type Rassembler")
-      (setq r (getkword "\nRegroupement [Calque (une famille par calque)/Type (luminaires, rails, prises...)/Rassembler (une ligne par symbole)] <Type> : "))
-      (setq *iba-groupe* (cond ((= r "Calque") "0") ((= r "Rassembler") "2") (T "1")))
+      (setq *iba-groupe* "0")
       (setq *iba-brut* (iba:compter ss) *iba-leg* (iba:regrouper))
       (foreach it *iba-leg* (princ (strcat "\n  " (itoa (cadr it)) "\t" (car it) "\t" (nth 7 it))))
       (setq *iba-cal-leg* (gf:choisir-calque "Légende" "choisissez le calque de la légende"))
-      (if (setq v (getreal (strcat "\nHauteur du texte <" *IBA:LEGENDE-HAUTEUR* "> : ")))
-        (setq *IBA:LEGENDE-HAUTEUR* (rtos v 2 3)))
-      (initget "Automatique Vierge")
-      (setq *iba-desc-mode* (if (= (getkword "\nColonne Description [Automatique (nom du bloc)/Vierge] <Automatique> : ") "Vierge") "1" "0"))
+      (initget "Avec Sans")
+      (setq *iba-desc-mode* (if (= (getkword "\nLégende avec ou sans description ? [Avec/Sans] <Avec> : ") "Sans") "1" "0"))
       (setq *iba-titre* *IBA:LEGENDE-TITRE* *iba-rempl* "1")
       (iba:legende-placer))
     (princ "\nAucun symbole trouvé."))
