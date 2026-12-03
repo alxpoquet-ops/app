@@ -1989,12 +1989,21 @@
 
 (setq *IBA:DCL-LISP*
   (append (list
-    "iba_lisp : dialog { label = \"IBA\";"
+    "iba_lisp : dialog { label = \"IBA - Outils LISP\";"
+    "  : spacer { height = 0.4; }"
+    "  : text { label = \"I B A   -   O U T I L S   L I S P\"; alignment = centered; }"
+    "  : text { label = \"Des outils conçus par IBA, pour les équipes IBA.\"; alignment = centered; }"
+    "  : text { label = \"Usage strictement interne : merci de ne pas les diffuser en dehors de l'entreprise.\"; alignment = centered; }"
+    "  : spacer { height = 0.6; }"
     "  : boxed_column { label = \"Outils disponibles\";"
     "    : spacer { height = 0.3; }")
     (iba:dcl-outils)
     (list
     "    : spacer { height = 0.3; } }"
+    "  : boxed_column { label = \"À garder en tête\";"
+    "    : text { label = \"Vérifiez toujours le résultat avant de l'utiliser.\"; }"
+    "    : text { label = \"Un dessin mal tenu (blocs éclatés, calques mélangés, objets superposés) peut conduire\"; }"
+    "    : text { label = \"à un symbole mal lu, mal compté ou mal interprété. L'outil aide, il ne remplace pas votre contrôle.\"; } }"
     "  : spacer { height = 0.3; }"
     "  : button { key = \"cancel\"; label = \"   Fermer   \"; is_cancel = true; is_default = true; fixed_width = true; alignment = centered; }"
     "}"
