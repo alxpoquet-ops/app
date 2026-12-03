@@ -79,6 +79,11 @@
     ("alim f et l" ALIM) ("cremerie alim" ALIM) ("epicerie alim" ALIM) ("ALIM BOUCHERIE" ALIM) ("Alimentation" ALIM)
     ("epicerie T1" T1) ("epicerie T2" T2) ("0.4m" DEC)))
 
+;;; Calques jamais comptés dans le métré (légendes, cartouches). Le calque
+;;; "0" porte la légende des plans IBA. Les calques éteints ou gelés sont
+;;; aussi ignorés.
+(setq *GF:CALQUES-IGNORES* "*CARTOUCHE*,*L?GENDE*,0")
+
 ;;; Nom de gamme affiché dans le métré, d'après le nom du calque
 ;;; (MAJUSCULES, jokers AutoCAD : * = n'importe quoi, ? = un caractère).
 ;;; Si rien ne correspond, c'est le nom du calque qui est affiché.
@@ -656,28 +661,26 @@
     (CONN "Connecteurs") (BOU "Bouchons") (ALIM "Alimentations")))
 
 ;; tableau du métré : liste de (gamme désignation quantité)
-(defun gf:tableau-metre (res / tab n)
-  (foreach g res
-    (foreach l *GF:LIGNES-METRE*
-      (setq n 0)
-      (foreach r (cdr g) (if (= r (car l)) (setq n (1+ n))))
-      (if (> n 0) (setq tab (cons (list (car g) (cadr l) n) tab)))))
+(defun gf:tableau-metre (roles / tab n)
+  (foreach l *GF:LIGNES-METRE*
+    (setq n 0)
+    (foreach r roles (if (= r (car l)) (setq n (1+ n))))
+    (setq tab (cons (list (cadr l) n) tab)))
   (reverse tab)
 )
 
-(defun gf:dessiner-tableau (tab p / h y x0 c1 c2 c3 l)
+(defun gf:dessiner-tableau (tab p / h y x0 c1 c2 l)
   (setq h *GF:HAUTEUR-TABLEAU* x0 (car p) y (cadr p)
-        c1 (* h 14) c2 (* h 34) c3 (* h 6))
+        c1 (* h 34) c2 (* h 7))
   (defun l (a b) (entmake (list '(0 . "LINE") (cons 8 (getvar "CLAYER")) (cons 10 (gf:3d a)) (cons 11 (gf:3d b)))))
   (defun tx (pt s) (entmake (list '(0 . "TEXT") (cons 8 (getvar "CLAYER")) (cons 10 (gf:3d pt)) (cons 40 h) (cons 1 s))))
-  (foreach r (cons (list "Gamme" "Désignation" "Qté") (mapcar '(lambda (x) (list (car x) (cadr x) (itoa (caddr x)))) tab))
-    (l (list x0 y) (list (+ x0 c1 c2 c3) y))
+  (foreach r (cons (list "Désignation" "Qté") (mapcar '(lambda (x) (list (car x) (itoa (cadr x)))) tab))
+    (l (list x0 y) (list (+ x0 c1 c2) y))
     (tx (list (+ x0 (* 0.3 h)) (- y (* 1.4 h))) (car r))
     (tx (list (+ x0 c1 (* 0.3 h)) (- y (* 1.4 h))) (cadr r))
-    (tx (list (+ x0 c1 c2 (* 0.3 h)) (- y (* 1.4 h))) (caddr r))
     (setq y (- y (* 2.0 h))))
-  (l (list x0 y) (list (+ x0 c1 c2 c3) y))
-  (foreach dx (list 0.0 c1 (+ c1 c2) (+ c1 c2 c3))
+  (l (list x0 y) (list (+ x0 c1 c2) y))
+  (foreach dx (list 0.0 c1 (+ c1 c2))
     (l (list (+ x0 dx) (cadr p)) (list (+ x0 dx) y)))
 )
 
@@ -687,8 +690,8 @@
                     "_rails.csv"))
   (if (setq f (open fic "w"))
     (progn
-      (write-line "Gamme;Désignation;Quantité" f)
-      (foreach r tab (write-line (strcat (car r) ";" (cadr r) ";" (itoa (caddr r))) f))
+      (write-line "Désignation;Quantité" f)
+      (foreach r tab (write-line (strcat (car r) ";" (itoa (cadr r))) f))
       (close f)
       fic))
 )
@@ -814,45 +817,32 @@
   r
 )
 
-(defun gf:metre (ss / cat i e ed typ x rails autres dec L res)
+;; un calque à ignorer pour le métré (légende, cartouche) ou éteint / gelé ?
+(defun gf:calque-ignore (lay / t1)
+  (or (wcmatch (strcase lay) *GF:CALQUES-IGNORES*)
+      (and (setq t1 (tblsearch "LAYER" lay))
+           (or (< (cdr (assoc 62 t1)) 0) (= 1 (logand 1 (cdr (assoc 70 t1)))))))
+)
+
+;; renvoie la liste des rôles comptés (R3 R2 D2 D3 ANG T1 T2 CONN BOU ALIM)
+(defun gf:metre (ss / cat i e ed typ x L res)
   (setq cat (gf:catalogue) i 0)
   (while (< i (sslength ss))
     (setq e (ssname ss i) ed (entget e) typ (cdr (assoc 0 ed)))
-    (cond
-      ((and (= typ "INSERT") (setq x (assoc (strcase (cdr (assoc 2 ed))) cat)))
-       (cond ((member (cadr x) '(R3 R2))
-              (setq rails (cons (list (gf:2d (cdr (assoc 10 ed))) (cadr x)
-                                      (if (caddr x) (caddr x) (gf:gamme-calque (cdr (assoc 8 ed)))))
-                                rails)))
-             ((= (cadr x) 'DEC) (setq dec (cons (list (gf:2d (cdr (assoc 10 ed))) 0.4) dec)))
-             (T (setq autres (cons (list (gf:2d (cdr (assoc 10 ed))) (cadr x)) autres)))))
-      ((and (member typ '("TEXT" "MTEXT")) (setq L (gf:longueur-texte (cdr (assoc 1 ed)))))
-       (setq dec (cons (list (gf:2d (cdr (assoc 10 ed))) L) dec))))
+    (if (not (gf:calque-ignore (cdr (assoc 8 ed))))
+      (cond
+        ((and (= typ "INSERT") (setq x (assoc (strcase (cdr (assoc 2 ed))) cat)))
+         (setq res (cons (if (= (cadr x) 'DEC) 'D2 (cadr x)) res)))
+        ((and (member typ '("TEXT" "MTEXT")) (setq L (gf:longueur-texte (cdr (assoc 1 ed)))))
+         (setq res (cons (if (<= L 2.0) 'D2 'D3) res)))))
     (setq i (1+ i)))
-  (setq *gf-rails-metre* rails res nil)
-  (foreach r rails (setq res (gf:ajout-metre res (caddr r) (cadr r))))
-  (foreach a autres (setq res (gf:ajout-metre res (gf:gamme-proche (car a)) (cadr a))))
-  (foreach dc dec (setq res (gf:ajout-metre res (gf:gamme-proche (car dc)) (if (<= (cadr dc) 2.0) 'D2 'D3))))
   res
-)
-;; gamme d'une pièce = gamme du rail le plus proche
-(defun gf:gamme-proche (p / b bd)
-  (foreach r *gf-rails-metre*
-    (if (or (null bd) (< (distance p (car r)) bd)) (setq bd (distance p (car r)) b (caddr r))))
-  (if b b "Sans gamme")
-)
-(defun gf:ajout-metre (res gam role / k)
-  (setq k (assoc gam res))
-  (if (null k) (setq res (append res (list (setq k (list gam))))))
-  (subst (append k (list role)) k res)
 )
 
 ;; lignes affichées dans la liste
-(defun gf:lignes-metre (tab / g l)
-  (foreach r tab
-    (if (/= (car r) g) (setq l (append l (list "" (strcat "=== " (car r) " ===")))  g (car r)))
-    (setq l (append l (list (strcat "   " (cadr r) "\t" (itoa (caddr r)))))))
-  (if l (cdr l) (list "Aucun rail reconnu dans la sélection."))
+(defun gf:lignes-metre (tab / l)
+  (foreach r tab (setq l (append l (list (strcat "   " (car r) "\t" (itoa (cadr r)))))))
+  l
 )
 
 (defun gf:calculer-metre (ss)
