@@ -1299,6 +1299,25 @@
     (ANG . "Angle de rail") (T1 . "T de rail gauche") (T2 . "T de rail droit")
     (CONN . "Connecteur de rail") (BOU . "Bouchon de rail") (ALIM . "Alimentation de rail")))
 
+;;; Types d'équipement, pour le regroupement "par type" :
+;;;   (titre  noms-de-symbole  noms-de-calque)   en MAJUSCULES, jokers AutoCAD.
+;;; Un symbole va dans le PREMIER type dont le nom ou le calque correspond.
+;;; L'ordre de cette liste est l'ordre dans la légende.
+(setq *IBA:TYPES*
+  '(("LUMINAIRES"
+     "LUM*,ECL*,*SPOT*,LUXCAN*,96.18*,HOLH*,SUSPENSION*,*HUBLOT*,*R?GLETTE*,SA ETANCHE*,GAMELLE*,BAES*,*PROJECTEUR*" "")
+    ("RAILS ET ACCESSOIRES"
+     "RAIL *,ANGLE DE RAIL,T DE RAIL*,CONNECTEUR DE RAIL,BOUCHON DE RAIL,ALIMENTATION DE RAIL" "")
+    ("COMMANDES ET DÉTECTION"
+     "*DETECT*,D?TECT*,BOUTON*,*POUSSOIR*,*INTER*,*SONNETTE*,*ARRET_URGENCE*,AU,*COUPURE*" "")
+    ("PRISES ET ALIMENTATIONS"
+     "*PC*,PRISE*,ALIM*,*CONVECTEUR*,*BDERIV*" "")
+    ("TABLEAUX ET ARMOIRES"
+     "TABLEAU*,ARMOIRE*,COFFRET*,*TGBT*" "*ARMOIRE*")
+    ("FROID"
+     "" "*EVAPORATEUR*,*?VAPORATEUR*,*FROID*,*FRIGO*")
+    ("DIVERS" "*" "*")))
+
 ;;; Familles : les symboles sont regroupés par calque. Le nom de la famille
 ;;; est le nom du calque sans ces débuts de nom :
 (setq *IBA:PREFIXES-CALQUE* '("_IBA - " "_IBA-" "IBA - " "_"))
@@ -1518,27 +1537,45 @@
       (setq r (cons (cdr (assoc k cpt)) r))))
   (reverse r)
 )
+;; type d'équipement d'un symbole : (rang titre)
+(defun iba:type (nom lay / i r)
+  (setq i 0)
+  (foreach ty *IBA:TYPES*
+    (if (and (null r)
+             (or (and (/= (cadr ty) "") (wcmatch (strcase nom) (cadr ty)))
+                 (and (/= (caddr ty) "") (wcmatch (strcase lay) (caddr ty)))))
+      (setq r (list i (car ty))))
+    (setq i (1+ i)))
+  (if r r (list i "DIVERS"))
+)
+
 ;; liste affichée et dessinée, selon le regroupement choisi :
-;;  "0" = par calque (une famille par calque) : la liste comptée telle quelle ;
-;;  "1" = mêmes équipements rassemblés : une ligne par symbole, quantités
-;;        additionnées sur tous les calques, sans familles (le symbole est
-;;        dessiné sur le calque du premier trouvé).
-(defun iba:regrouper (/ r x cles)
-  (if (= *iba-groupe* "1")
-    (progn
-      (foreach it *iba-brut*
-        (if (setq x (assoc (strcase (car it)) r))
-          (setq r (subst (list (car x) (list (car it) (+ (cadr (cadr x)) (cadr it))
-                                             (or (caddr (cadr x)) (caddr it))
-                                             (nth 3 (cadr x)) (nth 4 (cadr x)) (nth 5 (cadr x)) (nth 6 (cadr x))))
-                         x r))
-          (setq r (cons (list (strcase (car it))
-                              (list (car it) (cadr it) (caddr it) (nth 3 it) (nth 4 it) (nth 5 it) (nth 6 it)))
-                        r))))
-      (setq x nil)
-      (foreach k (acad_strlsort (mapcar 'car r)) (setq x (cons (cadr (assoc k r)) x)))
-      (reverse x))
-    *iba-brut*)
+;;  "0" = par calque : une famille par calque ;
+;;  "1" = par type d'équipement : luminaires, rails et accessoires, prises... ;
+;;        quantités additionnées sur tous les calques ;
+;;  "2" = tout rassemblé : une ligne par symbole, sans familles.
+;; Chaque ligne reçoit en 8e position le titre de sa famille ("" = aucune).
+;; (En "1" et "2", le symbole est dessiné sur le calque du premier trouvé.)
+(defun iba:regrouper (/ r x cle fam ty res)
+  (foreach it *iba-brut*
+    (cond ((= *iba-groupe* "1")
+           (setq ty (iba:type (car it) (nth 3 it))
+                 fam (cadr ty)
+                 cle (strcat (if (< (car ty) 10) "0" "") (itoa (car ty)) "|" (strcase (car it)))))
+          ((= *iba-groupe* "2")
+           (setq fam "" cle (strcase (car it))))
+          (T
+           (setq fam (iba:famille (nth 3 it))
+                 cle (strcat (strcase (nth 3 it)) "|" (strcase (car it))))))
+    (if (setq x (assoc cle r))
+      (setq r (subst (list cle (list (car it) (+ (cadr (cadr x)) (cadr it))
+                                     (or (caddr (cadr x)) (caddr it))
+                                     (nth 3 (cadr x)) (nth 4 (cadr x)) (nth 5 (cadr x)) (nth 6 (cadr x)) fam))
+                     x r))
+      (setq r (cons (list cle (list (car it) (cadr it) (caddr it) (nth 3 it) (nth 4 it) (nth 5 it) (nth 6 it) fam))
+                    r))))
+  (foreach k (acad_strlsort (mapcar 'car r)) (setq res (cons (cadr (assoc k r)) res)))
+  (reverse res)
 )
 (defun iba:tous-les-blocs ()
   (ssget "_X" (list '(0 . "INSERT") (cons 410 (getvar "CTAB"))))
@@ -1651,20 +1688,18 @@
 ;; famille commence par une ligne de titre (répétée avec "suite" si la
 ;; famille continue dans la colonne suivante)
 ;; ligne = (FAM "titre") ou (SYM item taille)
-(defun iba:colonnes (items tailles / cols col fam it k)
+(defun iba:colonnes (items tailles / cols col fam it k nouv)
   (setq k 0)
   (foreach it items
-    (if (= *iba-groupe* "1")
-      ;; équipements rassemblés : pas de familles, simple passage à la colonne suivante
-      (if (>= (length col) *IBA:LEGENDE-LIGNES*) (setq cols (append cols (list col)) col nil))
-      (if (or (/= (nth 3 it) fam) (>= (length col) *IBA:LEGENDE-LIGNES*))
+    (setq nouv (and (/= (nth 7 it) "") (/= (nth 7 it) fam)))
+    (if (or nouv (>= (length col) *IBA:LEGENDE-LIGNES*))
       (progn
         ;; nouvelle colonne si elle est pleine (ou s'il ne reste qu'une ligne pour un titre)
-        (if (>= (length col) (- *IBA:LEGENDE-LIGNES* (if (/= (nth 3 it) fam) 1 0)))
+        (if (>= (length col) (- *IBA:LEGENDE-LIGNES* (if nouv 1 0)))
           (setq cols (append cols (list col)) col nil))
-        (setq col (append col (list (list 'FAM (strcat (iba:famille (nth 3 it))
-                                                       (if (and (= (nth 3 it) fam)) " (suite)" ""))))))
-        (setq fam (nth 3 it)))))
+        (if (/= (nth 7 it) "")
+          (setq col (append col (list (list 'FAM (strcat (nth 7 it) (if nouv "" " (suite)")))))))
+        (setq fam (nth 7 it))))
     (setq col (append col (list (list 'SYM it (nth k tailles)))) k (1+ k)))
   (if col (setq cols (append cols (list col))))
   cols
@@ -1901,7 +1936,7 @@
         (iba:apercu (strcat "i" (itoa k)) (nth 4 it))
         (set_tile (strcat "t" (itoa k))
                   (strcat (itoa (cadr it)) "  x     " (car it)
-                          (if (= *iba-groupe* "1") "" (strcat "     (" (iba:famille (nth 3 it)) ")")))))
+                          (if (= (nth 7 it) "") "" (strcat "     (" (nth 7 it) ")")))))
       (progn
         (set_tile (strcat "c" (itoa k)) "0")
         (mode_tile (strcat "c" (itoa k)) 1)
@@ -1919,7 +1954,7 @@
   (foreach it *iba-leg*
     (setq r (cons (if (or (and i (= k i))
                           (and (null i) (null fams))
-                          (and fams (member (nth 3 it) fams)))
+                          (and fams (member (nth 7 it) fams)))
                     (append (list (car it) (cadr it) val) (cdddr it))
                     it)
                   r)
@@ -1933,10 +1968,10 @@
     (setq i (+ (* *iba-page* *IBA:LEG-PAR-PAGE*) k))
     (if (< i (length *iba-leg*))
       (progn (setq it (nth i *iba-leg*))
-             (if (not (member (nth 3 it) fams)) (setq fams (cons (nth 3 it) fams)))))
+             (if (not (member (nth 7 it) fams)) (setq fams (cons (nth 7 it) fams)))))
     (setq k (1+ k)))
   ;; si tout est déjà coché dans ces familles, on décoche ; sinon on coche
-  (foreach it *iba-leg* (if (and (member (nth 3 it) fams) (not (caddr it))) (setq tout nil)))
+  (foreach it *iba-leg* (if (and (member (nth 7 it) fams) (not (caddr it))) (setq tout nil)))
   (if fams (iba:cocher nil (not tout) fams))
   (iba:afficher-page)
 )
@@ -1952,7 +1987,7 @@
   (if (null *iba-titre*) (setq *iba-titre* *IBA:LEGENDE-TITRE*))
   (if (null *iba-rempl*) (setq *iba-rempl* "1"))
   (if (null *iba-desc-mode*) (setq *iba-desc-mode* "0"))
-  (if (null *iba-groupe*) (setq *iba-groupe* "0"))
+  (if (null *iba-groupe*) (setq *iba-groupe* "1"))
   (while (not fin)
     (new_dialog "iba_legende" *gf-dcl*)
     (gf:remplir "calleg" *gf-liste-cal*)
@@ -1962,7 +1997,9 @@
     (gf:remplir "descmode" '("Automatique : nom du bloc, à compléter ensuite" "Vierge : case laissée vide"))
     (set_tile "descmode" *iba-desc-mode*)
     (set_tile "rempl" *iba-rempl*)
-    (gf:remplir "groupe" '("Par calque : une famille par calque" "Mêmes équipements rassemblés : une seule ligne par symbole"))
+    (gf:remplir "groupe" '("Par calque : une famille par calque"
+                           "Par type d'équipement : luminaires, rails et accessoires, prises..."
+                           "Tout rassemblé : une seule ligne par symbole, sans familles"))
     (set_tile "groupe" *iba-groupe*)
     (if (null *iba-page*) (setq *iba-page* 0))
     (iba:afficher-page)
@@ -1997,15 +2034,16 @@
 )
 
 ;; ----- légende en ligne de commande (si les fenêtres ne sont pas disponibles) -----
-(defun iba:ligne-legende (/ ss v)
+(defun iba:ligne-legende (/ ss v r)
   (princ "\n(Entrée sans rien sélectionner = tout le dessin.)")
   (if (null (setq ss (iba:selection-blocs))) (setq ss (iba:tous-les-blocs)))
   (if ss
     (progn
-      (initget "Calque Rassembler")
-      (setq *iba-groupe* (if (= (getkword "\nRegroupement [Calque (une famille par calque)/Rassembler (mêmes équipements ensemble)] <Calque> : ") "Rassembler") "1" "0"))
+      (initget "Calque Type Rassembler")
+      (setq r (getkword "\nRegroupement [Calque (une famille par calque)/Type (luminaires, rails, prises...)/Rassembler (une ligne par symbole)] <Type> : "))
+      (setq *iba-groupe* (cond ((= r "Calque") "0") ((= r "Rassembler") "2") (T "1")))
       (setq *iba-brut* (iba:compter ss) *iba-leg* (iba:regrouper))
-      (foreach it *iba-leg* (princ (strcat "\n  " (itoa (cadr it)) "\t" (car it) "\t" (iba:famille (nth 3 it)))))
+      (foreach it *iba-leg* (princ (strcat "\n  " (itoa (cadr it)) "\t" (car it) "\t" (nth 7 it))))
       (setq *iba-cal-leg* (gf:choisir-calque "Légende" "choisissez le calque de la légende"))
       (if (setq v (getreal (strcat "\nHauteur du texte <" *IBA:LEGENDE-HAUTEUR* "> : ")))
         (setq *IBA:LEGENDE-HAUTEUR* (rtos v 2 3)))
