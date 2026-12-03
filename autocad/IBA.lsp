@@ -757,7 +757,7 @@
     (progn
       (setq i 1 n "")
       (while (and (<= i (strlen s)) (not (wcmatch (substr s i 1) "#"))) (setq i (1+ i)))
-      (while (and (<= i (strlen s)) (wcmatch (setq c (substr s i 1)) "#,.,`,"))
+      (while (and (<= i (strlen s)) (wcmatch (setq c (substr s i 1)) "#,`.,`,"))
         (setq n (strcat n (if (= c ",") "." c)) i (1+ i)))
       (if (> (atof n) 0.0) (atof n))))
 )
@@ -2233,6 +2233,9 @@
 ;; segments d'un bloc pour l'aperçu : liste de ((x1 y1) (x2 y2)), gardée en mémoire
 (defun iba:segs-ent (e m niv / ed typ pts c r a0 a1 k n)
   (setq ed (entget e) typ (cdr (assoc 0 ed)))
+  ;; états cachés d'un bloc dynamique, calque Defpoints : pas dessinés
+  (if (or (= (cdr (assoc 60 ed)) 1) (= (strcase (cdr (assoc 8 ed))) "DEFPOINTS"))
+    (setq typ "INVISIBLE"))
   (cond
     ((= typ "LINE") (list (list (iba:app m (cdr (assoc 10 ed))) (iba:app m (cdr (assoc 11 ed))))))
     ((= typ "LWPOLYLINE")
@@ -2445,7 +2448,7 @@
   (setq i 1 mot "")
   (while (<= i (1+ (strlen s)))
     (setq c (if (<= i (strlen s)) (substr s i 1) " "))
-    (if (wcmatch c "#,.,`,")
+    (if (wcmatch c "#,`.,`,")
       (setq mot (strcat mot (if (= c ",") "." c)))
       (progn (if (and (/= mot "") (> (setq v (atof mot)) 0.0)) (setq r (cons v r)))
              (setq mot "")))
