@@ -2864,6 +2864,7 @@
 (setq *IBA:CAB-CONNEX*      "CONNEX*")        ; blocs point de connexion
 (setq *IBA:CAB-TOL*         "0.10")           ; écart toléré entre un câble et ce qu'il touche (m)
 (setq *IBA:CAB-ANNOTATIONS* '("MTEXT" "TEXT" "MULTILEADER" "LEADER" "DIMENSION"))  ; tolérés sur un calque câblage
+(setq *IBA:CAB-COUPURE*     1.0)              ; longueur maxi d'une coupure de câble faite pour en laisser passer un autre (m)
 (setq *IBA:CAB-ERREUR*      "Erreur")         ; calque des points rouges (non imprimé)
 (setq *IBA:CAB-DIAMETRE*    1.0)              ; diamètre du point rouge (m)
 (setq *IBA:CAB-PLEIN*       nil)              ; T = disque plein, nil = anneau (on voit l'erreur au centre)
@@ -3061,6 +3062,22 @@
             (foreach s (caddr cj) (if (and (not ok) (<= (iba:cab-dist p (car s) (cadr s)) tol)) (setq ok T)))
             (if ok
               (iba:cab-unir i j))))
+        ;; câble interrompu pour laisser passer un autre câble : l'extrémité d'en face,
+        ;; sur le même calque et dans le prolongement, est la suite du même câble
+        (if (and (/= i j) (= (cadr ci) (cadr cj)) (iba:cab-dans p (cadddr cj) *IBA:CAB-COUPURE*))
+          (progn
+            (setq s1 (if (= k 0) (car si) (last si))
+                  a1 (if (= k 0) (angle (cadr s1) (car s1)) (angle (car s1) (cadr s1)))
+                  sj (caddr cj))
+            (foreach n '(0 1)
+              (setq s2 (if (= n 0) (car sj) (last sj))
+                    q  (if (= n 0) (car s2) (cadr s2))
+                    a2 (if (= n 0) (angle (cadr s2) (car s2)) (angle (car s2) (cadr s2)))
+                    d  (distance p q))
+              (if (and (> d tol) (<= d *IBA:CAB-COUPURE*)
+                       (< (abs (iba:angle-norm (- (angle p q) a1))) 0.2)
+                       (> (abs (iba:angle-norm (- a2 a1))) (- pi 0.3)))
+                (iba:cab-unir i j)))))
         (setq j (1+ j))))
     ;; croisements droits (sans arc) avec les câbles suivants du même calque, et avec lui-même
     (setq j 0)
