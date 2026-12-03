@@ -97,7 +97,6 @@
 
 ;;; Mémoire des derniers choix (pré-remplis la fois suivante)
 (if (null *gf-tab-mode*) (setq *gf-tab-mode* "Clic"))
-(setq *gf-fermes* "1")            ; "1" = alimentation au coin des cadres fermés, "0" = aucune
 
 ;;; ---------------------------------------------------------------------------
 ;;; Outils
@@ -533,8 +532,8 @@
     (cond
       ((null *gf-tab*)
        (if fins (gf:alerte "Un rail ouvert n'a pas d'alimentation (aucun tableau indiqué).")))
-      (fins (setq alims (cons src alims)))
-      ((= *gf-fermes* "1") (setq alims (cons (list 'COIN src) alims))))
+      ;; une forme fermée n'a jamais d'alimentation
+      (fins (setq alims (cons src alims))))
     (setq *gf-dist* (append (gf:distances src comp aretes) *gf-dist*)))
 
   ;; --- tronçons droits -------------------------------------------------------
@@ -566,12 +565,6 @@
        (gf:alerte (strcat "Croisement de plus de 3 rails (ou en biais) non géré au point "
                           (rtos (car (gf:pt i)) 2 2) ", " (rtos (cadr (gf:pt i)) 2 2) "."))))
     (setq i (1+ i)))
-  (foreach x alims
-    (if (and (listp x) (= (car x) 'COIN))
-      (progn
-        (setq i (cadr x) v (gf:pt i) ty (nth i types)
-              ab (gf:dir i (cadr ty)))
-        (gf:ins *gf-alim* v (if (= (caddr *gf-alim*) 'INT) ab (+ ab pi)) 1.0 *gf-cal-rail* T))))
 )
 (defun gf:d (k / x) (if (setq x (assoc k *gf-dist*)) (cdr x) 1e99))
 
@@ -626,7 +619,7 @@
           "gf_fin : dialog { label = \"Lisp Grand Frais - Pose terminée\";"
           "  : text { key = \"titre\"; width = 80; }"
           "  : list_box { key = \"liste\"; height = 18; width = 80; tabs = \"50\"; }"
-          "  : toggle { key = \"suppr\"; label = \"Supprimer les formes de départ (ne garder que les rails)\"; }"
+          "  : toggle { key = \"suppr\"; label = \"Supprimer le tracé d'origine (décochez pour le garder)\"; }"
           "  : button { key = \"accept\"; label = \"Terminer\"; is_default = true; is_cancel = true; fixed_width = true; alignment = centered; }"
           "}"
           "gf_metres : dialog { label = \"Lisp Grand Frais - Rails à commander\";"
@@ -814,18 +807,18 @@
           (new_dialog "gf_fin" *gf-dcl*)
           (set_tile "titre" (strcat "Pose terminée : " (itoa (sslength *gf-crees*)) " objets créés. Vérifiez le plan."))
           (gf:remplir "liste" lignes)
-          (set_tile "suppr" "0")
+          (set_tile "suppr" "1")
           (action_tile "accept" "(setq suppr (get_tile \"suppr\")) (done_dialog 1)")
           (start_dialog)
           (unload_dialog *gf-dcl*))
         (progn
           (foreach l lignes (princ (strcat "\n" l)))
           (initget "Oui Non")
-          (setq suppr (if (= (getkword "\n\nSupprimer les formes de départ et ne garder que les rails ? [Oui/Non] <Non> : ") "Oui") "1" "0"))))
+          (setq suppr (if (= (getkword "\n\nLe tracé d'origine va être supprimé. Voulez-vous le garder ? [Oui/Non] <Non> : ") "Oui") "0" "1"))))
       (if (= suppr "1")
         (progn (setq res 0)
                (while (< res (sslength *gf-ss*)) (entdel (ssname *gf-ss* res)) (setq res (1+ res)))
-               (princ "\nFormes de départ supprimées.")))
+               (princ "\nTracé d'origine supprimé.")))
       (command "_.UNDO" "_END")
       (princ "\nTerminé. (Un seul U annule toute la pose.)")))
   (setvar "CMDECHO" oldecho)
