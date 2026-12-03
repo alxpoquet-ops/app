@@ -1029,6 +1029,7 @@
             "            : text { key = \"tabinfo\"; width = 30; } } }"
             "  : text { key = \"err\"; width = 60; }"
             "  : row { : button { key = \"accept\"; label = \"Poser les rails\"; is_default = true; fixed_width = true; }"
+            "          : button { key = \"voir\"; label = \"Voir le plan  <\"; fixed_width = true; }"
             "          : button { key = \"cancel\"; label = \"Fermer\"; is_cancel = true; fixed_width = true; } }"
             "}"
           ;; ----- onglet 2 : ajout manuel -----
@@ -1064,6 +1065,7 @@
             "  : text { key = \"err\"; width = 60; }"
             "  : text { key = \"info\"; width = 60; }"
             "  : row { : button { key = \"accept\"; label = \"    Placer dans le plan  <    \"; is_default = true; fixed_width = true; }"
+            "          : button { key = \"voir\"; label = \"Voir le plan  <\"; fixed_width = true; }"
             "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
             "}"
           ;; ----- onglet 3 : rails à commander -----
@@ -1076,6 +1078,7 @@
             "  : list_box { key = \"liste\"; height = 20; width = 80; tabs = \"55\"; }"
             "  : row { : button { key = \"table\"; label = \"Mettre le tableau dans le plan  <\"; }"
             "          : button { key = \"csv\";   label = \"Enregistrer pour Excel\"; }"
+            "          : button { key = \"voir\"; label = \"Voir le plan  <\"; fixed_width = true; }"
             "          : button { key = \"cancel\"; label = \"Fermer\"; is_cancel = true; } }"
             "  : text { key = \"info\"; width = 80; }"
             "}"
@@ -1177,9 +1180,11 @@
     (action_tile "pick"   "(gf:lire-tiles) (done_dialog 3)")
     (action_tile "tab"    "(setq *gf-tab-mode* $value) (set_tile \"tabinfo\" (gf:info-tableau))")
     (action_tile "accept" "(gf:lire-tiles) (cond ((null *gf-ss*) (set_tile \"err\" \"Étape 1 : sélectionnez d'abord les formes à transformer.\")) ((and (= *gf-tab-mode* \"Clic\") (null *gf-tab-pt*)) (set_tile \"err\" \"Étape 4 : cliquez sur le tableau ou choisissez une direction.\")) (T (done_dialog 1)))")
+    (action_tile "voir"   "(gf:lire-tiles) (done_dialog 9)")
     (action_tile "cancel" "(done_dialog 0)")
     (setq res (start_dialog))
     (cond
+      ((= res 9) (iba:voir-plan))
       ((= res 2) (gf:selectionner))
       ((= res 3) (gf:cliquer-tableau))
       ((= res 1)
@@ -1264,9 +1269,11 @@
     (action_tile "long"   "(gf:schema)")
     (action_tile "larg"   "(gf:schema)")
     (action_tile "accept" "(gf:lire-tiles) (if (gf:verifier-manuel) (done_dialog 1))")
+    (action_tile "voir"   "(gf:lire-tiles) (done_dialog 9)")
     (action_tile "cancel" "(done_dialog 0)")
     (setq res (start_dialog))
     (cond
+      ((= res 9) (iba:voir-plan))
       ((= res 1)
        (setq info (if (gf:manuel-placer)
                     (strcat "Forme posée : " (itoa (sslength *gf-crees*)) " objets. Vous pouvez en poser une autre.")
@@ -1288,9 +1295,11 @@
     (action_tile "tout"   "(done_dialog 4)")
     (action_tile "table"  "(if *gf-metre-tab* (done_dialog 5) (set_tile \"info\" \"Comptez d'abord une zone ou tout le dessin.\"))")
     (action_tile "csv"    "(set_tile \"info\" (cond ((null *gf-metre-tab*) \"Comptez d'abord une zone ou tout le dessin.\") ((setq p (gf:csv *gf-metre-tab*)) (strcat \"Fichier enregistré : \" p)) (T \"Impossible d'écrire le fichier : enregistrez d'abord le dessin.\")))")
+    (action_tile "voir"   "(done_dialog 9)")
     (action_tile "cancel" "(done_dialog 0)")
     (setq res (start_dialog))
     (cond
+      ((= res 9) (iba:voir-plan))
       ((= res 2) (if (setq ss (gf:selection-metre)) (gf:calculer-metre ss)))
       ((= res 4) (if (setq ss (gf:tout-le-dessin)) (gf:calculer-metre ss)))
       ((= res 5)
@@ -2158,6 +2167,7 @@
     "  : text { key = \"info\"; width = 70; }"
     "  : row { : button { key = \"accept\"; label = \"   Placer le tableau dans le plan  <   \"; is_default = true; fixed_width = true; }"
     "          : button { key = \"retour\"; label = \"  Retour à la légende  \"; fixed_width = true; }"
+    "          : button { key = \"voir\"; label = \"Voir le plan  <\"; fixed_width = true; }"
     "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
     "}"
     "iba_legende : dialog { label = \"IBA - Légende des symboles\";"
@@ -2185,6 +2195,7 @@
     "  : row { : button { key = \"accept\"; label = \"   Placer la légende dans le plan  <   \"; is_default = true; fixed_width = true; }"
     "          : button { key = \"vierge\"; label = \"  Tableau vierge...  \"; fixed_width = true; }"
     "          : button { key = \"retour\"; label = \"  Retour aux outils  \"; fixed_width = true; }"
+    "          : button { key = \"voir\"; label = \"Voir le plan  <\"; fixed_width = true; }"
     "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
     "}")))
 
@@ -2211,6 +2222,12 @@
   fin
 )
 
+;; fenêtre masquée le temps de se déplacer dans le plan (zoom et panoramique à la molette)
+(defun iba:voir-plan ()
+  (getpoint "\nDéplacez-vous dans le plan (molette : zoom, clic molette maintenu : déplacement).\nEntrée, Espace ou un clic pour rouvrir la fenêtre : ")
+  nil
+)
+
 ;; ----- page : tableau vierge -----
 (defun iba:page-tableau (/ res fin info)
   (if (null *iba-cal-leg*) (setq *iba-cal-leg* (getvar "CLAYER")))
@@ -2228,9 +2245,11 @@
     (action_tile "plus"   "(set_tile \"nb\" (itoa (1+ (atoi (get_tile \"nb\")))))")
     (action_tile "accept" "(iba:lire-tableau) (if (> (atoi *iba-nb-lignes*) 0) (done_dialog 1) (set_tile \"info\" \"Indiquez un nombre de lignes (au moins 1).\"))")
     (action_tile "retour" "(iba:lire-tableau) (done_dialog 5)")
+    (action_tile "voir"   "(iba:lire-tableau) (done_dialog 9)")
     (action_tile "cancel" "(done_dialog 0)")
     (setq res (start_dialog))
     (cond
+      ((= res 9) (iba:voir-plan))
       ((= res 1)
        (setq info (if (iba:tableau-placer (atoi *iba-nb-lignes*))
                     (strcat "Tableau de " *iba-nb-lignes* " lignes posé.")
@@ -2406,9 +2425,11 @@
     (action_tile "accept" "(iba:lire-legende) (if *iba-leg* (done_dialog 1) (set_tile \"info\" \"Comptez d'abord une zone ou tout le dessin.\"))")
     (action_tile "retour" "(iba:lire-legende) (done_dialog 5)")
     (action_tile "vierge" "(iba:lire-legende) (done_dialog 6)")
+    (action_tile "voir"   "(iba:lire-legende) (done_dialog 9)")
     (action_tile "cancel" "(done_dialog 0)")
     (setq res (start_dialog))
     (cond
+      ((= res 9) (iba:voir-plan))
       ;; tableau vierge : sa propre page, puis retour ici
       ((= res 6) (if (= (iba:page-tableau) "fin") (setq fin "fin")))
       ((= res 2) (if (setq ss (iba:selection-blocs)) (setq *iba-brut* (iba:compter ss) *iba-leg* (iba:regrouper) *iba-page* 0 info nil)))
@@ -2600,9 +2621,11 @@
     (action_tile "sel"    "(setq *iba-rac-cal* (get_tile \"calques\") *IBA:RACCORD-RAYONS* (get_tile \"rayons\")) (done_dialog 2)")
     (action_tile "accept" "(setq *iba-rac-cal* (get_tile \"calques\") *IBA:RACCORD-RAYONS* (get_tile \"rayons\")) (cond ((null (iba:nombres *IBA:RACCORD-RAYONS*)) (set_tile \"err\" \"Indiquez au moins un rayon, par exemple 0.5 0.4 0.3\")) ((and (null *iba-rac-ss*) (= *iba-rac-cal* \"\")) (set_tile \"err\" \"Sélectionnez des polylignes ou cochez au moins un calque.\")) (T (done_dialog 1)))")
     (action_tile "retour" "(done_dialog 5)")
+    (action_tile "voir"   "(setq *iba-rac-cal* (get_tile \"calques\") *IBA:RACCORD-RAYONS* (get_tile \"rayons\")) (done_dialog 9)")
     (action_tile "cancel" "(done_dialog 0)")
     (setq res (start_dialog))
     (cond
+      ((= res 9) (iba:voir-plan))
       ((= res 2)
        (princ "\nSélectionnez les polylignes dont il faut arrondir les angles, puis Entrée :")
        (setq *iba-rac-ss* (ssget '((0 . "LWPOLYLINE"))) info nil))
@@ -2792,9 +2815,11 @@
     (action_tile "d15"    "(setq *lum-ang* (iba:deg-norm (- *lum-ang* 15.0))) (iba:lum-afficher)")
     (action_tile "accept" "(iba:lum-lire) (cond ((null *lum-nom*) (set_tile \"err\" \"Étape 1 : choisissez d'abord un luminaire.\")) ((or (< (atoi *lum-col*) 1) (< (atoi *lum-lig*) 1)) (set_tile \"err\" \"Étape 3 : indiquez au moins 1 colonne et 1 ligne.\")) (T (done_dialog 1)))")
     (action_tile "retour" "(iba:lum-lire) (done_dialog 5)")
+    (action_tile "voir"   "(iba:lum-lire) (done_dialog 9)")
     (action_tile "cancel" "(done_dialog 0)")
     (setq res (start_dialog))
     (cond
+      ((= res 9) (iba:voir-plan))
       ((= res 2) (iba:lum-choisir) (setq info nil))
       ((= res 1)
        (setq info (if (setq n (iba:lum-placer))
@@ -2834,6 +2859,7 @@
     "  : list_box { key = \"bilan\"; height = 6; width = 70; }"
     "  : row { : button { key = \"accept\"; label = \"   Faire les raccords   \"; is_default = true; fixed_width = true; }"
     "          : button { key = \"retour\"; label = \"  Retour aux outils  \"; fixed_width = true; }"
+    "          : button { key = \"voir\"; label = \"Voir le plan  <\"; fixed_width = true; }"
     "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
     "}"
     "iba_luminaires : dialog { label = \"IBA - Placement de luminaires\";"
@@ -2864,6 +2890,7 @@
     "  : text { key = \"info\"; width = 80; }"
     "  : row { : button { key = \"accept\"; label = \"   Dessiner la zone et placer  <   \"; is_default = true; fixed_width = true; }"
     "          : button { key = \"retour\"; label = \"  Retour aux outils  \"; fixed_width = true; }"
+    "          : button { key = \"voir\"; label = \"Voir le plan  <\"; fixed_width = true; }"
     "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
     "}"))
 
