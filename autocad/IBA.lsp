@@ -2909,7 +2909,6 @@
   (setq *gf-ss* nil *gf-tab-pt* nil *gf-metre-tab* nil *gf-metre-lignes* nil *iba-leg* nil *iba-brut* nil
         *iba-boites* nil *iba-apercus* nil *iba-orients* nil *iba-empreintes* nil
         *iba-rac-ss* nil *lum-src* nil)
-  (setq *iba-direct* T)
   (if (gf:dcl)
     (gf:interface onglet)
     (progn
@@ -2931,5 +2930,5 @@
 ;; a été chargé avant celui-ci dans la session
 (setq c:IBA nil c:GRANDFRAIS nil c:RAILS nil c:GFMANUEL nil c:RAILSMETRES nil c:RAILAUTO nil)
 
-(princ "\nIBA chargé : tapez IBALISP. Ensuite, Espace ou Entrée relance le dernier outil utilisé.")
+(princ "\nIBA chargé : tapez IBALISP.")
 (princ)
