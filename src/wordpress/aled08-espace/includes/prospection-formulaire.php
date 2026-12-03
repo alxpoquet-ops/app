@@ -222,12 +222,12 @@ function aled08e_pxf_poste_verification() {
     if (!aled08e_px_active()) return $out + ['rien_a_faire' => true, 'pourquoi' => 'La prospection est éteinte.'];
     $lot = (int) ($GLOBALS['aled08e_px_lot'] ?? 0); $lot = $lot > 0 ? $lot : 30;
     $l = aled08e_px_lots_verrou(function () use ($lot) {
-        $l = aled08e_px_liste(['etat' => ['nouveau'], 'limite' => $lot, 'sans_lot' => true, 'orderby' => 'date', 'order' => 'ASC']);
+        $l = aled08e_px_liste(['etat' => ['nouveau'], 'limite' => $lot, 'sans_lot' => true, 'orderby' => 'date', 'order' => 'ASC', 'avec_email' => aled08e_px_mail_seul()]);
         foreach ($l as $p) update_post_meta((int) $p['prospect'], '_aled08_px_lot', time());
         return $l;
     });
     if (!$l) return $out + ['rien_a_faire' => true, 'pourquoi' => 'Rien à vérifier.'];
-    return $out + ['rien_a_faire' => false, 'travail' => ['a_verifier' => $l], 'fiche_de_poste' => aled08e_regles_texte('agent-facteur'), 'consigne' => 'Vérifie seulement ces entreprises (retenir ou écarter), comme le dit la fiche du Facteur, partie « vérifier ». Ne leur écris pas : les formulaires et les mails viennent après.'];
+    return $out + ['rien_a_faire' => false, 'travail' => ['a_verifier' => $l], 'fiche_de_poste' => aled08e_regles_texte('agent-facteur'), 'consigne' => 'Vérifie seulement ces entreprises (retenir ou écarter), comme le dit la fiche du Facteur, partie « vérifier ». Ne leur écris pas : ' . (aled08e_px_mail_seul() ? 'les mails viennent après.' : 'les formulaires et les mails viennent après.')];
 }
 /* Plusieurs zones de recherche distinctes, une par sous-agent du Repéreur (pays en rotation, métiers pas faits depuis 120 jours) */
 function aled08e_pxf_zones($n) {

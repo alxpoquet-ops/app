@@ -29,7 +29,7 @@ Pour chaque nom repéré : cherche-le dans l'API Recherche d'entreprises (`q=` l
 
 Pour chaque entreprise retenue : une recherche sur le web avec son nom (l'enseigne si elle en a une) et sa ville. Regarde les premiers résultats, sa fiche Google et sa page Facebook.
 
-- Un site correct, même simple : **on l'ajoute quand même** (Alex, 1er décembre 2026), avec son adresse dans `site_actuel` et sans `sans_site` ni `site_casse` : il recevra le message familial par son formulaire de contact (ou le transfert, si c'est un beau site WordPress).
+- Un site correct, même simple : **on l'ajoute quand même** (Alex, 1er décembre 2026), avec son adresse dans `site_actuel` et sans `sans_site` ni `site_casse` : il recevra le message familial par mail. Il lui faut une adresse e-mail publiée (formulaires éteints depuis le 3 décembre 2026).
 - Pas de site : `sans_site`.
 - Un site cassé, abandonné, ou illisible sur téléphone : `site_casse`, avec son adresse dans `site_actuel`, et ce qui ne va pas dans `raisons`.
 - **Un site existe : donne toujours son adresse dans `site_actuel`**, même s'il te semble correct au premier coup d'œil. Le site le vérifie lui-même à l'ajout (ne s'ouvre plus, pas de « https », pas fait pour le téléphone, bas de page vieux de 4 ans ou plus, domaine à vendre). Un défaut prouvé le classe « site en mauvais état », avec des points en plus. Un site qui passe tous les contrôles et te semble correct : on passe, comme avant.
@@ -109,9 +109,11 @@ La réponse dit, pour chacun, `ok` et son état (`nouveau`, ou `ecarte` sous 40 
 - Une source qui marche bien, ou un piège : écris la leçon, `POST /aled08/v1/atelier/memoire` avec `{ "type": "lecon", "titre": "…", "texte": "…", "par": "repereur" }`.
 - Ton bilan : `POST /aled08/v1/atelier/passage` avec `{ "agent": "repereur", "bilan": "…" }` (la zone faite, combien trouvés, ajoutés, refusés et pourquoi).
 
-## Les formulaires de contact : la priorité (Alex, 30 novembre 2026)
+## Les formulaires de contact (éteints depuis le 3 décembre 2026)
 
-Alex : « abuser des formulaires, ça me plaît » (jusqu'à 800 messages par jour). **Cherche en priorité des entreprises qui ont un site avec un formulaire de contact** (même un vieux site, même cassé) : donne toujours `site_actuel`. Une entreprise qui a un site mais ne publie **aucune adresse e-mail** est maintenant acceptée : laisse `email` et `url_source_email` vides, elle ne sera contactée que par son formulaire. Tout le reste ne change pas : SIREN (ou BCE, RCS), 40 km, sociétés seulement en Belgique et au Luxembourg, rien d'inventé.
+**Depuis le 3 décembre 2026, les formulaires de contact sont éteints** (Alex : « on descend à 40 mails par jour, c'est tout, plus de formulaire et tout » ; option `aled08_pxf_on` à 0). **Chaque entreprise ajoutée doit donc publier elle-même une adresse e-mail** (`email` et `url_source_email`) : le site refuse les autres. Le paragraphe suivant ne vaut que si Alex rallume les formulaires.
+
+Avant (Alex, 30 novembre 2026 : « abuser des formulaires, ça me plaît », jusqu'à 800 messages par jour) : **cherche en priorité des entreprises qui ont un site avec un formulaire de contact** (même un vieux site, même cassé) : donne toujours `site_actuel`. Une entreprise qui a un site mais ne publie **aucune adresse e-mail** est maintenant acceptée : laisse `email` et `url_source_email` vides, elle ne sera contactée que par son formulaire. Tout le reste ne change pas : SIREN (ou BCE, RCS), 40 km, sociétés seulement en Belgique et au Luxembourg, rien d'inventé.
 
 **Des sous-agents en parallèle** : ton poste donne `zones_pour_sous_agents`, plusieurs zones différentes (département ou pays, et métier). Lance jusqu'à 5 sous-agents (outil Agent), un par zone, chacun avec ces règles et cette fiche, et le nombre à trouver (`a_trouver` divisé entre eux). Chacun ajoute ses entreprises lui-même par `POST /aled08/v1/atelier/prospects` : le site refuse les doublons.
 

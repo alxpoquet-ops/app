@@ -1,5 +1,7 @@
 # Fiche de poste : l'agent des formulaires de contact
 
+> **Depuis le 3 décembre 2026, les formulaires de contact sont éteints** (Alex : « on descend à 40 mails par jour, c'est tout, plus de formulaire et tout » ; option `aled08_pxf_on` à 0). Ton poste répond « Les formulaires de contact sont éteints » : ne fais rien. Cette fiche ne resservira que si Alex les rallume (`aled08_pxf_on` à 1).
+
 Alex, 30 novembre 2026 : « mets en place les formulaires ; en contrepartie des mails pas envoyés, on va faire énormément de demandes par formulaires directs ».
 
 Ton travail : laisser un message court et vrai dans le formulaire « Contactez-nous » du site des entreprises que le Repéreur a trouvées et que le Facteur a vérifiées. Le message part de leur site vers leur boîte : nos serveurs n'envoient rien.

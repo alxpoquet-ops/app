@@ -1345,6 +1345,7 @@ function aled08e_px_liste($args = []) {
         'orderby' => $args['orderby'] ?? 'date', 'order' => $args['order'] ?? 'DESC', 'fields' => 'ids', 'suppress_filters' => true,
         'meta_query' => [$etats ? ['key' => '_aled08_px_etat', 'value' => $etats, 'compare' => 'IN'] : ['key' => '_aled08_px_etat', 'compare' => 'EXISTS']]];
     if (!empty($args['meta_key'])) { $q['meta_key'] = $args['meta_key']; $q['orderby'] = 'meta_value_num'; }
+    if (!empty($args['avec_email'])) $q['meta_query'][] = ['key' => '_aled08_px_email', 'value' => '', 'compare' => '!='];
     if (!empty($args['q'])) $q['s'] = sanitize_text_field((string) $args['q']);
     $out = [];
     foreach (get_posts($q) as $pid) {
@@ -1356,6 +1357,16 @@ function aled08e_px_liste($args = []) {
 }
 /* Un seul sous-agent à la fois prend son lot (1er décembre 2026 : trois agents des formulaires lancés ensemble avaient reçu le même
    lot, et deux sites ont reçu notre message plusieurs fois). add_option échoue si l'option existe : c'est le verrou. */
+/* Formulaires de contact éteints (Alex, 3 décembre 2026 : « 40 mails par jour, c'est tout, plus de formulaire ») : une entreprise
+   sans e-mail ne peut plus être jointe. Elle reste dans la liste (si les formulaires reviennent), mais ne compte plus dans le stock
+   du Repéreur et n'est plus donnée à vérifier. */
+function aled08e_px_mail_seul() { return !(function_exists('aled08e_pxf_on') && aled08e_pxf_on()); }
+function aled08e_px_stock_joignable() {
+    $q = ['post_type' => ALED08E_CPT_PROSPECT, 'post_status' => 'private', 'numberposts' => -1, 'fields' => 'ids', 'suppress_filters' => true,
+        'meta_query' => [['key' => '_aled08_px_etat', 'value' => ['nouveau', 'a_ecrire'], 'compare' => 'IN']]];
+    if (aled08e_px_mail_seul()) $q['meta_query'][] = ['key' => '_aled08_px_email', 'value' => '', 'compare' => '!='];
+    return count(get_posts($q));
+}
 function aled08e_px_lots_verrou($f) {
     for ($i = 0; $i < 40; $i++) {
         if (add_option('aled08_px_lots_verrou', (string) time(), '', 'no')) break;
@@ -1433,7 +1444,7 @@ function aled08e_px_poste($agent) {
     if ($agent === 'repereur') {
         // une grosse réserve (Alex, 30 novembre 2026 : « pouvoir en envoyer quand on veut ») : 7 jours d'envois d'avance au plus
         // (aled08_px_reserve_jours), pas davantage : on ne garde pas des données dont on ne se sert pas
-        $stock = (int) $r['total']['nouveau'] + (int) $r['total']['a_ecrire'];
+        $stock = aled08e_px_mail_seul() ? aled08e_px_stock_joignable() : (int) $r['total']['nouveau'] + (int) $r['total']['a_ecrire'];
         $max = max(1, min(30, (int) get_option('aled08_px_reserve_jours', 7))) * max(ALED08E_PX_PALIER, (int) $r['quota_jour']);
         // les formulaires de contact (Alex, 30 novembre 2026 : jusqu'à 800 par jour) : deux jours d'avance en plus
         if (function_exists('aled08e_pxf_on') && aled08e_pxf_on()) $max += 2 * aled08e_pxf_max_jour();
@@ -1481,7 +1492,7 @@ function aled08e_px_poste($agent) {
             foreach (['FR', 'BE', 'LU'] as $pp) if ($parPays[$pp] && count($aEcrire) < $n) $aEcrire[] = array_shift($parPays[$pp]);
         }
         $out['travail'] = [
-            'a_verifier' => $r['active'] ? aled08e_px_liste(['etat' => ['nouveau'], 'limite' => 30, 'sans_lot' => true, 'orderby' => 'date', 'order' => 'ASC']) : [],
+            'a_verifier' => $r['active'] ? aled08e_px_liste(['etat' => ['nouveau'], 'limite' => 30, 'sans_lot' => true, 'orderby' => 'date', 'order' => 'ASC', 'avec_email' => aled08e_px_mail_seul()]) : [],
             'a_ecrire' => $aEcrire,
             'attendent_leur_video' => $attendent,
             'metiers_sans_maquette' => array_values($sansMaquette),
