@@ -4222,6 +4222,13 @@
 (setq *IBA:TRACE-POINTILLE* "CACHE2")        ; type de ligne des câbles tracés « en pointillé »
 (setq *IBA:TRACE-VIOLET* 6)                  ; couleur des câbles tracés « en violet » (6 = magenta)
 (setq *IBA:TRACE-CROCHET* "0.5")             ; dérivation en crochet : décalage du point de connexion vers l'étiquette (m)
+(setq *IBA:TRACE-GROUPE* "0.8")              ; un raccordement à moins de cette distance d'un point de connexion du même câble le réutilise (m) ; 0 = jamais
+;; Un câble ne traverse jamais un équipement : il s'arrête au bord de celui qu'il alimente et
+;; contourne les autres. Équipement = bloc posé sur un calque IBA (hors câblage), étiquettes comprises.
+(setq *IBA:TRACE-EQUIP-CALQUES* "_IBA*,*LUMINAIRE*")   ; calques des équipements (majuscules)
+(setq *IBA:TRACE-EQUIP-SAUF* "*CARTOUCHE*,*ANNOTATION*,*XREF*,*COTATION*,*FILIN*,*ERREUR*")  ; calques qui n'en sont pas
+(setq *IBA:TRACE-EQUIP-MAX* 6.0)             ; un bloc plus grand n'est pas un équipement (m)
+(setq *IBA:TRACE-EVITE* 0.15)                ; distance gardée en contournant un équipement (m)
 (setq *IBA:TRACE-MARGE*  0.3)                ; pas de point de connexion à moins de cette distance d'un bout du câble principal (m)
 
 (defun iba:echapper (s / r i c)
@@ -4332,7 +4339,7 @@
 )
 (defun iba:trace-depart (/ e ed typ lay r fin)
   (while (not fin)
-    (setq e (entsel "\nSélectionnez l'étiquette de départ (ou un câble pour une dérivation) <revenir à la fenêtre> : "))
+    (setq e (entsel "\nSélectionnez l'étiquette de départ (ou un câble déjà tracé, pour y raccorder un équipement) <revenir à la fenêtre> : "))
     (cond
       ((null e) (setq fin T))
       (T
@@ -4341,7 +4348,7 @@
          ((and (= typ "INSERT") (wcmatch (iba:cab-nom (cdr (assoc 2 ed))) *IBA:CAB-REPERES*))
           (setq r (list lay (iba:cab-boite-insert ed) nil (iba:trace-aspect ed)) fin T))
          ((and (member typ '("LWPOLYLINE" "LINE")) (iba:cab-calque-p lay))
-          (setq r (list lay nil (gf:2d (trans (cadr e) 1 0)) (iba:trace-aspect ed)) fin T))
+          (setq r (list lay nil (gf:2d (trans (cadr e) 1 0)) (iba:trace-aspect ed) (car e)) fin T))
          (T (princ "\nCe n'est ni une étiquette ni un câble d'un calque câblage."))))))
   r
 )
@@ -4360,6 +4367,246 @@
     ((> (* (abs dx) hy) (* (abs dy) hx))
      (if (> dx 0.0) (list (list (+ cx hx) cy) 0.0) (list (list (- cx hx) cy) pi)))
     (T (if (> dy 0.0) (list (list cx (+ cy hy)) (/ pi 2.0)) (list (list cx (- cy hy)) (* 1.5 pi)))))
+)
+
+;; ----- les équipements, que le câble ne doit jamais traverser -----
+;; boîtes (x0 y0 x1 y1) en coordonnées écran des équipements et des étiquettes de l'espace
+;; courant ; calculées une fois par série de tracés (*trace-obst* remis à nil au départ)
+(defun iba:trace-obstacles (/ ss i ed nom lay bb r c xs ys)
+  (if (null *trace-obst*)
+    (progn
+      (if (setq ss (ssget "_X" (list '(0 . "INSERT") (cons 410 (getvar "CTAB")))))
+        (progn
+          (setq i 0)
+          (while (< i (sslength ss))
+            (setq ed (entget (ssname ss i)) i (1+ i) lay (strcase (cdr (assoc 8 ed))))
+            (if (and (wcmatch lay *IBA:TRACE-EQUIP-CALQUES*) (not (wcmatch lay *IBA:TRACE-EQUIP-SAUF*)))
+              (progn
+                (setq nom (iba:cab-nom (cdr (assoc 2 ed))))
+                (if (and (not (wcmatch nom *IBA:CAB-CONNEX*))
+                         (if (iba:cab-calque-p lay)
+                           (wcmatch nom *IBA:CAB-REPERES*)
+                           (not (wcmatch nom (strcase *IBA:CAB-IGNORES*))))
+                         (= 0 (logand 4 (cond ((cdr (assoc 70 (tblsearch "BLOCK" (cdr (assoc 2 ed)))))) (0))))
+                         (setq bb (iba:cab-boite-insert ed))
+                         (< (- (caddr bb) (car bb)) *IBA:TRACE-EQUIP-MAX*) (< (- (cadddr bb) (cadr bb)) *IBA:TRACE-EQUIP-MAX*)
+                         (> (+ (- (caddr bb) (car bb)) (- (cadddr bb) (cadr bb))) 0.02))
+                  (progn
+                    (setq c  (mapcar 'iba:ecran (list (list (car bb) (cadr bb)) (list (caddr bb) (cadr bb))
+                                                      (list (caddr bb) (cadddr bb)) (list (car bb) (cadddr bb))))
+                          xs (mapcar 'car c) ys (mapcar 'cadr c)
+                          r  (cons (list (apply 'min xs) (apply 'min ys) (apply 'max xs) (apply 'max ys)) r)))))))))
+      (setq *trace-obst* (cons T r))))
+  (cdr *trace-obst*)
+)
+;; partie du tronçon a-b située dans la boîte bb : (u0 u1) entre 0 et 1, ou nil s'il ne la touche pas
+(defun iba:trace-dans-boite (a b bb / u0 u1 dx dy ok k p q r)
+  (setq u0 0.0 u1 1.0 dx (- (car b) (car a)) dy (- (cadr b) (cadr a)) ok T)
+  (foreach k (list (list (- dx) (- (car a) (car bb))) (list dx (- (caddr bb) (car a)))
+                   (list (- dy) (- (cadr a) (cadr bb))) (list dy (- (cadddr bb) (cadr a))))
+    (setq p (car k) q (cadr k))
+    (cond ((not ok))
+          ((< (abs p) 1e-12) (if (< q 0.0) (setq ok nil)))
+          (T (setq r (/ q p))
+             (if (< p 0.0)
+               (if (> r u1) (setq ok nil) (if (> r u0) (setq u0 r)))
+               (if (< r u0) (setq ok nil) (if (< r u1) (setq u1 r)))))))
+  (if (and ok (< u0 u1)) (list u0 u1))
+)
+;; longueur du trajet ch (écran) passée à l'intérieur de la boîte bb
+(defun iba:trace-traverse (ch bb / n u)
+  (setq n 0.0)
+  (while (cdr ch)
+    (if (setq u (iba:trace-dans-boite (car ch) (cadr ch) bb))
+      (setq n (+ n (* (- (cadr u) (car u)) (distance (car ch) (cadr ch))))))
+    (setq ch (cdr ch)))
+  n
+)
+;; boîte élargie de la place qu'un raccord arrondi prend à l'intérieur d'un angle : un trajet
+;; qui reste hors de cette boîte ne mord pas sur l'équipement, même une fois ses angles arrondis
+(defun iba:trace-gonfler (bb / g)
+  (setq g (+ (* 0.3 (atof *IBA:TRACE-RAYON*)) 0.01))
+  (list (- (car bb) g) (- (cadr bb) g) (+ (caddr bb) g) (+ (cadddr bb) g))
+)
+;; T si le trajet (points du plan) ne traverse aucun équipement, hormis ceux de ses deux bouts
+(defun iba:trace-libre (pts / ch ok bb)
+  (setq ch (mapcar 'iba:ecran pts) ok T)
+  (foreach bb (iba:trace-obstacles)
+    (if (and ok (not (iba:cab-dans (last ch) bb 0.001)) (not (iba:cab-dans (car ch) bb 0.001))
+             (> (iba:trace-traverse ch (iba:trace-gonfler bb)) 0.01))
+      (setq ok nil)))
+  ok
+)
+;; boîte (écran) du plus petit équipement qui contient le point p du plan, ou nil
+(defun iba:trace-equipement (p / e best s bb)
+  (setq e (iba:ecran p))
+  (foreach bb (iba:trace-obstacles)
+    (if (iba:cab-dans e bb 0.0)
+      (progn
+        (setq s (* (- (caddr bb) (car bb)) (- (cadddr bb) (cadr bb))))
+        (if (or (null best) (< s (car best))) (setq best (list s bb))))))
+  (cadr best)
+)
+;; un clic sur un équipement vise son milieu : le câble arrive bien en face. Renvoie le milieu
+;; de l'équipement cliqué (plan), ou p.
+(defun iba:trace-centre (p / bb)
+  (if (setq bb (iba:trace-equipement p)) (iba:plan (iba:cab-milieu bb)) (gf:2d p))
+)
+;; le câble s'arrête au bord de l'équipement d'arrivée : il n'y entre pas (trajet écran)
+(defun iba:trace-arret (ch obst / fin cibles r a b u ub fini bb)
+  (setq fin (last ch))
+  (foreach bb obst
+    (if (and (iba:cab-dans fin bb 0.0) (not (iba:cab-dans (car ch) bb 0.0))) (setq cibles (cons bb cibles))))
+  (if cibles
+    (progn
+      (setq r (list (car ch)))
+      (while (and (cdr ch) (not fini))
+        (setq a (car ch) b (cadr ch) ub nil)
+        (foreach bb cibles
+          (if (setq u (iba:trace-dans-boite a b bb))
+            (if (or (null ub) (< (car u) ub)) (setq ub (car u)))))
+        (if ub
+          (setq r (cons (list (+ (car a) (* ub (- (car b) (car a)))) (+ (cadr a) (* ub (- (cadr b) (cadr a))))) r) fini T)
+          (setq r (cons b r)))
+        (setq ch (cdr ch)))
+      (reverse r))
+    ch)
+)
+;; ----- contournement : recherche d'un chemin libre -----
+;; nombre de boîtes de la liste que le trajet ch traverse
+(defun iba:trace-genes (ch boites / n bb)
+  (setq n 0)
+  (foreach bb boites (if (> (iba:trace-traverse ch bb) 0.01) (setq n (1+ n))))
+  n
+)
+;; liste de nombres triée, sans doublons (à 1 mm près ; le premier venu est gardé)
+(defun iba:trace-trier (l / r x a b dbl ins)
+  (foreach x l
+    (setq a nil b r dbl nil ins nil)
+    (while (and b (not dbl) (not ins))
+      (cond ((< (abs (- x (car b))) 0.001) (setq dbl T))
+            ((< x (car b)) (setq ins T))
+            (T (setq a (cons (car b) a) b (cdr b)))))
+    (if (not dbl) (setq r (append (reverse a) (cons x b)))))
+  r
+)
+;; rang d'un nombre dans une liste triée par iba:trace-trier
+(defun iba:trace-rang (v l / i r)
+  (setq i 0)
+  (foreach x l (if (and (null r) (< (abs (- x v)) 0.001)) (setq r i)) (setq i (1+ i)))
+  r
+)
+;; T si le tronçon d'équerre p-q (écran) passe à l'intérieur d'une des boîtes
+(defun iba:trace-barre (p q boites / r bb xa xb ya yb)
+  (setq xa (min (car p) (car q)) xb (max (car p) (car q)) ya (min (cadr p) (cadr q)) yb (max (cadr p) (cadr q)))
+  (foreach bb boites
+    (if (and (not r) (< xa (- (caddr bb) 1e-6)) (> xb (+ (car bb) 1e-6))
+             (< ya (- (cadddr bb) 1e-6)) (> yb (+ (cadr bb) 1e-6)))
+      (setq r T)))
+  r
+)
+;; chemin d'équerre de a à b (écran) qui ne traverse aucune boîte, cherché sur le quadrillage que
+;; dessinent les bords des boîtes : le plus court, avec le moins d'angles possible.
+;; boites = équipements à éviter (déjà élargis) ; socles = équipements d'où l'on part (on en sort,
+;; on n'y rentre pas) ; a1 = axe imposé au départ ("H", "V" ou nil). Renvoie les points, ou nil.
+(defun iba:trace-grille (a b boites socles a1 / e d lignes xs ys nx ny bb ia ja ib jb ida front dist prev faits fin
+                                               best x sid id dr i j k ni nj nd nc nsid p q cout r bar)
+  ;; les boîtes des environs donnent les lignes du quadrillage (pas plus de 14, sinon on resserre)
+  (setq e 0.03)
+  (foreach d '(1.5 0.75 0.3)
+    (if (or (null lignes) (> (length lignes) 14))
+      (progn
+        (setq lignes nil)
+        (foreach bb boites
+          (if (and (<= (car bb) (+ (max (car a) (car b)) d)) (>= (caddr bb) (- (min (car a) (car b)) d))
+                   (<= (cadr bb) (+ (max (cadr a) (cadr b)) d)) (>= (cadddr bb) (- (min (cadr a) (cadr b)) d)))
+            (setq lignes (cons bb lignes)))))))
+  (setq xs (list (car a) (car b)) ys (list (cadr a) (cadr b)))
+  (foreach bb lignes
+    (setq xs (append xs (list (- (car bb) e) (+ (caddr bb) e)))
+          ys (append ys (list (- (cadr bb) e) (+ (cadddr bb) e)))))
+  (setq xs (iba:trace-trier xs) ys (iba:trace-trier ys) nx (length xs) ny (length ys)
+        ia (iba:trace-rang (car a) xs) ja (iba:trace-rang (cadr a) ys)
+        ib (iba:trace-rang (car b) xs) jb (iba:trace-rang (cadr b) ys))
+  ;; tout ce qui barre le passage dans l'étendue du quadrillage
+  (foreach bb (append socles boites)
+    (if (and (< (car bb) (last xs)) (> (caddr bb) (car xs)) (< (cadr bb) (last ys)) (> (cadddr bb) (car ys)))
+      (setq bar (cons bb bar))))
+  (if (and ia ja ib jb)
+    (progn
+      ;; un état = un nœud du quadrillage et le sens d'arrivée (0 horizontal, 1 vertical)
+      (setq ida (+ ia (* nx ja)))
+      (if (/= a1 "V") (setq front (cons (list 0.0 (* 2 ida)) front) dist (cons (cons (* 2 ida) 0.0) dist)))
+      (if (/= a1 "H") (setq front (cons (list 0.0 (1+ (* 2 ida))) front) dist (cons (cons (1+ (* 2 ida)) 0.0) dist)))
+      (while (and front (null fin))
+        ;; l'état le moins coûteux
+        (setq best (car front))
+        (foreach x (cdr front) (if (< (car x) (car best)) (setq best x)))
+        (setq r nil)
+        (foreach x front (if (not (equal x best)) (setq r (cons x r))))
+        (setq front r sid (cadr best) cout (car best))
+        (if (not (member sid faits))
+          (progn
+            (setq faits (cons sid faits) dr (rem sid 2) id (/ sid 2) i (rem id nx) j (/ id nx))
+            (if (and (= i ib) (= j jb))
+              (setq fin sid)
+              (progn
+                (setq p (list (nth i xs) (nth j ys)))
+                (foreach k '((1 0 0) (-1 0 0) (0 1 1) (0 -1 1))
+                  (setq ni (+ i (car k)) nj (+ j (cadr k)) nd (caddr k))
+                  (if (and (>= ni 0) (< ni nx) (>= nj 0) (< nj ny)
+                           (not (and a1 (= id ida) (/= nd dr))))          ; départ dans l'axe imposé
+                    (progn
+                      (setq q (list (nth ni xs) (nth nj ys)))
+                      (if (not (iba:trace-barre p q bar))
+                        (progn
+                          (setq nc (+ cout (distance p q) (if (/= nd dr) 0.6 0.0))
+                                nsid (+ (* 2 (+ ni (* nx nj))) nd)
+                                x (assoc nsid dist))
+                          (if (or (null x) (< nc (- (cdr x) 1e-9)))
+                            (setq dist (cons (cons nsid nc) dist) prev (cons (cons nsid sid) prev)
+                                  front (cons (list nc nsid) front)))))))))))))
+      (if fin
+        (progn
+          (setq r nil sid fin)
+          (while sid
+            (setq id (/ sid 2) r (cons (list (nth (rem id nx) xs) (nth (/ id nx) ys)) r)
+                  sid (cdr (assoc sid prev))))
+          (iba:trace-nettoyer r)))))
+)
+;; trajets qui contournent l'équipement bb entre a et b (écran) ; mg = distance gardée
+(defun iba:trace-detours (a b bb mg a1 a2 / x0 y0 x1 y1 xa xb ya yb l r c dm ch)
+  (setq x0 (- (car bb) mg) y0 (- (cadr bb) mg) x1 (+ (caddr bb) mg) y1 (+ (cadddr bb) mg)
+        dm (+ (atof *IBA:TRACE-RAYON*) 0.1))
+  (cond
+    ;; tronçon horizontal : par-dessus ou par-dessous
+    ((< (abs (- (cadr a) (cadr b))) 1e-4)
+     (if (< (car a) (car b))
+       (setq xa (max (car a) x0) xb (min (car b) x1))
+       (setq xa (min (car a) x1) xb (max (car b) x0)))
+     (setq l (list (list "H" "H" (list a (list xa (cadr a)) (list xa y1) (list xb y1) (list xb (cadr b)) b))
+                   (list "H" "H" (list a (list xa (cadr a)) (list xa y0) (list xb y0) (list xb (cadr b)) b)))))
+    ;; tronçon vertical : par la gauche ou par la droite
+    ((< (abs (- (car a) (car b))) 1e-4)
+     (if (< (cadr a) (cadr b))
+       (setq ya (max (cadr a) y0) yb (min (cadr b) y1))
+       (setq ya (min (cadr a) y1) yb (max (cadr b) y0)))
+     (setq l (list (list "V" "V" (list a (list (car a) ya) (list x1 ya) (list x1 yb) (list (car b) yb) b))
+                   (list "V" "V" (list a (list (car a) ya) (list x0 ya) (list x0 yb) (list (car b) yb) b)))))
+    ;; en équerre : en longeant chacun des quatre côtés de l'équipement
+    (T
+     (setq l (list (list "H" "H" (list a (list x0 (cadr a)) (list x0 (cadr b)) b))
+                   (list "H" "H" (list a (list x1 (cadr a)) (list x1 (cadr b)) b))
+                   (list "V" "V" (list a (list (car a) y0) (list (car b) y0) b))
+                   (list "V" "V" (list a (list (car a) y1) (list (car b) y1) b))))))
+  (foreach c l
+    (setq ch (caddr c))
+    ;; le premier et le dernier tronçon doivent laisser la place d'un raccord (ou être nuls)
+    (if (and (or (null a1) (= a1 (car c))) (or (null a2) (= a2 (cadr c)))
+             (or (< (distance (car ch) (cadr ch)) 1e-4) (>= (distance (car ch) (cadr ch)) dm))
+             (or (< (distance (last ch) (cadr (reverse ch))) 1e-4) (>= (distance (last ch) (cadr (reverse ch))) dm)))
+      (setq r (cons ch r))))
+  (reverse r)
 )
 
 ;; ----- choix du trajet (coordonnées écran) -----
@@ -4383,8 +4630,11 @@
 )
 ;; note d'un trajet : plus elle est basse, plus il est propre.
 ;; Longer un autre câble de trop près coûte très cher, croiser coûte un peu, chaque angle aussi.
-(defun iba:trace-note (ch exist lay esp / n a b ang e d1 d2 t1 t2 lg rec q)
+;; Traverser un équipement (obst) est ce qui coûte le plus : un tel trajet n'est gardé que s'il
+;; n'y en a vraiment aucun autre.
+(defun iba:trace-note (ch exist lay esp obst / n a b ang e d1 d2 t1 t2 lg rec q bb)
   (setq n (* 1.0 (- (length ch) 2)))
+  (foreach bb obst (if (> (iba:trace-traverse ch bb) 0.01) (setq n (+ n 1000.0))))
   (while (cdr ch)
     (setq a (car ch) b (cadr ch) lg (distance a b) n (+ n (* 0.02 lg)))
     (if (> lg 1e-6)
@@ -4410,24 +4660,48 @@
     (setq ch (cdr ch)))
   n
 )
-;; trajet complet (écran) passant par les points, en gardant ses distances
-(defun iba:trace-router (pts exist lay a1 a2 / esp r i n best nb c note ex pa pb pres)
-  (setq esp (atof *IBA:TRACE-ESPACE*) i 0 n (- (length pts) 2) r (list (car pts)))
+;; trajet complet (écran) passant par les points, en gardant ses distances avec les autres câbles
+;; et sans traverser d'équipement ; il s'arrête au bord de l'équipement d'arrivée
+(defun iba:trace-router (pts exist lay a1 a2 / esp r i n best nb c note ex pa pb pres obst genes cands bb mg d e socles g)
+  (setq esp (atof *IBA:TRACE-ESPACE*) i 0 n (- (length pts) 2) r (list (car pts))
+        obst (iba:trace-obstacles) mg *IBA:TRACE-EVITE*)
   (setq ex (mapcar '(lambda (e) (list (iba:ecran (car e)) (iba:ecran (cadr e)) (caddr e))) exist))
   (while (cdr pts)
     ;; seuls les câbles proches de ce tronçon comptent
-    (setq best nil pa (car pts) pb (cadr pts) pres nil)
+    (setq best nil pa (car pts) pb (cadr pts) pres nil genes nil socles nil)
     (foreach e ex
       (if (and (<= (min (car (car e)) (car (cadr e))) (+ (max (car pa) (car pb)) esp))
                (>= (max (car (car e)) (car (cadr e))) (- (min (car pa) (car pb)) esp))
                (<= (min (cadr (car e)) (cadr (cadr e))) (+ (max (cadr pa) (cadr pb)) esp))
                (>= (max (cadr (car e)) (cadr (cadr e))) (- (min (cadr pa) (cadr pb)) esp)))
         (setq pres (cons e pres))))
-    (foreach c (iba:trace-candidats pa pb (if (= i 0) a1) (if (= i n) a2))
-      (setq note (iba:trace-note c pres lay esp))
+    ;; les équipements des environs, sauf celui d'où l'on part et celui où l'on arrive
+    (setq d (+ *IBA:TRACE-EQUIP-MAX* mg))
+    (foreach bb obst
+      (if (and (<= (car bb) (+ (max (car pa) (car pb)) d)) (>= (caddr bb) (- (min (car pa) (car pb)) d))
+               (<= (cadr bb) (+ (max (cadr pa) (cadr pb)) d)) (>= (cadddr bb) (- (min (cadr pa) (cadr pb)) d)))
+        (progn
+          ;; l'équipement d'où part ce tronçon (une étiquette, par son bord) : on n'y rentre pas
+          (if (and (iba:cab-dans pa bb 0.001) (not (iba:cab-dans pb bb 0.001))) (setq socles (cons bb socles)))
+          (setq bb (iba:trace-gonfler bb))
+          (if (and (not (iba:cab-dans pa bb 0.0)) (not (iba:cab-dans pb bb 0.0)))
+            (setq genes (cons bb genes))))))
+    (setq cands (iba:trace-candidats pa pb (if (= i 0) a1) (if (= i n) a2)))
+    ;; un contournement par équipement placé entre les deux points
+    (if (/= *trace-mode* "0")
+      (foreach bb genes
+        (if (and (<= (car bb) (+ (max (car pa) (car pb)) mg)) (>= (caddr bb) (- (min (car pa) (car pb)) mg))
+                 (<= (cadr bb) (+ (max (cadr pa) (cadr pb)) mg)) (>= (cadddr bb) (- (min (cadr pa) (cadr pb)) mg)))
+          (setq cands (append cands (iba:trace-detours pa pb bb mg (if (= i 0) a1) (if (= i n) a2)))))))
+    (foreach c cands
+      (setq note (iba:trace-note c pres lay esp (append socles genes)))
       (if (or (null best) (< note (- nb 1e-6))) (setq best c nb note)))
+    ;; aucun trajet simple n'évite les équipements : on cherche un chemin libre sur le quadrillage
+    (if (and (/= *trace-mode* "0") (> (iba:trace-genes best (append socles genes)) 0)
+             (setq g (iba:trace-grille pa pb genes socles (if (= i 0) a1))))
+      (setq best g))
     (setq r (append r (cdr best)) pts (cdr pts) i (1+ i)))
-  r
+  (iba:trace-arret r obst)
 )
 
 ;; ----- mise en forme -----
@@ -4595,28 +4869,40 @@
                       (apply 'append (mapcar '(lambda (x) (list (list 10 (car (car x)) (cadr (car x))) (cons 42 (cadr x)))) a))))
       q))
 )
-(defun iba:trace-dessiner (dep clics / lay asp exist deb fin a1 a2 pts v cur rayon rs x cd cf ok)
+(defun iba:trace-dessiner (dep clics / lay asp exist deb fin a1 a2 pts v cur rayon rs x cd cf ok cible)
   (setq lay (car dep) asp (iba:trace-aspect-voulu (cadddr dep)) rayon (atof *IBA:TRACE-RAYON*) rs (atof *IBA:TRACE-SAUT*))
+  ;; un dernier clic sur un équipement vise son milieu ; le câble s'arrêtera à son bord
+  (setq clics (append (reverse (cdr (reverse clics))) (list (iba:trace-centre (last clics)))))
   (command "_.UNDO" "_BEGIN")
   ;; un clic sur l'angle arrondi d'un câble (plus près de l'angle que de tout tronçon droit) : l'angle redevient droit
   (setq exist (iba:trace-existants))
   (if (null (cadr dep))
     (setq x (iba:trace-accrocher (caddr dep) exist lay)
           cd (iba:trace-coin (caddr dep) lay (if (cadddr x) (distance (gf:2d (caddr dep)) (car x)) *IBA:TRACE-TOL*))))
-  (setq x (iba:trace-accrocher (last clics) exist lay)
-        cf (iba:trace-coin (last clics) lay (if (cadddr x) (distance (gf:2d (last clics)) (car x)) *IBA:TRACE-TOL*)))
+  (setq cible (iba:trace-equipement (last clics)))
+  (if (not cible)
+    (setq x (iba:trace-accrocher (last clics) exist lay)
+          cf (iba:trace-coin (last clics) lay (if (cadddr x) (distance (gf:2d (last clics)) (car x)) *IBA:TRACE-TOL*))))
   (if (or cd cf) (setq exist (iba:trace-existants)))
   ;; départ : côté de l'étiquette tourné vers le premier clic, ou dérivation d'un câble
   (cond
     ((cadr dep) (setq x (iba:trace-cote (cadr dep) (car clics)) deb (list (car x) nil) a1 (iba:trace-axe (cadr x))))
     (cd (setq deb (list cd nil nil T)))
     (T (setq deb (iba:trace-accrocher (caddr dep) exist lay))
+       (if (and (cadr deb) (not *trace-derivation*))
+         (progn
+           (setq x (iba:trace-regrouper (car deb) lay (caddr deb) exist))
+           (if (> (distance x (gf:2d (car deb))) 0.02) (setq *trace-nb-groupe* (1+ (cond (*trace-nb-groupe*) (0)))))
+           (setq deb (cons x (cdr deb)))))
        (if (cadr deb) (setq a1 (if (= (iba:trace-axe (caddr deb)) "H") "V" "H")))))
+  ;; arrivée sur un équipement : le câble s'arrête à son bord, sans s'accrocher à un câble qui y passe ;
   ;; arrivée sur un câble du calque : on le rejoint d'équerre
-  (if cf
-    (setq fin (list cf nil nil T))
-    (progn
+  (cond
+    (cible (setq fin (list (gf:2d (last clics)) nil nil nil)))
+    (cf (setq fin (list cf nil nil T)))
+    (T
       (setq fin (iba:trace-accrocher (last clics) exist lay))
+      (if (cadr fin) (setq fin (cons (iba:trace-regrouper (car fin) lay (caddr fin) exist) (cdr fin))))
       (if (cadr fin) (setq a2 (if (= (iba:trace-axe (caddr fin)) "H") "V" "H")))))
   ;; un petit trait posé à cheval sur un câble : on le laisse tel quel
   (if (and (null (cdr clics)) (< (distance (car deb) (car fin)) 1e-3) (null (cadr dep)))
@@ -4624,7 +4910,12 @@
   (setq pts (append (list (car deb)) (reverse (cdr (reverse clics))) (list (car fin))))
   (setq pts (mapcar 'iba:plan (iba:trace-router (mapcar 'iba:ecran pts) exist lay a1 a2)))
   (setq pts (iba:trace-nettoyer pts))
-  (if (not *trace-derivation*) (setq *trace-tronc* pts))
+  ;; aucun passage libre trouvé : on le dit, le câble est à reprendre à la main
+  (if (and (cdr pts) (not (iba:trace-libre pts)))
+    (progn
+      (setq *trace-nb-traverse* (1+ (cond (*trace-nb-traverse*) (0))))
+      (princ "\nAttention : pas de passage libre, ce câble traverse un équipement. Ajoutez un point de passage, ou reprenez-le à la main.")))
+  (if (not *trace-derivation*) (setq *trace-tronc* (iba:trace-troncons pts)))
   (if (cdr pts)
     (progn
       (setq v (iba:trace-raccords pts rayon))
@@ -4639,73 +4930,133 @@
       (if (cadddr deb) (iba:trace-connex (car deb) lay asp))
       (if (cadddr fin) (iba:trace-connex (car fin) lay asp))
       ;; une commande (violet) qui part d'un câble : son alimentation principale passe en pointillé
-      (if (and (= *trace-aspect* "2") (null (cadr dep)) (cadddr deb) (not *trace-derivation*)) (iba:trace-principal (car deb) lay))
+      (if (and (= *trace-aspect* "2") (null (cadr dep)) (cadddr deb) (or (not *trace-derivation*) *trace-sur-cable*)) (iba:trace-principal (car deb) lay))
       (setq ok T)))
   (command "_.UNDO" "_END")
   ok
 )
 ;; ----- câble principal et dérivations -----
+;; tronçons droits (a b) d'une suite de sommets, et ceux d'un câble déjà dessiné
+(defun iba:trace-troncons (pts / r)
+  (while (cdr pts) (setq r (cons (list (car pts) (cadr pts)) r) pts (cdr pts)))
+  (reverse r)
+)
+(defun iba:trace-troncons-objet (e / r s)
+  (foreach s (iba:cab-segs (entget e))
+    (if (equal (caddr s) 0.0 1e-9) (setq r (cons (list (car s) (cadr s)) r))))
+  (reverse r)
+)
 ;; point du câble principal où raccorder l'équipement p : en face de lui, à l'écart des angles
-;; et des bouts. tronc = sommets du câble principal (avant raccords) ; dec = décalage vers le
-;; départ du câble (dérivation « en crochet »). Renvoie (point distance-à-l'équipement angle-du-tronçon) ou nil.
-(defun iba:trace-pied (p tronc rayon dec / a b n i lg u m0 m1 u0 d best)
-  (setq n (length tronc) i 0)
-  (while (< i (1- n))
-    (setq a (nth i tronc) b (nth (1+ i) tronc) lg (distance a b))
+;; et des bouts. tronc = tronçons droits (a b) du câble principal ; dec = décalage vers le départ
+;; du câble (crochet). Renvoie (point distance-à-l'équipement angle-du-tronçon) ou nil.
+(defun iba:trace-pied (p tronc rayon dec / s a b lg u mm m0 u0 d best longs)
+  (setq mm (max *IBA:TRACE-MARGE* (+ rayon 0.1)))
+  ;; de préférence sur un tronçon assez long pour y poser un point de connexion à l'écart des angles
+  (foreach s tronc (if (>= (distance (car s) (cadr s)) (* 2.0 mm)) (setq longs (cons s longs))))
+  (foreach s (cond ((reverse longs)) (tronc))
+    (setq a (car s) b (cadr s) lg (distance a b))
     (if (> lg 1e-6)
       (progn
-        (setq m0 (if (= i 0) *IBA:TRACE-MARGE* (+ rayon 0.1))
-              m1 (if (= i (- n 2)) *IBA:TRACE-MARGE* (+ rayon 0.1)))
-        (if (> (+ m0 m1) lg) (setq m0 (/ lg 2.0) m1 (/ lg 2.0)))
-        (setq u  (/ (+ (* (- (car p) (car a)) (- (car b) (car a))) (* (- (cadr p) (cadr a)) (- (cadr b) (cadr a)))) lg)
+        (setq m0 (min mm (/ lg 2.0))
+              u  (/ (+ (* (- (car p) (car a)) (- (car b) (car a))) (* (- (cadr p) (cadr a)) (- (cadr b) (cadr a)))) lg)
               d  (distance p (polar a (angle a b) (max 0.0 (min lg u))))
-              u0 (max m0 (min (- lg m1) (- u dec))))
-        (if (or (null best) (< d (cadr best))) (setq best (list (polar a (angle a b) u0) d (angle a b))))))
-    (setq i (1+ i)))
+              u0 (max m0 (min (- lg m0) (- u dec))))
+        (if (or (null best) (< d (cadr best))) (setq best (list (polar a (angle a b) u0) d (angle a b)))))))
   best
 )
-;; dérivation en crochet du câble principal vers l'équipement p, avec son point de connexion ;
-;; T si elle est tracée. Le crochet : la dérivation quitte le câble principal d'équerre, un peu
-;; avant l'équipement (côté étiquette), puis tourne et finit parallèle au câble.
-(defun iba:trace-deriver (dep p / q asp ancien r exist pas k x ok le coin)
-  (setq q (iba:trace-pied p *trace-tronc* (atof *IBA:TRACE-RAYON*) 0.0))
-  ;; équipement presque posé sur le câble : pas la place d'un crochet, simple bout de câble droit
-  (if (and q (> (cadr q) 0.15))
-    (setq q (iba:trace-pied p *trace-tronc* (atof *IBA:TRACE-RAYON*) (atof *IBA:TRACE-CROCHET*))))
-  ;; le point de connexion doit tomber sur un tronçon droit du câble principal : s'il tombe sur
-  ;; un pont ou dans une coupure (croisement avec un autre câble), on le glisse juste à côté
-  (if (and q (> (cadr q) 0.02))
+;; les connexions se regroupent : s'il y a déjà un point de connexion sur le même câble, dans
+;; l'axe (ang) et à moins de *IBA:TRACE-GROUPE* de p, le nouveau raccordement part de ce point.
+;; Ce point doit être en plein tronçon droit du câble (pas à son bout, là où il en rejoint un
+;; autre) : exist = tronçons des câbles (iba:trace-existants). Renvoie ce point, ou p.
+(defun iba:trace-regrouper (p lay ang exist / ss i q d le best r s bon)
+  (setq r (atof *IBA:TRACE-GROUPE*))
+  (if (and (> r 0.0) (setq ss (ssget "_X" (list '(0 . "INSERT") (cons 2 (car *IBA:TRACE-CONNEX*)) (cons 8 lay)))))
     (progn
-      (setq exist (iba:trace-existants) pas (+ (* 1.5 (atof *IBA:TRACE-SAUT*)) 0.05))
-      (foreach k '(0 -1 1 -2 2 -3 3)
-        (if (not ok)
+      (setq i 0)
+      (while (< i (sslength ss))
+        (setq q  (gf:2d (cdr (assoc 10 (entget (ssname ss i))))) i (1+ i)
+              d  (distance (gf:2d p) q)
+              le (+ (* (- (car q) (car p)) (cos ang)) (* (- (cadr q) (cadr p)) (sin ang))))
+        (if (and (<= d r) (<= (sqrt (max 0.0 (- (* d d) (* le le)))) *IBA:TRACE-TOL*) (or (null best) (< d (car best))))
           (progn
-            (setq x (iba:trace-accrocher (polar (car q) (caddr q) (* k pas)) exist (car dep)))
-            (if (and (cadddr x) (cadr x)) (setq ok (car x))))))
-      (if ok (setq q (cons ok (cdr q))))))
-  (if (and q (> (cadr q) 0.02))
+            (setq bon nil)
+            (foreach s exist
+              (if (and (= (strcase (caddr s)) (strcase lay))
+                       (< (abs (sin (- (angle (car s) (cadr s)) ang))) 0.05)
+                       (<= (iba:cab-dist q (car s) (cadr s)) *IBA:TRACE-TOL*)
+                       (> (distance q (car s)) 0.05) (> (distance q (cadr s)) 0.05))
+                (setq bon T)))
+            (if bon (setq best (list d q))))))))
+  (if best (cadr best) (gf:2d p))
+)
+;; le point de connexion doit tomber sur un tronçon droit du câble principal : s'il tombe sur
+;; un pont ou dans une coupure (croisement avec un autre câble), on le glisse juste à côté
+(defun iba:trace-pied-droit (q exist lay / pas ok x k)
+  (setq pas (+ (* 1.5 (atof *IBA:TRACE-SAUT*)) 0.05))
+  (foreach k '(0 -1 1 -2 2 -3 3)
+    (if (not ok)
+      (progn
+        (setq x (iba:trace-accrocher (polar (car q) (caddr q) (* k pas)) exist lay))
+        (if (and (cadddr x) (cadr x)) (setq ok (car x))))))
+  (if ok (cons ok (cdr q)) q)
+)
+;; clics du crochet qui part du point de connexion q = (point distance angle) vers l'équipement p :
+;; d'équerre sur le câble jusqu'à la hauteur de l'équipement, puis parallèle au câble
+(defun iba:trace-crochet (q p / le coin)
+  (setq le (+ (* (- (car p) (car (car q))) (cos (caddr q))) (* (- (cadr p) (cadr (car q))) (sin (caddr q))))
+        coin (polar p (caddr q) (- le)))
+  (if (and (> (abs le) 0.05) (> (distance coin (car q)) 0.05)) (list coin p) (list p))
+)
+;; dérivation en crochet du câble principal vers l'équipement p, avec son point de connexion ;
+;; T si elle est tracée. On essaie, dans l'ordre : le point de connexion voisin s'il y en a un
+;; (les connexions se regroupent), le crochet habituel (départ un peu avant l'équipement, côté
+;; étiquette), le crochet retourné (départ un peu après), puis tout droit. Le premier qui ne
+;; traverse aucun équipement est gardé.
+(defun iba:trace-deriver (dep p / q0 q g asp ancien r exist dec rayon essais x choisi clics)
+  (setq p (iba:trace-centre p) dec (atof *IBA:TRACE-CROCHET*) rayon (atof *IBA:TRACE-RAYON*)
+        q0 (iba:trace-pied p *trace-tronc* rayon 0.0))
+  (if (and q0 (> (cadr q0) 0.02))
     (progn
-      ;; angle du crochet : en face du point de connexion, à la hauteur de l'équipement
-      (setq le (+ (* (- (car p) (car (car q))) (cos (caddr q))) (* (- (cadr p) (cadr (car q))) (sin (caddr q))))
-            coin (polar p (caddr q) (- le)))
+      (setq exist (iba:trace-existants))
+      ;; équipement presque posé sur le câble : pas la place d'un crochet, simple bout de câble droit
+      (if (> (cadr q0) 0.15)
+        (progn
+          (setq q (iba:trace-pied-droit (iba:trace-pied p *trace-tronc* rayon dec) exist (car dep))
+                g (iba:trace-regrouper (car q) (car dep) (caddr q) exist))
+          (if (> (distance g (car q)) 0.02) (setq essais (list (cons g (cdr q)))) (setq g nil))
+          (setq essais (append essais
+                               (list q (iba:trace-pied-droit (iba:trace-pied p *trace-tronc* rayon (- dec)) exist (car dep)))))))
+      (setq essais (append essais (list (iba:trace-pied-droit q0 exist (car dep)))))
+      (foreach x essais
+        (if (and (null choisi) (iba:trace-libre (cons (car x) (iba:trace-crochet x p)))) (setq choisi x)))
+      ;; aucun crochet ne passe sans traverser un équipement : on part du point de connexion
+      ;; habituel et on laisse chercher un chemin libre jusqu'à l'équipement
+      (if choisi
+        (setq clics (iba:trace-crochet choisi p))
+        (setq choisi (cond (q) ((last essais))) clics (list p)))
       ;; la dérivation garde la couleur du départ ; le pointillé est réservé au câble principal
       (setq ancien *trace-aspect* *trace-derivation* T)
       (if (= *trace-aspect* "1") (setq *trace-aspect* "0"))
       (foreach x (cadddr dep) (if (/= (car x) 6) (setq asp (cons x asp))))
-      (setq r (iba:trace-dessiner (list (car dep) nil (car q) (reverse asp))
-                                  (if (and (> (abs le) 0.05) (> (distance coin (car q)) 0.05)) (list coin p) (list p))))
+      (setq r (iba:trace-dessiner (list (car dep) nil (car choisi) (reverse asp)) clics))
       (setq *trace-aspect* ancien *trace-derivation* nil)
+      (if (and r g (equal (car choisi) g 1e-6)) (setq *trace-nb-groupe* (1+ (cond (*trace-nb-groupe*) (0)))))
       r))
 )
-;; équipements à raccorder sur le câble principal : une dérivation par clic ; renvoie leur nombre
-(defun iba:trace-equipements (dep / p n)
+;; équipements à raccorder sur le câble principal : une dérivation par clic ; renvoie leur nombre.
+;; choix = T quand on est parti d'un câble déjà tracé : on peut aussi demander d'en faire partir
+;; un nouveau câble principal (la fonction renvoie alors "Nouveau").
+(defun iba:trace-equipements (dep choix / p n fin)
   (setq n 0)
-  (while (setq p (getpoint (if (= n 0)
-                             "\nCâble principal tracé. Cliquez un équipement à raccorder dessus <terminer ce câble> : "
-                             "\nÉquipement suivant à raccorder <terminer ce câble> : ")))
-    (if (iba:trace-deriver dep (gf:2d (trans p 1 0)))
-      (setq n (1+ n))
-      (princ "\nPas de dérivation ici : ce point est sur le câble principal.")))
+  (while (not fin)
+    (if (and choix (= n 0)) (initget "Nouveau"))
+    (setq p (getpoint (cond ((and choix (= n 0)) "\nCliquez un équipement à raccorder sur ce câble [Nouveau câble principal partant de ce câble] <terminer> : ")
+                            ((= n 0) "\nCâble principal tracé. Cliquez un équipement à raccorder dessus <terminer ce câble> : ")
+                            (T "\nÉquipement suivant à raccorder <terminer ce câble> : "))))
+    (cond ((null p) (setq fin T))
+          ((= p "Nouveau") (setq fin T n "Nouveau"))
+          ((iba:trace-deriver dep (gf:2d (trans p 1 0))) (setq n (1+ n)))
+          (T (princ "\nPas de dérivation ici : ce point est sur le câble."))))
   n
 )
 ;; saisie du trajet du câble principal après le départ ; renvoie les points (plan), dans l'ordre
@@ -4723,27 +5074,42 @@
           (T (setq pts (cons (gf:2d (trans p 1 0)) pts) der p))))
   (reverse pts)
 )
-;; trace des câbles à la suite : le câble principal, puis ses dérivations ; renvoie le nombre de
-;; câbles principaux (dérivations comptées dans *trace-nb-deriv*)
-(defun iba:trace-boucle (/ n dep clics base)
-  (setq n 0 *cab-noms* nil *trace-derivation* nil *trace-nb-deriv* 0)
+;; trace des câbles à la suite. Départ sur une étiquette : le câble principal, puis ses dérivations.
+;; Départ sur un câble déjà tracé : on y raccorde directement des équipements (ou, au choix, on en
+;; fait partir un nouveau câble principal). Renvoie le nombre de câbles principaux ; les
+;; dérivations sont comptées dans *trace-nb-deriv*, les regroupements dans *trace-nb-groupe*.
+(defun iba:trace-boucle (/ n dep clics base r)
+  (setq n 0 *cab-noms* nil *trace-derivation* nil *trace-sur-cable* nil *trace-nb-deriv* 0 *trace-nb-groupe* 0 *trace-nb-traverse* 0 *trace-obst* nil)
   (while (setq dep (iba:trace-depart))
-    (setq base (if (cadr dep) (iba:cab-milieu (cadr dep)) (caddr dep)))
+    (setq base (if (cadr dep) (iba:cab-milieu (cadr dep)) (caddr dep)) r nil)
     (princ (strcat "\nCalque du câble : " (car dep)))
-    (if (setq clics (iba:trace-saisir base))
-      (if (iba:trace-dessiner dep clics)
-        (setq n (1+ n) *trace-nb-deriv* (+ *trace-nb-deriv* (iba:trace-equipements dep))))))
+    (if (and (null (cadr dep)) (nth 4 dep) (setq *trace-tronc* (iba:trace-troncons-objet (nth 4 dep))))
+      (progn
+        (setq *trace-sur-cable* T r (iba:trace-equipements dep T) *trace-sur-cable* nil)
+        (if (/= r "Nouveau") (setq *trace-nb-deriv* (+ *trace-nb-deriv* r)))))
+    (if (or (null r) (= r "Nouveau"))
+      (if (setq clics (iba:trace-saisir base))
+        (if (iba:trace-dessiner dep clics)
+          (setq n (1+ n) *trace-nb-deriv* (+ *trace-nb-deriv* (iba:trace-equipements dep nil)))))))
   n
 )
 ;; phrase de bilan après un tracé
 (defun iba:trace-bilan (n)
-  (strcat (itoa n) " câble(s) principal(aux)"
-          (if (> *trace-nb-deriv* 0) (strcat " et " (itoa *trace-nb-deriv*) " dérivation(s) en crochet avec point de connexion") "")
-          " tracé(s).")
+  (strcat
+    (cond ((and (= n 0) (= *trace-nb-deriv* 0)) "Rien de tracé")
+          ((= n 0) (strcat (itoa *trace-nb-deriv*) " dérivation(s) en crochet tracée(s)"))
+          (T (strcat (itoa n) " câble(s) principal(aux)"
+                     (if (> *trace-nb-deriv* 0) (strcat " et " (itoa *trace-nb-deriv*) " dérivation(s) en crochet") "")
+                     " tracé(s)")))
+    (if (> (cond (*trace-nb-groupe*) (0)) 0) (strcat ", dont " (itoa *trace-nb-groupe*) " regroupée(s) sur un point de connexion voisin") "")
+    "."
+    (if (> (cond (*trace-nb-traverse*) (0)) 0)
+      (strcat " ATTENTION : " (itoa *trace-nb-traverse*) " câble(s) traverse(nt) un équipement, faute de passage libre : à reprendre.")
+      ""))
 )
 (defun iba:trace-lire ()
   (setq *trace-mode* (if (= (get_tile "m0") "1") "0" "1")
-        *IBA:TRACE-CROCHET* (get_tile "crochet")
+        *IBA:TRACE-CROCHET* (get_tile "crochet") *IBA:TRACE-GROUPE* (get_tile "groupe")
         *trace-aspect* (cond ((= (get_tile "a1") "1") "1") ((= (get_tile "a2") "1") "2") (T "0"))
         *trace-crois* (if (= (get_tile "coupe") "1") "coupe" "arc")
         *IBA:TRACE-RAYON* (get_tile "rayon") *IBA:TRACE-SAUT* (get_tile "saut")
@@ -4841,6 +5207,7 @@
     (iba:bandeau "TRACER UN CABLE")
     (set_tile (if (= *trace-mode* "0") "m0" "m1") "1")
     (set_tile "crochet" *IBA:TRACE-CROCHET*)
+    (set_tile "groupe" *IBA:TRACE-GROUPE*)
     (set_tile (if (= *trace-crois* "coupe") "coupe" "arc") "1")
     (set_tile (strcat "a" *trace-aspect*) "1")
     (set_tile "rayon" *IBA:TRACE-RAYON*) (set_tile "saut" *IBA:TRACE-SAUT*) (set_tile "espace" *IBA:TRACE-ESPACE*)
@@ -4874,13 +5241,17 @@
     "    : text { label = \"1.  Cliquez « Tracer », puis sélectionnez l'étiquette du câble : il prend son calque et sa couleur.\"; }"
     "    : text { label = \"2.  Cliquez le trajet du câble principal jusqu'à son dernier équipement, puis Entrée.\"; }"
     "    : text { label = \"3.  Cliquez un à un les équipements à raccorder dessus : chacun reçoit sa dérivation en crochet et son point de connexion. Entrée pour finir.\"; }"
-    "    : text { label = \"Pour repartir d'un câble déjà tracé, sélectionnez-le à la place de l'étiquette.\"; } }"
+    "    : text { label = \"Pour ajouter un équipement sur un câble déjà tracé : sélectionnez ce câble à la place de l'étiquette, puis cliquez l'équipement.\"; }"
+    "    : text { label = \"Un câble ne traverse jamais un équipement : il s'arrête à son bord et contourne les autres.\"; } }"
     "  : row {"
     "    : column {"
     "      : boxed_column { label = \"Les dérivations\";"
     "        : text { label = \"Chaque équipement est raccordé en crochet sur le câble\"; }"
     "        : text { label = \"principal, avec son point de connexion.\"; }"
-    "        : edit_box { key = \"crochet\"; label = \"Décalage du crochet (m) :\"; edit_width = 8; } }"
+    "        : edit_box { key = \"crochet\"; label = \"Décalage du crochet (m) :\"; edit_width = 8; }"
+    "        : edit_box { key = \"groupe\"; label = \"Regrouper les connexions à moins de (m) :\"; edit_width = 8; }"
+    "        : text { label = \"Un raccordement proche d'un point de connexion du même\"; }"
+    "        : text { label = \"câble part de ce point, au lieu d'en créer un autre à côté.\"; } }"
     "      : boxed_column { label = \"Le trajet du câble principal\";"
     "        : radio_column { key = \"mode\";"
     "          : radio_button { key = \"m1\"; label = \"En équerre, sans longer les autres câbles\"; }"
