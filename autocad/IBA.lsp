@@ -4210,10 +4210,9 @@
 ;;;   On sélectionne l'étiquette (repère) de départ : le câble prend son calque
 ;;;   et part du milieu d'un de ses côtés. On clique ensuite le trajet du câble
 ;;;   PRINCIPAL jusqu'à son dernier équipement, puis, un à un, les équipements à
-;;;   raccorder dessus : chacun reçoit sa dérivation d'équerre et son point de
-;;;   connexion, comme sur les plans IBA. (Autre choix : un seul trait qui passe
-;;;   d'équipement en équipement.) Le trajet est choisi pour ne pas longer les
-;;;   autres câbles ; raccords et croisements reprennent le style du plan.
+;;;   raccorder dessus : chacun reçoit sa dérivation en crochet et son point de
+;;;   connexion, comme sur les plans IBA. Le trajet est choisi pour ne pas longer
+;;;   les autres câbles ; raccords et croisements reprennent le style du plan.
 ;;; ---------------------------------------------------------------------------
 (setq *IBA:TRACE-RAYON*  "0.2")              ; rayon des raccords (m)
 (setq *IBA:TRACE-SAUT*   "0.08")             ; rayon de l'arc de croisement, ou demi-coupure (m)
@@ -4222,7 +4221,7 @@
 (setq *IBA:TRACE-TOL*    0.10)               ; distance à laquelle un clic "accroche" un câble existant (m)
 (setq *IBA:TRACE-POINTILLE* "CACHE2")        ; type de ligne des câbles tracés « en pointillé »
 (setq *IBA:TRACE-VIOLET* 6)                  ; couleur des câbles tracés « en violet » (6 = magenta)
-(setq *IBA:TRACE-CROCHET* "0.5")             ; dérivation « en crochet » : décalage du point de connexion vers l'étiquette (m)
+(setq *IBA:TRACE-CROCHET* "0.5")             ; dérivation en crochet : décalage du point de connexion vers l'étiquette (m)
 (setq *IBA:TRACE-MARGE*  0.3)                ; pas de point de connexion à moins de cette distance d'un bout du câble principal (m)
 
 (defun iba:echapper (s / r i c)
@@ -4665,11 +4664,13 @@
     (setq i (1+ i)))
   best
 )
-;; dérivation du câble principal vers l'équipement p, avec son point de connexion ; T si elle est tracée
-(defun iba:trace-deriver (dep p / q asp ancien r exist pas k x ok)
+;; dérivation en crochet du câble principal vers l'équipement p, avec son point de connexion ;
+;; T si elle est tracée. Le crochet : la dérivation quitte le câble principal d'équerre, un peu
+;; avant l'équipement (côté étiquette), puis tourne et finit parallèle au câble.
+(defun iba:trace-deriver (dep p / q asp ancien r exist pas k x ok le coin)
   (setq q (iba:trace-pied p *trace-tronc* (atof *IBA:TRACE-RAYON*) 0.0))
-  ;; en crochet : seulement si l'équipement est assez loin du câble pour que le crochet se voie
-  (if (and q (= *trace-deriv* "1") (> (cadr q) 0.15))
+  ;; équipement presque posé sur le câble : pas la place d'un crochet, simple bout de câble droit
+  (if (and q (> (cadr q) 0.15))
     (setq q (iba:trace-pied p *trace-tronc* (atof *IBA:TRACE-RAYON*) (atof *IBA:TRACE-CROCHET*))))
   ;; le point de connexion doit tomber sur un tronçon droit du câble principal : s'il tombe sur
   ;; un pont ou dans une coupure (croisement avec un autre câble), on le glisse juste à côté
@@ -4684,11 +4685,15 @@
       (if ok (setq q (cons ok (cdr q))))))
   (if (and q (> (cadr q) 0.02))
     (progn
+      ;; angle du crochet : en face du point de connexion, à la hauteur de l'équipement
+      (setq le (+ (* (- (car p) (car (car q))) (cos (caddr q))) (* (- (cadr p) (cadr (car q))) (sin (caddr q))))
+            coin (polar p (caddr q) (- le)))
       ;; la dérivation garde la couleur du départ ; le pointillé est réservé au câble principal
       (setq ancien *trace-aspect* *trace-derivation* T)
       (if (= *trace-aspect* "1") (setq *trace-aspect* "0"))
       (foreach x (cadddr dep) (if (/= (car x) 6) (setq asp (cons x asp))))
-      (setq r (iba:trace-dessiner (list (car dep) nil (car q) (reverse asp)) (list p)))
+      (setq r (iba:trace-dessiner (list (car dep) nil (car q) (reverse asp))
+                                  (if (and (> (abs le) 0.05) (> (distance coin (car q)) 0.05)) (list coin p) (list p))))
       (setq *trace-aspect* ancien *trace-derivation* nil)
       r))
 )
@@ -4703,15 +4708,13 @@
       (princ "\nPas de dérivation ici : ce point est sur le câble principal.")))
   n
 )
-;; saisie des points après le départ ; renvoie les points (plan), dans l'ordre
-(defun iba:trace-saisir (base / pts p fin der principal)
-  (setq der (trans (list (car base) (cadr base) 0.0) 0 1) principal (= *trace-forme* "1"))
+;; saisie du trajet du câble principal après le départ ; renvoie les points (plan), dans l'ordre
+(defun iba:trace-saisir (base / pts p fin der)
+  (setq der (trans (list (car base) (cadr base) 0.0) 0 1))
   (while (not fin)
     (initget "Annuler")
-    (setq p (getpoint der (cond ((and pts principal) "\nCâble principal : point suivant, jusqu'à son dernier équipement [Annuler le dernier point] <câble principal terminé> : ")
-                                (pts "\nÉquipement ou point suivant [Annuler le dernier point] <terminer le câble> : ")
-                                (principal "\nCâble principal : cliquez son trajet (points de passage, puis son dernier équipement) : ")
-                                (T "\nPremier équipement (ou point de passage) : "))))
+    (setq p (getpoint der (if pts "\nCâble principal : point suivant, jusqu'à son dernier équipement [Annuler le dernier point] <câble principal terminé> : "
+                                  "\nCâble principal : cliquez son trajet (points de passage, puis son dernier équipement) : ")))
     (cond ((null p) (setq fin T))
           ((= p "Annuler")
            (if pts (setq pts (cdr pts)))
@@ -4720,7 +4723,8 @@
           (T (setq pts (cons (gf:2d (trans p 1 0)) pts) der p))))
   (reverse pts)
 )
-;; trace des câbles à la suite ; renvoie le nombre de câbles (dérivations comptées dans *trace-nb-deriv*)
+;; trace des câbles à la suite : le câble principal, puis ses dérivations ; renvoie le nombre de
+;; câbles principaux (dérivations comptées dans *trace-nb-deriv*)
 (defun iba:trace-boucle (/ n dep clics base)
   (setq n 0 *cab-noms* nil *trace-derivation* nil *trace-nb-deriv* 0)
   (while (setq dep (iba:trace-depart))
@@ -4728,22 +4732,17 @@
     (princ (strcat "\nCalque du câble : " (car dep)))
     (if (setq clics (iba:trace-saisir base))
       (if (iba:trace-dessiner dep clics)
-        (progn
-          (setq n (1+ n))
-          (if (= *trace-forme* "1")
-            (setq *trace-nb-deriv* (+ *trace-nb-deriv* (iba:trace-equipements dep))))))))
+        (setq n (1+ n) *trace-nb-deriv* (+ *trace-nb-deriv* (iba:trace-equipements dep))))))
   n
 )
 ;; phrase de bilan après un tracé
 (defun iba:trace-bilan (n)
-  (strcat (itoa n) (if (= *trace-forme* "1") " câble(s) principal(aux)" " câble(s)")
-          (if (> *trace-nb-deriv* 0) (strcat " et " (itoa *trace-nb-deriv*) " dérivation(s) avec point de connexion") "")
+  (strcat (itoa n) " câble(s) principal(aux)"
+          (if (> *trace-nb-deriv* 0) (strcat " et " (itoa *trace-nb-deriv*) " dérivation(s) en crochet avec point de connexion") "")
           " tracé(s).")
 )
 (defun iba:trace-lire ()
   (setq *trace-mode* (if (= (get_tile "m0") "1") "0" "1")
-        *trace-forme* (if (= (get_tile "f0") "1") "0" "1")
-        *trace-deriv* (if (= (get_tile "d1") "1") "1" "0")
         *IBA:TRACE-CROCHET* (get_tile "crochet")
         *trace-aspect* (cond ((= (get_tile "a1") "1") "1") ((= (get_tile "a2") "1") "2") (T "0"))
         *trace-crois* (if (= (get_tile "coupe") "1") "coupe" "arc")
@@ -4752,8 +4751,6 @@
 )
 (defun iba:trace-defauts ()
   (if (null *trace-mode*) (setq *trace-mode* "1"))
-  (if (null *trace-forme*) (setq *trace-forme* "1"))      ; "1" câble principal + dérivations, "0" un seul trait
-  (if (null *trace-deriv*) (setq *trace-deriv* "0"))      ; "0" dérivations droites, "1" en crochet
   (if (null *trace-crois*) (setq *trace-crois* "arc"))
   (if (null *trace-aspect*) (setq *trace-aspect* "0"))
 )
@@ -4766,42 +4763,29 @@
   (vector_image (fix (- (car k) 6)) (fix (- (cadr k) 6)) (fix (+ (car k) 6)) (fix (+ (cadr k) 6)) 250)
   (vector_image (fix (- (car k) 6)) (fix (+ (cadr k) 6)) (fix (+ (car k) 6)) (fix (- (cadr k) 6)) 250)
 )
-(defun iba:trace-schema (/ w h m dep e1 e2 e3 xc r pts a b i u c cd tir direct coupe princ crochet dc k q)
+(defun iba:trace-schema (/ w h m dep e1 e2 e3 xc r pts a b i u c tir direct coupe dc k q)
   (setq w (dimx_tile "schema") h (dimy_tile "schema") m 12
         direct (= (get_tile "m0") "1") coupe (= (get_tile "coupe") "1")
-        princ (/= (get_tile "f0") "1") crochet (= (get_tile "d1") "1")
         c (if (= (get_tile "a2") "1") *IBA:TRACE-VIOLET* 5) tir (= (get_tile "a1") "1")
-        cd c                                          ; couleur des dérivations (jamais en pointillé)
         dep (list (+ m 38.0) (- h m 9.0))             ; bord droit de l'étiquette
+        e1  (list (- w m 26.0) (+ m 8.0))             ; dernier équipement du câble principal
+        e2  (list (* 0.52 w) (* 0.50 h))              ; raccordé sur le tronçon du bas
+        e3  (list (- w m 80.0) (* 0.36 h))            ; raccordé sur le tronçon qui monte
         xc  (* 0.30 w) r 8.0 dc 16.0)
-  (if princ
-    (setq e1 (list (- w m 26.0) (+ m 8.0))            ; dernier équipement du câble principal
-          e2 (list (* 0.52 w) (* 0.50 h))             ; raccordé sur le tronçon du bas
-          e3 (list (- w m 80.0) (* 0.36 h)))          ; raccordé sur le tronçon qui monte
-    (setq e1 (list (* 0.60 w) (* 0.24 h))
-          e2 (list (- w m 10.0) (* 0.68 h))))
-  (mode_tile "d0" (if princ 0 1)) (mode_tile "d1" (if princ 0 1))
-  (mode_tile "crochet" (if (and princ crochet) 0 1))
+  ;; trajet direct : le câble principal est en biais, les deux équipements de part et d'autre
+  (if direct (setq e2 (list (* 0.64 w) (* 0.74 h)) e3 (list (* 0.42 w) (* 0.20 h))))
   (start_image "schema")
   (fill_image 0 0 w h 255)
   (iba:im-cadre w h 254)
   ;; le câble déjà là
   (iba:im-trait (list xc m) (list xc (- h m)) 8)
-  ;; trajet : direct, ou en équerre avec ses raccords
+  ;; câble principal : direct, ou en équerre avec son raccord
   (setq pts
-    (cond
-      ((and princ direct) (list dep e1))
-      (princ
-       (append (list dep)
-               (mapcar '(lambda (k) (list (+ (- (car e1) r) (* r (sin k))) (+ (- (cadr dep) r) (* r (cos k))))) (list 0.0 0.52 1.05 (* 0.5 pi)))
-               (list e1)))
-      (direct (list dep e1 e2))
-      (T
-       (append (list dep)
-               (mapcar '(lambda (k) (list (+ (- (car e1) r) (* r (sin k))) (+ (- (cadr dep) r) (* r (cos k))))) (list 0.0 0.52 1.05 (* 0.5 pi)))
-               (list e1)
-               (mapcar '(lambda (k) (list (+ (- (car e2) r) (* r (sin k))) (- (+ (cadr e1) r) (* r (cos k))))) (list 0.0 0.52 1.05 (* 0.5 pi)))
-               (list e2)))))
+    (if direct
+      (list dep e1)
+      (append (list dep)
+              (mapcar '(lambda (k) (list (+ (- (car e1) r) (* r (sin k))) (+ (- (cadr dep) r) (* r (cos k))))) (list 0.0 0.52 1.05 (* 0.5 pi)))
+              (list e1))))
   ;; croisement avec le câble gris, sur le premier tronçon : un pont ou une coupure
   (setq a (car pts) b (cadr pts)
         i (list xc (+ (cadr a) (* (- (cadr b) (cadr a)) (/ (- xc (car a)) (- (car b) (car a))))))
@@ -4813,41 +4797,37 @@
                          (mapcar '(lambda (k) (polar i (+ u pi k) r)) (list 0.0 0.52 1.05 (* 0.5 pi) 2.09 2.62 pi))
                          (cdr pts))
                  c tir))
-  ;; les dérivations et leur point de connexion (trajet en équerre : d'équerre sur le câble principal)
-  (if (and princ (not direct))
-    (progn
-      ;; e2 au-dessus du tronçon du bas
-      (setq q (list (- (car e2) (if crochet dc 0.0)) (cadr dep)))
-      (iba:im-poly (if crochet
-                     (list q (list (car q) (+ (cadr e2) r)) (list (+ (car q) (* 0.3 r)) (+ (cadr e2) (* 0.3 r)))
-                           (list (+ (car q) r) (cadr e2)) e2)
-                     (list q e2))
-                   cd nil)
-      (iba:disque (fix (car q)) (fix (cadr q)) 4 cd)
-      ;; e3 à gauche du tronçon qui monte
-      (setq q (list (car e1) (+ (cadr e3) (if crochet dc 0.0))))
-      (iba:im-poly (if crochet
-                     (list q (list (+ (car e3) r) (cadr q)) (list (+ (car e3) (* 0.3 r)) (- (cadr q) (* 0.3 r))) (list (car e3) (- (cadr q) r)) e3)
-                     (list q e3))
-                   cd nil)
-      (iba:disque (fix (car q)) (fix (cadr q)) 4 cd)))
-  (if (and princ direct)
+  ;; les dérivations en crochet (jamais en pointillé) et leur point de connexion
+  (if direct
     (foreach k (list e2 e3)
-      ;; trajet direct : la dérivation rejoint le câble principal au plus court
+      ;; d'équerre sur le câble principal un peu avant l'équipement, puis parallèle à lui
       (setq a dep b e1
             u (/ (+ (* (- (car k) (car a)) (- (car b) (car a))) (* (- (cadr k) (cadr a)) (- (cadr b) (cadr a))))
-                 (+ (* (- (car b) (car a)) (- (car b) (car a))) (* (- (cadr b) (cadr a)) (- (cadr b) (cadr a)))))
-            q (list (+ (car a) (* u (- (car b) (car a)))) (+ (cadr a) (* u (- (cadr b) (cadr a))))))
-      (iba:im-poly (list q k) cd nil)
-      (iba:disque (fix (car q)) (fix (cadr q)) 4 cd)))
+                 (distance a b))
+            q (polar a (angle a b) (- u dc)))
+      (iba:im-poly (list q (polar k (angle a b) (- dc)) k) c nil)
+      (iba:disque (fix (car q)) (fix (cadr q)) 4 c))
+    (progn
+      ;; e2 au-dessus du tronçon du bas
+      (setq q (list (- (car e2) dc) (cadr dep)))
+      (iba:im-poly (list q (list (car q) (+ (cadr e2) r)) (list (+ (car q) (* 0.3 r)) (+ (cadr e2) (* 0.3 r)))
+                         (list (+ (car q) r) (cadr e2)) e2)
+                   c nil)
+      (iba:disque (fix (car q)) (fix (cadr q)) 4 c)
+      ;; e3 à gauche du tronçon qui monte
+      (setq q (list (car e1) (+ (cadr e3) dc)))
+      (iba:im-poly (list q (list (+ (car e3) r) (cadr q)) (list (+ (car e3) (* 0.3 r)) (- (cadr q) (* 0.3 r)))
+                         (list (car e3) (- (cadr q) r)) e3)
+                   c nil)
+      (iba:disque (fix (car q)) (fix (cadr q)) 4 c)))
   ;; l'étiquette et les équipements, par-dessus
   (fill_image m (- h m 18) 38 18 255)
   (iba:im-poly (list (list m (- h m 18)) (list (+ m 38) (- h m 18)) (list (+ m 38) (- h m)) (list m (- h m)) (list m (- h m 18))) 250 nil)
   (iba:ecrire (+ m 8) (- h m 14) 1.4 "D11" 250 nil)
-  (foreach k (if princ (list e1 e2 e3) (list e1 e2)) (iba:trace-carre k))
+  (foreach k (list e1 e2 e3) (iba:trace-carre k))
   (end_image)
   (set_tile "schemainfo"
-    (strcat (if princ "Câble principal" "Un seul trait") (if direct " direct" " en équerre") ", "
+    (strcat "Câble principal" (if direct " direct" " en équerre") ", "
             (if coupe "coupure" "pont") " au croisement, "
             (cond (tir "en pointillé.") ((= c 5) "couleur de l'étiquette.") (T "en violet."))))
 )
@@ -4860,8 +4840,6 @@
     (new_dialog "iba_tracer" *gf-dcl*)
     (iba:bandeau "TRACER UN CABLE")
     (set_tile (if (= *trace-mode* "0") "m0" "m1") "1")
-    (set_tile (if (= *trace-forme* "0") "f0" "f1") "1")
-    (set_tile (if (= *trace-deriv* "1") "d1" "d0") "1")
     (set_tile "crochet" *IBA:TRACE-CROCHET*)
     (set_tile (if (= *trace-crois* "coupe") "coupe" "arc") "1")
     (set_tile (strcat "a" *trace-aspect*) "1")
@@ -4869,7 +4847,7 @@
     (if info (set_tile "info" info))
     (iba:trace-schema)
     ;; le schéma suit chaque réglage
-    (foreach k '("forme" "deriv" "mode" "crois" "aspect") (action_tile k "(iba:trace-schema)"))
+    (foreach k '("mode" "crois" "aspect") (action_tile k "(iba:trace-schema)"))
     (action_tile "accept" "(iba:trace-lire) (done_dialog 1)")
     (action_tile "retour" "(iba:trace-lire) (done_dialog 5)")
     (action_tile "voir"   "(iba:trace-lire) (done_dialog 9)")
@@ -4895,19 +4873,15 @@
     "  : boxed_column { label = \"Comment faire, en 3 gestes\";"
     "    : text { label = \"1.  Cliquez « Tracer », puis sélectionnez l'étiquette du câble : il prend son calque et sa couleur.\"; }"
     "    : text { label = \"2.  Cliquez le trajet du câble principal jusqu'à son dernier équipement, puis Entrée.\"; }"
-    "    : text { label = \"3.  Cliquez un à un les équipements à raccorder dessus : chacun reçoit sa dérivation et son point de connexion. Entrée pour finir.\"; }"
+    "    : text { label = \"3.  Cliquez un à un les équipements à raccorder dessus : chacun reçoit sa dérivation en crochet et son point de connexion. Entrée pour finir.\"; }"
     "    : text { label = \"Pour repartir d'un câble déjà tracé, sélectionnez-le à la place de l'étiquette.\"; } }"
     "  : row {"
     "    : column {"
-    "      : boxed_column { label = \"Le dessin\";"
-    "        : radio_column { key = \"forme\";"
-    "          : radio_button { key = \"f1\"; label = \"Un câble principal, les équipements raccordés dessus\"; }"
-    "          : radio_button { key = \"f0\"; label = \"Un seul trait, d'équipement en équipement\"; } }"
-    "        : radio_row { key = \"deriv\"; label = \"Les dérivations\";"
-    "          : radio_button { key = \"d0\"; label = \"Droites\"; }"
-    "          : radio_button { key = \"d1\"; label = \"En crochet\"; } }"
+    "      : boxed_column { label = \"Les dérivations\";"
+    "        : text { label = \"Chaque équipement est raccordé en crochet sur le câble\"; }"
+    "        : text { label = \"principal, avec son point de connexion.\"; }"
     "        : edit_box { key = \"crochet\"; label = \"Décalage du crochet (m) :\"; edit_width = 8; } }"
-    "      : boxed_column { label = \"Le trajet\";"
+    "      : boxed_column { label = \"Le trajet du câble principal\";"
     "        : radio_column { key = \"mode\";"
     "          : radio_button { key = \"m1\"; label = \"En équerre, sans longer les autres câbles\"; }"
     "          : radio_button { key = \"m0\"; label = \"Direct : tout droit d'un clic à l'autre\"; } }"
