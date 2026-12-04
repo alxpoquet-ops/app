@@ -4486,6 +4486,12 @@
 (setq *IBA:TRACE-EQUIP-MAX* 6.0)             ; un bloc plus grand n'est pas un équipement (m)
 (setq *IBA:TRACE-EVITE* 0.15)                ; distance gardée en contournant un équipement (m)
 (setq *IBA:TRACE-RAIL*   0.15)               ; un câble qui longe un rail reste au moins à cette distance de son axe (m)
+(setq *IBA:AUTO-COULOIR* 0.8)                ; liaison automatique : écart entre la ligne principale et un équipement qu'elle longe (m)
+(setq *IBA:AUTO-DEPART*  0.6)                ; liaison automatique : quand le câble tourne dès la sortie de l'étiquette, à cette distance (m)
+(setq *IBA:AUTO-ANGLE*   5.0)                ; liaison automatique : un angle de plus sur le câble principal doit économiser autant de câble (m)
+(setq *IBA:AUTO-LOIN*    1.0)                ; liaison automatique : le câble principal va au plus loin ; s'arrêter 1 m plus près doit économiser autant de câble (m)
+(setq *IBA:AUTO-DROIT*   0.6)                ; liaison automatique : un raccordement plus court que ça est un simple trait droit, sans crochet (m)
+(setq *IBA:AUTO-RETOUR*  1.5)                ; liaison automatique : surcoût d'un équipement placé au-delà du bout de la ligne (m)
 (setq *IBA:TRACE-MARGE*  0.3)                ; pas de point de connexion à moins de cette distance d'un bout du câble principal (m)
 
 (defun iba:echapper (s / r i c)
@@ -4618,30 +4624,46 @@
 ;; ----- les équipements, que le câble ne doit jamais traverser -----
 ;; boîtes (x0 y0 x1 y1) en coordonnées écran des équipements et des étiquettes de l'espace
 ;; courant ; calculées une fois par série de tracés (*trace-obst* remis à nil au départ)
-(defun iba:trace-obstacles (/ ss i ed nom lay bb r c xs ys)
+;; boîte (plan) du bloc ed s'il compte comme un équipement (ou une étiquette), sinon nil
+(defun iba:trace-equip-p (ed / lay nom bb)
+  (setq lay (strcase (cdr (assoc 8 ed))))
+  (if (and (wcmatch lay *IBA:TRACE-EQUIP-CALQUES*) (not (wcmatch lay *IBA:TRACE-EQUIP-SAUF*)))
+    (progn
+      (setq nom (iba:cab-nom (cdr (assoc 2 ed))))
+      (if (and (not (wcmatch nom *IBA:CAB-CONNEX*))
+               (if (iba:cab-calque-p lay)
+                 (wcmatch nom *IBA:CAB-REPERES*)
+                 (not (wcmatch nom (strcase *IBA:CAB-IGNORES*))))
+               (= 0 (logand 4 (cond ((cdr (assoc 70 (tblsearch "BLOCK" (cdr (assoc 2 ed)))))) (0))))
+               (setq bb (iba:cab-boite-insert ed))
+               (< (- (caddr bb) (car bb)) *IBA:TRACE-EQUIP-MAX*) (< (- (cadddr bb) (cadr bb)) *IBA:TRACE-EQUIP-MAX*)
+               (> (+ (- (caddr bb) (car bb)) (- (cadddr bb) (cadr bb))) 0.02))
+        bb)))
+)
+;; boîte à l'écran (x0 y0 x1 y1) d'une boîte du plan
+(defun iba:auto-boite (bb / c xs ys)
+  (setq c  (mapcar 'iba:ecran (list (list (car bb) (cadr bb)) (list (caddr bb) (cadr bb))
+                                    (list (caddr bb) (cadddr bb)) (list (car bb) (cadddr bb))))
+        xs (mapcar 'car c) ys (mapcar 'cadr c))
+  (list (apply 'min xs) (apply 'min ys) (apply 'max xs) (apply 'max ys))
+)
+(defun iba:trace-obstacles (/ ss i ed bb r rails)
   (if (null *trace-obst*)
     (progn
+      (setq rails (iba:trace-rails))
       (if (setq ss (ssget "_X" (list '(0 . "INSERT") (cons 410 (getvar "CTAB")))))
         (progn
           (setq i 0)
           (while (< i (sslength ss))
-            (setq ed (entget (ssname ss i)) i (1+ i) lay (strcase (cdr (assoc 8 ed))))
-            (if (and (wcmatch lay *IBA:TRACE-EQUIP-CALQUES*) (not (wcmatch lay *IBA:TRACE-EQUIP-SAUF*)))
+            (setq ed (entget (ssname ss i)) i (1+ i))
+            (if (setq bb (iba:trace-equip-p ed))
               (progn
-                (setq nom (iba:cab-nom (cdr (assoc 2 ed))))
-                (if (and (not (wcmatch nom *IBA:CAB-CONNEX*))
-                         (if (iba:cab-calque-p lay)
-                           (wcmatch nom *IBA:CAB-REPERES*)
-                           (not (wcmatch nom (strcase *IBA:CAB-IGNORES*))))
-                         (= 0 (logand 4 (cond ((cdr (assoc 70 (tblsearch "BLOCK" (cdr (assoc 2 ed)))))) (0))))
-                         (setq bb (iba:cab-boite-insert ed))
-                         (< (- (caddr bb) (car bb)) *IBA:TRACE-EQUIP-MAX*) (< (- (cadddr bb) (cadr bb)) *IBA:TRACE-EQUIP-MAX*)
-                         (> (+ (- (caddr bb) (car bb)) (- (cadddr bb) (cadr bb))) 0.02))
-                  (progn
-                    (setq c  (mapcar 'iba:ecran (list (list (car bb) (cadr bb)) (list (caddr bb) (cadr bb))
-                                                      (list (caddr bb) (cadddr bb)) (list (car bb) (cadddr bb))))
-                          xs (mapcar 'car c) ys (mapcar 'cadr c)
-                          r  (cons (list (apply 'min xs) (apply 'min ys) (apply 'max xs) (apply 'max ys)) r)))))))))
+                (setq bb (iba:auto-boite bb))
+                ;; un luminaire posé sur un rail fait partie du rail : il se croise d'équerre, comme lui
+                (if (or (iba:cab-calque-p (cdr (assoc 8 ed)))
+                        (wcmatch (iba:cab-nom (cdr (assoc 2 ed))) "*ALIM*")
+                        (not (iba:auto-dans-une (iba:cab-milieu bb) rails)))
+                  (setq r (cons bb r))))))))
       (setq *trace-obst* (cons T r))))
   (cdr *trace-obst*)
 )
@@ -5221,6 +5243,7 @@
       (setq *trace-nb-rail* (1+ (cond (*trace-nb-rail*) (0))))
       (princ "\nAttention : ce câble reste posé sur un rail, faute d'autre passage. Ajoutez un point de passage à côté du rail, ou reprenez-le à la main.")))
   (if (not *trace-derivation*) (setq *trace-tronc* (iba:trace-troncons pts)))
+  (setq *trace-dernier* pts)
   (if (cdr pts)
     (progn
       (setq v (iba:trace-raccords pts rayon))
@@ -5367,19 +5390,25 @@
 ;; les mêmes au plus court (peu de place), puis tout droit. On garde le premier crochet qui a sa
 ;; courbe, ne traverse aucun équipement et ne se pose sur aucun rail. S'il suit d'abord le chemin d'un
 ;; câble déjà tracé, il part de l'endroit où les chemins se séparent, avec une boîte (iba:trace-separer).
-(defun iba:trace-deriver (dep p / q0 q g r exist dec rayon essais x choisi clics bb ae demi court depart)
+(defun iba:trace-deriver (dep p / q0 q g r exist dec rayon essais x choisi clics bb ae demi court depart demip)
   (setq bb (iba:trace-equipement p) p (iba:trace-centre p) rayon (atof *IBA:TRACE-RAYON*)
-        q0 (iba:trace-pied p *trace-tronc* rayon 0.0) demi 0.0)
+        q0 (iba:trace-pied p *trace-tronc* rayon 0.0) demi 0.0 demip 0.0)
   (if (and q0 (> (cadr q0) 0.02))
     (progn
       (setq exist (iba:trace-existants))
       ;; demi-largeur de l'équipement le long du câble principal
       (if bb
         (setq ae   (angle (iba:ecran (car q0)) (iba:ecran (polar (car q0) (caddr q0) 1.0)))
-              demi (+ (* (abs (cos ae)) 0.5 (- (caddr bb) (car bb))) (* (abs (sin ae)) 0.5 (- (cadddr bb) (cadr bb))))))
+              demi (+ (* (abs (cos ae)) 0.5 (- (caddr bb) (car bb))) (* (abs (sin ae)) 0.5 (- (cadddr bb) (cadr bb))))
+              demip (+ (* (abs (sin ae)) 0.5 (- (caddr bb) (car bb))) (* (abs (cos ae)) 0.5 (- (cadddr bb) (cadr bb))))))
       (setq dec (+ (atof *IBA:TRACE-CROCHET*) demi))
-      ;; équipement presque posé sur le câble : pas la place d'un crochet, simple bout de câble droit
-      (if (> (cadr q0) (+ rayon 0.05))
+      ;; équipement presque posé sur le câble : pas la place d'un crochet, simple bout de câble droit.
+      ;; En liaison automatique, comme sur les plans IBA : trait droit aussi quand l'équipement est
+      ;; en face du câble, à moins de *IBA:AUTO-DROIT*
+      (if (> (cadr q0) (if (and *trace-auto*
+                                (< (abs (+ (* (- (car p) (car (car q0))) (cos (caddr q0))) (* (- (cadr p) (cadr (car q0))) (sin (caddr q0))))) 0.05))
+                         (max (+ rayon 0.05) (+ *IBA:AUTO-DROIT* demip))
+                         (+ rayon 0.05)))
         (progn
           (setq q (iba:trace-pied-droit (iba:trace-pied p *trace-tronc* rayon dec) exist (car dep))
                 g (iba:trace-regrouper (car q) (car dep) (caddr q) exist))
@@ -5448,6 +5477,211 @@
                              (trans (list (car base) (cadr base) 0.0) 0 1))))
           (T (setq pts (cons (gf:2d (trans p 1 0)) pts) der p))))
   (reverse pts)
+)
+;; ===== Liaison automatique : on sélectionne l'étiquette et tous ses équipements, tout est tracé =====
+;; Règles relevées sur les plans IBA : le câble principal sort de l'étiquette, d'équerre, et va
+;; jusqu'à l'équipement le plus éloigné en passant au plus près des autres ; chaque autre équipement
+;; est raccordé dessus (crochet et point de connexion), du plus proche au plus éloigné, sur le
+;; câble principal ou sur un raccordement déjà tracé, au plus court.
+(defun iba:auto-pt (k al pe) (if (= k 0) (list al pe) (list pe al)))
+;; ce que coûte, en mètres de câble, le raccordement de l'équipement bb (boîte écran) sur les
+;; tronçons tr (écran) : la tige, le crochet, et un retour s'il est au-delà du bout du tronçon
+(defun iba:auto-attache (bb tr / e best s a b k lo hi d al demi co)
+  (setq e (iba:cab-milieu bb))
+  (foreach s tr
+    (setq a (car s) b (cadr s)
+          k (if (< (abs (- (cadr a) (cadr b))) (abs (- (car a) (car b)))) 0 1)
+          lo (min (nth k a) (nth k b)) hi (max (nth k a) (nth k b))
+          d (abs (- (nth (- 1 k) e) (nth (- 1 k) a))) al (nth k e)
+          demi (* 0.5 (- (nth (+ k 2) bb) (nth k bb))))
+    (if (and (>= al lo) (<= al hi))
+      (setq co (+ d (atof *IBA:TRACE-CROCHET*) demi 0.2))
+      (setq co (+ (abs (- al (if (< al lo) lo hi))) d 0.5 *IBA:AUTO-RETOUR*)))
+    (if (or (null best) (< co best)) (setq best co)))
+  best
+)
+;; trajets possibles (écran) du câble principal, de l'étiquette lab (boîte) au milieu f de
+;; l'équipement du bout : tout droit s'il est en face, en L, ou en trois tronçons en passant par un
+;; couloir le long d'un équipement (ou en tournant dès la sortie de l'étiquette)
+(defun iba:auto-formes (lab f eqs / lc out cote s k sens ms m bb)
+  (setq lc (iba:cab-milieu lab))
+  (foreach cote '(0 1 2 3)
+    (cond ((= cote 0) (setq s (list (car lab) (cadr lc)) k 0 sens -1.0))
+          ((= cote 1) (setq s (list (caddr lab) (cadr lc)) k 0 sens 1.0))
+          ((= cote 2) (setq s (list (car lc) (cadr lab)) k 1 sens -1.0))
+          (T (setq s (list (car lc) (cadddr lab)) k 1 sens 1.0)))
+    (if (and (>= (nth (- 1 k) f) (nth (- 1 k) lab)) (<= (nth (- 1 k) f) (nth (- 3 k) lab)))
+      (if (> (* sens (- (nth k f) (nth k s))) 0.0)
+        (setq out (cons (list (iba:auto-pt k (nth k s) (nth (- 1 k) f)) f) out)))
+      (progn
+        (if (> (* sens (- (nth k f) (nth k s))) 0.3)
+          (setq out (cons (list s (iba:auto-pt k (nth k f) (nth (- 1 k) s)) f) out)))
+        (setq ms (list (+ (nth k s) (* sens *IBA:AUTO-DEPART*))))
+        (foreach bb eqs
+          (setq ms (cons (- (nth k bb) *IBA:AUTO-COULOIR*) (cons (+ (nth (+ k 2) bb) *IBA:AUTO-COULOIR*) ms))))
+        (foreach m ms
+          (if (and (> (* sens (- m (nth k s))) 0.3) (> (abs (- m (nth k f))) 0.3))
+            (setq out (cons (list s (iba:auto-pt k m (nth (- 1 k) s)) (iba:auto-pt k m (nth (- 1 k) f)) f) out)))))))
+  (reverse out)
+)
+;; le câble principal : de l'étiquette à l'équipement le plus éloigné, par le trajet qui coûte le
+;; moins en tout : sa longueur, ses angles, les équipements ou les rails qu'il gênerait, et le
+;; raccordement de tous les autres équipements. Renvoie (boîte-du-bout points-écran), ou nil.
+(defun iba:auto-principal (lab eqs / lc f fb bb x0 y0 x1 y1 obst rails best n ch tr s bouts k c m v dm df)
+  (setq lc (iba:cab-milieu lab))
+  ;; bouts possibles du câble principal : l'équipement le plus éloigné de l'étiquette dans chacune
+  ;; des quatre directions, et les deux plus éloignés en tout
+  (foreach k '(0 1 2 3 4 5)
+    (setq m nil fb nil)
+    (foreach bb eqs
+      (setq c (iba:cab-milieu bb)
+            v (cond ((= k 0) (- (car lc) (car c))) ((= k 1) (- (car c) (car lc)))
+                    ((= k 2) (- (cadr lc) (cadr c))) ((= k 3) (- (cadr c) (cadr lc)))
+                    (T (+ (abs (- (car c) (car lc))) (abs (- (cadr c) (cadr lc)))))))
+      (if (and (or (null m) (> v m)) (not (and (= k 5) (member bb bouts)))) (setq m v fb bb)))
+    (if (= k 4) (setq dm m))
+    (if (and fb (not (member fb bouts))) (setq bouts (cons fb bouts))))
+  (setq x0 (car lab) y0 (cadr lab) x1 (caddr lab) y1 (cadddr lab))
+  (foreach bb eqs
+    (setq x0 (min x0 (car bb)) y0 (min y0 (cadr bb)) x1 (max x1 (caddr bb)) y1 (max y1 (cadddr bb))))
+  (setq x0 (- x0 1.5) y0 (- y0 1.5) x1 (+ x1 1.5) y1 (+ y1 1.5))
+  (foreach bb (iba:trace-obstacles)
+    (if (and (< (car bb) x1) (> (caddr bb) x0) (< (cadr bb) y1) (> (cadddr bb) y0) (not (equal bb lab 1e-6)))
+      (setq obst (cons bb obst))))
+  (foreach bb (iba:trace-rails)
+    (if (and (< (car bb) x1) (> (caddr bb) x0) (< (cadr bb) y1) (> (cadddr bb) y0)) (setq rails (cons bb rails))))
+  (foreach fb (reverse bouts)
+    (setq f (iba:cab-milieu fb)
+          df (* *IBA:AUTO-LOIN* (- dm (+ (abs (- (car f) (car lc))) (abs (- (cadr f) (cadr lc)))))))
+    (foreach ch (iba:auto-formes lab f eqs)
+      (setq tr (iba:trace-troncons ch) n (+ df (* *IBA:AUTO-ANGLE* (1- (length tr)))))
+      (foreach s tr (setq n (+ n (distance (car s) (cadr s)))))
+      ;; le câble ne traverse aucun équipement ; il n'entre dans celui du bout que par son dernier tronçon
+      (foreach bb obst
+        (if (> (iba:trace-traverse (if (equal bb fb 1e-6) (reverse (cdr (reverse ch))) ch) bb) 0.01) (setq n (+ n 40.0))))
+      (setq n (+ n (iba:trace-note-rails ch rails)))
+      (foreach bb eqs (if (not (equal bb fb 1e-6)) (setq n (+ n (iba:auto-attache bb tr)))))
+      (if (or (null best) (< n (- (car best) 1e-9))) (setq best (list n ch fb)))))
+  (if best (list (caddr best) (cadr best)))
+)
+;; bouts (écran) des câbles du calque déjà reliés à l'étiquette (labp = sa boîte, plan), de proche
+;; en proche : un câble en touche un autre quand un de ses bouts est posé dessus
+(defun iba:auto-reseau (labp lay / ss i ed sg p q xs ys s cabs c d pris reste encore r touche bouts)
+  (if (setq ss (ssget "_X" (list '(0 . "LWPOLYLINE,LINE") (cons 8 lay))))
+    (progn
+      (setq i 0)
+      (while (< i (sslength ss))
+        (setq ed (entget (ssname ss i)) i (1+ i) sg (iba:cab-segs ed))
+        (if sg
+          (progn
+            (setq p (car (car sg)) q (cadr (last sg)) xs nil ys nil)
+            (foreach s sg (setq xs (cons (car (car s)) (cons (car (cadr s)) xs)) ys (cons (cadr (car s)) (cons (cadr (cadr s)) ys))))
+            (setq c (list p q sg (list (- (apply 'min xs) 0.15) (- (apply 'min ys) 0.15) (+ (apply 'max xs) 0.15) (+ (apply 'max ys) 0.15))))
+            (if (or (iba:cab-dans p labp 0.12) (iba:cab-dans q labp 0.12))
+              (setq pris (cons c pris))
+              (setq reste (cons c reste))))))))
+  (setq encore pris)
+  (while encore
+    (setq encore nil r nil)
+    (foreach c reste
+      (setq touche nil)
+      (foreach d pris
+        (if (and (not touche) (iba:cab-recouvre (cadddr c) (cadddr d) 0.0))
+          (progn
+            (foreach s (caddr d)
+              (if (or (<= (iba:cab-dist (car c) (car s) (cadr s)) 0.12) (<= (iba:cab-dist (cadr c) (car s) (cadr s)) 0.12))
+                (setq touche T)))
+            (if (not touche)
+              (foreach s (caddr c)
+                (if (or (<= (iba:cab-dist (car d) (car s) (cadr s)) 0.12) (<= (iba:cab-dist (cadr d) (car s) (cadr s)) 0.12))
+                  (setq touche T)))))))
+      (if touche (setq pris (cons c pris) encore T) (setq r (cons c r))))
+    (setq reste r))
+  (foreach c pris (setq bouts (cons (iba:ecran (car c)) (cons (iba:ecran (cadr c)) bouts))))
+  bouts
+)
+;; T si un des points est dans la boîte bb
+(defun iba:auto-dans-un (bb pts / r p)
+  (foreach p pts (if (iba:cab-dans p bb 0.02) (setq r T)))
+  r
+)
+(defun iba:auto-dans-une (p boites / r bb)
+  (foreach bb boites (if (iba:cab-dans p bb 0.0) (setq r T)))
+  r
+)
+(defun iba:auto-sans (l x / r y)
+  (foreach y l (if (not (equal y x 1e-6)) (setq r (cons y r))))
+  (reverse r)
+)
+;; relie l'étiquette de la sélection ss à tous les équipements de la sélection. T si c'est tracé.
+;; Laissés de côté : les luminaires posés sur un rail (alimentés par le rail ; les alimentations de
+;; rail, elles, sont raccordées) et les équipements déjà reliés à cette étiquette par un câble.
+(defun iba:auto-relier (ss / i ed nom lay bb labs lab eqs x c rails bouts dep pr reste tr best co fait ok)
+  (setq i 0)
+  (while (< i (sslength ss))
+    (setq ed (entget (ssname ss i)) i (1+ i))
+    (if (= (cdr (assoc 0 ed)) "INSERT")
+      (progn
+        (setq nom (iba:cab-nom (cdr (assoc 2 ed))) lay (cdr (assoc 8 ed)))
+        (cond
+          ((and (iba:cab-calque-p lay) (wcmatch nom *IBA:CAB-REPERES*)) (setq labs (cons ed labs)))
+          ((iba:cab-calque-p lay))
+          ((setq bb (iba:trace-equip-p ed)) (setq eqs (cons (list (iba:auto-boite bb) nom) eqs)))))))
+  (cond
+    ((null labs) (princ "\nPas d'étiquette dans la sélection : sélectionnez l'étiquette du câble en même temps que ses équipements."))
+    ((cdr labs) (princ "\nPlusieurs étiquettes dans la sélection : une seule étiquette à la fois, avec ses équipements."))
+    ((null eqs) (princ "\nAucun équipement dans la sélection : sélectionnez l'étiquette ET les équipements à relier dessus."))
+    (T
+     (setq ed (car labs) lay (cdr (assoc 8 ed)) bb (iba:cab-boite-insert ed) lab (iba:auto-boite bb)
+           dep (list lay bb nil (iba:trace-aspect ed)) rails (iba:trace-rails) bouts (iba:auto-reseau bb lay))
+     (princ (strcat "\nCalque du câble : " lay))
+     (foreach x eqs
+       (setq c (iba:cab-milieu (car x)))
+       (cond
+         ((and (not (wcmatch (cadr x) "*ALIM*")) (iba:auto-dans-une c rails))
+          (setq *auto-nb-surrail* (1+ (cond (*auto-nb-surrail*) (0)))))
+         ((iba:auto-dans-un (car x) bouts) (setq *auto-nb-deja* (1+ (cond (*auto-nb-deja*) (0)))))
+         (T (setq reste (cons (car x) reste)))))
+     (if (null reste)
+       (princ "\nRien à relier : les équipements sélectionnés sont déjà raccordés ou alimentés par un rail.")
+       (progn
+         (setq pr (iba:auto-principal lab reste))
+         (if (and pr (iba:trace-dessiner dep (mapcar 'iba:plan (cdr (cadr pr)))))
+           (progn
+             (setq ok T fait 0 reste (iba:auto-sans reste (car pr)) *trace-auto* T)
+             ;; les autres, du plus proche du câble au plus éloigné
+             (while reste
+               (setq tr (mapcar '(lambda (s) (list (iba:ecran (car s)) (iba:ecran (cadr s)))) *trace-tronc*) best nil)
+               (foreach bb reste
+                 (setq co (iba:auto-attache bb tr))
+                 (if (or (null best) (< co (car best))) (setq best (list co bb))))
+               (setq bb (cadr best) reste (iba:auto-sans reste bb))
+               (if (iba:trace-deriver dep (iba:plan (iba:cab-milieu bb)))
+                 (setq fait (1+ fait) *trace-tronc* (append *trace-tronc* (iba:trace-troncons *trace-dernier*)))
+                 (setq *auto-nb-rate* (1+ (cond (*auto-nb-rate*) (0))))))
+             (setq *trace-nb-deriv* (+ *trace-nb-deriv* fait) *trace-auto* nil))
+           (princ "\nPas de trajet trouvé pour le câble principal : tracez celui-ci à la main."))))))
+  ok
+)
+;; liaisons automatiques à la suite ; renvoie le nombre de câbles principaux tracés
+(defun iba:auto-boucle (/ n ss)
+  (setq n 0 *cab-noms* nil *trace-derivation* nil *trace-nb-deriv* 0 *trace-nb-groupe* 0 *trace-nb-traverse* 0 *trace-obst* nil
+        *trace-rails* nil *trace-nb-rail* 0 *trace-nb-boite* 0 *auto-nb-surrail* 0 *auto-nb-deja* 0 *auto-nb-rate* 0)
+  (while (progn
+           (princ "\nLiaison automatique : sélectionnez l'étiquette ET tous les équipements à relier dessus (fenêtre ou clics), puis Entrée <revenir à la fenêtre> : ")
+           (setq ss (ssget '((0 . "INSERT")))))
+    (if (iba:auto-relier ss) (setq n (1+ n))))
+  n
+)
+(defun iba:auto-bilan (n)
+  (strcat
+    (iba:trace-bilan n)
+    (if (> (cond (*auto-nb-surrail*) (0)) 0)
+      (strcat " " (itoa *auto-nb-surrail*) " luminaire(s) posé(s) sur un rail laissé(s) de côté : le rail les alimente.") "")
+    (if (> (cond (*auto-nb-deja*) (0)) 0)
+      (strcat " " (itoa *auto-nb-deja*) " équipement(s) déjà raccordé(s) laissé(s) tel(s) quel(s).") "")
+    (if (> (cond (*auto-nb-rate*) (0)) 0)
+      (strcat " ATTENTION : " (itoa *auto-nb-rate*) " équipement(s) non raccordé(s) : à faire à la main.") ""))
 )
 ;; trace des câbles à la suite. Départ sur une étiquette : le câble principal, puis ses dérivations.
 ;; Départ sur un câble déjà tracé : on y raccorde directement des équipements (ou, au choix, on en
@@ -5568,21 +5802,27 @@
     ;; le schéma suit chaque réglage
     (action_tile "aspect" "(iba:trace-schema)")
     (action_tile "accept" "(iba:trace-lire) (done_dialog 1)")
+    (action_tile "manuel" "(iba:trace-lire) (done_dialog 2)")
     (action_tile "retour" "(iba:trace-lire) (done_dialog 5)")
     (action_tile "voir"   "(iba:trace-lire) (done_dialog 9)")
     (action_tile "cancel" "(done_dialog 0)")
     (setq res (start_dialog))
     (cond
       ((= res 9) (iba:voir-plan))
-      ((= res 1) (setq n (iba:trace-boucle) info (strcat (iba:trace-bilan n) " Vous pouvez en tracer d'autres.")))
+      ((= res 1) (setq n (iba:auto-boucle) info (strcat (iba:auto-bilan n) " Vous pouvez en relier d'autres.")))
+      ((= res 2) (setq n (iba:trace-boucle) info (strcat (iba:trace-bilan n) " Vous pouvez en tracer d'autres.")))
       ((= res 5) (setq fin "lisp"))
       (T (setq fin "fin"))))
   fin
 )
-(defun iba:ligne-tracer ()
+(defun iba:ligne-tracer (/ r)
   (iba:trace-defauts)
   (princ (strcat "\n" (iba:trace-style)))
-  (princ (strcat "\n" (iba:trace-bilan (iba:trace-boucle))))
+  (initget "Automatique Main")
+  (setq r (getkword "\nTracer un câble [Automatique (étiquette et équipements sélectionnés ensemble)/à la Main] <Automatique> : "))
+  (if (= r "Main")
+    (princ (strcat "\n" (iba:trace-bilan (iba:trace-boucle))))
+    (princ (strcat "\n" (iba:auto-bilan (iba:auto-boucle)))))
 )
 
 (setq *IBA:DCL-NOUVEAUX*
@@ -5591,15 +5831,15 @@
     *IBA:DCL-BANDEAU*
     "  : row {"
     "    : boxed_column { label = \"Comment faire\";"
-    "      : text { label = \"1.  Cliquez « Tracer », puis sélectionnez l'étiquette du câble :\"; }"
-    "      : text { label = \"     il prend son calque et sa couleur.\"; }"
-    "      : text { label = \"2.  Cliquez le trajet du câble principal jusqu'à son dernier\"; }"
-    "      : text { label = \"     équipement, puis Entrée.\"; }"
-    "      : text { label = \"3.  Cliquez un à un les équipements à raccorder dessus,\"; }"
-    "      : text { label = \"     puis Entrée pour finir.\"; }"
+    "      : text { label = \"LIAISON AUTOMATIQUE : sélectionnez ensemble l'étiquette et\"; }"
+    "      : text { label = \"tous les équipements à relier dessus (fenêtre ou clics),\"; }"
+    "      : text { label = \"puis Entrée. Le câble principal et tous les raccordements\"; }"
+    "      : text { label = \"sont tracés d'un coup, au plus court.\"; }"
     "      : spacer { height = 0.3; }"
+    "      : text { label = \"À LA MAIN : sélectionnez l'étiquette, cliquez le trajet du\"; }"
+    "      : text { label = \"câble principal, Entrée, puis les équipements un à un.\"; }"
     "      : text { label = \"Pour ajouter un équipement sur un câble déjà tracé :\"; }"
-    "      : text { label = \"sélectionnez ce câble à la place de l'étiquette.\"; } }"
+    "      : text { label = \"« À la main », et sélectionnez ce câble au lieu de l'étiquette.\"; } }"
     "    : boxed_column { label = \"Ce que ça donne\";"
     "      : image { key = \"schema\"; width = 46; height = 10; fixed_width = true; fixed_height = true; color = 255; }"
     "      : text { label = \"Câble principal en équerre, en trait plein. Chaque équipement\"; }"
@@ -5618,7 +5858,8 @@
     "        : edit_box { key = \"saut\"; label = \"Ponts :\"; edit_width = 6; }"
     "        : edit_box { key = \"espace\"; label = \"Entre deux câbles :\"; edit_width = 6; } } } }"
     "  : text { key = \"info\"; width = 90; }"
-    "  : row { : button { key = \"accept\"; label = \"   Tracer  <   \"; is_default = true; fixed_width = true; }"
+    "  : row { : button { key = \"accept\"; label = \" Liaison automatique  < \"; is_default = true; fixed_width = true; }"
+    "          : button { key = \"manuel\"; label = \" À la main  < \"; fixed_width = true; }"
     "          : button { key = \"retour\"; label = \"  Retour aux outils  \"; fixed_width = true; }"
     "          : button { key = \"voir\"; label = \"Voir le plan  <\"; fixed_width = true; }"
     "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
