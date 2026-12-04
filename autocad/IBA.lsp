@@ -4222,7 +4222,7 @@
 ;; Un câble ne traverse jamais un équipement : il s'arrête au bord de celui qu'il alimente et
 ;; contourne les autres. Équipement = bloc posé sur un calque IBA (hors câblage), étiquettes comprises.
 (setq *IBA:TRACE-EQUIP-CALQUES* "_IBA*,*LUMINAIRE*")   ; calques des équipements (majuscules)
-(setq *IBA:TRACE-EQUIP-SAUF* "*CARTOUCHE*,*ANNOTATION*,*XREF*,*COTATION*,*FILIN*,*ERREUR*")  ; calques qui n'en sont pas
+(setq *IBA:TRACE-EQUIP-SAUF* "*CARTOUCHE*,*ANNOTATION*,*XREF*,*COTATION*,*FILIN*,*ERREUR*,*CHEMIN DE C?BLE*")  ; calques qui n'en sont pas (un câble passe sur un chemin de câble)
 (setq *IBA:TRACE-EQUIP-MAX* 6.0)             ; un bloc plus grand n'est pas un équipement (m)
 (setq *IBA:TRACE-EVITE* 0.15)                ; distance gardée en contournant un équipement (m)
 (setq *IBA:TRACE-RAIL*   0.15)               ; un câble qui longe un rail reste au moins à cette distance de son axe (m)
@@ -4230,7 +4230,13 @@
 (setq *IBA:AUTO-DEPART*  0.6)                ; liaison automatique : quand le câble tourne dès la sortie de l'étiquette, à cette distance (m)
 (setq *IBA:AUTO-ANGLE*   5.0)                ; liaison automatique : un angle de plus sur le câble principal doit économiser autant de câble (m)
 (setq *IBA:AUTO-LOIN*    1.0)                ; liaison automatique : le câble principal va au plus loin ; s'arrêter 1 m plus près doit économiser autant de câble (m)
-(setq *IBA:AUTO-DROIT*   0.6)                ; liaison automatique : un raccordement plus court que ça est un simple trait droit, sans crochet (m)
+(setq *IBA:AUTO-DROIT*   0.85)               ; liaison automatique : un raccordement plus court que ça est un simple trait droit, sans crochet (m)
+(setq *IBA:AUTO-CROCHET* 2.0)                ; liaison automatique : un crochet compte comme autant de câble en plus qu'un trait droit (m)
+(setq *IBA:AUTO-BUS*     1.0)                ; liaison automatique : une ligne secondaire le long d'une rangée doit économiser au moins ça (m)
+(setq *IBA:AUTO-MILIEU*  0.1)                ; liaison automatique : le câble principal file tout droit si l'équipement est en face du milieu de l'étiquette, à ça près (m)
+(setq *IBA:AUTO-PRES*    0.2)                ; liaison automatique : une ligne secondaire peut aussi passer au ras d'une rangée, à cette distance des équipements (m)
+(setq *IBA:AUTO-AMONT*   0.5)                ; liaison automatique : une ligne secondaire part au plus près de l'étiquette (coût par mètre d'éloignement)
+(setq *IBA:AUTO-PIECES*  '(ALIM ANG BOU))    ; liaison automatique : pièces de rail qui se raccordent quand on les sélectionne (alimentation, angle, embout)
 (setq *IBA:AUTO-RETOUR*  1.5)                ; liaison automatique : surcoût d'un équipement placé au-delà du bout de la ligne (m)
 (setq *IBA:TRACE-MARGE*  0.3)                ; pas de point de connexion à moins de cette distance d'un bout du câble principal (m)
 
@@ -5241,19 +5247,102 @@
 ;; câble principal ou sur un raccordement déjà tracé, au plus court.
 (defun iba:auto-pt (k al pe) (if (= k 0) (list al pe) (list pe al)))
 ;; ce que coûte, en mètres de câble, le raccordement de l'équipement bb (boîte écran) sur les
-;; tronçons tr (écran) : la tige, le crochet, et un retour s'il est au-delà du bout du tronçon
-(defun iba:auto-attache (bb tr / e best s a b k lo hi d al demi co)
+;; tronçons tr (écran). En face d'un tronçon et tout près (*IBA:AUTO-DROIT*) : un simple trait
+;; droit. Plus loin : la tige et le crochet, comptés plus cher qu'un trait droit
+;; (*IBA:AUTO-CROCHET*) ; au-delà du bout du tronçon : un retour en plus.
+(defun iba:auto-attache (bb tr / e best s a b k lo hi d al demi demip co)
   (setq e (iba:cab-milieu bb))
   (foreach s tr
     (setq a (car s) b (cadr s)
           k (if (< (abs (- (cadr a) (cadr b))) (abs (- (car a) (car b)))) 0 1)
           lo (min (nth k a) (nth k b)) hi (max (nth k a) (nth k b))
           d (abs (- (nth (- 1 k) e) (nth (- 1 k) a))) al (nth k e)
-          demi (* 0.5 (- (nth (+ k 2) bb) (nth k bb))))
-    (if (and (>= al lo) (<= al hi))
-      (setq co (+ d (atof *IBA:TRACE-CROCHET*) demi 0.2))
-      (setq co (+ (abs (- al (if (< al lo) lo hi))) d 0.5 *IBA:AUTO-RETOUR*)))
+          demi (* 0.5 (- (nth (+ k 2) bb) (nth k bb)))
+          demip (* 0.5 (- (nth (- 3 k) bb) (nth (- 1 k) bb))))
+    (cond
+      ((and (>= al lo) (<= al hi) (<= d (+ *IBA:AUTO-DROIT* demip))) (setq co (+ d 0.2)))
+      ((and (>= al lo) (<= al hi)) (setq co (+ d (atof *IBA:TRACE-CROCHET*) demi 0.2 *IBA:AUTO-CROCHET*)))
+      (T (setq co (+ (abs (- al (if (< al lo) lo hi))) d 0.5 *IBA:AUTO-RETOUR* *IBA:AUTO-CROCHET*))))
     (if (or (null best) (< co best)) (setq best co)))
+  best
+)
+;; T si le bloc nom (majuscules) est une pièce de rail par laquelle un rail peut recevoir son
+;; câble : alimentation, angle, embout (*IBA:AUTO-PIECES*). cat = (gf:catalogue).
+;; Un luminaire posé sur un rail, une jonction au milieu d'un rail n'en sont pas.
+(defun iba:auto-piece-rail-p (nom cat / x)
+  (setq x (assoc nom cat))
+  (if x
+    (if (member (cadr x) *IBA:AUTO-PIECES*) T)
+    (and (or (wcmatch nom *IBA:CAB-ANGLES*) (wcmatch nom "*ALIM*")) (not (wcmatch nom "CONN*,*CONNECTEUR*,*JONCTION*"))))
+)
+;; T si le bloc inséré ed, sélectionné avec l'étiquette, est une telle pièce de rail (hors calque câblage)
+(defun iba:auto-piece-ed-p (ed / lay)
+  (setq lay (strcase (cdr (assoc 8 ed))))
+  (and (wcmatch lay *IBA:TRACE-EQUIP-CALQUES*) (not (wcmatch lay *IBA:TRACE-EQUIP-SAUF*))
+       (= 0 (logand 4 (cond ((cdr (assoc 70 (tblsearch "BLOCK" (cdr (assoc 2 ed)))))) (0))))
+       (iba:boite-bloc (cdr (assoc 2 ed)))
+       (iba:auto-piece-rail-p (iba:cab-nom (cdr (assoc 2 ed))) (gf:catalogue)))
+)
+;; ligne secondaire, comme sur le plan de référence : quand les équipements restants (boîtes
+;; écran reste) sont trop loin des câbles déjà tracés (tronçons écran tr) pour un trait droit, une
+;; ligne part d'équerre d'un de ces câbles, longe les équipements restants dans leur couloir et
+;; finit sur l'un des plus éloignés ; les autres s'y piqueront d'un trait droit. Gardée seulement
+;; si elle coûte moins que de raccorder chacun par son crochet. À coût voisin, elle part du côté
+;; de l'étiquette (milieu écran lc) ; elle ne frôle aucun équipement à moins de 10 cm.
+;; Renvoie (coût départ-plan clics-plan boîte-du-bout), ou nil.
+(defun iba:auto-bus (reste tr lc / base n co bouts tri x c fb f s a b k lo hi pe ms m p1 ch t2 i bb obst rails
+                              x0 y0 x1 y1 best)
+  (setq base (mapcar '(lambda (q) (iba:auto-attache q tr)) reste) n 0.0)
+  (foreach co base (setq n (+ n co)))
+  ;; bouts possibles : les trois équipements les plus chers à raccorder
+  (setq tri (mapcar 'list base reste))
+  (repeat (min 3 (length tri))
+    (setq x nil)
+    (foreach c tri (if (and (not (member (cadr c) bouts)) (or (null x) (> (car c) (car x)))) (setq x c)))
+    (if x (setq bouts (cons (cadr x) bouts))))
+  (setq x0 (car (car reste)) y0 (cadr (car reste)) x1 x0 y1 y0)
+  (foreach bb reste
+    (setq x0 (min x0 (car bb)) y0 (min y0 (cadr bb)) x1 (max x1 (caddr bb)) y1 (max y1 (cadddr bb))))
+  (foreach s tr
+    (setq x0 (min x0 (car (car s)) (car (cadr s))) y0 (min y0 (cadr (car s)) (cadr (cadr s)))
+          x1 (max x1 (car (car s)) (car (cadr s))) y1 (max y1 (cadr (car s)) (cadr (cadr s)))))
+  (setq x0 (- x0 1.5) y0 (- y0 1.5) x1 (+ x1 1.5) y1 (+ y1 1.5))
+  (foreach bb (iba:trace-obstacles)
+    (if (and (< (car bb) x1) (> (caddr bb) x0) (< (cadr bb) y1) (> (cadddr bb) y0)) (setq obst (cons bb obst))))
+  (foreach bb (iba:trace-rails)
+    (if (and (< (car bb) x1) (> (caddr bb) x0) (< (cadr bb) y1) (> (cadddr bb) y0)) (setq rails (cons bb rails))))
+  (foreach fb bouts
+    (setq f (iba:cab-milieu fb))
+    (foreach s tr
+      (setq a (car s) b (cadr s)
+            k (if (< (abs (- (cadr a) (cadr b))) (abs (- (car a) (car b)))) 0 1)
+            lo (min (nth k a) (nth k b)) hi (max (nth k a) (nth k b)) pe (nth (- 1 k) a))
+      (if (and (>= (- hi lo) 1.0) (> (abs (- (nth (- 1 k) f) pe)) 1.0))
+        (progn
+          (setq ms (list (nth k f)))
+          (foreach bb reste
+            (setq ms (cons (- (nth k bb) *IBA:AUTO-COULOIR*) (cons (+ (nth (+ k 2) bb) *IBA:AUTO-COULOIR*) ms))
+                  ms (cons (- (nth k bb) *IBA:AUTO-PRES*) (cons (+ (nth (+ k 2) bb) *IBA:AUTO-PRES*) ms))))
+          (foreach m (iba:trace-trier ms)
+            (if (and (>= m (+ lo 0.3)) (<= m (- hi 0.3))
+                     (or (< (abs (- m (nth k f))) 1e-6) (> (abs (- m (nth k f))) 0.3)))
+              (progn
+                (setq p1 (iba:auto-pt k m pe)
+                      ch (if (< (abs (- m (nth k f))) 1e-6) (list p1 f) (list p1 (iba:auto-pt k m (nth (- 1 k) f)) f))
+                      t2 (iba:trace-troncons ch) c (* 1.0 (1- (length t2))) i 0)
+                (foreach x t2 (setq c (+ c (distance (car x) (cadr x)))))
+                (foreach bb obst
+                  (if (> (iba:trace-traverse (if (equal bb fb 1e-6) (reverse (cdr (reverse ch))) ch)
+                                             (list (- (car bb) 0.1) (- (cadr bb) 0.1) (+ (caddr bb) 0.1) (+ (cadddr bb) 0.1)))
+                         0.01)
+                    (setq c (+ c 40.0))))
+                (setq c (+ c (iba:trace-note-rails ch rails)))
+                (if lc (setq c (+ c (* *IBA:AUTO-AMONT* (distance p1 lc)))))
+                (foreach bb reste
+                  (if (not (equal bb fb 1e-6)) (setq c (+ c (min (nth i base) (iba:auto-attache bb t2)))))
+                  (setq i (1+ i)))
+                (if (and (< c (- n *IBA:AUTO-BUS*)) (or (null best) (< c (car best))))
+                  (setq best (list c (iba:plan p1) (mapcar 'iba:plan (cdr ch)) fb))))))))))
   best
 )
 ;; trajets possibles (écran) du câble principal, de l'étiquette lab (boîte) au milieu f de
@@ -5266,7 +5355,11 @@
           ((= cote 1) (setq s (list (caddr lab) (cadr lc)) k 0 sens 1.0))
           ((= cote 2) (setq s (list (car lc) (cadr lab)) k 1 sens -1.0))
           (T (setq s (list (car lc) (cadddr lab)) k 1 sens 1.0)))
-    (if (and (>= (nth (- 1 k) f) (nth (- 1 k) lab)) (<= (nth (- 1 k) f) (nth (- 3 k) lab)))
+    ;; tout droit seulement si l'équipement est en face du milieu du côté (ou collé à l'étiquette) ;
+    ;; sinon le câble part du milieu du côté et tourne vers lui
+    (if (and (>= (nth (- 1 k) f) (nth (- 1 k) lab)) (<= (nth (- 1 k) f) (nth (- 3 k) lab))
+             (or (<= (abs (- (nth (- 1 k) f) (nth (- 1 k) s))) *IBA:AUTO-MILIEU*)
+                 (<= (* sens (- (nth k f) (nth k s))) 0.3)))
       (if (> (* sens (- (nth k f) (nth k s))) 0.0)
         (setq out (cons (list (iba:auto-pt k (nth k s) (nth (- 1 k) f)) f) out)))
       (progn
@@ -5276,7 +5369,7 @@
         (foreach bb eqs
           (setq ms (cons (- (nth k bb) *IBA:AUTO-COULOIR*) (cons (+ (nth (+ k 2) bb) *IBA:AUTO-COULOIR*) ms))))
         (foreach m ms
-          (if (and (> (* sens (- m (nth k s))) 0.3) (> (abs (- m (nth k f))) 0.3))
+          (if (and (> (* sens (- m (nth k s))) 0.12) (> (abs (- m (nth k f))) 0.3))
             (setq out (cons (list s (iba:auto-pt k m (nth (- 1 k) s)) (iba:auto-pt k m (nth (- 1 k) f)) f) out)))))))
   (reverse out)
 )
@@ -5391,6 +5484,7 @@
 (setq *IBA:LIA-PASSANTS* "CDC*,*CHEMIN*")   ; blocs que les câbles peuvent croiser et longer : chemins de câbles
 (setq *IBA:LIA-BOUT* 0.3)                  ; bout droit du câble dans l'axe du luminaire (recalculé : rayon des raccords + 10 cm)
 (setq *IBA:LIA-BIAIS* 0.3)                 ; départ en biais d'une boîte, quand deux câbles partent du même côté (m)
+(setq *IBA:LIA-POIDS-ALIM* 1.0)            ; poids de la longueur d'alimentation dans le choix de la place d'une boîte
 (setq *IBA:LIA-GAIN* 1.0)                  ; un luminaire se relie à son voisin plutôt qu'à la boîte s'il y gagne au moins 1 m
 
 ;; ----- petits calculs -----
@@ -5544,7 +5638,9 @@
     (setq p1 (list (car bb) cy) p2 (list (caddr bb) cy))
     (setq p1 (list cx (cadr bb)) p2 (list cx (cadddr bb))))
   (setq g (cond ((and (wcmatch nom *IBA:LIA-CMD*) (not (wcmatch nom *IBA:LIA-CMD-SAUF*))) "C")
-                ((or (< (max lx ly) (* 2.5 (min lx ly))) (wcmatch nom "*ALIM*")) "P")
+                ((or (< (max lx ly) (* 2.5 (min lx ly))) (wcmatch nom "*ALIM*")
+                     (< (* (abs (cond ((cdr (assoc 41 ed))) (1.0))) (max lx ly)) 0.6))
+                 "P")
                 ((setq mq (iba:lia-marque nb))
                  (if (< (distance mq p2) (distance mq p1)) (setq tp p1 p1 p2 p2 tp))
                  "M")
@@ -5865,7 +5961,7 @@
       (foreach bb rl (if (and ok (iba:cab-dans b bb 0.1)) (setq ok nil)))
       (if ok
         (progn
-          (setq co (iba:lia-dm src b))
+          (setq co (* *IBA:LIA-POIDS-ALIM* (iba:lia-dm src b)))
           (foreach el g (setq co (+ co (iba:lia-cout-el b el))))
           (if (or (null cmin) (< co cmin)) (setq cmin co))
           (setq cands (cons (list co b) cands))))))
@@ -6031,8 +6127,8 @@
 (defun iba:lia-cout-queue (q a / d ta c)
   (setq d (iba:lia-dir (cadr q) (caddr q)) ta (iba:lia-avance (caddr q) d *IBA:LIA-BOUT*)
         c (+ (iba:lia-dm ta (cadr a)) (* 2.0 *IBA:LIA-BOUT*)))
-  (if (< (iba:lia-scal (iba:lia-moins (cadr a) ta) d) -0.05) (setq c (+ c 1.5)))
-  (if (and (caddr a) (< (iba:lia-scal (iba:lia-moins ta (cadr a)) (caddr a)) -0.05)) (setq c (+ c 1.5)))
+  (if (< (iba:lia-scal (iba:lia-moins (cadr a) ta) d) -0.6) (setq c (+ c 1.5)))
+  (if (and (caddr a) (< (iba:lia-scal (iba:lia-moins ta (cadr a)) (caddr a)) -0.6)) (setq c (+ c 1.5)))
   (if (> (iba:lia-murs-coupes (list (caddr q) (car a))) 0) (setq c (+ c 100.0)))
   c
 )
@@ -6209,17 +6305,20 @@
 )
 ;; câble principal + piquages, dans le repère du bâtiment (angle ang)
 (defun iba:auto-tronc (labed eds ang / *GF:ANGLE-LECTURE* *trace-repere* lay bb lab dep rails bouts eqs x c reste pr tr
-                                      best co fait ok)
+                                      best co fait ok cat bus chercher)
   (setq *trace-repere* ang *GF:ANGLE-LECTURE* (* ang (/ 180.0 pi)))
   (if (or (null *lia-ang*) (> (abs (- ang *lia-ang*)) 0.002)) (setq *trace-obst* nil *trace-rails* nil *lia-ang* ang))
   (setq lay (cdr (assoc 8 labed)) bb (iba:cab-boite-insert labed) lab (iba:lia-boite-ed labed)
         dep (list lay bb nil (iba:trace-aspect labed)) rails (iba:trace-rails) bouts (iba:auto-reseau bb lay)
-        eqs (mapcar '(lambda (e) (list (iba:lia-boite-ed e) (iba:cab-nom (cdr (assoc 2 e))))) eds))
+        eqs (mapcar '(lambda (e) (list (iba:lia-boite-ed e) (iba:cab-nom (cdr (assoc 2 e))))) eds)
+        cat (gf:catalogue) chercher T)
   (princ (strcat "\nCalque du câble : " lay))
   (foreach x eqs
     (setq c (iba:cab-milieu (car x)))
     (cond
-      ((and (not (wcmatch (cadr x) "*ALIM*")) (iba:auto-dans-une c rails))
+      ;; un luminaire posé sur un rail est alimenté par le rail ; une pièce de rail sélectionnée
+      ;; (alimentation, angle, embout, jonction) se raccorde
+      ((and (not (iba:auto-piece-rail-p (cadr x) cat)) (iba:auto-dans-une c rails))
        (setq *auto-nb-surrail* (1+ (cond (*auto-nb-surrail*) (0)))))
       ((iba:auto-dans-un (car x) bouts) (setq *auto-nb-deja* (1+ (cond (*auto-nb-deja*) (0)))))
       (T (setq reste (cons (car x) reste)))))
@@ -6236,10 +6335,22 @@
             (foreach bb reste
               (setq co (iba:auto-attache bb tr))
               (if (or (null best) (< co (car best))) (setq best (list co bb))))
-            (setq bb (cadr best) reste (iba:auto-sans reste bb))
-            (if (iba:trace-deriver dep (iba:plan (iba:cab-milieu bb)))
-              (setq fait (1+ fait) *trace-tronc* (append *trace-tronc* (iba:trace-troncons *trace-dernier*)))
-              (setq *auto-nb-rate* (1+ (cond (*auto-nb-rate*) (0))))))
+            ;; plus aucun équipement à portée d'un trait droit : une ligne secondaire le long des restants ?
+            (setq bus (if (and chercher (cdr reste) (>= (car best) (+ *IBA:AUTO-CROCHET* 0.5))) (iba:auto-bus reste tr (iba:cab-milieu lab))))
+            (if (and bus
+                     (progn
+                       (setq *trace-derivation* T
+                             x (iba:trace-dessiner (list lay nil (cadr bus) (cadddr dep)) (caddr bus))
+                             *trace-derivation* nil)
+                       x))
+              (setq fait (1+ fait) reste (iba:auto-sans reste (cadddr bus))
+                    *trace-tronc* (append *trace-tronc* (iba:trace-troncons *trace-dernier*)))
+              (progn
+                (if (>= (car best) (+ *IBA:AUTO-CROCHET* 0.5)) (setq chercher nil))
+                (setq bb (cadr best) reste (iba:auto-sans reste bb))
+                (if (iba:trace-deriver dep (iba:plan (iba:cab-milieu bb)))
+                  (setq fait (1+ fait) *trace-tronc* (append *trace-tronc* (iba:trace-troncons *trace-dernier*)))
+                  (setq *auto-nb-rate* (1+ (cond (*auto-nb-rate*) (0))))))))
           (setq *trace-nb-deriv* (+ *trace-nb-deriv* fait) *trace-auto* nil *lia-nb-piquages* (+ *lia-nb-piquages* fait)))
         (princ "\nPas de trajet trouvé pour le câble principal : tracez celui-ci à la main."))))
   ok
@@ -6257,7 +6368,8 @@
         (cond
           ((and (iba:cab-calque-p lay) (wcmatch nom *IBA:CAB-REPERES*)) (setq labs (cons ed labs)))
           ((iba:cab-calque-p lay))
-          ((iba:trace-equip-p ed) (setq eds (cons ed eds)))))))
+          ((iba:trace-equip-p ed) (setq eds (cons ed eds)))
+          ((iba:auto-piece-ed-p ed) (setq eds (cons ed eds)))))))
   (cond
     ((null labs) (princ "\nPas d'étiquette dans la sélection : sélectionnez l'étiquette du câble en même temps que ses équipements.") nil)
     ((cdr labs) (princ "\nPlusieurs étiquettes dans la sélection : une seule étiquette à la fois, avec ses équipements.") nil)
