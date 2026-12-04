@@ -3777,6 +3777,11 @@
 ;; (les alimentations de rail, elles, doivent toujours recevoir un câble)
 (setq *IBA:CAB-RAILS*
   "RAIL*,GF RAIL*,GF T *,*ANGLE*,*JONCTION*,EPICERIE*,CREMERIE*,NL24*")
+;; Cadre de rails fermé (un carré, un rectangle : aucun bout libre, donc pas d'alimentation
+;; de rail) : il doit recevoir un câble dans un de ses angles. Sinon : point rouge au milieu.
+(setq *IBA:CAB-CADRE-TOL*     0.2)    ; deux bouts de rail à moins de cette distance se touchent (m)
+(setq *IBA:CAB-CADRE-LIAISON* 0.25)   ; un câble arrive dans un angle s'il passe à moins de cette distance du coin (m)
+(setq *IBA:CAB-ANGLES*        "*ANGLE*")   ; pièces d'angle, en plus des blocs de rail connus (majuscules)
 (setq *IBA:CAB-RAIL-MARGE* 0.35)   ; un luminaire à moins de cette distance d'un rail est "sur le rail" (m)
 
 (defun iba:cab-calque-p (lay) (wcmatch (strcase lay) *IBA:CAB-CALQUE*))
@@ -3910,6 +3915,172 @@
   (if (/= a b) (setq *cab-comp* (mapcar '(lambda (c) (if (= c b) a c)) *cab-comp*)))
 )
 (defun iba:cab-erreur (pt cat txt) (setq *cab-err* (cons (list pt cat txt) *cab-err*)))
+
+;; ----- cadres de rails fermés -----
+;; Pièce de rail rencontrée pendant le tri : son axe (rails), son centre (angles, T,
+;; connecteurs, alimentations) sont mis de côté pour iba:cab-cadres.
+(defun iba:cab-piece-rail (ed nom lay / x role bb m cx cy a b c d ctr L ep)
+  (setq x (assoc nom *cab-cat*) role (if x (cadr x)))
+  (if (and (or role (wcmatch nom *IBA:CAB-RAILS*) (wcmatch nom *IBA:CAB-ANGLES*) (wcmatch nom "*ALIM*"))
+           (setq bb (iba:boite-bloc (cdr (assoc 2 ed)))))
+    (progn
+      (setq m (iba:m-insert ed)
+            cx (/ (+ (car bb) (caddr bb)) 2.0) cy (/ (+ (cadr bb) (cadddr bb)) 2.0)
+            a (iba:app m (list (car bb) cy)) b (iba:app m (list (caddr bb) cy))
+            c (iba:app m (list cx (cadr bb))) d (iba:app m (list cx (cadddr bb)))
+            ctr (iba:app m (list cx cy)))
+      ;; a-b = grand axe
+      (if (< (distance a b) (distance c d)) (setq x a a c c x x b b d d x))
+      (setq L (distance a b) ep (distance c d))
+      (cond
+        ((or (= role 'ANG) (and (null role) (wcmatch nom *IBA:CAB-ANGLES*)))
+         (setq *cab-rang* (cons ctr *cab-rang*))
+         (if (not (member (strcase lay) *cab-rlays*)) (setq *cab-rlays* (cons (strcase lay) *cab-rlays*))))
+        ((or (= role 'ALIM)
+             (and (null role) (wcmatch nom "*ALIM*") (not (wcmatch nom "CONN*,*EMBOUT*,*CONNECTEUR*"))))
+         (setq *cab-ralim* (cons ctr *cab-ralim*)))
+        ((member role '(T1 T2)) (setq *cab-rte* (cons ctr *cab-rte*)))
+        ((= role 'CONN) (setq *cab-rconn* (cons ctr *cab-rconn*)))
+        ((= role 'BOU))
+        ((or (and (member role '(R3 R2 DEC)) (>= L 0.2) (>= L (* 2.0 ep)))
+             (and (null role) (wcmatch nom *IBA:CAB-RAILS*) (>= L 0.5) (>= L (* 6.0 ep))))
+         (setq *cab-rtr* (cons (list a b) *cab-rtr*))
+         (if (not (member (strcase lay) *cab-rlays*)) (setq *cab-rlays* (cons (strcase lay) *cab-rlays*)))))))
+)
+;; trait droit hors calque câblage : peut-être un rail à tailler (trait de 3 m au plus)
+(defun iba:cab-trait-rail (ed typ lay / pts g d)
+  (cond ((= typ "LINE") (setq pts (list (gf:2d (cdr (assoc 10 ed))) (gf:2d (cdr (assoc 11 ed))))))
+        ((and (= typ "LWPOLYLINE") (= (cdr (assoc 90 ed)) 2))
+         (foreach g ed (if (= (car g) 10) (setq pts (cons (gf:2d (cdr g)) pts))))))
+  (if (and (= (length pts) 2) (> (setq d (distance (car pts) (cadr pts))) 0.05) (<= d 3.05))
+    (setq *cab-rtraits* (cons (list (car pts) (cadr pts) (strcase lay)) *cab-rtraits*)))
+)
+;; |sinus| de l'angle entre deux tronçons : 0 = alignés, 1 = d'équerre
+(defun iba:cab-equerre (s1 s2)
+  (abs (sin (- (angle (car s1) (cadr s1)) (angle (car s2) (cadr s2)))))
+)
+;; Cherche les cadres de rails fermés et signale ceux qui n'ont ni alimentation de rail
+;; ni câble arrivant dans un angle.
+;; Les bouts de rail proches sont réunis en « nœuds » ; un réseau de rails qui a autant
+;; (ou plus) de liens rail-nœud que de rails et de nœuds contient une boucle : il est fermé.
+(defun iba:cab-cadres (cables bandes / tol dl segs n pts items bp lab j pile x q v k c c0 c1 key vus
+                              liens a b adjs adjc faits ks cs ne e na nt cang cte)
+  (setq tol *IBA:CAB-CADRE-TOL* dl *IBA:CAB-CADRE-LIAISON* segs *cab-rtr*)
+  (foreach x *cab-rtraits*
+    (if (member (caddr x) *cab-rlays*) (setq segs (cons (list (car x) (cadr x)) segs))))
+  (if (>= (length segs) 4)
+    (progn
+      (setq n (length segs) na (length *cab-rang*) nt (length *cab-rte*))
+      ;; points : les deux bouts de chaque tronçon, puis les angles, les T, les connecteurs
+      (foreach x segs (setq pts (cons (cadr x) (cons (car x) pts))))
+      (setq pts (append (reverse pts) *cab-rang* *cab-rte* *cab-rconn*)
+            items (mapcar '(lambda (q) (list nil nil nil (list (car q) (cadr q) (car q) (cadr q)) q)) pts)
+            bp (iba:cab-bandes items)
+            j 0)
+      ;; nœuds : points à moins de tol les uns des autres, de proche en proche
+      (foreach x pts
+        (if (not (assoc j lab))
+          (progn
+            (setq lab (cons (cons j j) lab) pile (list x))
+            (while pile
+              (setq q (car pile) pile (cdr pile))
+              (foreach v (iba:cab-voisins bp (- (car q) tol) (+ (car q) tol))
+                (setq c (nth 4 (cdr v)))
+                (if (and (<= (abs (- (car c) (car q))) tol) (<= (abs (- (cadr c) (cadr q))) tol)
+                         (not (assoc (car v) lab)) (<= (distance c q) tol))
+                  (setq lab (cons (cons (car v) j) lab) pile (cons c pile)))))))
+        (setq j (1+ j)))
+      ;; nœuds qui portent une pièce d'angle, une pièce en T
+      (setq j (* 2 n))
+      (repeat na (setq cang (cons (cdr (assoc j lab)) cang) j (1+ j)))
+      (repeat nt (setq cte (cons (cdr (assoc j lab)) cte) j (1+ j)))
+      ;; liens tronçon - nœud : ses deux bouts, et les nœuds posés sur son milieu
+      ;; (un T, un angle, le bout d'un rail d'équerre)
+      (setq k 0)
+      (foreach x segs
+        (setq c0 (cdr (assoc (* 2 k) lab)) c1 (cdr (assoc (1+ (* 2 k)) lab)))
+        (if (and (/= c0 c1) (not (member (setq key (cons (min c0 c1) (max c0 c1))) vus)))
+          (progn
+            (setq vus (cons key vus) liens (list c0 c1) a (car x) b (cadr x))
+            (foreach v (iba:cab-voisins bp (- (min (car a) (car b)) tol) (+ (max (car a) (car b)) tol))
+              (setq q (nth 4 (cdr v)) j (car v))
+              (if (and (>= (cadr q) (- (min (cadr a) (cadr b)) tol)) (<= (cadr q) (+ (max (cadr a) (cadr b)) tol))
+                       (> (distance q a) (* 1.5 tol)) (> (distance q b) (* 1.5 tol))
+                       (<= (iba:cab-dist q a b) (* 0.5 tol))
+                       (if (< j (* 2 n))
+                         (> (iba:cab-equerre x (nth (/ j 2) segs)) 0.5)
+                         (< j (+ (* 2 n) na nt)))
+                       (not (member (setq c (cdr (assoc j lab))) liens)))
+                (setq liens (cons c liens))))
+            (setq adjs (cons (cons k liens) adjs))
+            (foreach c liens
+              (if (setq e (assoc c adjc))
+                (setq adjc (subst (cons c (cons k (cdr e))) e adjc))
+                (setq adjc (cons (list c k) adjc))))))
+        (setq k (1+ k)))
+      ;; réseaux de rails, un par un
+      (foreach e adjs
+        (if (not (member (car e) faits))
+          (progn
+            (setq ks nil cs nil pile (list (car e)) faits (cons (car e) faits) ne 0)
+            (while pile
+              (setq k (car pile) pile (cdr pile) ks (cons k ks)
+                    liens (cdr (assoc k adjs)) ne (+ ne (length liens)))
+              (foreach c liens
+                (if (not (member c cs))
+                  (progn
+                    (setq cs (cons c cs))
+                    (foreach v (cdr (assoc c adjc))
+                      (if (not (member v faits)) (setq faits (cons v faits) pile (cons v pile))))))))
+            (if (>= ne (+ (length ks) (length cs)))
+              (iba:cab-cadre ks cs segs lab adjc cang cte cables bandes dl)))))))
+)
+;; un réseau fermé : (ks = ses tronçons, cs = ses nœuds). Signalé s'il a au moins 4 angles,
+;; pas d'alimentation de rail, et aucun câble dans un angle.
+(defun iba:cab-cadre (ks cs segs lab adjc cang cte cables bandes dl / k s c x0 y0 x1 y1 p bouts coins nco
+                           alim lie v cj ok d1 d2)
+  (foreach k ks
+    (setq s (nth k segs))
+    (foreach p (list (car s) (cadr s))
+      (if x0
+        (setq x0 (min x0 (car p)) x1 (max x1 (car p)) y0 (min y0 (cadr p)) y1 (max y1 (cadr p)))
+        (setq x0 (car p) x1 x0 y0 (cadr p) y1 y0))))
+  ;; angles : nœud qui porte une pièce d'angle, ou bien où deux rails se rejoignent d'équerre
+  (setq nco 0)
+  (foreach c cs
+    (setq bouts nil)
+    (foreach k (cdr (assoc c adjc))
+      (if (member k ks)
+        (progn
+          (setq s (nth k segs))
+          (if (= (cdr (assoc (* 2 k) lab)) c) (setq bouts (cons (list (car s) s) bouts)))
+          (if (= (cdr (assoc (1+ (* 2 k)) lab)) c) (setq bouts (cons (list (cadr s) s) bouts))))))
+    (if (and bouts
+             (or (member c cang)
+                 (and (not (member c cte)) (= (length bouts) 2)
+                      (> (iba:cab-equerre (cadr (car bouts)) (cadr (cadr bouts))) 0.5))))
+      (setq nco (1+ nco) coins (append (mapcar 'car bouts) coins))))
+  ;; une alimentation de rail sur le cadre ?
+  (foreach p *cab-ralim*
+    (if (and (not alim) (>= (car p) (- x0 0.5)) (<= (car p) (+ x1 0.5)) (>= (cadr p) (- y0 0.5)) (<= (cadr p) (+ y1 0.5)))
+      (foreach k ks
+        (setq s (nth k segs))
+        (if (<= (iba:cab-dist p (car s) (cadr s)) 0.35) (setq alim T)))))
+  ;; un câble dans un angle ?
+  (if (not alim)
+    (foreach p coins
+      (if (not lie)
+        (foreach v (iba:cab-voisins bandes (- (car p) dl) (+ (car p) dl))
+          (setq cj (cdr v))
+          (if (and (not lie) (iba:cab-dans p (cadddr cj) dl))
+            (foreach s (caddr cj)
+              (if (or (<= (distance p (car s)) dl) (<= (distance p (cadr s)) dl)) (setq lie T))))))))
+  (if (and (>= nco 4) (not alim) (not lie))
+    (iba:cab-erreur (list (/ (+ x0 x1) 2.0) (/ (+ y0 y1) 2.0))
+                    "Cadre de rails fermé sans liaison dans un angle"
+                    (strcat "cadre de " (rtos (- x1 x0) 2 1) " x " (rtos (- y1 y0) 2 1) " m, "
+                            (itoa nco) " angles : aucun câble n'arrive dans un angle")))
+)
 ;; l'étiquette porte-t-elle la section "3G1,5" ? (écrite 3G1,5 / 3G1.5 / 3 G 1,5 ;
 ;; 3G1,5 dans 13G1,5 ou dans 3G1,50 ne compte pas)
 (defun iba:cab-section-p (txt sec / s i c n ok av ap)
@@ -3944,7 +4115,9 @@
 (defun iba:cab-verifier (ss tol ignores / i e ed typ lay nom cables reperes connex equip calcab x n k j c d
                             bb segs p q m pts touche memes autres cle vus ok a1 a2 dev ci cj si sj ni nj
                             s1 s2 fin libelle sansrep y rails ponts tolc bandes pj mg)
-  (setq *cab-err* nil *cab-noms* nil i 0 tolc (min tol 0.05))
+  (setq *cab-err* nil *cab-noms* nil i 0 tolc (min tol 0.05)
+        *cab-cat* (gf:catalogue) *cab-rtr* nil *cab-rtraits* nil *cab-rang* nil *cab-rte* nil
+        *cab-rconn* nil *cab-ralim* nil *cab-rlays* nil)
   ;; calques de câblage existants (pour reconnaître les calques d'équipements associés)
   (foreach x (gf:calques) (if (iba:cab-calque-p x) (setq calcab (cons (strcase x) calcab))))
   ;; 1. tri des objets
@@ -3970,9 +4143,11 @@
         ((member typ '("ATTRIB" "SEQEND" "VIEWPORT")))
         (T (iba:cab-erreur (gf:2d (cond ((cdr (assoc 10 ed))) ('(0.0 0.0)))) "Objet étranger sur un calque câblage"
                            (strcat typ " (calque " lay ")"))))
-      (if (= typ "INSERT")
+      (if (/= typ "INSERT")
+        (if (member typ '("LINE" "LWPOLYLINE")) (iba:cab-trait-rail ed typ lay))
         (progn
           (setq nom (iba:cab-nom (cdr (assoc 2 ed))))
+          (iba:cab-piece-rail ed nom lay)
           (cond
             ((or (wcmatch nom *IBA:CAB-REPERES*) (wcmatch nom *IBA:CAB-CONNEX*))
              (iba:cab-erreur (gf:2d (cdr (assoc 10 ed))) "Repère ou connexion hors calque câblage"
@@ -4168,6 +4343,8 @@
     (iba:cab-erreur (list (/ (+ (car (car s1)) (car (cadr s1))) 2.0) (/ (+ (cadr (car s1)) (cadr (cadr s1))) 2.0))
                     "Câble sans repère"
                     (strcat (itoa (caddr c)) " tronçon(s), calque " (cadr (cadr c)))))
+  ;; 7. cadres de rails fermés : un câble doit arriver dans un angle
+  (iba:cab-cadres cables bandes)
   (reverse *cab-err*)
 )
 
@@ -5306,6 +5483,7 @@
     "    : text { label = \"Calques « ... câblage » : les câbles et leurs repères. Même nom sans « câblage » : les équipements.\"; }"
     "    : text { label = \"Contrôles : chaque équipement touche un câble, chaque câble mène à un repère, pas de repère en double,\"; }"
     "    : text { label = \"pas de croisement sans pont sur un même calque. Rails et luminaires posés sur un rail : non contrôlés.\"; }"
+    "    : text { label = \"Un cadre de rails fermé (carré, rectangle) doit recevoir un câble dans un de ses angles.\"; }"
     "    : edit_box { key = \"tol\"; label = \"Écart toléré entre un câble et ce qu'il touche (m) :\"; edit_width = 8; }"
     "    : edit_box { key = \"ignores\"; label = \"Blocs sans câble (pièces de rail, pictos...) :\"; edit_width = 70; edit_limit = 250; } }"
     "  : row { : button { key = \"retour\"; label = \"  Retour aux outils  \"; fixed_width = true; }"
