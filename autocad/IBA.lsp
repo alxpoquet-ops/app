@@ -4485,6 +4485,7 @@
 (setq *IBA:TRACE-EQUIP-SAUF* "*CARTOUCHE*,*ANNOTATION*,*XREF*,*COTATION*,*FILIN*,*ERREUR*")  ; calques qui n'en sont pas
 (setq *IBA:TRACE-EQUIP-MAX* 6.0)             ; un bloc plus grand n'est pas un équipement (m)
 (setq *IBA:TRACE-EVITE* 0.15)                ; distance gardée en contournant un équipement (m)
+(setq *IBA:TRACE-RAIL*   0.15)               ; un câble qui longe un rail reste au moins à cette distance de son axe (m)
 (setq *IBA:TRACE-MARGE*  0.3)                ; pas de point de connexion à moins de cette distance d'un bout du câble principal (m)
 
 (defun iba:echapper (s / r i c)
@@ -4643,6 +4644,83 @@
                           r  (cons (list (apply 'min xs) (apply 'min ys) (apply 'max xs) (apply 'max ys)) r)))))))))
       (setq *trace-obst* (cons T r))))
   (cdr *trace-obst*)
+)
+;; ----- les rails : un câble peut en croiser un d'équerre, il ne se pose jamais dessus -----
+;; réunit les bandes des rails alignés qui se suivent (bout à bout, ou à moins de 0,3 m)
+(defun iba:trace-rails-unir (l / r x y fait reste)
+  (repeat 2
+    (setq r nil)
+    (foreach x l
+      (setq fait nil reste nil)
+      (foreach y r
+        (if (and (not fait)
+                 (or (and (< (abs (- (cadr x) (cadr y))) 0.03) (< (abs (- (cadddr x) (cadddr y))) 0.03)
+                          (<= (car x) (+ (caddr y) 0.3)) (>= (caddr x) (- (car y) 0.3))
+                          (> (- (caddr x) (car x)) (- (cadddr x) (cadr x))) (> (- (caddr y) (car y)) (- (cadddr y) (cadr y))))
+                     (and (< (abs (- (car x) (car y))) 0.03) (< (abs (- (caddr x) (caddr y))) 0.03)
+                          (<= (cadr x) (+ (cadddr y) 0.3)) (>= (cadddr x) (- (cadr y) 0.3))
+                          (> (- (cadddr x) (cadr x)) (- (caddr x) (car x))) (> (- (cadddr y) (cadr y)) (- (caddr y) (car y))))))
+          (setq fait T
+                reste (cons (list (min (car x) (car y)) (min (cadr x) (cadr y)) (max (caddr x) (caddr y)) (max (cadddr x) (cadddr y))) reste))
+          (setq reste (cons y reste))))
+      (setq r (if fait reste (cons x reste))))
+    (setq l r))
+  l
+)
+;; bandes (x0 y0 x1 y1), en coordonnées écran, qui couvrent les rails de l'espace courant : l'axe
+;; de chaque rail (blocs de rail et rails à tailler), élargi de *IBA:TRACE-RAIL* de chaque côté.
+;; Relevées une fois par série de tracés (*trace-rails* remis à nil au départ).
+(defun iba:trace-rails (/ ss i ed typ lay segs x a b e r *cab-cat* *cab-rtr* *cab-rtraits* *cab-rang* *cab-rte*
+                          *cab-rconn* *cab-ralim* *cab-rlays*)
+  (if (null *trace-rails*)
+    (progn
+      (setq *cab-cat* (gf:catalogue))
+      (if (setq ss (ssget "_X" (list '(0 . "INSERT,LINE,LWPOLYLINE") (cons 410 (getvar "CTAB")))))
+        (progn
+          (setq i 0)
+          (while (< i (sslength ss))
+            (setq ed (entget (ssname ss i)) i (1+ i) typ (cdr (assoc 0 ed)) lay (cdr (assoc 8 ed)))
+            (if (not (iba:cab-calque-p lay))
+              (if (= typ "INSERT")
+                (iba:cab-piece-rail ed (iba:cab-nom (cdr (assoc 2 ed))) lay)
+                (iba:cab-trait-rail ed typ lay))))))
+      (setq segs *cab-rtr* e *IBA:TRACE-RAIL*)
+      (foreach x *cab-rtraits*
+        (if (member (caddr x) *cab-rlays*) (setq segs (cons (list (car x) (cadr x)) segs))))
+      ;; seuls les rails d'équerre à l'écran comptent (comme le câble, toujours tracé d'équerre)
+      (foreach x segs
+        (setq a (iba:ecran (car x)) b (iba:ecran (cadr x)))
+        (cond ((< (abs (- (cadr a) (cadr b))) 0.02)
+               (setq r (cons (list (min (car a) (car b)) (- (cadr a) e) (max (car a) (car b)) (+ (cadr a) e)) r)))
+              ((< (abs (- (car a) (car b))) 0.02)
+               (setq r (cons (list (- (car a) e) (min (cadr a) (cadr b)) (+ (car a) e) (max (cadr a) (cadr b))) r)))))
+      (setq *trace-rails* (cons T (iba:trace-rails-unir r)))))
+  (cdr *trace-rails*)
+)
+;; le trajet ch (écran) et les rails : (longueur posée sur un rail, nombre de croisements).
+;; Un tronçon qui reste dans la bande d'un rail plus longtemps qu'un croisement d'équerre est posé dessus.
+(defun iba:trace-sur-rail (ch rails / n k bb c u seuil)
+  (setq n 0.0 k 0 seuil (+ (* 2.0 *IBA:TRACE-RAIL*) 0.12))
+  (foreach bb rails
+    (setq c ch)
+    (while (cdr c)
+      (if (setq u (iba:trace-dans-boite (car c) (cadr c) bb))
+        (progn
+          (setq u (* (- (cadr u) (car u)) (distance (car c) (cadr c))))
+          (cond ((> u seuil) (setq n (+ n u)))
+                ((> u 0.01) (setq k (1+ k))))))
+      (setq c (cdr c))))
+  (list n k)
+)
+;; ce que les rails ajoutent à la note d'un trajet : se poser sur un rail coûte presque autant que
+;; traverser un équipement, en croiser un coûte un peu plus que croiser un câble
+(defun iba:trace-note-rails (ch rails / x)
+  (setq x (iba:trace-sur-rail ch rails))
+  (+ (if (> (car x) 0.0) (+ 400.0 (min 500.0 (* 100.0 (car x)))) 0.0) (* 2.0 (cadr x)))
+)
+;; T si le trajet (points du plan) ne se pose sur aucun rail
+(defun iba:trace-hors-rails (pts)
+  (<= (car (iba:trace-sur-rail (mapcar 'iba:ecran pts) (iba:trace-rails))) 0.0)
 )
 ;; partie du tronçon a-b située dans la boîte bb : (u0 u1) entre 0 et 1, ou nil s'il ne la touche pas
 (defun iba:trace-dans-boite (a b bb / u0 u1 dx dy ok k p q r)
@@ -4907,13 +4985,14 @@
 )
 ;; trajet complet (écran) passant par les points, en gardant ses distances avec les autres câbles
 ;; et sans traverser d'équipement ; il s'arrête au bord de l'équipement d'arrivée
-(defun iba:trace-router (pts exist lay a1 a2 / esp r i n best nb c note ex pa pb pres obst genes cands bb mg d e socles g)
+(defun iba:trace-router (pts exist lay a1 a2 / esp r i n best nb c note ex pa pb pres obst genes cands bb mg d e socles g
+                             rails rg rb gene)
   (setq esp (atof *IBA:TRACE-ESPACE*) i 0 n (- (length pts) 2) r (list (car pts))
-        obst (iba:trace-obstacles) mg *IBA:TRACE-EVITE*)
+        obst (iba:trace-obstacles) mg *IBA:TRACE-EVITE* rails (iba:trace-rails))
   (setq ex (mapcar '(lambda (e) (list (iba:ecran (car e)) (iba:ecran (cadr e)) (caddr e))) exist))
   (while (cdr pts)
     ;; seuls les câbles proches de ce tronçon comptent
-    (setq best nil pa (car pts) pb (cadr pts) pres nil genes nil socles nil)
+    (setq best nil pa (car pts) pb (cadr pts) pres nil genes nil socles nil rg nil rb nil)
     (foreach e ex
       (if (and (<= (min (car (car e)) (car (cadr e))) (+ (max (car pa) (car pb)) esp))
                (>= (max (car (car e)) (car (cadr e))) (- (min (car pa) (car pb)) esp))
@@ -4931,19 +5010,32 @@
           (setq bb (iba:trace-gonfler bb))
           (if (and (not (iba:cab-dans pa bb 0.0)) (not (iba:cab-dans pb bb 0.0)))
             (setq genes (cons bb genes))))))
+    ;; les rails des environs
+    (foreach bb rails
+      (if (and (<= (car bb) (+ (max (car pa) (car pb)) 2.0)) (>= (caddr bb) (- (min (car pa) (car pb)) 2.0))
+               (<= (cadr bb) (+ (max (cadr pa) (cadr pb)) 2.0)) (>= (cadddr bb) (- (min (cadr pa) (cadr pb)) 2.0)))
+        (setq rg (cons bb rg))))
     (setq cands (iba:trace-candidats pa pb (if (= i 0) a1) (if (= i n) a2)))
-    ;; un contournement par équipement placé entre les deux points
-    (foreach bb genes
+    ;; un contournement par équipement, et par rail, placé entre les deux points
+    (foreach bb (append genes rg)
       (if (and (<= (car bb) (+ (max (car pa) (car pb)) mg)) (>= (caddr bb) (- (min (car pa) (car pb)) mg))
                (<= (cadr bb) (+ (max (cadr pa) (cadr pb)) mg)) (>= (cadddr bb) (- (min (cadr pa) (cadr pb)) mg)))
         (setq cands (append cands (iba:trace-detours pa pb bb mg (if (= i 0) a1) (if (= i n) a2))))))
     (foreach c cands
-      (setq note (iba:trace-note c pres lay esp (append socles genes)))
+      (setq note (+ (iba:trace-note c pres lay esp (append socles genes)) (iba:trace-note-rails c rg)))
       (if (or (null best) (< note (- nb 1e-6))) (setq best c nb note)))
-    ;; aucun trajet simple n'évite les équipements : on cherche un chemin libre sur le quadrillage
-    (if (and (> (iba:trace-genes best (append socles genes)) 0)
-             (setq g (iba:trace-grille pa pb genes socles (if (= i 0) a1))))
-      (setq best g))
+    ;; aucun trajet simple n'évite les équipements (ou ne quitte un rail) : on cherche un chemin
+    ;; libre sur le quadrillage, d'abord sans toucher aux rails, sinon en évitant les seuls équipements
+    (setq gene (> (iba:trace-genes best (append socles genes)) 0))
+    (if (or gene (> (car (iba:trace-sur-rail best rg)) 0.0))
+      (progn
+        (foreach bb rg
+          (if (and (not (iba:cab-dans pa bb 0.0)) (not (iba:cab-dans pb bb 0.0))) (setq rb (cons bb rb))))
+        (setq g (if rb (iba:trace-grille pa pb (append genes rb) socles (if (= i 0) a1))))
+        (if (and (null g) gene) (setq g (iba:trace-grille pa pb genes socles (if (= i 0) a1))))
+        (if (and g (or gene
+                       (< (+ (iba:trace-note g pres lay esp (append socles genes)) (iba:trace-note-rails g rg)) nb)))
+          (setq best g))))
     (setq r (append r (cdr best)) pts (cdr pts) i (1+ i)))
   (iba:trace-arret r obst)
 )
@@ -5043,6 +5135,7 @@
 ;; départ ou arrivée sur l'angle arrondi d'un câble du même calque : comme sur les plans IBA,
 ;; l'angle redevient droit et reçoit le point de connexion. Renvoie le sommet de l'angle, ou nil.
 ;; lim : distance maximale entre le clic et le sommet de l'angle
+;; *trace-coin-axe* = (a b), s'il est donné : le sommet de l'angle doit être sur ce tronçon
 (defun iba:trace-coin (p lay lim / ss i ed v n k a b c d q trouve tete fini)
   (if (setq ss (ssget "_X" (list '(0 . "LWPOLYLINE") (cons 8 lay))))
     (progn
@@ -5058,7 +5151,9 @@
           (if (and (equal (cadr a) 0.0 1e-9) (equal (cadr c) 0.0 1e-9)
                    (> (abs (cadr b)) 1e-6) (< (abs (cadr b)) 0.9)
                    (setq q (inters (car a) (car b) (car c) (car d) nil))
-                   (<= (distance (gf:2d p) q) lim))
+                   (<= (distance (gf:2d p) q) lim)
+                   (or (null *trace-coin-axe*)
+                       (< (iba:cab-dist q (car *trace-coin-axe*) (cadr *trace-coin-axe*)) 0.02)))
             (setq trouve (list ed k q)))
           (setq k (1+ k))))))
   (if trouve
@@ -5120,6 +5215,11 @@
     (progn
       (setq *trace-nb-traverse* (1+ (cond (*trace-nb-traverse*) (0))))
       (princ "\nAttention : pas de passage libre, ce câble traverse un équipement. Ajoutez un point de passage, ou reprenez-le à la main.")))
+  ;; un câble ne se pose jamais sur un rail : s'il n'y a pas eu moyen de faire autrement, on le dit
+  (if (and (cdr pts) (not (iba:trace-hors-rails pts)))
+    (progn
+      (setq *trace-nb-rail* (1+ (cond (*trace-nb-rail*) (0))))
+      (princ "\nAttention : ce câble reste posé sur un rail, faute d'autre passage. Ajoutez un point de passage à côté du rail, ou reprenez-le à la main.")))
   (if (not *trace-derivation*) (setq *trace-tronc* (iba:trace-troncons pts)))
   (if (cdr pts)
     (progn
@@ -5211,13 +5311,63 @@
   (setq le (+ (* (- (car p) (car (car q))) (cos (caddr q))) (* (- (cadr p) (cadr (car q))) (sin (caddr q)))))
   (and (> (cadr q) (+ rayon 0.05)) (>= (- (abs le) demi) (+ rayon 0.05)))
 )
+;; longueur, à partir de a et vers b, déjà couverte par des câbles du calque posés sur la même ligne.
+;; s0 = écart toléré entre a et le début du câble déjà tracé ; saut = trou toléré ensuite (un pont)
+(defun iba:trace-commun (a b exist lay s0 saut / lg ang c s d1 t1 t2 encore)
+  (setq lg (distance a b) c 0.0 encore T)
+  (if (> lg 1e-6)
+    (progn
+      (setq ang (angle a b))
+      (while encore
+        (setq encore nil)
+        (foreach s exist
+          (if (and (= (strcase (caddr s)) (strcase lay)) (> (distance (car s) (cadr s)) 1e-6)
+                   (< (abs (sin (- (angle (car s) (cadr s)) ang))) 0.02))
+            (progn
+              (setq d1 (abs (- (* (- (car (car s)) (car a)) (sin ang)) (* (- (cadr (car s)) (cadr a)) (cos ang))))
+                    t1 (+ (* (- (car (car s)) (car a)) (cos ang)) (* (- (cadr (car s)) (cadr a)) (sin ang)))
+                    t2 (+ (* (- (car (cadr s)) (car a)) (cos ang)) (* (- (cadr (cadr s)) (cadr a)) (sin ang))))
+              (if (and (< d1 0.02) (<= (min t1 t2) (+ c (if (> c 0.0) saut s0)))
+                       (> (max t1 t2) (+ c 1e-4)) (> (max t1 t2) 0.02))
+                (setq c (max t1 t2) encore T))))))))
+  (min c lg)
+)
+;; Deux câbles ne se superposent jamais. Si le trajet prévu (du point q, puis par les clics) suit
+;; d'abord un câble déjà tracé du même calque, la nouvelle dérivation part de l'endroit où les deux
+;; chemins se séparent, et cet endroit reçoit une boîte (point de connexion) : pas deux raccords
+;; arrondis qui s'écartent en V. Renvoie (départ clics), ou nil s'il n'y a pas de chemin commun.
+(defun iba:trace-separer (q clics exist lay rayon / pts a b lg c s s0 saut dep fini suite cn *trace-coin-axe*)
+  (setq pts (cons (gf:2d q) clics) saut (+ (max rayon (* 2.0 (atof *IBA:TRACE-SAUT*))) 0.08) s0 0.05)
+  (while (and (cdr pts) (not fini))
+    (setq a (car pts) b (cadr pts) lg (distance a b) c (iba:trace-commun a b exist lay s0 saut))
+    (cond
+      ((< c 0.1) (setq fini T))
+      ;; le câble déjà tracé tourne dans le même sens : le chemin commun continue
+      ((and (>= c (- lg rayon 0.08)) (cddr pts) (>= (iba:trace-commun b (caddr pts) exist lay saut saut) 0.1))
+       (setq pts (cdr pts) s0 saut))
+      ;; les chemins se séparent ici
+      (T
+       (if (>= c (- lg 0.02))
+         (setq dep b)
+         (setq s (polar a (angle a b) c)
+               *trace-coin-axe* (list a (polar b (angle a b) 0.3))
+               ;; le câble déjà tracé tourne là : son angle arrondi redevient droit, pour la boîte
+               cn (iba:trace-coin s lay (+ rayon 0.08))
+               *trace-coin-axe* nil
+               dep (cond (cn) (T s))))
+       (setq suite (cdr pts) fini T)
+       (while (and suite (< (distance dep (car suite)) 0.05)) (setq suite (cdr suite))))))
+  (if (and dep suite) (list dep suite))
+)
 ;; dérivation en crochet du câble principal vers l'équipement p, avec son point de connexion ;
 ;; T si elle est tracée. Le crochet quitte le câble d'équerre, tourne (la petite courbe) et arrive
 ;; sur le côté de l'équipement : le point de connexion est donc placé avant le BORD de l'équipement,
 ;; à la distance *IBA:TRACE-CROCHET*. On essaie, dans l'ordre : le point de connexion voisin s'il y
 ;; en a un (les connexions se regroupent), le crochet habituel (côté étiquette), le crochet retourné,
-;; les mêmes au plus court (peu de place), puis tout droit. On garde le premier crochet qui a sa courbe et ne traverse aucun équipement.
-(defun iba:trace-deriver (dep p / q0 q g r exist dec rayon essais x choisi clics bb ae demi court)
+;; les mêmes au plus court (peu de place), puis tout droit. On garde le premier crochet qui a sa
+;; courbe, ne traverse aucun équipement et ne se pose sur aucun rail. S'il suit d'abord le chemin d'un
+;; câble déjà tracé, il part de l'endroit où les chemins se séparent, avec une boîte (iba:trace-separer).
+(defun iba:trace-deriver (dep p / q0 q g r exist dec rayon essais x choisi clics bb ae demi court depart)
   (setq bb (iba:trace-equipement p) p (iba:trace-centre p) rayon (atof *IBA:TRACE-RAYON*)
         q0 (iba:trace-pied p *trace-tronc* rayon 0.0) demi 0.0)
   (if (and q0 (> (cadr q0) 0.02))
@@ -5243,20 +5393,27 @@
                                  (list (iba:trace-pied-droit (iba:trace-pied p *trace-tronc* rayon court) exist (car dep))
                                        (iba:trace-pied-droit (iba:trace-pied p *trace-tronc* rayon (- court)) exist (car dep))))))))
       (setq essais (append essais (list (iba:trace-pied-droit q0 exist (car dep)))))
-      ;; d'abord un vrai crochet, avec sa courbe, qui ne traverse rien
+      ;; d'abord un vrai crochet, avec sa courbe, qui ne traverse rien et ne se pose sur aucun rail
       (foreach x essais
         (if (and (null choisi) (iba:trace-courbe-p x p demi rayon)
-                 (iba:trace-libre (cons (car x) (iba:trace-crochet x p))))
+                 (iba:trace-libre (cons (car x) (iba:trace-crochet x p)))
+                 (iba:trace-hors-rails (cons (car x) (iba:trace-crochet x p))))
           (setq choisi x)))
-      ;; sinon le premier trajet qui ne traverse rien
+      ;; sinon le premier trajet qui ne traverse rien et ne se pose sur aucun rail
       (foreach x essais
-        (if (and (null choisi) (iba:trace-libre (cons (car x) (iba:trace-crochet x p)))) (setq choisi x)))
+        (if (and (null choisi) (iba:trace-libre (cons (car x) (iba:trace-crochet x p)))
+                 (iba:trace-hors-rails (cons (car x) (iba:trace-crochet x p))))
+          (setq choisi x)))
       ;; sinon on part du point de connexion habituel et on laisse chercher un chemin libre
       (if choisi
-        (setq clics (iba:trace-crochet choisi p))
-        (setq choisi (cond (q) ((last essais))) clics (list p)))
+        (progn
+          (setq clics (iba:trace-crochet choisi p) depart (car choisi))
+          ;; chemin commun avec un câble déjà tracé : on repart de l'endroit où ils se séparent, avec une boîte
+          (if (setq x (iba:trace-separer depart clics exist (car dep) rayon))
+            (setq depart (car x) clics (cadr x) *trace-nb-boite* (1+ (cond (*trace-nb-boite*) (0))))))
+        (setq choisi (cond (q) ((last essais))) clics (list p) depart (car choisi)))
       (setq *trace-derivation* T
-            r (iba:trace-dessiner (list (car dep) nil (car choisi) (cadddr dep)) clics)
+            r (iba:trace-dessiner (list (car dep) nil depart (cadddr dep)) clics)
             *trace-derivation* nil)
       (if (and r g (equal (car choisi) g 1e-6)) (setq *trace-nb-groupe* (1+ (cond (*trace-nb-groupe*) (0)))))
       r))
@@ -5297,7 +5454,8 @@
 ;; fait partir un nouveau câble principal). Renvoie le nombre de câbles principaux ; les
 ;; dérivations sont comptées dans *trace-nb-deriv*, les regroupements dans *trace-nb-groupe*.
 (defun iba:trace-boucle (/ n dep clics base r)
-  (setq n 0 *cab-noms* nil *trace-derivation* nil *trace-nb-deriv* 0 *trace-nb-groupe* 0 *trace-nb-traverse* 0 *trace-obst* nil)
+  (setq n 0 *cab-noms* nil *trace-derivation* nil *trace-nb-deriv* 0 *trace-nb-groupe* 0 *trace-nb-traverse* 0 *trace-obst* nil
+        *trace-rails* nil *trace-nb-rail* 0 *trace-nb-boite* 0)
   (while (setq dep (iba:trace-depart))
     (setq base (if (cadr dep) (iba:cab-milieu (cadr dep)) (caddr dep)) r nil)
     (princ (strcat "\nCalque du câble : " (car dep)))
@@ -5321,6 +5479,12 @@
                      " tracé(s)")))
     (if (> (cond (*trace-nb-groupe*) (0)) 0) (strcat ", dont " (itoa *trace-nb-groupe*) " regroupée(s) sur un point de connexion voisin") "")
     "."
+    (if (> (cond (*trace-nb-boite*) (0)) 0)
+      (strcat " " (itoa *trace-nb-boite*) " dérivation(s) voisine(s) réunie(s) par une boîte de connexion, sans câbles superposés.")
+      "")
+    (if (> (cond (*trace-nb-rail*) (0)) 0)
+      (strcat " ATTENTION : " (itoa *trace-nb-rail*) " câble(s) reste(nt) posé(s) sur un rail, faute d'autre passage : à reprendre.")
+      "")
     (if (> (cond (*trace-nb-traverse*) (0)) 0)
       (strcat " ATTENTION : " (itoa *trace-nb-traverse*) " câble(s) traverse(nt) un équipement, faute de passage libre : à reprendre.")
       ""))
@@ -5440,7 +5604,9 @@
     "      : image { key = \"schema\"; width = 46; height = 10; fixed_width = true; fixed_height = true; color = 255; }"
     "      : text { label = \"Câble principal en équerre, en trait plein. Chaque équipement\"; }"
     "      : text { label = \"y est raccordé par un crochet et un point de connexion.\"; }"
-    "      : text { label = \"Un pont à chaque croisement. Aucun équipement traversé.\"; } } }"
+    "      : text { label = \"Un pont à chaque croisement. Aucun équipement traversé,\"; }"
+    "      : text { label = \"aucun câble posé sur un rail. Deux voisins sur le même\"; }"
+    "      : text { label = \"chemin : une boîte là où ils se séparent, pas de V.\"; } } }"
     "  : row {"
     "    : boxed_column { label = \"Couleur du câble\";"
     "      : radio_column { key = \"aspect\";"
