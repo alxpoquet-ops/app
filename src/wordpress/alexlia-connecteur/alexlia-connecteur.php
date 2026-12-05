@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Les Minis Monstres : connecteur
  * Description: À installer sur le site d'un client. Permet à Bricou (l'IA des Minis Monstres) de modifier et mettre à jour ce site, uniquement par des actions limitées et signées : lire les pages, changer un texte, publier une actualité, ajouter une image. Chaque changement garde une révision, pour pouvoir l'annuler.
- * Version: 2.16.5
+ * Version: 2.16.6
  * Requires PHP: 7.4
  * Author: Les Minis Monstres
  * License: GPL-2.0-or-later
  */
 defined('ABSPATH') || exit;
 
-define('ALEXLIA_CONN_VERSION', '2.16.5');
+define('ALEXLIA_CONN_VERSION', '2.16.6');
 require_once __DIR__ . '/mcp.php'; // serveur MCP intégré : les outils de Bricou, sans rien installer d'autre
 require_once __DIR__ . '/copie.php'; // la copie du site (zip HTML et CSS, ou WordPress complet), à la demande de son propriétaire
 require_once __DIR__ . '/editeur.php'; // le mode « je clique, je modifie » ouvert depuis l'application du client
@@ -38,6 +38,16 @@ add_filter('pre_set_site_transient_update_plugins', function ($t) {
 add_filter('auto_update_plugin', function ($maj, $item) {
     return (is_object($item) && ($item->plugin ?? '') === plugin_basename(__FILE__)) ? true : $maj;
 }, 10, 2);
+
+/* 2.16.6 (Flore et Chenilles, 5 décembre 2026 : « l'installation du site ne se met pas à jour toute seule ») : le site du
+ * client est entretenu par les Minis Monstres, donc toutes ses extensions et tous ses thèmes se mettent à jour tout seuls
+ * (WordPress s'en charge deux fois par jour, et remet l'ancienne version si une mise à jour casse le site). Sans e-mail au
+ * client (voir plus bas). Un site qui ne doit pas suivre (une extension payante réglée à la main, par exemple) : option
+ * alexlia_conn_maj_auto à 0. */
+function alexlia_conn_maj_auto() { return get_option('alexlia_conn_maj_auto', '1') !== '0'; }
+add_filter('auto_update_plugin', function ($maj, $item) { return alexlia_conn_maj_auto() ? true : $maj; }, 20, 2);
+add_filter('auto_update_theme', function ($maj, $item) { return alexlia_conn_maj_auto() ? true : $maj; }, 20, 2);
+add_filter('auto_update_translation', function ($maj, $item) { return alexlia_conn_maj_auto() ? true : $maj; }, 20, 2);
 
 /* 2.16.3 (Alex, 27 novembre 2026 : « le client ne doit pas être spammé ») : les mises à jour automatiques se font sans
  * prévenir le client par e-mail (extensions, thèmes, WordPress). Seul le cas grave est gardé : WordPress n'a pas pu se mettre
