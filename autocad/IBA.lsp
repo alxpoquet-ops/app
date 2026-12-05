@@ -5528,6 +5528,7 @@
 (setq *IBA:LIA-T-BOITE* 0.8)               ; ce T se pose au moins à cette distance de la boîte (m)
 (setq *IBA:LIA-K-CMD-CROISE* 2.0)          ; câble de commande qui croise un autre câble : surcoût par croisement
 (setq *IBA:LIA-CMD-PIECE* "OUI")            ; les commandes d'une même pièce (sans mur entre elles) partent de la même boîte
+(setq *IBA:LIA-CMD-PIECE-DMAX* 12.0)        ; ... et à moins de 12 m l'une de l'autre (de proche en proche)
 (setq *IBA:LIA-K-CMD-LONGE* 3.0)            ; surcoût par mètre de câble de commande qui longe un équipement ou un câble
 (setq *IBA:LIA-CMD-LONGE-D* 0.15)           ; ... à moins de cette distance (m) (le plan de référence longe parfois un luminaire à 0,20 m)
 (setq *IBA:LIA-K-CMD-COTE* 3.0)             ; surcoût d'un câble de commande qui passe du côté opposé à sa cible (> 0,3 m)
@@ -5549,6 +5550,32 @@
 (setq *IBA:LIA-CMD-FIN* 0.1)               ; le câble de commande s'arrête à cette distance du milieu de la commande (son bord) (m)
 (setq *IBA:LIA-K-MUR-CMD* 4.0)          ; poids d'un trait de mur coupé par un câble de commande : il reste dans la pièce (règle de y3)
 (setq *IBA:LIA-CMD-AXE* "H")             ; après un départ en biais, sens de la course quand les deux côtés de la boîte sont pris (ou libres) : "H" couché, "V" debout
+;; réglages des dorsales (z1)
+(setq *IBA:LIA-DORS-ECART* 0.6)   ; une boîte rejoint la dorsale qui passe à moins de 0,6 m de sa place naturelle
+(setq *IBA:LIA-DORS-GAIN* 3.0)    ; avantage d'une boîte posée sur sa dorsale (m de câble ; 0 : pas de dorsale)
+(setq *IBA:LIA-DORS-SEULS* "OUI")  ; un équipement seul près d'une dorsale reçoit lui aussi sa boîte (ou son T) sur la dorsale
+(setq *IBA:LIA-DORS-PIQ* 0.3)     ; piquage d'équerre d'au moins 30 cm entre la dorsale et un équipement seul
+(setq *IBA:LIA-DORS-ACC* 10.0)    ; une boîte se branche de préférence sur la boîte ou l'alimentation de sa dorsale (m)
+(setq *IBA:LIA-DORS-SEUL-P* 0.5) ; un équipement seul compte pour moitié dans le choix d'une dorsale
+(setq *IBA:LIA-DORS-PROPRES* "OUI") ; l'alimentation d'une boîte évite aussi ses propres départs à venir
+(setq *IBA:LIA-DORS-DETOUR* 1.0)  ; ... si ce trajet le long de la dorsale n'allonge pas l'alimentation de plus de 1 m
+(setq *IBA:LIA-DORS-VIRT* "OUI")  ; "OUI" : ce trajet le long de la dorsale ne doit pas non plus croiser les départs à venir (tracés droits)
+(setq *IBA:LIA-DORS-MIN* 10.0)    ; poids minimal d'une dorsale (deux boîtes, ou une boîte et deux équipements seuls...)
+(setq *IBA:LIA-DROIT-LAT* 0.05)   ; boîte ramenée sur sa dorsale : en biais vers un équipement seulement si le décalage en travers fait 5 cm au plus
+(setq *IBA:LIA-DROIT-LAT-MAX* 0.25) ; trait droit en biais vers un équipement : décalage en travers de 25 cm au plus, sinon d'équerre (99 : comme avant)
+(setq *IBA:LIA-SEUL-HUB* "NON")   ; "NON" : un équipement seul ne profite pas de l'avantage de la boîte de l'étiquette
+(setq *IBA:LIA-PAR-ECART* 0.6)    ; deux alimentations d'équerre à moins de 60 cm l'une de l'autre courent côte à côte...
+(setq *IBA:LIA-PAR-MIN* 99.0)     ; ... sur plus de cette longueur : on cherche un autre branchement (99 : jamais ; essayé à 0,3 : moins bon)
+(setq *IBA:LIA-K-PAR* 3.0)        ; coût d'un mètre d'alimentation côte à côte avec une autre
+(setq *IBA:LIA-DORS-DECRO* 4.0)   ; boîte ramenée sur sa dorsale hors de l'axe d'un luminaire (décalage < 0,5 m) : surcoût
+(setq *IBA:LIA-T-COUPE* "OUI")    ; un piquage en T coupe le câble sur lequel il se fait : deux câbles qui s'arrêtent à la connexion
+(setq *IBA:LIA-T-PRES* 1.0)       ; un piquage en T à moins de cette distance d'une boîte se fait sur la boîte (m)
+(setq *IBA:LIA-DECOLLER* "OUI")   ; une alimentation qui suivrait un câble déjà tracé se pique en T là où elle le quitte
+(setq *IBA:LIA-AUTRE-COTE* "OUI") ; un équipement seul dont l'alimentation croiserait un câble est abordé par un autre côté
+(setq *IBA:LIA-T-PRES-SEUL* 1.0)  ; ... pour un équipement seul (m ; essayé 0,5 : moins bon)
+(setq *IBA:LIA-DORS-SANS-MURS* "NON") ; sans fond de plan (murs inconnus), pas de dorsale : on ne sait pas où passe la circulation
+(setq *IBA:LIA-BIAIS-LUM* 0.05)   ; un luminaire tourné de plus de 3 degrés par rapport au repère garde l'arrivée droite dans son axe
+(setq *IBA:LIA-DORS-MUR* 3.0)     ; poids d'un mur coupé par la dorsale dans son choix
 
 ;; ----- petits calculs -----
 (defun iba:lia-tourner (p a / c s)
@@ -6030,7 +6057,7 @@
     (if (or (null best) (< n best)) (setq best n)))
   best
 )
-(defun iba:lia-placer (g src / c xs ys el a b x y co best cands obl rl bb ok cmin n k x0 y0 x1 y1 e2 mil)
+(defun iba:lia-placer (g src / c xs ys el a b x y co best cands obl rl bb ok cmin n k x0 y0 x1 y1 e2 mil dl nouv *lia-strict* kd)
   (setq c (iba:lia-centre g) xs (list (car src) (car c)) ys (list (cadr src) (cadr c)))
   (foreach el g
     (foreach a (iba:lia-arrivees el)
@@ -6094,6 +6121,31 @@
         (foreach e2 g (setq co (+ co (iba:lia-cout-el b e2))))
         (if (or (null cmin) (< co cmin)) (setq cmin co))
         (setq cands (cons (list co b) cands)))))
+  ;; sur la dorsale du groupe : la boîte se pose sur la ligne droite de l'alimentation
+  (if (setq dl (iba:lia-dors-de g))
+    (progn
+      (foreach x cands
+        (setq b (iba:lia-sur-ligne (cadr x) dl))
+        (if (< (distance b (cadr x)) 0.02)
+          (setq nouv (cons (list (- (car x) *IBA:LIA-DORS-GAIN*) b) nouv))
+          (if (<= (distance b (cadr x)) *IBA:LIA-DORS-ECART*)
+            (progn
+              (setq ok T)
+              (foreach bb obl (if (and ok (iba:cab-dans b bb (* 0.6 *IBA:LIA-VISIBLE*))) (setq ok nil)))
+              (foreach bb rl (if (and ok (iba:cab-dans b bb 0.1)) (setq ok nil)))
+              (if ok
+                (progn
+                  ;; même coût que la place d'origine (ses avantages compris), corrigé de l'écart
+                  (setq co (- (+ (car x) (* *IBA:LIA-POIDS-ALIM* (- (iba:lia-dm src b) (iba:lia-dm src (cadr x))))) *IBA:LIA-DORS-GAIN*))
+                  (foreach bb obl (if (and (iba:cab-dans b bb *IBA:LIA-BOITE-LIBRE*) (not (iba:cab-dans (cadr x) bb *IBA:LIA-BOITE-LIBRE*))) (setq co (+ co 3.0))))
+                  ;; quitter l'axe d'un luminaire pour la dorsale coûte un décrochement plus cher
+                  (setq *lia-strict* *IBA:LIA-DROIT-LAT* kd *IBA:LIA-K-DECRO* *IBA:LIA-K-DECRO* (max kd *IBA:LIA-DORS-DECRO*))
+                  (foreach e2 g (setq co (+ co (iba:lia-cout-el b e2))))
+                  (setq *lia-strict* nil *IBA:LIA-K-DECRO* kd)
+                  (foreach e2 g (setq co (- co (iba:lia-cout-el (cadr x) e2))))
+                  (setq nouv (cons (list co b) nouv))))))))
+      (foreach x nouv (if (< (car x) cmin) (setq cmin (car x))))
+      (setq cands (append nouv cands))))
   (setq k 0)
   (foreach x cands
     (if (and (<= (car x) (+ cmin 3.0)) (< k 25))
@@ -6208,9 +6260,17 @@
 ;; vaut alors mieux qu'un petit décrochement
 (defun iba:lia-presque-droit (b arr / w)
   (setq w (iba:lia-moins b (car arr)))
-  (if (caddr arr)
-    (and (> (distance b (car arr)) 1e-6) (> (iba:lia-scal (iba:lia-dir (car arr) b) (caddr arr)) 0.975))
-    (or (<= (abs (car w)) (* 0.2 (abs (cadr w)))) (<= (abs (cadr w)) (* 0.2 (abs (car w))))))
+  (and
+    (if (caddr arr)
+      (and (> (distance b (car arr)) 1e-6) (> (iba:lia-scal (iba:lia-dir (car arr) b) (caddr arr)) 0.975))
+      (or (<= (abs (car w)) (* 0.2 (abs (cadr w)))) (<= (abs (cadr w)) (* 0.2 (abs (car w))))))
+    ;; un trait en biais seulement s'il est presque dans l'axe : sinon d'équerre
+    (or (null *lia-strict*)
+        ;; luminaire de biais dans le repère de travail : on suit son axe
+        (and (caddr arr) (> (min (abs (car (caddr arr))) (abs (cadr (caddr arr)))) *IBA:LIA-BIAIS-LUM*))
+        (<= (if (caddr arr) (abs (- (* (car (caddr arr)) (cadr w)) (* (cadr (caddr arr)) (car w))))
+              (min (abs (car w)) (abs (cadr w))))
+            *lia-strict*)))
 )
 (defun iba:lia-longueur (ch / l)
   (setq l 0.0)
@@ -6279,10 +6339,10 @@
 ;; trajet (travail) de la boîte b jusqu'à une arrivée : d'équerre, le dernier bout dans l'axe du
 ;; luminaire. S'il se poserait sur un câble déjà tracé de la liaison (plusieurs départs du même côté
 ;; de la boîte), il quitte la boîte en biais, sur 30 cm, puis file d'équerre à côté de l'autre.
-(defun iba:lia-trajet-1 (b arr a1 / ch)
+(defun iba:lia-trajet-1 (b arr a1 / ch *lia-strict*)
   (cond
     ;; presque en face : tout droit, sans décrochement
-    ((and (null a1) (> (distance b (car arr)) 0.3) (iba:lia-presque-droit b arr) (iba:lia-passe b (car arr))
+    ((and (null a1) (> (distance b (car arr)) 0.3) (progn (setq *lia-strict* *IBA:LIA-DROIT-LAT-MAX*) (iba:lia-presque-droit b arr)) (iba:lia-passe b (car arr))
           (iba:lia-degage b (car arr)))
      (list b (car arr)))
     ((caddr arr)
@@ -6530,16 +6590,19 @@
     (setq c (+ (iba:lia-dm b p) (* 3.0 (iba:lia-murs-coupes (list b p)))))
     ;; la boîte collée à l'étiquette dessert les autres boîtes, comme sur les plans
     (if (and *lia-hub* (equal b *lia-hub* 1e-6) (> *lia-hub-n* 0)) (setq c (- c *IBA:LIA-HUB*)))
+    ;; une boîte sur la même dorsale : l'alimentation continue tout droit
+    (if (and *lia-dors* (iba:lia-meme-dors b p)) (setq c (- c *IBA:LIA-DORS-ACC*)))
     (if (or (null best) (< c (car best))) (setq best (list c b T))))
   (foreach s *lia-alim*
     (setq q (iba:lia-proj p (car s) (cadr s))
           c (+ *IBA:LIA-JONCTION* (iba:lia-dm q p) (* 3.0 (iba:lia-murs-coupes (list q p)))))
+    (if (and *lia-dors* (iba:lia-meme-dors q p) (iba:lia-meme-dors (car s) (cadr s)) (iba:lia-meme-dors (car s) p)) (setq c (- c *IBA:LIA-DORS-ACC*)))
     ;; pas de branchement collé à un équipement : le câble doit rester visible
     (if (and (or (null best) (< c (car best))) (not (iba:lia-colle-p q)))
       (setq best (list c q nil))))
   (if (and best (null (caddr best)))
     (foreach b *lia-boites*
-      (if (< (distance b (cadr best)) *IBA:LIA-GROUPE*) (setq best (list (car best) b T)))))
+      (if (< (distance b (cadr best)) *IBA:LIA-T-PRES*) (setq best (list (car best) b T)))))
   (if best best (list (iba:lia-dm labc p) labc "E"))
 )
 ;; trajet d'alimentation depuis le branchement acc : jusqu'au point b, ou jusqu'à l'arrivée arr
@@ -6553,6 +6616,7 @@
 (defun iba:lia-jonction (acc lay asp)
   (if (null (caddr acc))
     (progn
+      (iba:lia-couper-cable (iba:plan (cadr acc)) lay)
       (iba:trace-connex (iba:plan (cadr acc)) lay asp)
       (setq *lia-boites* (cons (cadr acc) *lia-boites*) *lia-nb-boites* (1+ *lia-nb-boites*))))
 )
@@ -6983,7 +7047,7 @@
 ;; l'alimentation qu'elle croise ; sinon on essaie les autres boîtes et un branchement
 ;; en T sur une alimentation déjà tracée (pas l'étiquette : elle n'alimente que la première boîte), et on garde un trajet qui croise moins sans être beaucoup
 ;; plus long. Renvoie (branchement trajet).
-(defun iba:lia-alim-choix (acc b arr labf lay labc placees / virt p ch n best cands x s q c k lg tr)
+(defun iba:lia-alim-choix (acc b arr labf lay labc placees / virt p ch n best cands x s q c k lg tr pa)
   (setq virt (if (> *IBA:LIA-K-ALIM-CROISE* 0.0) (iba:lia-virtuels placees))
         p (if arr (cadr arr) b)
         ch (iba:lia-alimenter-v acc b arr labf lay virt)
@@ -6998,10 +7062,11 @@
       (if (and (cdr c) (<= (iba:lia-croise-v c virt) n) (< (iba:lia-longueur c) (- (iba:lia-longueur ch) 0.05))
                (<= (iba:lia-murs-coupes c) (iba:lia-murs-coupes ch)))
         (setq ch c n (iba:lia-croise-v c virt)))))
-  (if (and (> n 0) (> *IBA:LIA-K-ALIM-CROISE* 0.0))
+  (setq pa (iba:lia-paral ch))
+  (if (and (or (> n 0) (> pa *IBA:LIA-PAR-MIN*)) (> *IBA:LIA-K-ALIM-CROISE* 0.0))
     (progn
       (setq lg (iba:lia-longueur ch)
-            best (list (+ (* *IBA:LIA-K-ALIM-CROISE* n) lg (* 3.0 (iba:lia-murs-coupes ch))) acc ch)
+            best (list (+ (* *IBA:LIA-K-ALIM-CROISE* n) lg (* 3.0 (iba:lia-murs-coupes ch)) (* *IBA:LIA-K-PAR* pa)) acc ch)
             cands nil)
       (foreach x *lia-boites*
         (if (and (not (equal x (cadr acc) 1e-6)) (> (distance x p) 0.05)
@@ -7015,12 +7080,13 @@
       ;; les plus proches seulement
       (setq cands (mapcar 'cadr (iba:lia-trier-car (mapcar '(lambda (x) (list (iba:lia-dm (cadr x) p) x)) cands))) k 0)
       (foreach x cands
-        (if (and (< k 8) (not (equal (cadr x) (cadr acc) 1e-6)))
+        ;; (un branchement déjà plus loin, à vol d'oiseau, que le détour permis n'est pas routé : gain de temps)
+        (if (and (< k 8) (not (equal (cadr x) (cadr acc) 1e-6)) (<= (distance (cadr x) p) (+ lg *IBA:LIA-ALIM-DETOUR*)))
           (progn
             (setq k (1+ k) c (iba:lia-alimenter-v x b arr labf lay virt))
-            (if (and (cdr c) (< (iba:lia-croise-v c virt) n) (<= (iba:lia-longueur c) (+ lg *IBA:LIA-ALIM-DETOUR*)))
+            (if (and (cdr c) (<= (iba:lia-croise-v c virt) n) (<= (iba:lia-longueur c) (+ lg *IBA:LIA-ALIM-DETOUR*)))
               (progn
-                (setq s (+ (* *IBA:LIA-K-ALIM-CROISE* (iba:lia-croise-v c virt)) (iba:lia-longueur c) (* 3.0 (iba:lia-murs-coupes c))))
+                (setq s (+ (* *IBA:LIA-K-ALIM-CROISE* (iba:lia-croise-v c virt)) (iba:lia-longueur c) (* 3.0 (iba:lia-murs-coupes c)) (* *IBA:LIA-K-PAR* (iba:lia-paral c))))
                 (if (< s (- (car best) 1e-6)) (setq best (list s x c))))))))
       (list (cadr best) (caddr best)))
     (list acc ch))
@@ -7065,6 +7131,7 @@
 (defun iba:lia-meme-piece (xa xb / p q)
   (setq p (nth 1 (cadr (car xa))) q (nth 1 (cadr (car xb))))
   (and (= (cadr xa) (cadr xb))
+       (<= (distance p q) *IBA:LIA-CMD-PIECE-DMAX*)
        (or (= 0 (iba:lia-murs-coupes (list p q))) (= 0 (iba:lia-murs-l p q))))
 )
 ;; les éléments de g qui ne sont pas des commandes (g s'il n'y a que des commandes)
@@ -7132,12 +7199,199 @@
   (setq m (nth 4 pr) u (caddr (nth 2 pr)))
   (list m (iba:lia-avance m u *IBA:LIA-BOUT*) u)
 )
+;; ----- dorsales : l'alimentation est le fil directeur -----
+;; point p (travail) ramené sur la ligne dl = (axe c) : "V" la droite x = c, "H" la droite y = c
+(defun iba:lia-sur-ligne (p dl)
+  (if (= (car dl) "V") (list (cadr dl) (cadr p)) (list (car p) (cadr dl)))
+)
+;; coordonnée de p qui compte pour une ligne d'axe ax
+(defun iba:lia-coord (p ax) (if (= ax "V") (car p) (cadr p)))
+;; point d'approche (travail) de l'élément el le moins coûteux depuis p
+(defun iba:lia-approche (el p / best c a)
+  (foreach a (iba:lia-arrivees el)
+    (setq c (iba:lia-cout p a))
+    (if (or (null best) (< c (car best))) (setq best (list c (cadr a)))))
+  (cadr best)
+)
+;; la dorsale du groupe g, ou nil
+(defun iba:lia-dors-de (g / r x)
+  (foreach x *lia-dors* (if (and (null r) (equal (car x) g)) (setq r (cadr x))))
+  r
+)
+;; poids des membres d'une dorsale : 10 par boîte, moins pour un équipement seul
+(defun iba:lia-dors-poids (mem / s q)
+  (setq s 0.0)
+  (foreach q mem (setq s (+ s (if (cdr (car q)) 10.0 (* 10.0 *IBA:LIA-DORS-SEUL-P*)))))
+  s
+)
+;; dorsales des groupes gs : comme sur les plans, l'alimentation file tout droit (une ligne
+;; d'équerre dans le repère de travail) et les boîtes se posent dessus. On cherche la ligne qui passe
+;; à moins de *IBA:LIA-DORS-ECART* de la place naturelle du plus grand nombre de boîtes (au moins
+;; deux), en coupant le moins de murs ; puis la suivante avec les boîtes qui restent.
+;; Renvoie une liste de (groupe ligne).
+(defun iba:lia-dorsales (gs labc / pts g b best p ax c mem cs n s lo hi r q m fini)
+  (foreach g gs
+    (if (setq b (cond ((cdr g) (iba:lia-placer g labc))
+                     ;; un équipement seul : son point d'approche le plus proche de l'étiquette
+                     ((= *IBA:LIA-DORS-SEULS* "OUI") (iba:lia-approche (car g) labc)))) (setq pts (cons (list g b) pts))))
+  (while (not fini)
+    (setq best nil)
+    (foreach p pts
+      (foreach ax '("V" "H")
+        (setq c (iba:lia-coord (cadr p) ax) mem nil)
+        (foreach q pts (if (<= (abs (- (iba:lia-coord (cadr q) ax) c)) *IBA:LIA-DORS-ECART*) (setq mem (cons q mem))))
+        (if (cdr mem)
+          (progn
+            ;; la ligne passe par la médiane des places : le moins de décalage
+            (setq cs (iba:lia-trier-car (mapcar '(lambda (q) (list (iba:lia-coord (cadr q) ax))) mem))
+                  c (car (nth (/ (length cs) 2) cs)) mem nil s 0.0 lo nil hi nil)
+            (foreach q pts
+              (setq m (abs (- (iba:lia-coord (cadr q) ax) c)))
+              (if (<= m *IBA:LIA-DORS-ECART*)
+                (setq mem (cons q mem) s (+ s m)
+                      lo (if lo (min lo (iba:lia-coord (cadr q) (if (= ax "V") "H" "V"))) (iba:lia-coord (cadr q) (if (= ax "V") "H" "V")))
+                      hi (if hi (max hi (iba:lia-coord (cadr q) (if (= ax "V") "H" "V"))) (iba:lia-coord (cadr q) (if (= ax "V") "H" "V"))))))
+            (if (and (cdr mem) (>= (iba:lia-dors-poids mem) *IBA:LIA-DORS-MIN*))
+              (progn
+                (setq n (iba:lia-murs-coupes (if (= ax "V") (list (list c lo) (list c hi)) (list (list lo c) (list hi c))))
+                      s (- (iba:lia-dors-poids mem) s (* *IBA:LIA-DORS-MUR* n)))
+                (if (or (null best) (> s (car best))) (setq best (list s (list ax c) mem)))))))))
+    (if best
+      (progn
+        (foreach q (caddr best)
+          (setq r (cons (list (car q) (cadr best)) r) pts (iba:auto-sans pts q))))
+      (setq fini T)))
+  r
+)
+;; T si les points a et b (travail) sont tous deux sur une même dorsale
+(defun iba:lia-meme-dors (a b / r x)
+  (foreach x *lia-dors*
+    (if (and (null r)
+             (< (distance a (iba:lia-sur-ligne a (cadr x))) 0.05)
+             (< (distance b (iba:lia-sur-ligne b (cadr x))) 0.05))
+      (setq r T)))
+  r
+)
+;; T si un câble qui arrive à la boîte b depuis le point p prend la direction d'un départ à venir
+;; de b vers un élément de son groupe g (un seul câble par direction, à l'arrivée aussi)
+(defun iba:lia-prend-depart (b p g / r s)
+  (foreach s (iba:lia-virtuels (list (list b g)))
+    (if (and (> (distance (car s) (cadr s)) 0.05)
+             (> (iba:lia-scal (iba:lia-dir b p) (iba:lia-dir (car s) (cadr s))) 0.7))
+      (setq r T)))
+  r
+)
+;; avant-dernier point distinct du trajet ch
+(defun iba:lia-avant-der (ch / r p x)
+  (setq p (last ch))
+  (foreach x ch (if (> (distance x p) 0.02) (setq r x)))
+  (if r r (car ch))
+)
+;; l'alimentation ch (travail) de la boîte b, posée sur la dorsale dl, depuis le branchement acc :
+;; on essaie de rejoindre la dorsale d'équerre puis de la suivre tout droit jusqu'à la boîte. Ce
+;; trajet est gardé s'il ne croise pas plus, ne coupe pas plus de murs et n'allonge pas de plus de
+;; *IBA:LIA-DORS-DETOUR*. Renvoie le trajet retenu.
+(defun iba:lia-dors-alim (acc b dl ch virt g / p m c)
+  (setq p (cadr acc) m (iba:lia-sur-ligne p dl))
+  (if (and (/= (caddr acc) "E") (> (distance m b) 0.3) (iba:trace-libre (list (iba:plan m) (iba:plan b))) (iba:lia-degage m b) (not (iba:lia-colle-p m)))
+    (progn
+      (setq c (if (< (distance m p) 0.02) (list p b) (append (iba:lia-trajet p (list m m nil) nil) (list b))))
+      (if (and (cdr c)
+               (<= (iba:lia-croise c) (iba:lia-croise ch))
+               ;; les départs à venir comptent, sauf si l'autre trajet arrive à la boîte en travers de
+               ;; la dorsale : il prendrait la place d'un départ
+               (or (/= *IBA:LIA-DORS-VIRT* "OUI")
+                   (<= (iba:lia-croise-v c virt) (iba:lia-croise-v ch virt))
+                   (iba:lia-prend-depart b (iba:lia-avant-der ch) g))
+               (<= (iba:lia-murs-coupes c) (iba:lia-murs-coupes ch))
+               (<= (iba:lia-longueur c) (+ (iba:lia-longueur ch) *IBA:LIA-DORS-DETOUR*))
+               (not (iba:lia-superpose c)))
+        (setq ch c))))
+  ch
+)
+;; longueur (m) sur laquelle le trajet ch (travail) court côte à côte avec une alimentation déjà
+;; tracée : tronçons d'équerre de même sens, à moins de *IBA:LIA-PAR-ECART* l'un de l'autre. Deux
+;; alimentations parallèles voisines n'en font qu'une : la seconde se pique sur la première.
+(defun iba:lia-paral (ch / n a b s u v ax c1 c2 lo hi g)
+  (setq n 0.0)
+  (while (cdr ch)
+    (setq a (car ch) b (cadr ch) ch (cdr ch))
+    (if (> (distance a b) 0.1)
+      (progn
+        (setq u (iba:lia-moins b a) ax (cond ((< (abs (cadr u)) 0.02) "H") ((< (abs (car u)) 0.02) "V")))
+        (if ax
+          (foreach s *lia-alim*
+            (setq v (iba:lia-moins (cadr s) (car s)))
+            (if (and (> (distance (car s) (cadr s)) 0.1)
+                     (if (= ax "H") (< (abs (cadr v)) 0.02) (< (abs (car v)) 0.02)))
+              (progn
+                (setq g (if (= ax "H") (abs (- (cadr a) (cadr (car s)))) (abs (- (car a) (car (car s))))))
+                (if (< g *IBA:LIA-PAR-ECART*)
+                  (progn
+                    (setq c1 (if (= ax "H") (list (car a) (car b)) (list (cadr a) (cadr b)))
+                          c2 (if (= ax "H") (list (car (car s)) (car (cadr s))) (list (cadr (car s)) (cadr (cadr s))))
+                          lo (max (apply 'min c1) (apply 'min c2)) hi (min (apply 'max c1) (apply 'max c2)))
+                    (if (> hi lo) (setq n (+ n (- hi lo)))))))))))))
+  n
+)
+;; un piquage en T sur un câble déjà tracé : comme sur les plans, le câble s'arrête à la connexion
+;; et repart de l'autre côté (deux câbles). Coupe la polyligne du calque lay dont un tronçon droit
+;; passe par le point p (plan), à plus de 5 cm de ses bouts. Renvoie T si un câble a été coupé.
+(defun iba:lia-couper-cable (p lay / ss i ed v k a b tete r n x fini)
+  (if (and (= *IBA:LIA-T-COUPE* "OUI") (setq ss (ssget "_X" (list '(0 . "LWPOLYLINE") (cons 8 lay)))))
+    (progn
+      (setq i 0 p (list (car p) (cadr p)))
+      (while (and (< i (sslength ss)) (null r))
+        (setq ed (entget (ssname ss i)) v nil i (1+ i))
+        (foreach x ed
+          (cond ((= (car x) 10) (setq v (cons (list (list (cadr x) (caddr x)) 0.0) v)))
+                ((and (= (car x) 42) v) (setq v (cons (list (car (car v)) (cdr x)) (cdr v))))))
+        (setq v (reverse v) n (length v) k 0)
+        (while (and (< k (1- n)) (null r))
+          (setq a (nth k v) b (nth (1+ k) v))
+          (if (and (equal (cadr a) 0.0 1e-9)
+                   (> (distance p (car a)) 0.05) (> (distance p (car b)) 0.05)
+                   (< (iba:cab-dist p (car a) (car b)) 0.005))
+            (setq r (list ed k)))
+          (setq k (1+ k))))))
+  (if r
+    (progn
+      (setq ed (car r) k (cadr r) tete nil fini nil)
+      (foreach x ed (if (= (car x) 10) (setq fini T)) (if (not fini) (setq tete (cons x tete))))
+      (setq tete (reverse tete) i 0 a nil b nil)
+      (foreach x v
+        (if (<= i k) (setq a (cons x a)) (setq b (cons x b)))
+        (setq i (1+ i)))
+      (setq a (reverse (cons (list p 0.0) a)) b (cons (list p 0.0) (reverse b)))
+      (entmod (append (subst (cons 90 (length a)) (assoc 90 tete) tete)
+                      (apply 'append (mapcar '(lambda (x) (list (list 10 (car (car x)) (cadr (car x))) (cons 42 (cadr x)))) a))))
+      (setq x nil)
+      (foreach i tete (if (not (member (car i) '(-1 5 330 102 360))) (setq x (cons i x))))
+      (entmake (append (subst (cons 90 (length b)) (assoc 90 x) (reverse x))
+                       (apply 'append (mapcar '(lambda (x) (list (list 10 (car (car x)) (cadr (car x))) (cons 42 (cadr x)))) b))))
+      T))
+)
+;; un seul câble par direction : si l'alimentation ch (travail) part de son branchement acc en
+;; suivant un câble d'alimentation déjà tracé, elle se pique plutôt en T sur ce câble, là où elle
+;; le quitte. Renvoie (branchement trajet).
+(defun iba:lia-decoller (acc ch / s r a v)
+  (if (and (= *IBA:LIA-DECOLLER* "OUI") (cddr ch))
+    (progn
+      (setq a (car ch) v (cadr ch))
+      (foreach s *lia-alim*
+        (if (and (null r)
+                 (< (iba:cab-dist a (car s) (cadr s)) 0.005) (< (iba:cab-dist v (car s) (cadr s)) 0.005)
+                 (> (distance v (car s)) 0.05) (> (distance v (cadr s)) 0.05)
+                 (> (distance a v) 0.05) (not (iba:lia-colle-p v)))
+          (setq r (list (list 0.0 v nil) (cdr ch)))))))
+  (if r r (list acc ch))
+)
 ;; la liaison automatique d'une étiquette (voir iba:auto-relier) ; chaque alimentation choisit son
 ;; branchement pour ne croiser aucun câble (iba:lia-alim-choix)
 (defun iba:lia-tracer (lab eds ang / *GF:ANGLE-LECTURE* *trace-repere* *lia-boites* *lia-alim* *IBA:TRACE-RAYON*
                                      *lia-marge* *IBA:TRACE-EVITE*
                                      *IBA:LIA-BOUT* lay asp bbp labf labc rails
-                                     bouts f fs ed ls cmds chs els gs g r b placees reste best d x el i ch a ok acc pb cm pre pres *lia-pres* *lia-hub* *lia-hub-n* *lia-hub-out* ac2 *lia-virt* *lia-cmd-piece*)
+                                     bouts f fs ed ls cmds chs els gs g r b placees reste best d x el i ch a ok acc pb cm pre pres *lia-pres* *lia-hub* *lia-hub-n* *lia-hub-out* ac2 *lia-virt* *lia-dors* dl q ac3 k2 c2 *lia-cmd-piece*)
   (setq *trace-repere* ang *GF:ANGLE-LECTURE* (* ang (/ 180.0 pi)))
   (if (or (null *lia-ang*) (> (abs (- ang *lia-ang*)) 0.002)) (setq *trace-obst* nil *trace-rails* nil *lia-ang* ang))
   (setq lay (cdr (assoc 8 lab)) asp (iba:trace-aspect lab) bbp (iba:cab-boite-insert lab)
@@ -7172,6 +7426,8 @@
       (foreach g gs (setq reste (append reste (iba:lia-couper (iba:lia-capacite g)))))
       ;; les commandes d'une même pièce partent de la même boîte
       (if (= *IBA:LIA-CMD-PIECE* "OUI") (setq reste (iba:lia-cmd-pieces reste pres labc)))
+      ;; les dorsales : lignes droites de l'alimentation sur lesquelles se posent les boîtes
+      (if (and (> *IBA:LIA-DORS-GAIN* 0.0) (or *lia-murs* (= *IBA:LIA-DORS-SANS-MURS* "OUI"))) (setq *lia-dors* (iba:lia-dorsales reste labc)))
       ;; de proche en proche depuis l'étiquette : chaque groupe reçoit sa boîte, alimentée en
       ;; pointillés depuis la boîte ou le câble d'alimentation le plus proche ; un équipement seul
       ;; dans sa pièce est alimenté directement, sans boîte
@@ -7199,7 +7455,9 @@
                 (setq placees (subst (list (car pb) (append (cadr pb) g)) pb placees))
                 (progn
                   (if (/= (caddr acc) "E") (setq acc (iba:lia-accroche b labc)))
-                  (setq ac2 (iba:lia-alim-choix acc b nil labf lay labc placees) acc (car ac2) ch (cadr ac2))
+                  (setq ac2 (iba:lia-alim-choix acc b nil labf lay labc (if (= *IBA:LIA-DORS-PROPRES* "OUI") (append placees (list (list b g))) placees)) acc (car ac2) ch (cadr ac2))
+                  (if (and (not pre) (setq dl (iba:lia-dors-de g))) (setq ch (iba:lia-dors-alim acc b dl ch (iba:lia-virtuels placees) g)))
+                  (setq ac2 (iba:lia-decoller acc ch) acc (car ac2) ch (cadr ac2))
                   (iba:lia-hub-pris acc)
                   (if (iba:lia-cable ch lay (iba:lia-asp-alim ch asp))
                     (progn (setq ok T *lia-alim* (append (iba:trace-troncons ch) *lia-alim*))
@@ -7213,8 +7471,41 @@
             (foreach a (iba:lia-arrivees el)
               (setq d (iba:lia-cout (cadr acc) a))
               (if (or (null best) (< d (car best))) (setq best (list d a))))
-            (setq a (cadr best) ac2 (iba:lia-alim-choix acc nil a labf lay labc placees) acc (car ac2) ch (cadr ac2) cm (= (car el) "CM"))
-            (iba:lia-hub-pris acc)
+            (setq a (cadr best) cm (= (car el) "CM") dl (if (not cm) (iba:lia-dors-de g)) q nil)
+            ;; un équipement seul se pique sur l'alimentation ou la boîte la plus proche, sans
+            ;; avantage pour la boîte de l'étiquette (elle dessert les boîtes)
+            (if (and (not cm) (/= (caddr acc) "E") (= *IBA:LIA-SEUL-HUB* "NON"))
+              (progn (setq x (list *lia-hub-n* *IBA:LIA-T-PRES*) *lia-hub-n* 0 *IBA:LIA-T-PRES* *IBA:LIA-T-PRES-SEUL*
+                            acc (iba:lia-accroche (cadr a) labc) *lia-hub-n* (car x) *IBA:LIA-T-PRES* (cadr x))))
+            ;; sur une dorsale : l'alimentation file sur la ligne jusqu'en face de l'équipement, puis
+            ;; un court piquage d'équerre
+            (if dl
+              (progn
+                (setq q (iba:lia-sur-ligne (cadr a) dl))
+                (if (or (< (distance q (cadr a)) *IBA:LIA-DORS-PIQ*) (> (distance q (cadr a)) *IBA:LIA-DORS-ECART*)
+                        (iba:lia-colle-p q))
+                  (setq q nil))))
+            (if q
+              (progn
+                (if (/= (caddr acc) "E") (setq acc (iba:lia-accroche q labc)))
+                (setq ac3 acc ac2 (iba:lia-alim-choix acc q nil labf lay labc placees) acc (car ac2) ch (cadr ac2)
+                      ch (append ch (cdr (iba:lia-trajet q a nil))))
+                ;; le piquage ne doit rien croiser (câbles tracés ou départs à venir) : sinon, trajet direct
+                (if (> (iba:lia-croise-v ch (iba:lia-virtuels placees)) 0) (setq q nil acc ac3))))
+            (if (not q)
+              (progn
+                (setq ac3 acc ac2 (iba:lia-alim-choix acc nil a labf lay labc placees) acc (car ac2) ch (cadr ac2))
+                ;; une alimentation qui croiserait un câble essaie d'arriver par un autre côté de l'équipement
+                (if (and (= *IBA:LIA-AUTRE-COTE* "OUI") (> (setq k2 (iba:lia-croise-v ch (iba:lia-virtuels placees))) 0))
+                  (foreach x (iba:lia-arrivees el)
+                    (if (and (> k2 0) (not (equal x a 1e-6)))
+                      (progn
+                        (setq c2 (iba:lia-alim-choix ac3 nil x labf lay labc placees))
+                        (if (and (cdr (cadr c2)) (< (iba:lia-croise-v (cadr c2) (iba:lia-virtuels placees)) k2)
+                                 (<= (iba:lia-longueur (cadr c2)) (+ (iba:lia-longueur ch) *IBA:LIA-ALIM-DETOUR*)))
+                          (setq a x acc (car c2) ch (cadr c2) k2 (iba:lia-croise-v ch (iba:lia-virtuels placees))))))))))
+            (setq ac2 (iba:lia-decoller acc ch) acc (car ac2) ch (cadr ac2))
+                  (iba:lia-hub-pris acc)
             (if (iba:lia-cable ch lay (cond (cm (list (cons 62 *IBA:TRACE-VIOLET*)))
                                             ((= (caddr acc) "E") asp)
                                             (T (iba:lia-asp-alim ch asp))))
