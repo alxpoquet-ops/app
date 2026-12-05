@@ -4806,7 +4806,8 @@
         (setq cands (append cands (iba:trace-detours pa pb bb mg (if (= i 0) a1) (if (= i n) a2))))))
     (foreach c cands
       (setq note (+ (iba:trace-note c pres lay esp (append socles genes)) (iba:trace-note-rails c rg)
-                    (if *lia-murs* (* *IBA:LIA-MUR-NOTE* (iba:lia-murs-coupes c)) 0.0)))
+                    (if *lia-murs* (* *IBA:LIA-MUR-NOTE* (iba:lia-murs-coupes c)) 0.0)
+                    (if *lia-marge* (* 4.0 (iba:trace-genes c (mapcar 'iba:lia-large genes))) 0.0)))
       (if (or (null best) (< note (- nb 1e-6))) (setq best c nb note)))
     ;; aucun trajet simple n'évite les équipements (ou ne quitte un rail) : on cherche un chemin
     ;; libre sur le quadrillage, d'abord sans toucher aux rails, sinon en évitant les seuls équipements
@@ -4857,6 +4858,11 @@
   (reverse v)
 )
 ;; croisements avec tous les autres câbles, quel que soit leur calque : toujours un pont (arc)
+;; vrai si le point q est trop près d'une connexion (ou d'un bout de câble) pour y faire un pont
+(defun iba:trace-pres-connex (q / r x)
+  (foreach x *trace-sans-pont* (if (< (distance q x) *IBA:LIA-PONT-CONNEX*) (setq r T)))
+  r
+)
 (defun iba:trace-croisements (v exist lay rs / r a b q l d ang sens x ok)
   (while v
     (setq a (car (car v)) r (cons (car v) r))
@@ -4866,7 +4872,8 @@
         (foreach s exist
           (if (and (setq q (inters a b (car s) (cadr s) T))
                    (> (distance q a) (+ rs 0.02)) (> (distance q b) (+ rs 0.02))
-                   (> (distance q (car s)) 0.02) (> (distance q (cadr s)) 0.02))
+                   (> (distance q (car s)) 0.02) (> (distance q (cadr s)) 0.02)
+                   (not (iba:trace-pres-connex q)))
             (progn
               (setq d (distance a q) ok T)
               (foreach x l (if (< (abs (- x d)) (* 2.2 rs)) (setq ok nil)))
@@ -4886,7 +4893,8 @@
 (defun iba:trace-polyligne (v lay asp)
   (if (cdr v)
     (entmake (append (list '(0 . "LWPOLYLINE") '(100 . "AcDbEntity") (cons 8 lay)) asp
-                     (list '(100 . "AcDbPolyline") (cons 90 (length v)) '(70 . 0))
+                     (if (assoc 6 asp) nil (list '(6 . "BYLAYER") '(48 . 1.0)))
+                     (list '(370 . -1) '(100 . "AcDbPolyline") (cons 90 (length v)) '(70 . 0) '(43 . 0.0))
                      (apply 'append (mapcar '(lambda (x) (list (list 10 (car (car x)) (cadr (car x))) (cons 42 (cadr x)))) v)))))
 )
 (defun iba:trace-connex (p lay asp / nom ech ss i deja)
@@ -5483,7 +5491,14 @@
 (setq *IBA:LIA-CHAINE* 6.0)                ; écart maximal entre deux luminaires alignés reliés bout à bout
 (setq *IBA:LIA-PASSANTS* "CDC*,*CHEMIN*")   ; blocs que les câbles peuvent croiser et longer : chemins de câbles
 (setq *IBA:LIA-BOUT* 0.3)                  ; bout droit du câble dans l'axe du luminaire (recalculé : rayon des raccords + 10 cm)
-(setq *IBA:LIA-BIAIS* 0.3)                 ; départ en biais d'une boîte, quand deux câbles partent du même côté (m)
+(setq *IBA:LIA-BIAIS* 0.4)                 ; départ en biais d'une boîte quand le côté voulu est déjà pris : un seul câble par direction (m)
+(setq *IBA:LIA-MARGE* 0.25)                ; distance qu'un câble garde, tant qu'il le peut, avec un équipement qu'il longe (m)
+(setq *IBA:LIA-EVITE* 0.35)                ; distance gardée en contournant un équipement (m)
+(setq *IBA:LIA-BOITE-LIBRE* 0.6)           ; une boîte se pose à cette distance au moins des équipements, tant qu'il y a la place (m)
+(setq *IBA:LIA-BOITE-BOUT* 4.0)            ; une boîte se pose de préférence au bout d'un luminaire, dans son axe, comme sur les plans IBA : avantage donné à cette place (m de câble)
+(setq *IBA:LIA-PAR-TYPE* "OUI")            ; "OUI" : une boîte ne réunit que des luminaires du même modèle (et leurs commandes) ; "NON" : tous modèles confondus
+(setq *IBA:LIA-JONCTION* 0.5)              ; surcoût d'un branchement en cours de route sur un câble d'alimentation, face à un départ depuis une boîte (m)
+(setq *IBA:LIA-PONT-CONNEX* 0.6)           ; pas de pont (arc) à moins de cette distance d'une connexion ou d'un bout de câble (m)
 (setq *IBA:LIA-POIDS-ALIM* 1.0)            ; poids de la longueur d'alimentation dans le choix de la place d'une boîte
 (setq *IBA:LIA-GAIN* 1.0)                  ; un luminaire se relie à son voisin plutôt qu'à la boîte s'il y gagne au moins 1 m
 
@@ -5527,7 +5542,14 @@
   (while (<= (- a lec) (- (/ pi 4.0))) (setq a (+ a (/ pi 2.0))))
   a
 )
-(defun iba:lia-repere (eds lab / lec as ed bb lx ly a b n s best x0 y0 x1 y1 p q d k c cl)
+(defun iba:lia-repere (eds lab / lec a r)
+  (setq lec (gf:lecture))
+  (if (> lec pi) (setq lec (- lec (* 2.0 pi))))
+  (setq a (iba:lia-repere-brut eds lab))
+  (if (and (/= *IBA:LIA-REPERE* "MURS") (setq r (iba:lia-rangees eds a))) (setq a r))
+  (if (< (abs (- a lec)) 0.0175) lec a)
+)
+(defun iba:lia-repere-brut (eds lab / lec as ed bb lx ly a b n s best x0 y0 x1 y1 p q d k c cl)
   (setq lec (gf:lecture))
   (if (> lec pi) (setq lec (- lec (* 2.0 pi))))
   ;; d'abord les murs autour de la sélection : les câbles les suivent (classes d'un demi-degré,
@@ -5565,6 +5587,10 @@
         (foreach b as (if (< (abs (- a b)) 0.026) (setq n (1+ n) s (+ s b))))
         (if (or (null best) (> n (car best))) (setq best (list n (/ s n)))))
       (cadr best)))
+)
+;; boîte élargie de la marge qu'un câble garde avec un équipement
+(defun iba:lia-large (bb)
+  (list (- (car bb) *lia-marge*) (- (cadr bb) *lia-marge*) (+ (caddr bb) *lia-marge*) (+ (cadddr bb) *lia-marge*))
 )
 ;; le corps d'un bloc : sa boîte sans les textes qui débordent (les câbles arrivent au bout du corps)
 (defun iba:lia-corps (nom / x e ed typ xs ys p r bb c)
@@ -5824,14 +5850,20 @@
       r))
 )
 (defun iba:lia-reps (el) (mapcar 'car (iba:lia-arrivees el)))
-;; longueur estimée du câble de la boîte b à une arrivée
-(defun iba:lia-cout (b arr / c)
-  (setq c (iba:lia-dm b (cadr arr)))
+;; longueur estimée du câble de la boîte b à une arrivée. Une boîte presque en face de l'arrivée,
+;; mais pas assez pour un trait droit, obligerait à un petit décrochement : c'est compté.
+(defun iba:lia-cout (b arr / c w lat)
+  (setq c (iba:lia-dm b (cadr arr)) w (iba:lia-moins b (cadr arr)))
   (if (caddr arr)
     (progn
-      (setq c (+ c *IBA:LIA-BOUT*))
+      (setq c (+ c *IBA:LIA-BOUT*) lat (abs (- (* (car (caddr arr)) (cadr w)) (* (cadr (caddr arr)) (car w)))))
       ;; la boîte est derrière le bout : il faudrait contourner le luminaire
-      (if (< (iba:lia-scal (iba:lia-moins b (cadr arr)) (caddr arr)) -0.05) (setq c (+ c 1.5)))))
+      (if (< (iba:lia-scal w (caddr arr)) -0.05) (setq c (+ c 1.5)))
+      (if (and (> lat 0.03) (< lat 0.5) (not (iba:lia-presque-droit b arr))) (setq c (+ c 1.5))))
+    (if (not (iba:lia-presque-droit b arr))
+      (progn
+        (if (and (> (abs (car w)) 0.03) (< (abs (car w)) 0.5)) (setq c (+ c 1.0)))
+        (if (and (> (abs (cadr w)) 0.03) (< (abs (cadr w)) 0.5)) (setq c (+ c 1.0))))))
   c
 )
 (defun iba:lia-cout-el (b el / best c a)
@@ -5842,14 +5874,13 @@
 )
 
 ;; ----- groupes : les équipements d'une même pièce partagent une boîte -----
-(defun iba:lia-voisins (ea eb / r p q)
-  (foreach p (iba:lia-reps ea)
-    (foreach q (iba:lia-reps eb)
-      (if (and (not r) (<= (distance p q) *IBA:LIA-PORTEE*) (= 0 (iba:lia-murs-coupes (list p q)))) (setq r T))))
-  r
+(defun iba:lia-voisins (ea eb)
+  (and (or (/= *IBA:LIA-PAR-TYPE* "OUI") (= (iba:lia-type ea) (iba:lia-type eb))) (iba:lia-ecart ea eb))
 )
-(defun iba:lia-groupes (els / gs fini i j ga gb lie a b)
-  (setq gs (mapcar 'list els))
+;; groupes d'équipements d'une même pièce : d'abord les luminaires (du même modèle), puis chaque
+;; commande rejoint le groupe du luminaire le plus proche
+(defun iba:lia-groupes (els / gs fini i j ga gb lie a b cms el best k d)
+  (foreach el els (if (= (car el) "CM") (setq cms (cons el cms)) (setq gs (cons (list el) gs))))
   (while (not fini)
     (setq fini T i 0)
     (while (and fini (< i (length gs)))
@@ -5860,6 +5891,16 @@
         (if lie (setq gs (cons (append ga gb) (iba:lia-sans-n (iba:lia-sans-n gs j) i)) fini nil))
         (setq j (1+ j)))
       (setq i (1+ i))))
+  (foreach el cms
+    (setq best nil k 0)
+    (foreach ga gs
+      (foreach a ga
+        (if (and (/= (car a) "CM") (setq d (iba:lia-ecart el a)) (or (null best) (< d (car best))))
+          (setq best (list d k))))
+      (setq k (1+ k)))
+    (if best
+      (setq ga (nth (cadr best) gs) gs (cons (append ga (list el)) (iba:lia-sans-n gs (cadr best))))
+      (setq gs (cons (list el) gs))))
   gs
 )
 (defun iba:lia-a-charge (g / r el) (foreach el g (if (= (car el) "CH") (setq r T))) r)
@@ -5940,7 +5981,7 @@
     (if (or (null best) (< n best)) (setq best n)))
   best
 )
-(defun iba:lia-placer (g src / c xs ys el a b x y co best cands obl rl bb ok cmin n k x0 y0 x1 y1)
+(defun iba:lia-placer (g src / c xs ys el a b x y co best cands obl rl bb ok cmin n k x0 y0 x1 y1 e2)
   (setq c (iba:lia-centre g) xs (list (car src) (car c)) ys (list (cadr src) (cadr c)))
   (foreach el g
     (foreach a (iba:lia-arrivees el)
@@ -5962,9 +6003,24 @@
       (if ok
         (progn
           (setq co (* *IBA:LIA-POIDS-ALIM* (iba:lia-dm src b)))
+          (foreach bb obl (if (iba:cab-dans b bb *IBA:LIA-BOITE-LIBRE*) (setq co (+ co 3.0))))
           (foreach el g (setq co (+ co (iba:lia-cout-el b el))))
           (if (or (null cmin) (< co cmin)) (setq cmin co))
           (setq cands (cons (list co b) cands))))))
+  ;; au bout d'un luminaire, dans son axe : c'est là que les plans IBA posent leurs boîtes
+  (foreach el g
+    (foreach a (iba:lia-arrivees el)
+      (if (caddr a)
+        (progn
+          (setq b (cadr a) ok T)
+          (foreach bb obl (if (and ok (iba:cab-dans b bb 0.05)) (setq ok nil)))
+          (foreach bb rl (if (and ok (iba:cab-dans b bb 0.1)) (setq ok nil)))
+          (if ok
+            (progn
+              (setq co (- (* *IBA:LIA-POIDS-ALIM* (iba:lia-dm src b)) *IBA:LIA-BOITE-BOUT*))
+              (foreach e2 g (setq co (+ co (iba:lia-cout-el b e2))))
+              (if (or (null cmin) (< co cmin)) (setq cmin co))
+              (setq cands (cons (list co b) cands))))))))
   (setq k 0)
   (foreach x cands
     (if (and (<= (car x) (+ cmin 3.0)) (< k 25))
@@ -6024,35 +6080,152 @@
                (if *lia-debug* (progn (princ "\nTRAVERSE ") (princ pts)))))
       (if (not (iba:trace-hors-rails pts)) (setq *trace-nb-rail* (1+ (cond (*trace-nb-rail*) (0)))))
       (setq v (iba:trace-raccords pts (atof *IBA:TRACE-RAYON*)) rs (atof *IBA:TRACE-SAUT*))
+      (setq *trace-sans-pont* (append (list (car pts) (last pts)) (mapcar 'iba:plan *lia-boites*)))
       (if (> rs 0.0) (setq v (iba:trace-croisements v *lia-exist* lay rs)))
+      (setq *trace-sans-pont* nil)
       (iba:trace-polyligne v lay asp)
       (setq *lia-exist* (append (mapcar '(lambda (s) (list (car s) (cadr s) lay)) (iba:trace-troncons pts)) *lia-exist*)
             *lia-faits* (append (iba:trace-troncons (mapcar 'iba:ecran pts)) *lia-faits*))
       T))
 )
+;; sens des rangées de luminaires : les câbles les suivent. Pour chaque luminaire allongé, le
+;; voisin le plus proche dans son axe (à 15 degrés près, 8 m au plus) ; renvoie le sens le plus
+;; répandu (à 1,5 degré près) s'il se dégage nettement, sinon nil.
+(defun iba:lia-rangees (eds a0 / ed bb lx ly m c ax ls x y v d best as a b n s)
+  (foreach ed eds
+    (if (setq bb (iba:lia-corps (cdr (assoc 2 ed))))
+      (progn
+        (setq lx (- (caddr bb) (car bb)) ly (- (cadddr bb) (cadr bb)))
+        (if (>= (max lx ly) (* 2.5 (min lx ly)))
+          (setq m (iba:m-insert ed)
+                c (iba:app m (list (/ (+ (car bb) (caddr bb)) 2.0) (/ (+ (cadr bb) (cadddr bb)) 2.0)))
+                ax (+ (cond ((cdr (assoc 50 ed))) (0.0)) (if (>= lx ly) 0.0 (/ pi 2.0)))
+                ls (cons (list c ax) ls))))))
+  (foreach x ls
+    (setq best nil)
+    (foreach y ls
+      (setq d (distance (car x) (car y)))
+      (if (and (> d 0.5) (<= d 8.0))
+        (progn
+          (setq v (angle (car x) (car y)))
+          (if (and (< (abs (sin (- v (cadr x)))) 0.26) (or (null best) (< d (car best))))
+            (setq best (list d v))))))
+    (if best (setq as (cons (iba:lia-quart (cadr best) a0) as))))
+  (setq best nil)
+  (foreach a as
+    (setq n 0 s 0.0)
+    (foreach b as (if (< (abs (- a b)) 0.026) (setq n (1+ n) s (+ s b))))
+    (if (or (null best) (> n (car best))) (setq best (list n (/ s n)))))
+  (if (and best (>= (car best) 2) (>= (* 2 (car best)) (length as)) (< (abs (- (cadr best) a0)) 0.26))
+    (cadr best))
+)
+;; vrai si le trait droit de a à b ne passe sur aucun équipement (sauf celui où il arrive) ni à
+;; moins de 10 cm
+(defun iba:lia-degage (a b / ok bb)
+  (setq ok T)
+  (foreach bb (iba:trace-obstacles)
+    (if (and ok (not (iba:cab-dans b bb 0.02))
+             (<= (car bb) (+ (max (car a) (car b)) 0.2)) (>= (caddr bb) (- (min (car a) (car b)) 0.2))
+             (<= (cadr bb) (+ (max (cadr a) (cadr b)) 0.2)) (>= (cadddr bb) (- (min (cadr a) (cadr b)) 0.2))
+             (> (iba:trace-traverse (list a b) (list (- (car bb) 0.1) (- (cadr bb) 0.1) (+ (caddr bb) 0.1) (+ (cadddr bb) 0.1))) 0.01))
+      (setq ok nil)))
+  ok
+)
+;; vrai si, de b, on arrive presque en face de l'arrivée (12 degrés au plus) : un trait droit
+;; vaut alors mieux qu'un petit décrochement
+(defun iba:lia-presque-droit (b arr / w)
+  (setq w (iba:lia-moins b (car arr)))
+  (if (caddr arr)
+    (and (> (distance b (car arr)) 1e-6) (> (iba:lia-scal (iba:lia-dir (car arr) b) (caddr arr)) 0.975))
+    (or (<= (abs (car w)) (* 0.2 (abs (cadr w)))) (<= (abs (cadr w)) (* 0.2 (abs (car w))))))
+)
+(defun iba:lia-longueur (ch / l)
+  (setq l 0.0)
+  (while (cdr ch) (setq l (+ l (distance (car ch) (cadr ch))) ch (cdr ch)))
+  l
+)
+;; les directions déjà prises au point p (travail) par les câbles de la liaison
+(defun iba:lia-pris (p / r s a b)
+  (foreach s *lia-faits*
+    (setq a (car s) b (cadr s))
+    (if (> (distance a b) 1e-6)
+      (cond ((< (distance p a) 0.03) (setq r (cons (iba:lia-dir a b) r)))
+            ((< (distance p b) 0.03) (setq r (cons (iba:lia-dir b a) r)))
+            ((< (distance p (iba:lia-proj p a b)) 0.03)
+             (setq r (cons (iba:lia-dir a b) (cons (iba:lia-dir b a) r)))))))
+  r
+)
+;; vrai si le trajet ch quitte son point de départ dans une direction déjà prise par un autre câble :
+;; un seul câble par direction au départ d'une connexion
+(defun iba:lia-conflit (ch / d r u p)
+  (setq p (car ch))
+  (while (and (cdr ch) (< (distance p (cadr ch)) 1e-6)) (setq ch (cdr ch)))
+  (if (cdr ch)
+    (progn
+      (setq d (iba:lia-dir p (cadr ch)))
+      (foreach u (iba:lia-pris p) (if (> (iba:lia-scal d u) 0.9) (setq r T)))))
+  r
+)
+;; nombre de câbles déjà tracés de la liaison que le trajet ch croise (hors de son point de départ)
+(defun iba:lia-croise (ch / n a b s q p0)
+  (setq n 0 p0 (car ch))
+  (while (cdr ch)
+    (setq a (car ch) b (cadr ch))
+    (foreach s *lia-faits*
+      (if (and (setq q (inters a b (car s) (cadr s) T)) (> (distance q p0) 0.05)
+               (> (distance q a) 0.02) (> (distance q b) 0.02))
+        (setq n (1+ n))))
+    (setq ch (cdr ch)))
+  n
+)
+;; le modèle des luminaires d'un élément (rien pour une commande)
+(defun iba:lia-type (el) (if (= (car el) "CH") (nth 5 (car (car (cadr el)))) ""))
+;; distance entre deux éléments qui se voient (pas de mur entre eux, à portée) ; nil sinon
+(defun iba:lia-ecart (ea eb / r p q d)
+  (foreach p (iba:lia-reps ea)
+    (foreach q (iba:lia-reps eb)
+      (setq d (distance p q))
+      (if (and (<= d *IBA:LIA-PORTEE*) (or (null r) (< d r)) (= 0 (iba:lia-murs-coupes (list p q)))) (setq r d))))
+  r
+)
 ;; trajet (travail) de la boîte b jusqu'à une arrivée : d'équerre, le dernier bout dans l'axe du
 ;; luminaire. S'il se poserait sur un câble déjà tracé de la liaison (plusieurs départs du même côté
 ;; de la boîte), il quitte la boîte en biais, sur 30 cm, puis file d'équerre à côté de l'autre.
 (defun iba:lia-trajet-1 (b arr a1 / ch)
-  (if (caddr arr)
-    (append (if (< (distance b (cadr arr)) 0.02)
-              (list b)
-              (iba:trace-router (list b (cadr arr)) *lia-exist* *lia-lay* a1 (iba:lia-axe (caddr arr))))
-            (list (car arr)))
-    (iba:trace-router (list b (car arr)) *lia-exist* *lia-lay* a1 nil))
+  (cond
+    ;; presque en face : tout droit, sans décrochement
+    ((and (null a1) (> (distance b (car arr)) 0.3) (iba:lia-presque-droit b arr) (iba:lia-passe b (car arr))
+          (iba:lia-degage b (car arr)))
+     (list b (car arr)))
+    ((caddr arr)
+     (append (if (< (distance b (cadr arr)) 0.02)
+               (list b)
+               (iba:trace-router (list b (cadr arr)) *lia-exist* *lia-lay* a1 (iba:lia-axe (caddr arr))))
+             (list (car arr))))
+    (T (iba:trace-router (list b (car arr)) *lia-exist* *lia-lay* a1 nil)))
 )
-(defun iba:lia-trajet (b arr a1 / ch e s c best cible)
+;; trajet (travail) de la boîte b jusqu'à une arrivée. Un seul câble par direction au départ d'une
+;; connexion, et jamais posé sur un câble déjà tracé : si le côté voulu est pris, on part par l'autre
+;; côté d'équerre, sinon par un petit départ en biais. À choisir, le trajet qui croise le moins.
+(defun iba:lia-trajet (b arr a1 / ch c ax w sx sy k q cands best lg)
   (setq ch (iba:lia-trajet-1 b arr a1))
-  (if (and (null a1) (iba:lia-superpose ch))
+  (if (and (null a1) (or (iba:lia-superpose ch) (iba:lia-conflit ch) (> (iba:lia-croise ch) 0)))
     (progn
-      (setq e *IBA:LIA-BIAIS* cible (cadr arr))
-      (foreach s (list (list e e) (list e (- e)) (list (- e) e) (list (- e) (- e)))
-        (setq s (list (+ (car b) (car s)) (+ (cadr b) (cadr s))))
-        (if (and (> (distance s cible) 0.3) (or (null best) (< (iba:lia-dm s cible) (car best))))
+      (setq w (iba:lia-moins (cadr arr) b) sx (if (< (car w) 0.0) -1.0 1.0) sy (if (< (cadr w) 0.0) -1.0 1.0)
+            k (* 0.7071 *IBA:LIA-BIAIS*) cands (list (list 0.0 ch)))
+      (foreach ax '("H" "V") (setq cands (cons (list 0.0 (iba:lia-trajet-1 b arr ax)) cands)))
+      ;; en biais : vers l'arrivée d'abord, puis les deux biais voisins
+      (foreach q (list (list sx sy nil 0.5) (list sx (- sy) "H" 1.5) (list (- sx) sy "V" 1.5))
+        (setq c (list (+ (car b) (* k (car q))) (+ (cadr b) (* k (cadr q)))) ax (iba:lia-trajet-1 c arr (caddr q)))
+        ;; le câble ne repart pas en arrière après son biais
+        (if (and (cdr ax) (> (iba:lia-scal (iba:lia-dir b c) (iba:lia-dir c (cadr ax))) -0.1))
+          (setq cands (cons (list (cadddr q) (cons b ax)) cands))))
+      (foreach c (reverse cands)
+        (if (and (not (iba:lia-superpose (cadr c))) (not (iba:lia-conflit (cadr c)))
+                 (iba:trace-libre (mapcar 'iba:plan (cadr c))))
           (progn
-            (setq c (cons b (iba:lia-trajet-1 s arr nil)))
-            (if (and (not (iba:lia-superpose c)) (iba:trace-libre (mapcar 'iba:plan c)))
-              (setq best (list (iba:lia-dm s cible) c))))))
+            (setq lg (+ (car c) (iba:lia-longueur (cadr c)) (* 2.0 (iba:lia-croise (cadr c)))))
+            (if (or (null best) (< lg (- (car best) 1e-6))) (setq best (list lg (cadr c)))))))
       (if best (setq ch (cadr best)))))
   ch
 )
@@ -6132,19 +6305,12 @@
   (if (> (iba:lia-murs-coupes (list (caddr q) (car a))) 0) (setq c (+ c 100.0)))
   c
 )
-;; tous les départs de la boîte b vers les éléments de son groupe. Les commandes : chacune son câble
-;; violet jusqu'à la boîte. Les luminaires, du plus proche au plus éloigné : chacun part de la boîte,
-;; ou du bout libre d'un luminaire déjà relié quand c'est nettement plus court.
-(defun iba:lia-departs (b g lay asp / nb el a ch reste queues best c q)
+;; les départs de la boîte b vers les éléments du groupe g : d'abord les luminaires, du plus proche
+;; au plus loin (depuis la boîte ou depuis le bout libre d'un voisin déjà relié), puis les commandes
+;; en violet, qui prennent les côtés restés libres
+(defun iba:lia-departs (b g lay asp / nb el a ch reste queues best c q cms)
   (setq nb 0)
-  (foreach el g
-    (if (= (car el) "CM")
-      (progn
-        (setq a (car (iba:lia-arrivees el)) ch (iba:lia-trajet b a nil) nb (1+ nb))
-        (if (iba:lia-cable ch lay (list (cons 62 *IBA:TRACE-VIOLET*)))
-          (progn (iba:lia-texte ch lay) (setq *lia-nb-cmd* (1+ *lia-nb-cmd*)))
-          (setq *auto-nb-rate* (1+ *auto-nb-rate*))))
-      (setq reste (cons el reste))))
+  (foreach el g (if (= (car el) "CM") (setq cms (cons el cms)) (setq reste (cons el reste))))
   (while reste
     (setq best nil)
     (foreach el reste
@@ -6165,6 +6331,11 @@
           (setq *auto-nb-rate* (1+ *auto-nb-rate*)))))
     (iba:lia-suite ch lay asp)
     (if (iba:lia-queue ch) (setq queues (cons (last ch) queues))))
+  (foreach el (reverse cms)
+    (setq a (car (iba:lia-arrivees el)) ch (iba:lia-trajet b a nil))
+    (if (iba:lia-cable ch lay (list (cons 62 *IBA:TRACE-VIOLET*)))
+      (progn (iba:lia-texte ch lay) (setq *lia-nb-cmd* (1+ *lia-nb-cmd*)))
+      (setq *auto-nb-rate* (1+ *auto-nb-rate*))))
 )
 
 ;; ----- l'alimentation : de l'étiquette aux boîtes, puis de proche en proche -----
@@ -6183,7 +6354,7 @@
     (if (or (null best) (< c (car best))) (setq best (list c b T))))
   (foreach s *lia-alim*
     (setq q (iba:lia-proj p (car s) (cadr s))
-          c (+ 0.5 (iba:lia-dm q p) (* 3.0 (iba:lia-murs-coupes (list q p)))))
+          c (+ *IBA:LIA-JONCTION* (iba:lia-dm q p) (* 3.0 (iba:lia-murs-coupes (list q p)))))
     (if (or (null best) (< c (car best))) (setq best (list c q nil))))
   (if (and best (null (caddr best)))
     (foreach b *lia-boites*
@@ -6195,7 +6366,7 @@
   (if (= (caddr acc) "E")
     (setq dep (iba:trace-cote labf (if arr (cadr arr) b)) a1 (if (< (abs (sin (cadr dep))) 0.5) "H" "V") dep (car dep))
     (setq dep (cadr acc)))
-  (if arr (iba:lia-trajet dep arr a1) (iba:trace-router (list dep b) *lia-exist* lay a1 nil))
+  (iba:lia-trajet dep (if arr arr (list b b nil)) a1)
 )
 ;; un branchement en cours de route reçoit son point de connexion, et devient une boîte
 (defun iba:lia-jonction (acc lay asp)
@@ -6207,6 +6378,7 @@
 
 ;; ----- la liaison -----
 (defun iba:lia-tracer (lab eds ang / *GF:ANGLE-LECTURE* *trace-repere* *lia-boites* *lia-alim* *IBA:TRACE-RAYON*
+                                     *lia-marge* *IBA:TRACE-EVITE*
                                      *IBA:LIA-BOUT* lay asp bbp labf labc rails
                                      bouts f fs ed ls cmds chs els gs g r b placees reste best d x el i ch a ok acc pb cm)
   (setq *trace-repere* ang *GF:ANGLE-LECTURE* (* ang (/ 180.0 pi)))
@@ -6216,7 +6388,7 @@
         rails (iba:trace-rails) bouts (iba:auto-reseau bbp lay)
         *lia-lay* lay *lia-exist* (iba:trace-existants) *lia-faits* nil
         *IBA:TRACE-RAYON* (cond ((iba:lia-rayon lay)) (*lia-rayon-dessin*) ("0.2"))
-        *IBA:LIA-BOUT* (+ (atof *IBA:TRACE-RAYON*) 0.1))
+        *IBA:LIA-BOUT* (+ (atof *IBA:TRACE-RAYON*) 0.1) *lia-marge* *IBA:LIA-MARGE* *IBA:TRACE-EVITE* *IBA:LIA-EVITE*)
   (princ (strcat "\nCalque du câble : " lay))
   (foreach ed eds
     (setq f (iba:lia-fiche ed))
