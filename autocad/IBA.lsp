@@ -6072,7 +6072,7 @@
 )
 ;; dessine le câble qui passe par les points ch (travail) ; T s'il est tracé
 (defun iba:lia-cable (ch lay asp / pts v rs)
-  (setq pts (iba:trace-nettoyer (mapcar 'iba:plan ch)))
+  (setq pts (iba:trace-nettoyer (mapcar 'iba:plan (iba:lia-sans-retour ch))))
   (if (cdr pts)
     (progn
       (if (not (iba:trace-libre pts))
@@ -6187,6 +6187,21 @@
       (setq d (distance p q))
       (if (and (<= d *IBA:LIA-PORTEE*) (or (null r) (< d r)) (= 0 (iba:lia-murs-coupes (list p q)))) (setq r d))))
   r
+)
+;; le trajet ch sans ses allers-retours : un câble ne revient jamais sur ses pas (pas de petit bout
+;; qui dépasse à un angle)
+(defun iba:lia-sans-retour (ch / r a b c fini)
+  (while (not fini)
+    (setq fini T r (list (car ch)) ch (cdr ch))
+    (while ch
+      (setq a (car r) b (car ch) c (cadr ch))
+      (if (and c (> (distance a b) 1e-6) (> (distance b c) 1e-6)
+               (< (iba:lia-scal (iba:lia-dir a b) (iba:lia-dir b c)) -0.99))
+        (setq fini nil)
+        (setq r (cons b r)))
+      (setq ch (cdr ch)))
+    (setq ch (reverse r)))
+  ch
 )
 ;; trajet (travail) de la boîte b jusqu'à une arrivée : d'équerre, le dernier bout dans l'axe du
 ;; luminaire. S'il se poserait sur un câble déjà tracé de la liaison (plusieurs départs du même côté
