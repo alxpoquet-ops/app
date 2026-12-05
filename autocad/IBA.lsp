@@ -5515,6 +5515,7 @@
 (setq *IBA:LIA-JONCTION* 0.5)              ; surcoût d'un branchement en cours de route sur un câble d'alimentation, face à un départ depuis une boîte (m)
 (setq *IBA:LIA-PONT-CONNEX* 0.6)           ; pas de pont (arc) à moins de cette distance d'une connexion ou d'un bout de câble (m)
 (setq *IBA:LIA-POIDS-ALIM* 1.0)            ; poids de la longueur d'alimentation dans le choix de la place d'une boîte
+(setq *IBA:LIA-VISIBLE* 0.5)              ; câble toujours visible : une boîte se pose au moins à cette distance du luminaire qu'elle dessert, et à 60 % de cette distance de tout autre équipement (m)
 (setq *IBA:LIA-GAIN* 1.0)
 (setq *IBA:LIA-PRES-ETIQ* 2.5)             ; la première boîte se pose au bout du luminaire le plus proche de l'étiquette, s'il en est à moins de 2,5 m
 (setq *IBA:LIA-HUB* 10.0)                  ; cette boîte collée à l'étiquette alimente de préférence les autres boîtes : avantage (m)
@@ -6028,7 +6029,7 @@
   (foreach x xs
     (foreach y ys
       (setq b (list x y) ok T)
-      (foreach bb obl (if (and ok (iba:cab-dans b bb 0.25)) (setq ok nil)))
+      (foreach bb obl (if (and ok (iba:cab-dans b bb (max 0.25 (* 0.6 *IBA:LIA-VISIBLE*)))) (setq ok nil)))
       (foreach bb rl (if (and ok (iba:cab-dans b bb 0.1)) (setq ok nil)))
       (if ok
         (progn
@@ -6042,8 +6043,8 @@
     (foreach a (iba:lia-arrivees el)
       (if (caddr a)
         (progn
-          (setq b (cadr a) ok T)
-          (foreach bb obl (if (and ok (iba:cab-dans b bb 0.05)) (setq ok nil)))
+          (setq b (iba:lia-avance (car a) (caddr a) (max *IBA:LIA-BOUT* *IBA:LIA-VISIBLE*)) ok T)
+          (foreach bb obl (if (and ok (iba:cab-dans b bb (* 0.6 *IBA:LIA-VISIBLE*))) (setq ok nil)))
           (foreach bb rl (if (and ok (iba:cab-dans b bb 0.1)) (setq ok nil)))
           (if ok
             (progn
@@ -6055,7 +6056,7 @@
   ;; place habituelle des boîtes sur les plans IBA
   (foreach b (iba:lia-milieux g)
     (setq ok T)
-    (foreach bb obl (if (and ok (iba:cab-dans b bb 0.05)) (setq ok nil)))
+    (foreach bb obl (if (and ok (iba:cab-dans b bb (* 0.6 *IBA:LIA-VISIBLE*))) (setq ok nil)))
     (foreach bb rl (if (and ok (iba:cab-dans b bb 0.1)) (setq ok nil)))
     (if ok
       (progn
@@ -6444,6 +6445,11 @@
 ;; cours de route sur un câble d'alimentation déjà tracé ; "E" : l'étiquette (rien n'est encore tracé).
 ;; Un branchement à moins de 1 m d'une boîte se fait sur cette boîte. La boîte collée à l'étiquette
 ;; est préférée (*IBA:LIA-HUB*), tant qu'elle a des départs libres (*lia-hub-n*).
+;; vrai si le point q (travail) est à moins de 60 % de *IBA:LIA-VISIBLE* d'un équipement
+(defun iba:lia-colle-p (q / r bb)
+  (foreach bb (iba:trace-obstacles) (if (and (not r) (iba:cab-dans q bb (* 0.6 *IBA:LIA-VISIBLE*))) (setq r T)))
+  r
+)
 (defun iba:lia-accroche (p labc / best c q s b)
   (foreach b *lia-boites*
     (setq c (+ (iba:lia-dm b p) (* 3.0 (iba:lia-murs-coupes (list b p)))))
@@ -6453,7 +6459,9 @@
   (foreach s *lia-alim*
     (setq q (iba:lia-proj p (car s) (cadr s))
           c (+ *IBA:LIA-JONCTION* (iba:lia-dm q p) (* 3.0 (iba:lia-murs-coupes (list q p)))))
-    (if (or (null best) (< c (car best))) (setq best (list c q nil))))
+    ;; pas de branchement collé à un équipement : le câble doit rester visible
+    (if (and (or (null best) (< c (car best))) (not (iba:lia-colle-p q)))
+      (setq best (list c q nil))))
   (if (and best (null (caddr best)))
     (foreach b *lia-boites*
       (if (< (distance b (cadr best)) *IBA:LIA-GROUPE*) (setq best (list (car best) b T)))))
@@ -6670,7 +6678,7 @@
       (foreach a1 (iba:lia-arrivees e1)
         (foreach a2 (iba:lia-arrivees e2)
           (if (and (caddr a1) (caddr a2) (<= (distance (car a1) (car a2)) *IBA:LIA-MILIEU-MAX*)
-                   (> (distance (car a1) (car a2)) 0.3)
+                   (> (distance (car a1) (car a2)) (* 2.0 *IBA:LIA-VISIBLE*))
                    (= 0 (iba:lia-murs-coupes (list (cadr a1) (cadr a2)))))
             (progn
               (setq u (caddr a1) v (caddr a2) s (iba:lia-scal u v) w (iba:lia-moins (car a2) (car a1)))
@@ -6724,7 +6732,7 @@
             (setq d (distance labc (cadr a)))
             (if (and (<= d *IBA:LIA-PRES-ETIQ*) (or (null best) (< d (car best)))
                      (= 0 (iba:lia-murs-coupes (list labc (cadr a)))))
-              (setq best (list d (car a) (cadr a)))))))))
+              (setq best (list d (car a) (iba:lia-avance (car a) (caddr a) (max *IBA:LIA-BOUT* *IBA:LIA-VISIBLE*))))))))))
   (if best (cdr best))
 )
 ;; le groupe de gs qui a encore ce bout libre : (indice point-d'approche) ou nil
