@@ -131,3 +131,41 @@ add_action(
 	},
 	99
 );
+
+/** Le flux Instagram de Smash Balloon à montrer : seulement quand un compte est relié et un flux créé. */
+function fcb_insta_flux() {
+	global $wpdb;
+	$avant = $wpdb->suppress_errors( true );
+	$sources = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}sbi_sources" );
+	$flux    = $sources ? (int) $wpdb->get_var( "SELECT id FROM {$wpdb->prefix}sbi_feeds ORDER BY id ASC LIMIT 1" ) : 0;
+	$wpdb->suppress_errors( $avant );
+	return $flux;
+}
+
+/* Instagram sur l'accueil : les dernières publications dès que le compte est relié dans Smash Balloon ;
+   avant, le raccourci est retiré et le thème garde ses photos (jamais un bloc vide ni un message d'erreur). */
+add_action(
+	'wp',
+	function () {
+		if ( is_admin() || ! is_front_page() || ! shortcode_exists( 'instagram-feed' ) ) {
+			return;
+		}
+		global $shortcode_tags;
+		$origine = $shortcode_tags['instagram-feed'];
+		$flux    = fcb_insta_flux();
+		remove_shortcode( 'instagram-feed' );
+		if ( ! $flux ) {
+			return;
+		}
+		add_shortcode(
+			'instagram-feed',
+			function ( $atts ) use ( $origine, $flux ) {
+				$atts = is_array( $atts ) ? $atts : array();
+				if ( empty( $atts['feed'] ) ) {
+					$atts['feed'] = $flux;
+				}
+				return call_user_func( $origine, $atts );
+			}
+		);
+	}
+);

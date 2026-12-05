@@ -3,7 +3,7 @@ Theme Name: Flore & Chenilles · Boutique
 Template: flore-et-chenilles
 Description: Thème enfant de Flore & Chenilles : un vrai site boutique, avec un menu vers les pages (boutique, fleurs, occasions, conseils), un menu téléphone illustré, un pied de page complet et l’en-tête de la boutique avec ses catégories. Clair et sombre, avec le bouton soleil / lune. Le thème parent reste intact.
 Author: Les Minis Monstres
-Version: 1.3.2
+Version: 1.4.1
 Text Domain: flore-et-chenilles-boutique
 */
 
@@ -59,7 +59,6 @@ Text Domain: flore-et-chenilles-boutique
    (masqué plutôt que retiré : le script de l'accueil garde tous ses repères) */
 .home .marquee-wrap,
 .home #livraison,
-.home #instagram,
 .home #faq,
 .home #boutique .shop-tools,
 .home #boutique [data-shop-more],
@@ -69,6 +68,14 @@ Text Domain: flore-et-chenilles-boutique
 .home #occasions .occasion-grid > :nth-child(n+7) { display: none !important; }
 .home .about .values { display: none; }
 .fcb-suite { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 30px 0 0; }
+
+/* ---------- Instagram sur l'accueil : les dernières publications (Smash Balloon), sinon les photos du thème ----------
+   (l'en-tête et les boutons de la section suffisent : on cache ceux de l'extension, 12 photos au plus) */
+.insta-feed #sb_instagram .sb_instagram_header,
+.insta-feed #sb_instagram #sbi_load { display: none !important; }
+.insta-feed #sb_instagram #sbi_images > .sbi_item:nth-child(n+13) { display: none !important; }
+.insta-feed #sb_instagram { padding-bottom: 0 !important; }
+.insta-feed #sb_instagram .sbi_photo { border-radius: 18px; overflow: hidden; }
 
 /* ---------- La page « Questions fréquentes » ---------- */
 .fcb-faq { display: grid; gap: 12px; }
