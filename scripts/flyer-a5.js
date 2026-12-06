@@ -145,7 +145,7 @@ const verso = `<section class="page verso">${deco}<div class="in">
   <div class="marque">${logoMark()}<span>Les Minis Monstres</span></div>
   <h2>Votre site, <mark>on s’en occupe.</mark></h2>
   <p class="lead">Une petite équipe des Ardennes, pour les artisans, les commerçants et les associations.</p>
-  <div class="carte c1"><h3>${m('bricou')}Votre site<span class="px">${eur(prixCode)}</span></h3><ul>
+  <div class="carte c1"><h3>${m('bricou')}Site Starter<span class="px">${eur(prixCode)}</span></h3><ul>
     ${li('Créé par l’équipe, à votre image')}
     ${li('Rempli avec vos informations et vos photos', 'a6non')}
     ${li('Parfait sur téléphone et ordinateur')}
@@ -163,7 +163,7 @@ const verso = `<section class="page verso">${deco}<div class="in">
   </ul></div>
   <div class="bande a6non">${m('fantome')}${m('chaton')}${m('gelee')}${m('dino')}</div>
   <div class="pied"><div class="web">${site}</div><div class="mail">${mail}</div></div>
-  <div class="legal">${eur(prixCode)} : prix de la création du Site Starter avec le code ${code} (-${remise} %), ${eur(prixMaxiCode)} pour le Site Ultra avec la boutique, valable jusqu’au ${fin}. Nom de domaine : ${eur(domCrea)} avec le Starter, offert avec l’Ultra. * ${eur(mini)} par mois, sans engagement, ${moisOff} mois offerts. Ne pas jeter sur la voie publique.</div>
+  <div class="legal">${eur(prixCode)} : prix de la création du Site Starter avec le code ${code} (-${remise} %), ${eur(prixMaxiCode)} pour le Site Ultra avec la boutique, valable jusqu’au ${fin}. Nom de domaine : ${eur(domCrea)} de plus avec le Starter si vous n’en avez pas (achat et mise en place), offert avec l’Ultra. * ${eur(mini)} par mois, sans engagement, ${moisOff} mois offerts. Ne pas jeter sur la voie publique.</div>
 </div></section>`;
 
 const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Flyer Les Minis Monstres</title><style>${css}</style></head><body>${recto}${verso}</body></html>`;
