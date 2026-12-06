@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Les Notes du Temps</title>
+<meta name="description" content="Petites boîtes à musique en bois gravé, à manivelle, sans pile ni électricité.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Plan : la page suit une nuit qui se lève. En haut la nuit, où la boîte s'éclaire et joue ;
+     une bande d'aube ; puis le jour clair pour la boutique ; le pied de page retombe à la nuit. */
+  --nuit:#0f1333;
+  --nuit-2:#232a63;
+  --aube:#f0b9c2;
+  --jour:#f6f5fc;
+  --papier:#ffffff;
+  --encre:#1d2148;
+  --encre-2:#585c82;
+  --laiton:#e7b955;
+  --laiton-fonce:#8a6212;
+  --bois:#dcae70;
+  --bois-fonce:#7a4e22;
+  --trait:#dfdcee;
+  --display:'Fraunces','Iowan Old Style','Palatino Linotype',Georgia,serif;
+  --texte:'Figtree',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--jour);color:var(--encre);font-family:var(--texte);font-size:17px;line-height:1.6}
+img,svg{max-width:100%}
+h1,h2,h3{font-family:var(--display);font-weight:400;line-height:1.08;margin:0;text-wrap:balance;letter-spacing:-.01em}
+p{margin:0}
+a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--laiton);outline-offset:3px;border-radius:6px}
+.cadre{width:min(1160px,100% - 40px);margin-inline:auto}
+
+/* ---------- bandeau maquette ---------- */
+.maquette{background:#080a20;color:#c9c9e6;font-size:13.5px;text-align:center;padding:7px 16px}
+
+/* ---------- en-tête ---------- */
+.entete{position:sticky;top:0;z-index:40;background:rgba(15,19,51,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;border-bottom:1px solid rgba(255,255,255,.08)}
+.entete .cadre{display:flex;align-items:center;gap:20px;min-height:64px}
+.marque{display:flex;align-items:center;gap:10px;text-decoration:none;font-family:var(--display);font-size:1.22rem;letter-spacing:.01em;white-space:nowrap}
+.marque em{color:var(--laiton);font-style:italic}
+.marque svg{width:30px;height:30px;flex:none}
+.marque:hover .logo-manivelle{animation:tourne .5s ease-in-out infinite alternate}
+.logo-manivelle{transform-origin:24px 16px}
+.menu{display:flex;gap:26px;margin-left:auto;font-size:.95rem}
+.menu a{text-decoration:none;opacity:.86;padding:6px 0;border-bottom:1px solid transparent;transition:opacity .2s,border-color .2s}
+.menu a:hover{opacity:1;border-color:var(--laiton)}
+.btn-panier{position:relative;display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:#fff;border-radius:999px;padding:8px 16px;font-size:.95rem;transition:background .2s}
+.btn-panier:hover{background:rgba(255,255,255,.16)}
+.btn-panier svg{width:18px;height:18px}
+.compte{min-width:22px;height:22px;border-radius:11px;background:var(--laiton);color:var(--nuit);font-weight:600;font-size:.8rem;display:grid;place-items:center;padding:0 6px;font-variant-numeric:tabular-nums}
+.compte.saute{animation:saute .5s}
+@keyframes saute{30%{transform:scale(1.45)}60%{transform:scale(.9)}}
+
+/* ---------- héros : la nuit ---------- */
+.heros{position:relative;color:#fff;overflow:hidden;
+  background:linear-gradient(180deg,#0a0d28 0%,#141a47 38%,#2c2d6c 62%,#6a4b86 80%,#d795a8 92%,#f6f5fc 100%)}
+.heros canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.heros .cadre{position:relative;display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center;padding:64px 0 190px}
+.surtitre{font-size:.82rem;letter-spacing:.2em;text-transform:uppercase;color:var(--laiton);margin-bottom:18px}
+.heros h1{font-size:clamp(2.5rem,5.6vw,4.5rem);font-weight:340}
+.heros h1 em{font-style:italic;color:var(--laiton);font-weight:300;display:block}
+.heros .chapo{margin-top:22px;max-width:34em;font-size:1.12rem;color:#d7d8f0}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;border-radius:999px;padding:13px 24px;font-weight:600;font-size:1rem;text-decoration:none;border:1.5px solid transparent;transition:transform .18s,box-shadow .25s,background .2s}
+.btn:hover{transform:translateY(-2px)}
+.btn-or{background:var(--laiton);color:var(--nuit);box-shadow:0 8px 28px -8px rgba(231,185,85,.7)}
+.btn-or:hover{box-shadow:0 12px 34px -6px rgba(231,185,85,.9)}
+.btn-clair{border-color:rgba(255,255,255,.4);color:#fff;background:transparent}
+.btn-clair:hover{background:rgba(255,255,255,.1)}
+.btn-encre{background:var(--encre);color:#fff}
+.btn-contour{border-color:var(--encre);background:transparent;color:var(--encre)}
+.btn-contour:hover{background:var(--encre);color:#fff}
+
+/* la boîte ouverte */
+.scene{position:relative;width:min(460px,100%);margin-inline:auto}
+.halo{position:absolute;inset:-18%;border-radius:50%;background:radial-gradient(closest-side,rgba(231,185,85,.34),rgba(231,185,85,.1) 55%,transparent 72%);opacity:.55;transition:opacity .8s,transform .8s;pointer-events:none}
+.scene.joue .halo{opacity:1;transform:scale(1.08)}
+.mecanisme{position:relative;display:block;width:100%;height:auto;cursor:pointer;filter:drop-shadow(0 30px 40px rgba(0,0,0,.45))}
+.lame{fill:#c9ccd8;transition:fill .5s}
+.lame.sonne{animation:vibre .45s ease-out;fill:#fff3c4}
+@keyframes vibre{0%{transform:translateY(-2.2px)}20%{transform:translateY(1.8px)}40%{transform:translateY(-1.3px)}60%{transform:translateY(.9px)}80%{transform:translateY(-.4px)}100%{transform:none}}
+.picots{animation:defile 2.6s linear infinite;animation-play-state:paused}
+.scene.joue .picots{animation-play-state:running}
+@keyframes defile{to{transform:translateX(62px)}}
+.manivelle-grande{transform-origin:398px 198px;animation:tourne .55s ease-in-out infinite alternate;animation-play-state:paused}
+.scene.joue .manivelle-grande{animation-play-state:running}
+@keyframes tourne{from{transform:scaleY(1)}to{transform:scaleY(-1)}}
+.notes{position:absolute;inset:0;pointer-events:none}
+.note{position:absolute;font-size:22px;color:var(--laiton);text-shadow:0 0 12px rgba(231,185,85,.9);animation:monte 2.4s ease-out forwards;will-change:transform,opacity}
+@keyframes monte{0%{transform:translate(0,0) scale(.5) rotate(0);opacity:0}12%{opacity:1}100%{transform:translate(var(--dx,20px),-190px) scale(1.25) rotate(var(--rot,14deg));opacity:0}}
+.pupitre{margin-top:26px;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
+.airs{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.puce{border:1px solid rgba(255,255,255,.28);background:rgba(10,13,40,.35);color:#eceefd;border-radius:999px;padding:7px 14px;font-size:.9rem;transition:background .2s,border-color .2s,color .2s}
+.puce:hover{border-color:var(--laiton)}
+.puce[aria-pressed="true"]{background:var(--laiton);border-color:var(--laiton);color:var(--nuit);font-weight:600}
+.legende{font-size:.86rem;color:#f1e6ee;max-width:30em;text-shadow:0 1px 10px rgba(15,19,51,.6)}
+.legende strong{font-family:var(--display);font-style:italic;font-weight:400;font-size:1.02rem;color:#fff}
+
+/* ---------- sections claires ---------- */
+section{scroll-margin-top:80px}
+.bloc{padding:84px 0}
+.titre-section{font-size:clamp(2rem,3.8vw,3rem)}
+.titre-section em{font-style:italic;color:var(--laiton-fonce)}
+.sous-titre{margin-top:14px;color:var(--encre-2);max-width:38em;font-size:1.06rem}
+
+.trois{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1px solid var(--trait);border-bottom:1px solid var(--trait)}
+.trois div{padding:30px 28px}
+.trois div+div{border-left:1px solid var(--trait)}
+.trois h3{font-size:1.38rem;margin-bottom:8px}
+.trois p{color:var(--encre-2);font-size:.98rem}
+.promesses{padding:10px 0 0}
+
+/* les quatre familles */
+.familles{display:grid;grid-template-columns:repeat(4,1fr);margin-top:44px;border-top:1px solid var(--trait)}
+.famille{padding:26px 24px 30px;display:flex;flex-direction:column;gap:8px;position:relative}
+.famille+.famille{border-left:1px solid var(--trait)}
+.famille .dessin{height:190px;display:grid;place-items:center;margin-bottom:6px}
+.famille .dessin svg{width:100%;height:100%;overflow:visible}
+.famille h3{font-size:1.5rem}
+.famille p{color:var(--encre-2);font-size:.97rem;flex:1}
+.jeu{font-size:.76rem;letter-spacing:.16em;text-transform:uppercase;color:var(--laiton-fonce)}
+.statut{margin-top:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.statut .prix{margin:0}
+.bientot{border:1px dashed var(--encre-2);color:var(--encre-2);border-radius:999px;padding:5px 14px;font-size:.88rem}
+.lien{font-weight:600;color:var(--encre);text-decoration:none;border-bottom:2px solid var(--laiton)}
+.lien:hover{color:var(--laiton-fonce)}
+.leve{transition:transform .7s cubic-bezier(.3,1.3,.5,1)}
+.famille:hover .leve,.famille:focus-within .leve{transform:translateY(-7px)}
+.sort{opacity:0;transform:translateY(10px);transition:opacity .6s .15s,transform .9s .15s}
+.famille:hover .sort,.famille:focus-within .sort{opacity:1;transform:none}
+.sort.b{transition-delay:.3s}.sort.c{transition-delay:.45s}
+.roule{animation:roule 1.8s linear infinite;animation-play-state:paused}
+.roule.court{animation-name:roule-court}
+.famille:hover .roule,.famille:focus-within .roule{animation-play-state:running}
+@keyframes roule{to{transform:translateY(26px)}}
+@keyframes roule-court{to{transform:translateY(13px)}}
+.reflet{transition:transform 1.2s ease;transform:translateX(-60px)}
+.famille:hover .reflet,.famille:focus-within .reflet{transform:translateX(170px)}
+.famille .boite{width:128px}
+
+/* mécanisme */
+.etapes{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;margin-top:48px;counter-reset:etape}
+.etape{counter-increment:etape;position:relative;padding-top:20px;border-top:2px solid var(--encre)}
+.etape::before{content:counter(etape);font-family:var(--display);font-style:italic;font-size:3.4rem;line-height:1;color:var(--laiton-fonce);display:block;margin-bottom:10px}
+.etape h3{font-size:1.5rem;margin-bottom:8px}
+.etape p{color:var(--encre-2)}
+.etape svg{width:100%;height:92px;margin-bottom:6px}
+.musicien{margin-top:44px;font-family:var(--display);font-style:italic;font-size:clamp(1.2rem,2.1vw,1.6rem);line-height:1.4;max-width:34em;color:var(--encre)}
+
+/* collection */
+.collection{background:linear-gradient(180deg,var(--jour),#efedf9)}
+.entete-collection{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-end;justify-content:space-between}
+.filtres{display:flex;flex-wrap:wrap;gap:8px}
+.filtre{border:1px solid var(--trait);background:var(--papier);border-radius:999px;padding:8px 16px;font-size:.93rem;color:var(--encre);transition:background .2s,color .2s,border-color .2s}
+.filtre:hover{border-color:var(--encre)}
+.filtre[aria-pressed="true"]{background:var(--encre);color:#fff;border-color:var(--encre)}
+.grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:24px;margin-top:40px}
+.carte{background:var(--papier);border-radius:20px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 1px 0 var(--trait),0 18px 40px -28px rgba(29,33,72,.45);transition:transform .3s,box-shadow .3s}
+.carte:hover{transform:translateY(-5px);box-shadow:0 1px 0 var(--trait),0 28px 50px -26px rgba(29,33,72,.55)}
+.carte[hidden]{display:none}
+.carte-visuel{border:0;padding:34px 0 30px;background:radial-gradient(circle at 50% 42%,#fff 0,#edeaf8 72%);display:grid;place-items:center;width:100%}
+.carte-texte{padding:18px 20px 4px;flex:1}
+.carte-texte h3{font-size:1.42rem}
+.air{color:var(--encre-2);font-size:.92rem;margin-top:6px;min-height:3em}
+.air b{font-weight:600;color:var(--laiton-fonce);font-variant-numeric:tabular-nums}
+.prix{font-family:var(--display);font-size:1.3rem;margin-top:10px;font-variant-numeric:tabular-nums}
+.carte-actions{display:flex;gap:8px;padding:14px 20px 20px}
+.petit{flex:1;border-radius:999px;padding:10px 12px;font-size:.9rem;font-weight:600;border:1.5px solid var(--encre);background:transparent;color:var(--encre);transition:background .2s,color .2s,transform .15s}
+.petit:hover{transform:translateY(-1px)}
+.petit.plein{background:var(--encre);color:#fff}
+.petit.plein:hover{background:#2b3170}
+.petit[aria-pressed="true"]{background:var(--laiton);border-color:var(--laiton);color:var(--nuit)}
+
+/* la petite boîte dessinée */
+.boite{position:relative;width:150px;aspect-ratio:1;perspective:640px}
+.boite.grande{width:min(250px,70%)}
+.caisse{position:absolute;inset:0;border-radius:7px;background:linear-gradient(135deg,#e2b77c,#bf8b4c);box-shadow:0 16px 22px -12px rgba(60,35,10,.55);overflow:hidden}
+.caisse::before{content:"";position:absolute;inset:0;border-radius:7px;border:5px dashed rgba(122,78,34,.55)}
+.caisse svg{position:absolute;inset:9%;width:82%;height:82%}
+.lueur{position:absolute;inset:9%;background:radial-gradient(circle,rgba(255,226,150,.75),transparent 70%);opacity:0;transition:opacity .5s;mix-blend-mode:screen}
+.couvercle{position:absolute;inset:0;border-radius:7px;transform-origin:50% 0;transition:transform .7s cubic-bezier(.3,1.3,.5,1),box-shadow .7s;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;padding:14px;
+  background:repeating-linear-gradient(93deg,rgba(122,78,34,.09) 0 2px,transparent 2px 10px),linear-gradient(135deg,#edca95,#d3a468 60%,#c69558);
+  color:#5a3614;box-shadow:inset 0 0 0 1px rgba(122,78,34,.35)}
+.couvercle::after{content:"";position:absolute;inset:9px;border:1.5px solid currentColor;border-radius:3px;opacity:.5}
+.teinte-noir .couvercle{background:repeating-linear-gradient(93deg,rgba(255,255,255,.035) 0 2px,transparent 2px 10px),linear-gradient(135deg,#3a3535,#1d1a1b);color:#ecca93}
+.gravure{font-family:var(--display);font-style:italic;font-weight:500;font-size:1.18rem;line-height:1.05}
+.grande .gravure{font-size:1.9rem}
+.motif{font-size:.95rem;line-height:1}
+.grande .motif{font-size:1.5rem}
+.boite:hover .couvercle,.carte-visuel:focus-visible .couvercle,.boite.ouverte .couvercle{transform:rotateX(72deg);box-shadow:inset 0 0 0 1px rgba(122,78,34,.35),0 30px 30px -10px rgba(0,0,0,.35)}
+.boite:hover .lueur,.boite.ouverte .lueur{opacity:1}
+.poignee{position:absolute;left:100%;top:45%;width:17%;height:7%;background:linear-gradient(#f2f2f6,#8d90a0);border-radius:0 3px 3px 0}
+.poignee::after{content:"";position:absolute;right:-5px;bottom:0;width:8px;height:340%;background:linear-gradient(90deg,#f6f6fa,#8d90a0);border-radius:4px;transform-origin:50% 100%}
+.boite.ouverte .poignee::after{animation:tourne .5s ease-in-out infinite alternate}
+.boite .notes{inset:-40% -20% 0}
+
+/* souvenir */
+.souvenir{background:linear-gradient(120deg,#fbe9ec,#efe6f8 55%,#e4e6fa);position:relative;overflow:hidden}
+.souvenir .cadre{display:grid;grid-template-columns:1.1fr .9fr;gap:56px;align-items:center}
+.souvenir blockquote{margin:0;font-family:var(--display);font-style:italic;font-weight:300;font-size:clamp(1.9rem,4vw,3.2rem);line-height:1.12}
+.souvenir p{color:#43466e;font-size:1.08rem}
+.souvenir p+p{margin-top:14px}
+.portee{position:absolute;left:0;right:0;bottom:18px;height:60px;opacity:.35;pointer-events:none}
+
+/* duo */
+.duo .cadre{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:24px;background:var(--nuit);color:#fff;border-radius:26px;padding:38px 44px;position:relative;overflow:hidden;
+  background-image:radial-gradient(circle at 12% 30%,rgba(255,255,255,.5) 0 1px,transparent 1.5px),radial-gradient(circle at 78% 70%,rgba(255,255,255,.4) 0 1px,transparent 1.5px),radial-gradient(circle at 55% 18%,rgba(255,255,255,.5) 0 1px,transparent 1.5px),radial-gradient(circle at 34% 82%,rgba(255,255,255,.35) 0 1px,transparent 1.5px),linear-gradient(120deg,#0f1333,#2b2f73)}
+.duo h2{font-size:clamp(1.7rem,3.2vw,2.5rem)}
+.duo h2 em{color:var(--laiton);font-style:italic}
+.duo p{color:#cfd1ee;margin-top:8px}
+
+/* questions */
+.faq{display:grid;grid-template-columns:.8fr 1.2fr;gap:56px}
+details{border-bottom:1px solid var(--trait);padding:6px 0}
+summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:16px;align-items:center;font-family:var(--display);font-size:1.28rem;padding:16px 0}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-family:var(--texte);font-size:1.5rem;color:var(--laiton-fonce);transition:transform .3s;flex:none}
+details[open] summary::after{transform:rotate(45deg)}
+details p{color:var(--encre-2);padding:0 0 18px;max-width:38em}
+
+/* pied : retour à la nuit */
+.pied{background:linear-gradient(180deg,#f6f5fc 0,#d795a8 7%,#6a4b86 17%,#232a63 34%,#0a0d28 70%);color:#d5d6ef;padding:210px 0 40px;margin-top:20px}
+.pied .cadre{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:40px}
+.pied .marque{color:#fff;font-size:1.5rem}
+.pied h3{font-family:var(--texte);font-weight:600;font-size:.8rem;letter-spacing:.16em;text-transform:uppercase;color:var(--laiton);margin-bottom:12px}
+.pied ul{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:.97rem}
+.pied a{text-decoration:none}
+.pied a:hover{color:#fff;text-decoration:underline}
+.pied .fin{grid-column:1/-1;border-top:1px solid rgba(255,255,255,.14);padding-top:20px;font-size:.86rem;color:#a7a9cf}
+.a-venir{color:#a7a9cf}
+
+/* tiroir panier et fiche */
+dialog{border:0;padding:0;color:var(--encre);background:var(--papier)}
+dialog::backdrop{background:rgba(10,13,40,.6);backdrop-filter:blur(3px)}
+.tiroir{margin:0 0 0 auto;height:100%;max-height:100%;width:min(430px,100%);max-width:100%}
+.tiroir[open]{display:flex;flex-direction:column;animation:glisse .35s ease-out}
+@keyframes glisse{from{transform:translateX(40px);opacity:.4}}
+.tete{display:flex;align-items:center;justify-content:space-between;padding:20px 24px;border-bottom:1px solid var(--trait)}
+.tete h2{font-size:1.6rem}
+.fermer{border:0;background:#efedf9;width:38px;height:38px;border-radius:50%;font-size:1.2rem;line-height:1}
+.lignes{flex:1;overflow:auto;padding:8px 24px}
+.ligne{display:grid;grid-template-columns:1fr auto;gap:6px 12px;padding:16px 0;border-bottom:1px solid var(--trait)}
+.ligne strong{font-family:var(--display);font-weight:400;font-size:1.15rem}
+.ligne small{color:var(--encre-2)}
+.qte{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--trait);border-radius:999px;padding:3px}
+.qte button{width:28px;height:28px;border-radius:50%;border:0;background:#efedf9;line-height:1}
+.qte span{min-width:1.4em;text-align:center;font-variant-numeric:tabular-nums}
+.vide{padding:40px 0;text-align:center;color:var(--encre-2)}
+.totaux{padding:18px 24px 24px;border-top:1px solid var(--trait);display:grid;gap:8px;font-variant-numeric:tabular-nums}
+.totaux div{display:flex;justify-content:space-between}
+.totaux .remise{color:#1c7a4c}
+.totaux .total{font-family:var(--display);font-size:1.5rem;margin-top:4px}
+.totaux .btn{margin-top:8px;width:100%}
+.avis{font-size:.9rem;color:var(--encre-2);background:#f3f1fb;border-radius:12px;padding:10px 14px}
+.fiche{width:min(860px,100% - 24px);max-height:calc(100% - 24px);border-radius:24px;overflow:auto}
+.fiche[open]{animation:eclot .35s ease-out}
+@keyframes eclot{from{transform:translateY(16px) scale(.97);opacity:.3}}
+.fiche-corps{display:grid;grid-template-columns:1fr 1fr}
+.fiche-visuel{background:radial-gradient(circle at 50% 45%,#fff,#e9e5f7);display:grid;place-items:center;padding:60px 20px;min-height:340px}
+.fiche-texte{padding:34px 34px 30px;position:relative}
+.fiche-texte .fermer{position:absolute;top:16px;right:16px}
+.fiche-texte h2{font-size:2.2rem;padding-right:44px}
+.fiche-texte .prix{font-size:1.6rem}
+.fiche-texte p.desc{margin-top:14px;color:var(--encre-2)}
+.origine{margin-top:18px;padding:14px 16px;border-left:3px solid var(--laiton);background:#faf7ee;border-radius:0 12px 12px 0;font-size:.95rem}
+.origine b{font-family:var(--display);font-style:italic;font-weight:500;font-size:1.1rem}
+.faits{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:6px;font-size:.95rem;color:var(--encre-2)}
+.faits li::before{content:"♪";color:var(--laiton-fonce);margin-right:8px}
+.fiche-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+.vol{position:fixed;z-index:100;font-size:26px;color:var(--laiton-fonce);pointer-events:none;text-shadow:0 0 10px rgba(231,185,85,.8)}
+
+/* apparition douce : l'état de repos reste lisible */
+.rev{transition:opacity .8s ease,transform .8s ease}
+.rev.attente{opacity:.3;transform:translateY(18px)}
+
+@media (max-width:900px){
+  .menu{display:none}
+  .btn-panier{margin-left:auto}
+  .heros .cadre{grid-template-columns:1fr;padding:44px 0 170px;gap:36px}
+  .trois,.etapes{grid-template-columns:1fr}
+  .familles{grid-template-columns:1fr 1fr}
+  .famille:nth-child(3){border-left:0}
+  .famille:nth-child(n+3){border-top:1px solid var(--trait)}
+  .trois div+div{border-left:0;border-top:1px solid var(--trait)}
+  .souvenir .cadre,.faq,.pied .cadre,.fiche-corps{grid-template-columns:1fr}
+  .souvenir .cadre,.faq{gap:28px}
+  .bloc{padding:60px 0}
+  .duo .cadre{padding:30px 24px}
+  .fiche-visuel{min-height:260px;padding:44px 20px}
+}
+@media (max-width:420px){
+  .marque{font-size:1.05rem}
+  .btn-panier .mot{display:none}
+  .carte-actions{flex-direction:column}
+  .familles{grid-template-columns:1fr}
+  .famille+.famille{border-left:0;border-top:1px solid var(--trait)}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <linearGradient id="g-erable" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6e3c3"/><stop offset="1" stop-color="#e6c797"/></linearGradient>
+  <linearGradient id="g-erable-cote" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0bd8a"/><stop offset="1" stop-color="#c79f6b"/></linearGradient>
+  <linearGradient id="g-or" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a6a12"/><stop offset=".3" stop-color="#fdeeb5"/><stop offset=".62" stop-color="#e3b53f"/><stop offset="1" stop-color="#7a5a0e"/></linearGradient>
+  <linearGradient id="g-or-plat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d77c"/><stop offset=".55" stop-color="#dcae3a"/><stop offset="1" stop-color="#b3861c"/></linearGradient>
+  <radialGradient id="g-velours" cx=".5" cy=".4" r=".8"><stop offset="0" stop-color="#b81d31"/><stop offset="1" stop-color="#6a0a16"/></radialGradient>
+  <linearGradient id="g-miroir" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7fa"/><stop offset=".5" stop-color="#d3dce5"/><stop offset="1" stop-color="#f9fbfd"/></linearGradient>
+  <clipPath id="clip-acr"><rect x="100" y="56" width="42" height="26" rx="5"/></clipPath>
+  <clipPath id="clip-boite"><rect x="38" y="34" width="124" height="110" rx="16"/></clipPath>
+</defs></svg>
+
+<p class="maquette">Maquette du site : la commande en ligne n'est pas encore active.</p>
+
+<header class="entete">
+  <div class="cadre">
+    <a class="marque" href="#haut" aria-label="Les Notes du Temps, accueil">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="3" y="8" width="18" height="16" rx="3" fill="none" stroke="#e7b955" stroke-width="1.8"/>
+        <path d="M8 12v8M11 12v7M14 12v6M17 12v5" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M21 16h3" stroke="#e7b955" stroke-width="1.8"/>
+        <g class="logo-manivelle"><path d="M24 16v-6h4" fill="none" stroke="#e7b955" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></g>
+      </svg>
+      <span>Les Notes <em>du</em> Temps</span>
+    </a>
+    <nav class="menu" aria-label="Menu principal">
+      <a href="#familles">Les quatre familles</a>
+      <a href="#collection">À manivelle</a>
+      <a href="#mecanisme">Le mécanisme</a>
+      <a href="#questions">Questions</a>
+    </nav>
+    <button class="btn-panier" id="ouvrir-panier" type="button" aria-label="Ouvrir le panier">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+      <span class="mot">Panier</span>
+      <span class="compte" id="compte">0</span>
+    </button>
+  </div>
+</header>
+
+<main id="haut">
+
+<section class="heros" id="heros">
+  <canvas id="ciel" aria-hidden="true"></canvas>
+  <div class="cadre">
+    <div>
+      <p class="surtitre">Boîtes à musique mécaniques</p>
+      <h1>Tournez la manivelle, <em>le souvenir revient.</em></h1>
+      <p class="chapo">Des boîtes à manivelle ou à ressort, en bois ou transparentes, qui jouent un air d'autrefois. Pas de pile, pas d'écran, pas de prise : tout est mécanique.</p>
+      <div class="actions">
+        <a class="btn btn-or" href="#familles">Voir les boîtes</a>
+        <button class="btn btn-clair" type="button" id="jouer-heros" aria-pressed="false">♪ Tourner la manivelle</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="scene" id="scene">
+        <div class="halo"></div>
+        <svg class="mecanisme" id="mecanisme" viewBox="0 0 440 400" role="img" aria-label="Boîte à musique ouverte, vue de dessus : le peigne d'acier, le cylindre à picots et la manivelle">
+          <defs>
+            <linearGradient id="g-bois" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ecc48a"/><stop offset="1" stop-color="#b9854a"/></linearGradient>
+            <linearGradient id="g-cyl" x1="0" x2="1"><stop offset="0" stop-color="#6b4d12"/><stop offset=".3" stop-color="#f8e3a0"/><stop offset=".62" stop-color="#d9a441"/><stop offset="1" stop-color="#5c410d"/></linearGradient>
+            <linearGradient id="g-ombre" x1="0" x2="1"><stop offset="0" stop-color="#3a2905" stop-opacity=".75"/><stop offset=".25" stop-color="#3a2905" stop-opacity="0"/><stop offset=".75" stop-color="#3a2905" stop-opacity="0"/><stop offset="1" stop-color="#3a2905" stop-opacity=".8"/></linearGradient>
+            <linearGradient id="g-acier" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1f2f7"/><stop offset="1" stop-color="#8b8fa3"/></linearGradient>
+            <clipPath id="clip-cyl"><rect x="236" y="112" width="62" height="176" rx="8"/></clipPath>
+          </defs>
+          <rect x="20" y="20" width="360" height="360" rx="10" fill="url(#g-bois)"/>
+          <rect x="29" y="29" width="342" height="342" rx="6" fill="none" stroke="#7a4e22" stroke-opacity=".5" stroke-width="7" stroke-dasharray="19 19"/>
+          <rect x="52" y="52" width="296" height="296" rx="4" fill="#15100f"/>
+          <rect x="84" y="94" width="234" height="212" rx="6" fill="#2a2d3c"/>
+          <circle cx="96" cy="106" r="4" fill="#8b8fa3"/><circle cx="306" cy="106" r="4" fill="#8b8fa3"/><circle cx="96" cy="294" r="4" fill="#8b8fa3"/><circle cx="306" cy="294" r="4" fill="#8b8fa3"/>
+          <g id="lames"></g>
+          <path d="M100 110h44l58 180H100z" fill="url(#g-acier)"/>
+          <circle cx="116" cy="140" r="5" fill="#5d6072"/><circle cx="116" cy="260" r="5" fill="#5d6072"/>
+          <rect x="258" y="100" width="18" height="14" rx="2" fill="#8b8fa3"/><rect x="258" y="286" width="18" height="14" rx="2" fill="#8b8fa3"/>
+          <rect x="236" y="112" width="62" height="176" rx="8" fill="url(#g-cyl)"/>
+          <g clip-path="url(#clip-cyl)"><g class="picots" id="picots"></g></g>
+          <rect x="236" y="112" width="62" height="176" rx="8" fill="url(#g-ombre)"/>
+          <rect x="298" y="194" width="100" height="8" fill="url(#g-acier)"/>
+          <circle cx="312" cy="198" r="11" fill="#c9a24a" stroke="#6b4d12" stroke-width="2" stroke-dasharray="3 2.5"/>
+          <g class="manivelle-grande">
+            <rect x="393" y="150" width="10" height="52" rx="5" fill="url(#g-acier)"/>
+            <rect x="396" y="138" width="36" height="18" rx="9" fill="#f4f4f8" stroke="#8b8fa3" stroke-width="1.5"/>
+          </g>
+        </svg>
+        <div class="notes" id="notes-heros" aria-hidden="true"></div>
+      </div>
+      <div class="pupitre">
+        <div class="airs" id="airs" role="group" aria-label="Choisir un air"></div>
+        <p class="legende" id="legende" aria-live="polite"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="promesses">
+  <div class="cadre trois rev">
+    <div><h3>Sans pile ni électricité</h3><p>Une manivelle qu'on tourne ou un ressort qu'on remonte. Rien à brancher, rien à recharger.</p></div>
+    <div><h3>Quatre familles de boîtes</h3><p>De la petite boîte à manivelle au coffret où ranger quelques bijoux.</p></div>
+    <div><h3>Des airs qui ont traversé le temps</h3><p>Le plus ancien de la collection a été publié en 1761. On le fredonne encore.</p></div>
+  </div>
+</section>
+
+<section class="bloc" id="familles">
+  <div class="cadre">
+    <h2 class="titre-section rev">Quatre façons de garder <em>un air</em></h2>
+    <p class="sous-titre rev">Passez sur une boîte pour la voir s'animer.</p>
+    <div class="familles">
+
+      <article class="famille rev">
+        <div class="dessin" id="dessin-manivelle"></div>
+        <span class="jeu">On tourne</span>
+        <h3>La manivelle</h3>
+        <p>Une petite boîte en bois gravé. Elle joue tant que vous tournez, à votre rythme.</p>
+        <div class="statut"><span class="prix">12,90&nbsp;€</span><a class="lien" href="#collection">Voir les 7 boîtes</a></div>
+      </article>
+
+      <article class="famille rev" tabindex="0">
+        <div class="dessin">
+          <svg viewBox="0 0 200 170" role="img" aria-label="Boîte en acrylique transparent aux angles arrondis, avec son mécanisme doré visible à l'intérieur">
+            <ellipse cx="100" cy="154" rx="64" ry="6" fill="#1d2148" opacity=".12"/>
+            <text class="sort" x="66" y="26" font-size="18" fill="#8a6212">♪</text>
+            <text class="sort b" x="118" y="20" font-size="22" fill="#8a6212">♫</text>
+            <g class="leve">
+              <rect x="38" y="34" width="124" height="110" rx="16" fill="#ffffff" fill-opacity=".5" stroke="#c3cedb" stroke-width="2"/>
+              <path d="M38 122h124v6a16 16 0 0 1-16 16H54a16 16 0 0 1-16-16z" fill="#e3e9f0" fill-opacity=".85"/>
+              <rect x="47" y="43" width="106" height="76" rx="10" fill="none" stroke="#d5dde7" stroke-width="1.5"/>
+              <rect x="56" y="102" width="88" height="13" rx="5" fill="url(#g-or-plat)"/>
+              <rect x="58" y="60" width="38" height="44" rx="13" fill="url(#g-or-plat)"/>
+              <rect x="62" y="64" width="30" height="20" rx="9" fill="#fbe9a8" opacity=".75"/>
+              <circle cx="77" cy="74" r="3.5" fill="#b9bdc9" stroke="#7d8192" stroke-width="1"/>
+              <rect x="100" y="56" width="42" height="26" rx="5" fill="url(#g-or)"/>
+              <g clip-path="url(#clip-acr)"><g class="roule" fill="#6b4d12"><circle cx="107" cy="61" r="1.4"/><circle cx="118" cy="68" r="1.4"/><circle cx="131" cy="63" r="1.4"/><circle cx="125" cy="76" r="1.4"/><circle cx="111" cy="75" r="1.4"/><circle cx="137" cy="72" r="1.4"/><circle cx="107" cy="35" r="1.4"/><circle cx="118" cy="42" r="1.4"/><circle cx="131" cy="37" r="1.4"/><circle cx="125" cy="50" r="1.4"/><circle cx="111" cy="49" r="1.4"/><circle cx="137" cy="46" r="1.4"/></g></g>
+              <rect x="100" y="84" width="42" height="18" rx="2" fill="#a3a8b6"/>
+              <g stroke="#6d7186" stroke-width="1.2"><path d="M104 84v12M108 84v12M112 84v12M116 84v12M120 84v12M124 84v12M128 84v12M132 84v12M136 84v12"/></g>
+              <circle cx="108" cy="98" r="2.6" fill="#d9dce6" stroke="#6d7186" stroke-width=".8"/><circle cx="134" cy="98" r="2.6" fill="#d9dce6" stroke="#6d7186" stroke-width=".8"/>
+              <path d="M52 42q-6 2-7 9" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+              <path d="M60 39h56" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".9"/>
+              <g clip-path="url(#clip-boite)"><path class="reflet" d="M40 34h24l-36 110H4z" fill="#fff" opacity=".6"/></g>
+            </g>
+          </svg>
+        </div>
+        <span class="jeu">On remonte</span>
+        <h3>L'acrylique à ressort</h3>
+        <p>Une boîte transparente autour d'un mécanisme doré. Vous remontez, l'air joue tout seul, et vous regardez le cylindre tourner.</p>
+        <div class="statut"><span class="bientot">Bientôt en boutique</span></div>
+      </article>
+
+      <article class="famille rev" tabindex="0">
+        <div class="dessin">
+          <svg viewBox="0 0 200 170" role="img" aria-label="Petite boîte en érable clair, carrée aux angles arrondis, fermée">
+            <ellipse cx="100" cy="155" rx="60" ry="6" fill="#1d2148" opacity=".12"/>
+            <text class="sort" x="58" y="24" font-size="18" fill="#8a6212">♪</text>
+            <text class="sort b" x="98" y="16" font-size="22" fill="#8a6212">♫</text>
+            <text class="sort c" x="136" y="26" font-size="16" fill="#8a6212">♩</text>
+            <g class="leve">
+              <g transform="rotate(-7 100 92)">
+                <rect x="44" y="50" width="112" height="96" rx="20" fill="url(#g-erable-cote)"/>
+                <path d="M52 137q48 9 96 0" fill="none" stroke="#b08a55" stroke-opacity=".55" stroke-width="1.2"/>
+                <rect x="44" y="36" width="112" height="98" rx="20" fill="url(#g-erable)"/>
+                <g fill="none" stroke="#c9a066" stroke-opacity=".32" stroke-width="1"><path d="M56 58q42-7 88 1"/><path d="M52 76q48-8 96 0"/><path d="M52 95q50-7 96 1"/><path d="M56 113q44-6 88 1"/></g>
+                <rect x="58" y="42" width="84" height="5" rx="2.5" fill="#fff" opacity=".5"/>
+              </g>
+            </g>
+          </svg>
+        </div>
+        <span class="jeu">Dans la paume</span>
+        <h3>La boîte à musique en bois</h3>
+        <p>Une boîte en érable aux angles arrondis. Elle tient dans la main et se referme sur son mécanisme.</p>
+        <div class="statut"><span class="bientot">Bientôt en boutique</span></div>
+      </article>
+
+      <article class="famille rev" tabindex="0">
+        <div class="dessin">
+          <svg viewBox="0 0 200 170" role="img" aria-label="Coffret en bois clair ouvert : un miroir dans le couvercle, le mécanisme doré à gauche et un compartiment de velours rouge à droite">
+            <defs><clipPath id="clip-miroir"><rect x="46" y="24" width="108" height="44" rx="8"/></clipPath><clipPath id="clip-cyl-b"><rect x="62" y="92" width="27" height="13" rx="4"/></clipPath></defs>
+            <ellipse cx="100" cy="158" rx="76" ry="6" fill="#1d2148" opacity=".12"/>
+            <path d="M46 12h108a13 13 0 0 1 13 13v57H33V25a13 13 0 0 1 13-13z" fill="url(#g-erable)"/>
+            <rect x="46" y="24" width="108" height="44" rx="8" fill="url(#g-miroir)" stroke="#cfb58c" stroke-width="1.5"/>
+            <g clip-path="url(#clip-miroir)">
+              <rect x="54" y="57" width="40" height="16" rx="5" fill="#e3b53f" opacity=".6"/>
+              <rect x="104" y="57" width="42" height="16" rx="5" fill="#8f1220" opacity=".7"/>
+              <path class="reflet" d="M30 24h22l-20 44H10z" fill="#fff" opacity=".8"/>
+            </g>
+            <text class="sort c" x="136" y="42" font-size="14" fill="#fff">✦</text>
+            <rect x="26" y="76" width="148" height="58" rx="15" fill="url(#g-erable)"/>
+            <rect x="38" y="86" width="57" height="37" rx="7" fill="#33230f"/>
+            <rect x="42" y="90" width="49" height="29" rx="5" fill="url(#g-or-plat)"/>
+            <rect x="45" y="92" width="14" height="14" rx="5" fill="#fbe9a8"/><circle cx="52" cy="99" r="2.2" fill="#b9bdc9" stroke="#7d8192" stroke-width=".7"/>
+            <rect x="62" y="92" width="27" height="13" rx="4" fill="url(#g-or)"/>
+            <g clip-path="url(#clip-cyl-b)"><g class="roule court" fill="#6b4d12"><circle cx="67" cy="95" r="1"/><circle cx="74" cy="100" r="1"/><circle cx="82" cy="96" r="1"/><circle cx="78" cy="103" r="1"/><circle cx="67" cy="82" r="1"/><circle cx="74" cy="87" r="1"/><circle cx="82" cy="83" r="1"/><circle cx="78" cy="90" r="1"/></g></g>
+            <rect x="63" y="107" width="25" height="10" rx="1.5" fill="#a3a8b6"/>
+            <g stroke="#6d7186" stroke-width="1"><path d="M67 107v7M71 107v7M75 107v7M79 107v7M83 107v7"/></g>
+            <rect x="105" y="86" width="57" height="37" rx="7" fill="url(#g-velours)"/>
+            <rect x="109" y="90" width="49" height="29" rx="5" fill="none" stroke="#5a0912" stroke-opacity=".55" stroke-width="2"/>
+            <path d="M26 119v18a15 15 0 0 0 15 15h118a15 15 0 0 0 15-15v-18a15 15 0 0 1-15 15H41a15 15 0 0 1-15-15z" fill="url(#g-erable-cote)"/>
+            <path d="M34 143q66 9 132 0" fill="none" stroke="#b08a55" stroke-opacity=".5" stroke-width="1"/>
+            <text class="sort" x="20" y="60" font-size="16" fill="#8a6212">♪</text>
+            <text class="sort b" x="172" y="52" font-size="18" fill="#8a6212">♫</text>
+          </svg>
+        </div>
+        <span class="jeu">On range</span>
+        <h3>La boîte à bijoux</h3>
+        <p>Un coffret en bois clair : un miroir dans le couvercle, le mécanisme doré d'un côté, un écrin de velours rouge de l'autre pour quelques bijoux.</p>
+        <div class="statut"><span class="bientot">Bientôt en boutique</span></div>
+      </article>
+
+    </div>
+  </div>
+</section>
+
+<section class="bloc collection" id="collection">
+  <div class="cadre">
+    <div class="entete-collection rev">
+      <div>
+        <h2 class="titre-section">Les boîtes à <em>manivelle</em></h2>
+        <p class="sous-titre">Sept boîtes en bois gravé au laser, quatre airs. 12,90&nbsp;€ la boîte, 22&nbsp;€ les deux. Passez sur une boîte pour soulever le couvercle.</p>
+      </div>
+      <div class="filtres" id="filtres" role="group" aria-label="Filtrer par occasion"></div>
+    </div>
+    <div class="grille" id="grille"></div>
+  </div>
+</section>
+
+<section class="bloc" id="mecanisme">
+  <div class="cadre">
+    <h2 class="titre-section rev">Comment une boîte <em>chante</em></h2>
+    <p class="sous-titre rev">Le principe date de la fin du XVIII<sup>e</sup> siècle et n'a presque pas changé : un cylindre, des picots, un peigne d'acier.</p>
+    <div class="etapes">
+      <div class="etape rev">
+        <svg viewBox="0 0 220 92" aria-hidden="true"><rect x="20" y="22" width="110" height="48" rx="6" fill="#dcae70"/><rect x="130" y="42" width="40" height="7" fill="#8b8fa3"/><path d="M170 45V20h26" fill="none" stroke="#1d2148" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M178 66a24 24 0 0 0 20-14" fill="none" stroke="#8a6212" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="1 6"/></svg>
+        <h3>Vous tournez</h3>
+        <p>La manivelle entraîne un petit cylindre de métal, caché sous le couvercle.</p>
+      </div>
+      <div class="etape rev">
+        <svg viewBox="0 0 220 92" aria-hidden="true"><rect x="40" y="14" width="140" height="64" rx="14" fill="#e7b955"/><g fill="#1d2148"><circle cx="62" cy="30" r="3"/><circle cx="92" cy="44" r="3"/><circle cx="76" cy="62" r="3"/><circle cx="120" cy="28" r="3"/><circle cx="138" cy="52" r="3"/><circle cx="108" cy="64" r="3"/><circle cx="160" cy="38" r="3"/><circle cx="156" cy="66" r="3"/></g></svg>
+        <h3>Les picots passent</h3>
+        <p>Le cylindre est hérissé de picots. Chacun est planté à l'endroit exact d'une note de l'air.</p>
+      </div>
+      <div class="etape rev">
+        <svg viewBox="0 0 220 92" aria-hidden="true"><path d="M30 14h40l30 64H30z" fill="#8b8fa3"/><g stroke="#1d2148" stroke-width="5" stroke-linecap="round"><path d="M74 20h110"/><path d="M79 31h105"/><path d="M84 42h100"/><path d="M89 53h95"/><path d="M94 64h90"/></g><path d="M192 36q8 6 0 12M200 30q14 12 0 24" fill="none" stroke="#8a6212" stroke-width="2.5" stroke-linecap="round"/></svg>
+        <h3>Les lames sonnent</h3>
+        <p>En passant, le picot soulève une lame du peigne puis la lâche. Elle vibre : c'est la note.</p>
+      </div>
+    </div>
+    <p class="musicien rev">À manivelle, le musicien, c'est vous : tournez vite, l'air s'emballe ; tournez doucement, il s'attarde. À ressort, vous remontez la clé et le ressort fait tourner le cylindre à votre place.</p>
+  </div>
+</section>
+
+<section class="bloc souvenir" id="souvenir">
+  <div class="cadre">
+    <blockquote class="rev">Quelques notes, et l'on revoit une chambre d'enfant, un gâteau, un matin de fête.</blockquote>
+    <div class="rev">
+      <p>Une comptine chantée au bord du lit. Les bougies qu'on souffle. Le dernier jour d'école. Certains airs gardent nos souvenirs mieux qu'une photo.</p>
+      <p>Une boîte à musique les range dans un petit coffret de bois et les rend dès qu'on tourne la manivelle, aujourd'hui comme dans vingt ans.</p>
+    </div>
+  </div>
+  <svg class="portee" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#1d2148" stroke-width="1"><path d="M0 10q300 20 600 0t600 0"/><path d="M0 20q300 20 600 0t600 0"/><path d="M0 30q300 20 600 0t600 0"/><path d="M0 40q300 20 600 0t600 0"/><path d="M0 50q300 20 600 0t600 0"/></g></svg>
+</section>
+
+<section class="bloc duo">
+  <div class="cadre rev">
+    <div>
+      <h2>Le duo : deux boîtes à manivelle pour <em>22&nbsp;€</em></h2>
+      <p>Une pour offrir, une pour soi. La remise s'applique toute seule dans le panier.</p>
+    </div>
+    <a class="btn btn-or" href="#collection">Composer mon duo</a>
+  </div>
+</section>
+
+<section class="bloc" id="questions">
+  <div class="cadre faq">
+    <div class="rev">
+      <h2 class="titre-section">Vos <em>questions</em></h2>
+      <p class="sous-titre">L'essentiel avant d'offrir une boîte.</p>
+    </div>
+    <div class="rev">
+      <details open><summary>Faut-il des piles ?</summary><p>Non, jamais. À manivelle, la boîte joue quand vous tournez. À ressort, vous remontez la clé et elle joue seule.</p></details>
+      <details><summary>Combien de temps dure l'air ?</summary><p>À manivelle, aussi longtemps que vous tournez : arrivé à la fin, l'air recommence. À ressort, jusqu'à ce que le ressort soit détendu ; il suffit de remonter la clé.</p></details>
+      <details><summary>Est-ce un jouet ?</summary><p>Non. C'est un objet de décoration, avec de petites pièces. Gardez-le hors de portée des jeunes enfants.</p></details>
+      <details><summary>Où sont fabriquées les boîtes ?</summary><p>Les boîtes et leurs mécanismes sont fabriqués en Chine. Nous choisissons les airs et les mots gravés, puis nous expédions depuis les Ardennes.</p></details>
+      <details><summary>Peut-on faire graver un prénom ?</summary><p>Pas encore. Pour l'instant, les couvercles des boîtes à manivelle portent les mots de la collection.</p></details>
+      <details><summary>Et si je change d'avis ?</summary><p>Vous avez 14 jours après réception pour vous rétracter, comme pour tout achat en ligne.</p></details>
+      <details><summary>Quand arrivent les trois autres familles ?</summary><p>L'acrylique à ressort, la boîte à musique en bois et la boîte à bijoux sont en préparation. Leurs modèles et leurs prix seront affichés ici dès qu'ils seront prêts.</p></details>
+      <details><summary>Comment se passe la livraison ?</summary><p>Les tarifs et les délais de livraison seront affichés ici à l'ouverture de la boutique.</p></details>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="pied">
+  <div class="cadre">
+    <div>
+      <a class="marque" href="#haut"><span>Les Notes <em>du</em> Temps</span></a>
+      <p style="margin-top:12px;max-width:26em">Boîtes à musique mécaniques : à manivelle, à ressort, coffrets en bois et boîtes à bijoux. Sans pile, sans écran, sans électricité.</p>
+    </div>
+    <div>
+      <h3>La boutique</h3>
+      <ul>
+        <li><a href="#familles">Les quatre familles</a></li>
+        <li><a href="#collection">Les boîtes à manivelle</a></li>
+        <li><a href="#mecanisme">Le mécanisme</a></li>
+        <li><a href="#questions">Questions</a></li>
+      </ul>
+    </div>
+    <div>
+      <h3>Informations</h3>
+      <ul class="a-venir">
+        <li>Mentions légales (à rédiger)</li>
+        <li>Conditions de vente (à rédiger)</li>
+        <li>Livraison et retours (à rédiger)</li>
+      </ul>
+    </div>
+    <p class="fin">Les airs que vous entendez sur cette page sont joués par votre navigateur. Le timbre du vrai mécanisme est différent.</p>
+  </div>
+</footer>
+
+<dialog class="tiroir" id="panier" aria-labelledby="titre-panier">
+  <div class="tete"><h2 id="titre-panier">Votre panier</h2><button class="fermer" type="button" data-fermer aria-label="Fermer le panier">✕</button></div>
+  <div class="lignes" id="lignes"></div>
+  <div class="totaux" id="totaux"></div>
+</dialog>
+
+<dialog class="fiche" id="fiche" aria-labelledby="fiche-titre">
+  <div class="fiche-corps" id="fiche-corps"></div>
+</dialog>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- données ---------- */
+var PRIX = 12.9, PRIX_DUO = 22;
+
+var AIRS = {
+  etoile: { nom:'Ah ! vous dirai-je, maman', court:'Petite étoile', an:1761, bpm:132,
+    origine:'Mélodie française anonyme, publiée en 1761. C\'est l\'air de « Brille, brille, petite étoile ». Mozart en a tiré douze variations.',
+    notes:'C5 C5 G5 G5 A5 A5 G5:2 F5 F5 E5 E5 D5 D5 C5:2 G5 G5 F5 F5 E5 E5 D5:2 G5 G5 F5 F5 E5 E5 D5:2 C5 C5 G5 G5 A5 A5 G5:2 F5 F5 E5 E5 D5 D5 C5:2 R:2' },
+  anniversaire: { nom:'Joyeux anniversaire', court:'Joyeux anniversaire', an:1893, bpm:112,
+    origine:'Mélodie de Mildred et Patty Hill, publiée en 1893 sous le titre « Good Morning to All ».',
+    notes:'G4:.75 G4:.25 A4 G4 C5 B4:2 G4:.75 G4:.25 A4 G4 D5 C5:2 G4:.75 G4:.25 G5 E5 C5 B4 A4:2 F5:.75 F5:.25 E5 C5 D5 C5:3 R:2' },
+  cygnes: { nom:'Le Lac des cygnes', court:'Le Lac des cygnes', an:1877, bpm:92,
+    origine:'Thème du ballet de Piotr Ilitch Tchaïkovski, créé à Moscou en 1877.',
+    notes:'F#5:2 B4:.5 C#5:.5 D5:.5 E5:.5 F#5:1.5 D5:.5 F#5:1.5 D5:.5 F#5:1.5 B4:.5 D5:.5 B4:.5 G4:.5 D5:.5 B4:3 R:1' },
+  grace: { nom:'Amazing Grace', court:'Amazing Grace', an:1829, bpm:104,
+    origine:'Paroles de John Newton, 1772. La mélodie qu\'on chante aujourd\'hui, « New Britain », est publiée en 1829.',
+    notes:'D4 G4:2 B4:.5 G4:.5 B4:2 A4 G4:2 E4 D4:2 D4 G4:2 B4:.5 G4:.5 B4:2 A4 D5:5 B4 D5:1.5 B4:.5 D5:.5 B4:.5 G4:2 D4 E4:1.5 G4:.5 G4:.5 E4:.5 D4:2 D4 G4:2 B4:.5 G4:.5 B4:2 A4 G4:3 R:2' }
+};
+
+var MOMENTS = [['tous','Toutes'],['naissance','Naissance'],['anniversaire','Anniversaire'],['merci','Merci'],['famille','Famille'],['classique','Grands airs']];
+
+var BOITES = [
+  { id:'etoile', nom:'Petite étoile', gravure:['Petite','étoile'], motif:'✦', moment:'naissance', air:'etoile', teinte:'naturel',
+    famille:'manivelle', desc:'La comptine du soir, pour fêter une naissance. À offrir aux jeunes parents.' },
+  { id:'anniversaire', nom:'Joyeux anniversaire', gravure:['Joyeux','anniversaire'], motif:'✦ ✦ ✦', moment:'anniversaire', air:'anniversaire', teinte:'noir',
+    desc:'L\'air que tout le monde connaît, à poser à côté du gâteau. Elle remplace la carte, et on la garde.' },
+  { id:'maitresse', nom:'Merci Maîtresse', gravure:['Merci','Maîtresse'], motif:'♥', moment:'merci', air:'etoile', teinte:'naturel',
+    desc:'Un petit cadeau de fin d\'année, avec une comptine que toute la classe connaît.' },
+  { id:'nounou', nom:'Super Nounou', gravure:['Super','Nounou'], motif:'♥', moment:'merci', air:'etoile', teinte:'noir',
+    desc:'Pour dire merci à celle qui a chanté les comptines avec vos enfants.' },
+  { id:'mamie', nom:'Mamie d\'amour', gravure:['Mamie','d\'amour'], motif:'♥', moment:'famille', air:'cygnes', teinte:'naturel',
+    desc:'Pour une grand-mère, avec le thème du Lac des cygnes.' },
+  { id:'cygnes', nom:'Le Lac des cygnes', gravure:['Le Lac','des cygnes'], motif:'♪', moment:'classique', air:'cygnes', teinte:'noir',
+    desc:'Le thème du cygne, écrit par Tchaïkovski pour son ballet.' },
+  { id:'grace', nom:'Amazing Grace', gravure:['Amazing','Grace'], motif:'♪', moment:'classique', air:'grace', teinte:'naturel',
+    desc:'Un cantique connu dans le monde entier, doux et lent.' }
+];
+
+var calme = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var $ = function(s, r){ return (r || document).querySelector(s); };
+var euro = function(n){ return n.toFixed(2).replace('.', ',') + ' €'; };
+
+/* ---------- notes : texte -> [midi, temps] ---------- */
+var DEMI = {C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+function lire(txt){
+  return txt.trim().split(/\s+/).map(function(t){
+    var p = t.split(':'), d = p[1] ? parseFloat(p[1]) : 1;
+    if (p[0] === 'R') return [null, d];
+    var m = /^([A-G])(#?)(\d)$/.exec(p[0]);
+    return [12 * (parseInt(m[3], 10) + 1) + DEMI[m[1]] + (m[2] ? 1 : 0), d];
+  });
+}
+Object.keys(AIRS).forEach(function(k){ AIRS[k].notes = lire(AIRS[k].notes); });
+
+/* ---------- le son : une lame de peigne approchée ---------- */
+var audio = null, sortie = null;
+function preparerSon(){
+  if (audio) { if (audio.state === 'suspended') audio.resume(); return; }
+  try {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    audio = new AC();
+    sortie = audio.createGain(); sortie.gain.value = .5;
+    var echo = audio.createDelay(); echo.delayTime.value = .21;
+    var retour = audio.createGain(); retour.gain.value = .22;
+    var mouille = audio.createGain(); mouille.gain.value = .25;
+    sortie.connect(audio.destination);
+    sortie.connect(echo); echo.connect(retour); retour.connect(echo); echo.connect(mouille); mouille.connect(audio.destination);
+  } catch (e) { audio = null; }
+}
+function sonner(midi){
+  if (!audio) return;
+  var f = 440 * Math.pow(2, (midi + 12 - 69) / 12), t = audio.currentTime;
+  [[1, .5, 1.9], [2, .16, .9], [5.4, .05, .25]].forEach(function(h){
+    var o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'sine'; o.frequency.value = f * h[0];
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(h[1], t + .004);
+    g.gain.exponentialRampToValueAtTime(.0001, t + h[2]);
+    o.connect(g); g.connect(sortie); o.start(t); o.stop(t + h[2] + .05);
+  });
+}
+
+/* ---------- le lecteur : un seul air à la fois ---------- */
+var lecteur = { air:null, source:null, i:0, minuterie:null };
+var airHeros = 'etoile';
+
+function demarrer(air, source){
+  arreter(true);
+  preparerSon();
+  lecteur.air = air; lecteur.source = source; lecteur.i = 0;
+  afficherLecture();
+  pas();
+}
+function pas(){
+  var a = AIRS[lecteur.air], n = a.notes[lecteur.i];
+  if (n[0] !== null) { sonner(n[0]); surNote(n[0]); }
+  lecteur.i = (lecteur.i + 1) % a.notes.length;
+  lecteur.minuterie = setTimeout(pas, n[1] * 60000 / a.bpm);
+}
+function arreter(silence){
+  clearTimeout(lecteur.minuterie);
+  lecteur.air = null; lecteur.source = null;
+  if (!silence) afficherLecture();
+}
+function basculer(air, source){
+  if (lecteur.source === source && lecteur.air === air) arreter(); else demarrer(air, source);
+}
+function afficherLecture(){
+  var h = lecteur.source === 'heros';
+  $('#scene').classList.toggle('joue', h);
+  var b = $('#jouer-heros');
+  b.setAttribute('aria-pressed', h ? 'true' : 'false');
+  b.textContent = h ? '■ Lâcher la manivelle' : '♪ Tourner la manivelle';
+  document.querySelectorAll('[data-ecoute]').forEach(function(el){
+    var actif = lecteur.source === el.getAttribute('data-ecoute');
+    el.setAttribute('aria-pressed', actif ? 'true' : 'false');
+    el.textContent = actif ? '■ Arrêter' : (el.classList.contains('petit') ? '♪ Écouter' : '♪ Écouter l\'air');
+  });
+  document.querySelectorAll('.boite[data-id]').forEach(function(el){
+    el.classList.toggle('ouverte', lecteur.source === el.getAttribute('data-id'));
+  });
+}
+
+/* ---------- ce qui bouge à chaque note ---------- */
+var GLYPHES = ['♪','♫','♩','♬'];
+function envol(conteneur, x, y){
+  if (calme || !conteneur) return;
+  var s = document.createElement('span');
+  s.className = 'note';
+  s.textContent = GLYPHES[Math.floor(Math.random() * GLYPHES.length)];
+  s.style.left = x + '%'; s.style.top = y + '%';
+  s.style.setProperty('--dx', (Math.random() * 120 - 60).toFixed(0) + 'px');
+  s.style.setProperty('--rot', (Math.random() * 50 - 25).toFixed(0) + 'deg');
+  s.style.fontSize = (18 + Math.random() * 14).toFixed(0) + 'px';
+  conteneur.appendChild(s);
+  s.addEventListener('animationend', function(){ s.remove(); });
+}
+var lames = [];
+function surNote(midi){
+  if (lecteur.source === 'heros') {
+    var a = AIRS[lecteur.air], lo = 127, hi = 0;
+    a.notes.forEach(function(n){ if (n[0] !== null) { lo = Math.min(lo, n[0]); hi = Math.max(hi, n[0]); } });
+    var i = Math.round((midi - lo) / Math.max(1, hi - lo) * (lames.length - 1));
+    var l = lames[i];
+    if (l) { l.classList.remove('sonne'); void l.getBoundingClientRect(); l.classList.add('sonne'); }
+    envol($('#notes-heros'), 36 + Math.random() * 26, 22 + i * 2.4);
+  } else if (lecteur.source) {
+    var c = document.querySelector('.boite.ouverte .notes');
+    envol(c, 30 + Math.random() * 40, 60);
+  }
+}
+
+/* ---------- la grande boîte : lames et picots ---------- */
+(function(){
+  var NS = 'http://www.w3.org/2000/svg', g = $('#lames'), p = $('#picots'), i, k;
+  for (i = 0; i < 18; i++) {
+    var r = document.createElementNS(NS, 'rect');
+    r.setAttribute('x', 120); r.setAttribute('y', (114 + i * 9.6).toFixed(1));
+    r.setAttribute('width', 114); r.setAttribute('height', 6); r.setAttribute('rx', 1.5);
+    r.setAttribute('class', 'lame');
+    g.appendChild(r); lames.unshift(r);           // la lame du haut, la plus longue, est la plus grave
+  }
+  var graine = 7;
+  function alea(){ graine = (graine * 16807) % 2147483647; return graine / 2147483647; }
+  var motif = [];
+  for (i = 0; i < 18; i++) for (k = 0; k < 2; k++) if (alea() > .25) motif.push([alea() * 62, 117 + i * 9.6]);
+  [-62, 0].forEach(function(dx){
+    motif.forEach(function(m){
+      var c = document.createElementNS(NS, 'circle');
+      c.setAttribute('cx', (236 + m[0] + dx).toFixed(1)); c.setAttribute('cy', m[1].toFixed(1)); c.setAttribute('r', 1.9);
+      c.setAttribute('fill', '#fff6d2'); c.setAttribute('stroke', '#5c410d'); c.setAttribute('stroke-width', .8);
+      p.appendChild(c);
+    });
+  });
+})();
+
+/* ---------- pupitre du héros ---------- */
+function legende(){
+  var a = AIRS[airHeros];
+  $('#legende').innerHTML = '<strong>' + a.nom + '</strong> · publié en ' + a.an + '. Aperçu joué par votre navigateur.';
+}
+(function(){
+  var zone = $('#airs');
+  Object.keys(AIRS).forEach(function(k){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'puce'; b.textContent = AIRS[k].court;
+    b.setAttribute('aria-pressed', k === airHeros ? 'true' : 'false');
+    b.addEventListener('click', function(){
+      airHeros = k;
+      zone.querySelectorAll('.puce').forEach(function(x){ x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      legende();
+      demarrer(k, 'heros');
+    });
+    zone.appendChild(b);
+  });
+  legende();
+  $('#jouer-heros').addEventListener('click', function(){ basculer(airHeros, 'heros'); });
+  $('#mecanisme').addEventListener('click', function(){ basculer(airHeros, 'heros'); });
+})();
+
+/* ---------- les petites boîtes ---------- */
+function dessinBoite(b, grande){
+  return '<div class="boite teinte-' + b.teinte + (grande ? ' grande' : '') + '" data-id="' + b.id + '">' +
+    '<div class="caisse"><svg viewBox="0 0 100 100" aria-hidden="true">' +
+      '<rect width="100" height="100" rx="3" fill="#15100f"/><rect x="10" y="16" width="80" height="68" rx="3" fill="#2a2d3c"/>' +
+      '<g stroke="#c9ccd8" stroke-width="2.2"><path d="M22 23h34M22 29h34M22 35h34M22 41h34M22 47h34M22 53h34M22 59h34M22 65h34M22 71h34M22 77h34"/></g>' +
+      '<path d="M14 20h14l18 60H14z" fill="#a9adbd"/><rect x="58" y="20" width="22" height="60" rx="4" fill="#d9a441"/>' +
+      '<rect x="63" y="20" width="6" height="60" fill="#f8e3a0" opacity=".8"/>' +
+      '<g fill="#5c410d"><circle cx="62" cy="28" r="1.2"/><circle cx="74" cy="36" r="1.2"/><circle cx="68" cy="47" r="1.2"/><circle cx="76" cy="58" r="1.2"/><circle cx="63" cy="66" r="1.2"/><circle cx="71" cy="74" r="1.2"/></g>' +
+    '</svg><span class="lueur"></span></div>' +
+    '<div class="couvercle"><span class="motif">' + b.motif + '</span><span class="gravure">' + b.gravure.join('<br>') + '</span></div>' +
+    '<span class="poignee"></span><div class="notes" aria-hidden="true"></div></div>';
+}
+function parId(id){ return BOITES.filter(function(b){ return b.id === id; })[0]; }
+
+(function(){
+  var grille = $('#grille');
+  $('#dessin-manivelle').innerHTML = dessinBoite(BOITES[0]).replace(' data-id="etoile"', '');
+  grille.innerHTML = BOITES.map(function(b){
+    var a = AIRS[b.air];
+    return '<article class="carte rev" data-moment="' + b.moment + '">' +
+      '<button class="carte-visuel" type="button" data-fiche="' + b.id + '" aria-label="Voir la boîte ' + b.nom + '">' + dessinBoite(b) + '</button>' +
+      '<div class="carte-texte"><h3>' + b.nom + '</h3>' +
+      '<p class="air">Air : ' + a.nom + ' · <b>' + a.an + '</b></p>' +
+      '<p class="prix">' + euro(PRIX) + '</p></div>' +
+      '<div class="carte-actions">' +
+      '<button class="petit" type="button" data-ecoute="' + b.id + '" aria-pressed="false">♪ Écouter</button>' +
+      '<button class="petit plein" type="button" data-ajout="' + b.id + '">Ajouter</button>' +
+      '</div></article>';
+  }).join('');
+
+  var filtres = $('#filtres');
+  MOMENTS.forEach(function(m, i){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'filtre'; b.textContent = m[1];
+    b.setAttribute('aria-pressed', i === 0 ? 'true' : 'false');
+    b.addEventListener('click', function(){
+      filtres.querySelectorAll('.filtre').forEach(function(x){ x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      grille.querySelectorAll('.carte').forEach(function(c){
+        c.hidden = m[0] !== 'tous' && c.getAttribute('data-moment') !== m[0];
+        c.classList.remove('attente');
+      });
+    });
+    filtres.appendChild(b);
+  });
+})();
+
+/* ---------- panier ---------- */
+var panier = {};
+try { panier = JSON.parse(localStorage.getItem('ndt-panier') || '{}') || {}; } catch (e) { panier = {}; }
+Object.keys(panier).forEach(function(k){ if (!parId(k) || !(panier[k] > 0)) delete panier[k]; });
+function nombre(){ return Object.keys(panier).reduce(function(s, k){ return s + panier[k]; }, 0); }
+function garder(){ try { localStorage.setItem('ndt-panier', JSON.stringify(panier)); } catch (e) {} }
+function afficherPanier(){
+  var n = nombre(), c = $('#compte');
+  c.textContent = n;
+  var ids = Object.keys(panier);
+  $('#lignes').innerHTML = ids.length ? ids.map(function(id){
+    var b = parId(id);
+    return '<div class="ligne"><div><strong>' + b.nom + '</strong><br><small>Air : ' + AIRS[b.air].nom + '</small></div>' +
+      '<div style="text-align:right">' + euro(PRIX * panier[id]) + '</div>' +
+      '<div class="qte"><button type="button" data-moins="' + id + '" aria-label="Retirer une boîte ' + b.nom + '">−</button><span>' + panier[id] + '</span><button type="button" data-plus="' + id + '" aria-label="Ajouter une boîte ' + b.nom + '">+</button></div></div>';
+  }).join('') : '<p class="vide">Votre panier est vide.<br>Choisissez une boîte dans la collection.</p>';
+  var brut = n * PRIX, total = Math.floor(n / 2) * PRIX_DUO + (n % 2) * PRIX, remise = brut - total;
+  $('#totaux').innerHTML = !n ? '' :
+    '<div><span>' + n + (n > 1 ? ' boîtes' : ' boîte') + '</span><span>' + euro(brut) + '</span></div>' +
+    (remise > 0.004 ? '<div class="remise"><span>Remise duo</span><span>− ' + euro(remise) + '</span></div>' : '<p class="avis">Ajoutez une deuxième boîte : les deux pour ' + euro(PRIX_DUO) + '.</p>') +
+    '<div class="total"><span>Total</span><span>' + euro(total) + '</span></div>' +
+    '<p class="avis">Hors livraison. Les frais de port seront affichés à l\'ouverture de la boutique.</p>' +
+    '<button class="btn btn-encre" type="button" id="commander">Commander</button>' +
+    '<p class="avis" id="pas-encore" hidden>La commande en ligne n\'est pas encore active sur cette maquette.</p>';
+}
+function ajouter(id, depuis){
+  panier[id] = (panier[id] || 0) + 1;
+  garder(); afficherPanier();
+  var c = $('#compte');
+  c.classList.remove('saute'); void c.offsetWidth; c.classList.add('saute');
+  if (calme || !depuis || !depuis.animate) return;
+  var a = depuis.getBoundingClientRect(), z = c.getBoundingClientRect();
+  var v = document.createElement('span');
+  v.className = 'vol'; v.textContent = '♪';
+  v.style.left = (a.left + a.width / 2) + 'px'; v.style.top = a.top + 'px';
+  document.body.appendChild(v);
+  v.animate([
+    { transform:'translate(0,0) scale(1)', opacity:1 },
+    { transform:'translate(' + ((z.left - a.left - a.width / 2) * .5) + 'px,' + ((z.top - a.top) * .5 - 80) + 'px) scale(1.5) rotate(20deg)', opacity:1, offset:.5 },
+    { transform:'translate(' + (z.left - a.left - a.width / 2) + 'px,' + (z.top - a.top) + 'px) scale(.4) rotate(40deg)', opacity:.2 }
+  ], { duration:750, easing:'ease-in-out' }).onfinish = function(){ v.remove(); };
+}
+
+/* ---------- fiche produit ---------- */
+function ouvrirFiche(id){
+  var b = parId(id), a = AIRS[b.air];
+  $('#fiche-corps').innerHTML =
+    '<div class="fiche-visuel">' + dessinBoite(b, true) + '</div>' +
+    '<div class="fiche-texte"><button class="fermer" type="button" data-fermer aria-label="Fermer la fiche">✕</button>' +
+    '<h2 id="fiche-titre">' + b.nom + '</h2><p class="prix">' + euro(PRIX) + '</p>' +
+    '<p class="desc">' + b.desc + '</p>' +
+    '<div class="origine"><b>' + a.nom + ', ' + a.an + '</b><br>' + a.origine + '</div>' +
+    '<ul class="faits"><li>Boîte miniature en bois, couvercle ' + (b.teinte === 'noir' ? 'noir à gravure claire' : 'en bois naturel') + ', gravé au laser</li>' +
+    '<li>Mécanisme à manivelle, sans pile ni électricité</li><li>Objet de décoration, ce n\'est pas un jouet</li>' +
+    '<li>Les deux boîtes pour ' + euro(PRIX_DUO) + '</li></ul>' +
+    '<div class="fiche-actions"><button class="btn btn-contour" type="button" data-ecoute="' + b.id + '" aria-pressed="false">♪ Écouter l\'air</button>' +
+    '<button class="btn btn-encre" type="button" data-ajout="' + b.id + '">Ajouter au panier</button></div></div>';
+  var d = $('#fiche');
+  if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+  afficherLecture();
+}
+function fermer(d){ if (d.close) d.close(); else d.removeAttribute('open'); }
+
+/* ---------- clics ---------- */
+document.addEventListener('click', function(e){
+  var t = e.target.closest('button,dialog');
+  if (!t) return;
+  if (t.tagName === 'DIALOG') { if (e.target === t) fermer(t); return; }
+  var v;
+  if ((v = t.getAttribute('data-ecoute'))) { basculer(parId(v).air, v); }
+  else if ((v = t.getAttribute('data-ajout'))) { ajouter(v, t); }
+  else if ((v = t.getAttribute('data-fiche'))) { ouvrirFiche(v); }
+  else if ((v = t.getAttribute('data-plus'))) { panier[v]++; garder(); afficherPanier(); }
+  else if ((v = t.getAttribute('data-moins'))) { if (--panier[v] <= 0) delete panier[v]; garder(); afficherPanier(); }
+  else if (t.hasAttribute('data-fermer')) { fermer(t.closest('dialog')); }
+  else if (t.id === 'commander') { $('#pas-encore').hidden = false; }
+  else if (t.id === 'ouvrir-panier') { var d = $('#panier'); if (d.showModal) d.showModal(); else d.setAttribute('open', ''); }
+});
+$('#fiche').addEventListener('close', function(){ if (lecteur.source && lecteur.source !== 'heros') arreter(); });
+afficherPanier();
+
+/* ---------- le ciel du héros ---------- */
+(function(){
+  var cv = $('#ciel'), heros = $('#heros'), ctx = cv.getContext('2d');
+  var w = 0, h = 0, etoiles = [], poussiere = [], visible = true, image = 0;
+  function mesurer(){
+    var r = heros.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = r.width; h = r.height;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    etoiles = [];
+    var n = Math.round(w * h / 4800);
+    for (var i = 0; i < n; i++) etoiles.push({ x:Math.random() * w, y:Math.random() * h * .74, r:Math.random() * 1.25 + .3, p:Math.random() * 6.28, v:Math.random() * 1.3 + .4 });
+  }
+  function dessiner(t){
+    ctx.clearRect(0, 0, w, h);
+    var i, e, a;
+    for (i = 0; i < etoiles.length; i++) {
+      e = etoiles[i];
+      a = (.3 + .7 * Math.abs(Math.sin(t * .001 * e.v + e.p))) * (1 - e.y / (h * .76));
+      ctx.globalAlpha = Math.max(0, a);
+      ctx.fillStyle = '#fff6dc';
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, 6.2832); ctx.fill();
+    }
+    for (i = poussiere.length - 1; i >= 0; i--) {
+      e = poussiere[i];
+      e.x += e.vx; e.y += e.vy; e.vy -= .004; e.vie -= .012;
+      if (e.vie <= 0) { poussiere.splice(i, 1); continue; }
+      ctx.globalAlpha = e.vie * .9;
+      ctx.fillStyle = '#f4cf73';
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r * e.vie + .3, 0, 6.2832); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  function boucle(t){ if (visible) dessiner(t); image = requestAnimationFrame(boucle); }
+  mesurer();
+  window.addEventListener('resize', function(){ mesurer(); if (calme) dessiner(0); });
+  if (calme) { dessiner(0); return; }
+  heros.addEventListener('pointermove', function(e){
+    if (poussiere.length > 90) return;
+    var r = heros.getBoundingClientRect();
+    poussiere.push({ x:e.clientX - r.left, y:e.clientY - r.top, vx:(Math.random() - .5) * .7, vy:(Math.random() - .5) * .7, r:Math.random() * 2 + .8, vie:1 });
+  });
+  if ('IntersectionObserver' in window) new IntersectionObserver(function(es){ visible = es[0].isIntersecting; }).observe(heros);
+  image = requestAnimationFrame(boucle);
+})();
+
+/* ---------- apparition douce au défilement ---------- */
+(function(){
+  if (calme || !('IntersectionObserver' in window)) return;
+  var io = new IntersectionObserver(function(es){
+    es.forEach(function(e){ if (e.isIntersecting) { e.target.classList.remove('attente'); io.unobserve(e.target); } });
+  }, { rootMargin:'0px 0px -8% 0px' });
+  document.querySelectorAll('.rev').forEach(function(el){
+    if (el.getBoundingClientRect().top > window.innerHeight) { el.classList.add('attente'); io.observe(el); }
+  });
+})();
+
+})();
+</script>
+</body>
+</html>
