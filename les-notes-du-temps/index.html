@@ -160,6 +160,16 @@ section{scroll-margin-top:80px}
 .famille:hover .reflet,.famille:focus-within .reflet{transform:translateX(170px)}
 .famille .boite{width:128px}
 
+/* les 21 mélodies */
+.melodies{list-style:none;margin:40px 0 0;padding:0;columns:3;column-gap:48px}
+.melodies li{break-inside:avoid;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid var(--trait);font-family:var(--display);font-size:1.18rem;line-height:1.25}
+.melodies li span::before{content:"♪";color:var(--laiton-fonce);margin-right:10px;font-family:var(--texte)}
+.melodies small{display:block;margin-left:1.5em;font-family:var(--texte);font-size:.8rem;color:var(--encre-2)}
+.mini{flex:none;border:1.5px solid var(--encre);background:transparent;border-radius:999px;padding:5px 12px;font-family:var(--texte);font-size:.82rem;font-weight:600;color:var(--encre);transition:background .2s,color .2s}
+.mini:hover{background:var(--encre);color:#fff}
+.mini[aria-pressed="true"]{background:var(--laiton);border-color:var(--laiton);color:var(--nuit)}
+.note-melodies{margin-top:22px;font-size:.9rem;color:var(--encre-2)}
+
 /* mécanisme */
 .etapes{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;margin-top:48px;counter-reset:etape}
 .etape{counter-increment:etape;position:relative;padding-top:20px;border-top:2px solid var(--encre)}
@@ -301,6 +311,7 @@ dialog::backdrop{background:rgba(10,13,40,.6);backdrop-filter:blur(3px)}
   .heros .cadre{grid-template-columns:1fr;padding:44px 0 170px;gap:36px}
   .trois,.etapes{grid-template-columns:1fr}
   .familles{grid-template-columns:1fr 1fr}
+  .melodies{columns:2}
   .famille:nth-child(3){border-left:0}
   .famille:nth-child(n+3){border-top:1px solid var(--trait)}
   .trois div+div{border-left:0;border-top:1px solid var(--trait)}
@@ -315,6 +326,7 @@ dialog::backdrop{background:rgba(10,13,40,.6);backdrop-filter:blur(3px)}
   .btn-panier .mot{display:none}
   .carte-actions{flex-direction:column}
   .familles{grid-template-columns:1fr}
+  .melodies{columns:1}
   .famille+.famille{border-left:0;border-top:1px solid var(--trait)}
 }
 @media (prefers-reduced-motion:reduce){
@@ -356,8 +368,8 @@ dialog::backdrop{background:rgba(10,13,40,.6);backdrop-filter:blur(3px)}
     </a>
     <nav class="menu" aria-label="Menu principal">
       <a href="#familles">Les quatre familles</a>
+      <a href="#melodies">Les 21 mélodies</a>
       <a href="#collection">À manivelle</a>
-      <a href="#mecanisme">Le mécanisme</a>
       <a href="#questions">Questions</a>
     </nav>
     <button class="btn-panier" id="ouvrir-panier" type="button" aria-label="Ouvrir le panier">
@@ -403,7 +415,7 @@ dialog::backdrop{background:rgba(10,13,40,.6);backdrop-filter:blur(3px)}
   <div class="cadre trois rev">
     <div><h3>Sans pile ni électricité</h3><p>Une manivelle qu'on tourne ou un ressort qu'on remonte. Rien à brancher, rien à recharger.</p></div>
     <div><h3>Quatre familles de boîtes</h3><p>De la petite boîte à manivelle au coffret où ranger quelques bijoux.</p></div>
-    <div><h3>Des airs qui ont traversé le temps</h3><p>Le plus ancien de la collection a été publié en 1761. On le fredonne encore.</p></div>
+    <div><h3>Des airs qui ont traversé le temps</h3><p>Le Canon de Pachelbel a plus de trois siècles. On le joue encore.</p></div>
   </div>
 </section>
 
@@ -449,7 +461,7 @@ dialog::backdrop{background:rgba(10,13,40,.6);backdrop-filter:blur(3px)}
         <span class="jeu">On remonte</span>
         <h3>L'acrylique à ressort</h3>
         <p>Une boîte transparente autour d'un mécanisme Sankyo 18 notes. Vous remontez la clé, l'air joue tout seul, et vous regardez le cylindre tourner.</p>
-        <div class="statut"><span class="bientot">Bientôt en boutique</span></div>
+        <div class="statut"><a class="lien" href="#melodies">21 mélodies au choix</a><span class="bientot">Prix à venir</span></div>
       </article>
 
       <article class="famille rev" tabindex="0">
@@ -473,7 +485,7 @@ dialog::backdrop{background:rgba(10,13,40,.6);backdrop-filter:blur(3px)}
         <span class="jeu">Dans la paume</span>
         <h3>La boîte à musique en bois</h3>
         <p>Une boîte en érable aux angles arrondis. Elle tient dans la main et se referme sur son mécanisme.</p>
-        <div class="statut"><span class="bientot">Bientôt en boutique</span></div>
+        <div class="statut"><a class="lien" href="#melodies">21 mélodies au choix</a><span class="bientot">Prix à venir</span></div>
       </article>
 
       <article class="famille rev" tabindex="0">
@@ -508,10 +520,41 @@ dialog::backdrop{background:rgba(10,13,40,.6);backdrop-filter:blur(3px)}
         <span class="jeu">On range</span>
         <h3>La boîte à bijoux</h3>
         <p>Un coffret en bois clair : un miroir dans le couvercle, le mécanisme doré d'un côté, un écrin de velours rouge de l'autre pour quelques bijoux.</p>
-        <div class="statut"><span class="bientot">Bientôt en boutique</span></div>
+        <div class="statut"><a class="lien" href="#melodies">21 mélodies au choix</a><span class="bientot">Prix à venir</span></div>
       </article>
 
     </div>
+  </div>
+</section>
+
+<section class="bloc" id="melodies">
+  <div class="cadre">
+    <h2 class="titre-section rev">21 mélodies <em>au choix</em></h2>
+    <p class="sous-titre rev">Pour les boîtes à ressort : acrylique, bois ou boîte à bijoux. Chaque boîte joue une mélodie, à choisir dans cette liste.</p>
+    <ul class="melodies rev">
+        <li><span>La Lettre à Élise <small>Für Elise</small></span><button class="mini" type="button" data-ecoute-air="elise" aria-pressed="false">♪ Écouter</button></li>
+        <li><span>Canon en ré majeur <small>Canon in D Major</small></span><button class="mini" type="button" data-ecoute-air="canon" aria-pressed="false">♪ Écouter</button></li>
+        <li><span>La Belle et la Bête</span></li>
+        <li><span>Pinocchio</span></li>
+        <li><span>Star Wars</span></li>
+        <li><span>Le Château ambulant</span></li>
+        <li><span>Elfen Lied</span></li>
+        <li><span>Aladdin</span></li>
+        <li><span>La Petite Sirène</span></li>
+        <li><span>La Reine des Neiges</span></li>
+        <li><span>The Thought Through Spacetime</span></li>
+        <li><span>Kiss the Rain</span></li>
+        <li><span>Sailor Moon</span></li>
+        <li><span>Le Château dans le ciel</span></li>
+        <li><span>Doraemon</span></li>
+        <li><span>Nausicaä</span></li>
+        <li><span>Le Voyage de Chihiro</span></li>
+        <li><span>Inuyasha</span></li>
+        <li><span>Davy Jones</span></li>
+        <li><span>Dragon Ball Z</span></li>
+        <li><span>Mon voisin Totoro</span></li>
+    </ul>
+    <p class="note-melodies rev">Deux airs s'écoutent ici, joués par votre navigateur. Les autres n'ont pas d'aperçu sonore sur cette page.</p>
   </div>
 </section>
 
@@ -558,7 +601,7 @@ dialog::backdrop{background:rgba(10,13,40,.6);backdrop-filter:blur(3px)}
     <blockquote class="rev">Quelques notes, et l'on revoit une chambre d'enfant, un gâteau, un matin de fête.</blockquote>
     <div class="rev">
       <p>Une comptine chantée au bord du lit. Les bougies qu'on souffle. Le dernier jour d'école. Certains airs gardent nos souvenirs mieux qu'une photo.</p>
-      <p>Une boîte à musique les range dans un petit coffret de bois et les rend dès qu'on tourne la manivelle, aujourd'hui comme dans vingt ans.</p>
+      <p>Pour un anniversaire, Noël, la Saint-Valentin, un mariage ou simplement pour faire plaisir, une boîte à musique est un cadeau intemporel qui fait toujours son petit effet.</p>
     </div>
   </div>
   <svg class="portee" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#1d2148" stroke-width="1"><path d="M0 10q300 20 600 0t600 0"/><path d="M0 20q300 20 600 0t600 0"/><path d="M0 30q300 20 600 0t600 0"/><path d="M0 40q300 20 600 0t600 0"/><path d="M0 50q300 20 600 0t600 0"/></g></svg>
@@ -587,7 +630,7 @@ dialog::backdrop{background:rgba(10,13,40,.6);backdrop-filter:blur(3px)}
       <details><summary>Où sont fabriquées les boîtes ?</summary><p>Les boîtes et leurs mécanismes sont fabriqués en Chine. Nous choisissons les airs et les mots gravés, puis nous expédions depuis les Ardennes.</p></details>
       <details><summary>Peut-on faire graver un prénom ?</summary><p>Pas encore. Pour l'instant, les couvercles des boîtes à manivelle portent les mots de la collection.</p></details>
       <details><summary>Et si je change d'avis ?</summary><p>Vous avez 14 jours après réception pour vous rétracter, comme pour tout achat en ligne.</p></details>
-      <details><summary>Quand arrivent les trois autres familles ?</summary><p>L'acrylique à ressort, la boîte à musique en bois et la boîte à bijoux sont en préparation. Leurs modèles et leurs prix seront affichés ici dès qu'ils seront prêts.</p></details>
+      <details><summary>Peut-on choisir sa mélodie ?</summary><p>Oui, pour les boîtes à ressort (acrylique, bois, boîte à bijoux) : 21 mélodies au choix. Leurs prix seront affichés ici à l'ouverture de la boutique.</p></details>
       <details><summary>Comment se passe la livraison ?</summary><p>Les tarifs et les délais de livraison seront affichés ici à l'ouverture de la boutique.</p></details>
     </div>
   </div>
@@ -605,6 +648,7 @@ dialog::backdrop{background:rgba(10,13,40,.6);backdrop-filter:blur(3px)}
       <h3>La boutique</h3>
       <ul>
         <li><a href="#familles">Les quatre familles</a></li>
+        <li><a href="#melodies">Les 21 mélodies</a></li>
         <li><a href="#collection">Les boîtes à manivelle</a></li>
         <li><a href="#mecanisme">Le mécanisme</a></li>
         <li><a href="#questions">Questions</a></li>
@@ -640,16 +684,22 @@ dialog::backdrop{background:rgba(10,13,40,.6);backdrop-filter:blur(3px)}
 var PRIX = 12.9, PRIX_DUO = 22;
 
 var AIRS = {
-  etoile: { nom:'Ah ! vous dirai-je, maman', court:'Petite étoile', an:1761, bpm:132,
+  elise: { nom:'La Lettre à Élise', court:'La Lettre à Élise (Für Elise)', an:1810, date:'composée en 1810', bpm:138, heros:true,
+    origine:'Bagatelle pour piano de Ludwig van Beethoven, composée en 1810 et publiée en 1867, quarante ans après sa mort.',
+    notes:'E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 A4 R:.5 C4:.5 E4:.5 A4:.5 B4 R:.5 E4:.5 G#4:.5 B4:.5 C5 R:.5 E4:.5 E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 A4 R:.5 C4:.5 E4:.5 A4:.5 B4 R:.5 E4:.5 C5:.5 B4:.5 A4:2 R:2' },
+  canon: { nom:'Canon en ré majeur', court:'Canon en ré majeur', an:1700, date:'fin du XVIIe siècle', bpm:76, heros:true,
+    origine:'Canon de Johann Pachelbel, composé vers la fin du XVIIe siècle et publié pour la première fois en 1919.',
+    notes:'F#5 E5 D5 C#5 B4 A4 B4 C#5 D5 C#5 B4 A4 G4 F#4 G4 E4 D4:.5 F#4:.5 A4:.5 G4:.5 F#4:.5 D4:.5 F#4:.5 E4:.5 D4:.5 B3:.5 D4:.5 A4:.5 G4:.5 B4:.5 A4:.5 G4:.5 F#4:2 R:2' },
+  etoile: { nom:'Ah ! vous dirai-je, maman', court:'Petite étoile', an:1761, date:'publié en 1761', bpm:132,
     origine:'Mélodie française anonyme, publiée en 1761. C\'est l\'air de « Brille, brille, petite étoile ». Mozart en a tiré douze variations.',
     notes:'C5 C5 G5 G5 A5 A5 G5:2 F5 F5 E5 E5 D5 D5 C5:2 G5 G5 F5 F5 E5 E5 D5:2 G5 G5 F5 F5 E5 E5 D5:2 C5 C5 G5 G5 A5 A5 G5:2 F5 F5 E5 E5 D5 D5 C5:2 R:2' },
-  anniversaire: { nom:'Joyeux anniversaire', court:'Joyeux anniversaire', an:1893, bpm:112,
+  anniversaire: { nom:'Joyeux anniversaire', court:'Joyeux anniversaire', an:1893, date:'publié en 1893', bpm:112,
     origine:'Mélodie de Mildred et Patty Hill, publiée en 1893 sous le titre « Good Morning to All ».',
     notes:'G4:.75 G4:.25 A4 G4 C5 B4:2 G4:.75 G4:.25 A4 G4 D5 C5:2 G4:.75 G4:.25 G5 E5 C5 B4 A4:2 F5:.75 F5:.25 E5 C5 D5 C5:3 R:2' },
-  cygnes: { nom:'Le Lac des cygnes', court:'Le Lac des cygnes', an:1877, bpm:92,
+  cygnes: { nom:'Le Lac des cygnes', court:'Le Lac des cygnes', an:1877, date:'créé en 1877', bpm:92,
     origine:'Thème du ballet de Piotr Ilitch Tchaïkovski, créé à Moscou en 1877.',
     notes:'F#5:2 B4:.5 C#5:.5 D5:.5 E5:.5 F#5:1.5 D5:.5 F#5:1.5 D5:.5 F#5:1.5 B4:.5 D5:.5 B4:.5 G4:.5 D5:.5 B4:3 R:1' },
-  grace: { nom:'Amazing Grace', court:'Amazing Grace', an:1829, bpm:104,
+  grace: { nom:'Amazing Grace', court:'Amazing Grace', an:1829, date:'mélodie publiée en 1829', bpm:104,
     origine:'Paroles de John Newton, 1772. La mélodie qu\'on chante aujourd\'hui, « New Britain », est publiée en 1829.',
     notes:'D4 G4:2 B4:.5 G4:.5 B4:2 A4 G4:2 E4 D4:2 D4 G4:2 B4:.5 G4:.5 B4:2 A4 D5:5 B4 D5:1.5 B4:.5 D5:.5 B4:.5 G4:2 D4 E4:1.5 G4:.5 G4:.5 E4:.5 D4:2 D4 G4:2 B4:.5 G4:.5 B4:2 A4 G4:3 R:2' }
 };
@@ -732,12 +782,12 @@ function graverCylindre(air){
   var a = AIRS[air], hauteurs = [], alterne = {}, t = 0, html = '';
   a.notes.forEach(function(n){ if (n[0] !== null && hauteurs.indexOf(n[0]) < 0) hauteurs.push(n[0]); });
   hauteurs.sort(function(x, y){ return x - y; });
-  var decalage = Math.max(0, Math.floor((18 - 2 * hauteurs.length) / 2));
+  var double = 2 * hauteurs.length <= 18, decalage = Math.floor((18 - 2 * hauteurs.length) / 2);
   cylindre = { air:air, dents:[], total:a.notes.reduce(function(s, n){ return s + n[1]; }, 0) };
   a.notes.forEach(function(n, i){
     if (n[0] !== null) {
       var j = hauteurs.indexOf(n[0]); alterne[j] = !alterne[j];
-      var d = Math.min(17, decalage + 2 * j + (alterne[j] ? 0 : 1));
+      var d = double ? decalage + 2 * j + (alterne[j] ? 0 : 1) : Math.round(j * 17 / (hauteurs.length - 1));
       cylindre.dents[i] = d;
       // lame d : son axe est à 5,15 + 5,45 d du bord du cylindre ; le peigne touche le cylindre à -90°
       html += '<div class="picot" style="left:' + (5.15 + d * 5.45 - 2).toFixed(2) + 'px;top:-2px;transform:rotateX(' + (-90 - 360 * t / cylindre.total).toFixed(2) + 'deg) translateZ(20.4px)"></div>';
@@ -750,7 +800,7 @@ function graverCylindre(air){
 
 /* ---------- le lecteur : un seul air à la fois ---------- */
 var lecteur = { air:null, source:null, i:0, minuterie:null, remontage:null, joue:0, total:0, temps:0 };
-var airHeros = 'etoile';
+var airHeros = 'elise';
 
 function demarrer(air, source){
   arreter(true);
@@ -820,6 +870,11 @@ function afficherLecture(){
     var actif = lecteur.source === el.getAttribute('data-ecoute');
     el.setAttribute('aria-pressed', actif ? 'true' : 'false');
     el.textContent = actif ? '■ Arrêter' : (el.classList.contains('petit') ? '♪ Écouter' : '♪ Écouter l\'air');
+  });
+  document.querySelectorAll('[data-ecoute-air]').forEach(function(el){
+    var actif = lecteur.source === 'air-' + el.getAttribute('data-ecoute-air');
+    el.setAttribute('aria-pressed', actif ? 'true' : 'false');
+    el.textContent = actif ? '■ Arrêter' : '♪ Écouter';
   });
   document.querySelectorAll('.boite[data-id]').forEach(function(el){
     el.classList.toggle('ouverte', lecteur.source === el.getAttribute('data-id'));
@@ -975,11 +1030,11 @@ function surNote(indice){
 /* ---------- pupitre du héros ---------- */
 function legende(){
   var a = AIRS[airHeros];
-  $('#legende').innerHTML = '<strong>' + a.nom + '</strong> · publié en ' + a.an + '. Aperçu joué par votre navigateur.<br><span id="etat"></span>';
+  $('#legende').innerHTML = '<strong>' + a.nom + '</strong> · ' + a.date + '. Aperçu joué par votre navigateur.<br><span id="etat"></span>';
 }
 (function(){
   var zone = $('#airs');
-  Object.keys(AIRS).forEach(function(k){
+  Object.keys(AIRS).filter(function(k){ return AIRS[k].heros; }).forEach(function(k){
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'puce'; b.textContent = AIRS[k].court;
     b.setAttribute('aria-pressed', k === airHeros ? 'true' : 'false');
@@ -1114,6 +1169,7 @@ document.addEventListener('click', function(e){
   if (t.tagName === 'DIALOG') { if (e.target === t) fermer(t); return; }
   var v;
   if ((v = t.getAttribute('data-ecoute'))) { basculer(parId(v).air, v); }
+  else if ((v = t.getAttribute('data-ecoute-air'))) { basculer(v, 'air-' + v); }
   else if ((v = t.getAttribute('data-ajout'))) { ajouter(v, t); }
   else if ((v = t.getAttribute('data-fiche'))) { ouvrirFiche(v); }
   else if ((v = t.getAttribute('data-plus'))) { panier[v]++; garder(); afficherPanier(); }
