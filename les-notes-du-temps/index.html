@@ -82,17 +82,32 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* la boîte ouverte */
 .scene{position:relative;width:min(460px,100%);margin-inline:auto}
-.halo{position:absolute;inset:-18%;border-radius:50%;background:radial-gradient(closest-side,rgba(231,185,85,.34),rgba(231,185,85,.1) 55%,transparent 72%);opacity:.55;transition:opacity .8s,transform .8s;pointer-events:none}
+.halo{position:absolute;inset:-12%;border-radius:50%;background:radial-gradient(closest-side,rgba(231,185,85,.34),rgba(231,185,85,.1) 55%,transparent 72%);opacity:.55;transition:opacity .8s,transform .8s;pointer-events:none}
 .scene.joue .halo{opacity:1;transform:scale(1.08)}
-.mecanisme{position:relative;display:block;width:100%;height:auto;cursor:pointer;filter:drop-shadow(0 30px 40px rgba(0,0,0,.45))}
-.lame{fill:#c9ccd8;transition:fill .5s}
+.scene{aspect-ratio:1/1.02}
+.monde{position:absolute;inset:0;perspective:1500px;perspective-origin:50% 38%}
+.flotte{position:absolute;inset:0;transform-style:preserve-3d;animation:flotte 7s ease-in-out infinite alternate}
+@keyframes flotte{from{transform:translateY(-7px)}to{transform:translateY(7px)}}
+.boite3d{position:absolute;left:50%;top:47%;width:264px;height:220px;margin:-110px 0 0 -132px;transform-style:preserve-3d;cursor:pointer;
+  transform:scale3d(var(--k,1),var(--k,1),var(--k,1)) rotateX(var(--rx,58deg)) rotateZ(var(--rz,-32deg)) translateZ(-52px)}
+.boite3d div{position:absolute;left:0;top:0}
+.boite3d .f{transform-origin:0 0}
+.boite3d .axe,.boite3d .tourne,.boite3d .cle3d{transform-style:preserve-3d}
+.boite3d .tourne{animation:axe 7s linear infinite;animation-play-state:paused}
+.scene.joue .tourne{animation-play-state:running}
+@keyframes axe{to{transform:rotateX(-360deg)}}
+.boite3d .pf{backface-visibility:hidden}
+.boite3d .cle3d{transition:transform .3s}
+.scene.remonte .cle3d{animation:remonte 1.25s cubic-bezier(.4,0,.3,1)}
+.scene.joue .cle3d{animation:detend 14s linear infinite}
+@keyframes remonte{to{transform:rotateZ(900deg)}}
+@keyframes detend{to{transform:rotateZ(-360deg)}}
+.lueur3d{opacity:0;transition:opacity 1s}
+.scene.joue .lueur3d{opacity:1}
+.embleme{inset:9px;left:9px!important;top:9px!important;right:9px;bottom:9px;border-radius:15px;border:1.5px solid rgba(110,80,10,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.65),0 1px 0 rgba(255,255,255,.5)}
+.lame{transition:fill .5s}
 .lame.sonne{animation:vibre .45s ease-out;fill:#fff3c4}
-@keyframes vibre{0%{transform:translateY(-2.2px)}20%{transform:translateY(1.8px)}40%{transform:translateY(-1.3px)}60%{transform:translateY(.9px)}80%{transform:translateY(-.4px)}100%{transform:none}}
-.picots{animation:defile 2.6s linear infinite;animation-play-state:paused}
-.scene.joue .picots{animation-play-state:running}
-@keyframes defile{to{transform:translateX(62px)}}
-.manivelle-grande{transform-origin:398px 198px;animation:tourne .55s ease-in-out infinite alternate;animation-play-state:paused}
-.scene.joue .manivelle-grande{animation-play-state:running}
+@keyframes vibre{0%{transform:translateX(-1.6px)}20%{transform:translateX(1.4px)}40%{transform:translateX(-1px)}60%{transform:translateX(.7px)}80%{transform:translateX(-.3px)}100%{transform:none}}
 @keyframes tourne{from{transform:scaleY(1)}to{transform:scaleY(-1)}}
 .notes{position:absolute;inset:0;pointer-events:none}
 .note{position:absolute;font-size:22px;color:var(--laiton);text-shadow:0 0 12px rgba(231,185,85,.9);animation:monte 2.4s ease-out forwards;will-change:transform,opacity}
@@ -319,6 +334,9 @@ dialog::backdrop{background:rgba(10,13,40,.6);backdrop-filter:blur(3px)}
   <linearGradient id="g-or-plat" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d77c"/><stop offset=".55" stop-color="#dcae3a"/><stop offset="1" stop-color="#b3861c"/></linearGradient>
   <radialGradient id="g-velours" cx=".5" cy=".4" r=".8"><stop offset="0" stop-color="#b81d31"/><stop offset="1" stop-color="#6a0a16"/></radialGradient>
   <linearGradient id="g-miroir" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7fa"/><stop offset=".5" stop-color="#d3dce5"/><stop offset="1" stop-color="#f9fbfd"/></linearGradient>
+  <linearGradient id="g-lame" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fbfbfd"/><stop offset=".5" stop-color="#c9ccd8"/><stop offset="1" stop-color="#8d91a3"/></linearGradient>
+  <linearGradient id="g-acier-p" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef0f5"/><stop offset=".5" stop-color="#b9bdca"/><stop offset="1" stop-color="#8d91a3"/></linearGradient>
+  <radialGradient id="g-vis" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#b4b8c6"/><stop offset="1" stop-color="#6d7186"/></radialGradient>
   <clipPath id="clip-acr"><rect x="100" y="56" width="42" height="26" rx="5"/></clipPath>
   <clipPath id="clip-boite"><rect x="38" y="34" width="124" height="110" rx="16"/></clipPath>
 </defs></svg>
@@ -357,44 +375,20 @@ dialog::backdrop{background:rgba(10,13,40,.6);backdrop-filter:blur(3px)}
   <div class="cadre">
     <div>
       <p class="surtitre">Boîtes à musique mécaniques</p>
-      <h1>Tournez la manivelle, <em>le souvenir revient.</em></h1>
+      <h1>Remontez la clé, <em>le souvenir revient.</em></h1>
       <p class="chapo">Des boîtes à manivelle ou à ressort, en bois ou transparentes, qui jouent un air d'autrefois. Pas de pile, pas d'écran, pas de prise : tout est mécanique.</p>
       <div class="actions">
         <a class="btn btn-or" href="#familles">Voir les boîtes</a>
-        <button class="btn btn-clair" type="button" id="jouer-heros" aria-pressed="false">♪ Tourner la manivelle</button>
+        <button class="btn btn-clair" type="button" id="jouer-heros" aria-pressed="false">♪ Remonter la clé</button>
       </div>
     </div>
 
     <div>
       <div class="scene" id="scene">
         <div class="halo"></div>
-        <svg class="mecanisme" id="mecanisme" viewBox="0 0 440 400" role="img" aria-label="Boîte à musique ouverte, vue de dessus : le peigne d'acier, le cylindre à picots et la manivelle">
-          <defs>
-            <linearGradient id="g-bois" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ecc48a"/><stop offset="1" stop-color="#b9854a"/></linearGradient>
-            <linearGradient id="g-cyl" x1="0" x2="1"><stop offset="0" stop-color="#6b4d12"/><stop offset=".3" stop-color="#f8e3a0"/><stop offset=".62" stop-color="#d9a441"/><stop offset="1" stop-color="#5c410d"/></linearGradient>
-            <linearGradient id="g-ombre" x1="0" x2="1"><stop offset="0" stop-color="#3a2905" stop-opacity=".75"/><stop offset=".25" stop-color="#3a2905" stop-opacity="0"/><stop offset=".75" stop-color="#3a2905" stop-opacity="0"/><stop offset="1" stop-color="#3a2905" stop-opacity=".8"/></linearGradient>
-            <linearGradient id="g-acier" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1f2f7"/><stop offset="1" stop-color="#8b8fa3"/></linearGradient>
-            <clipPath id="clip-cyl"><rect x="236" y="112" width="62" height="176" rx="8"/></clipPath>
-          </defs>
-          <rect x="20" y="20" width="360" height="360" rx="10" fill="url(#g-bois)"/>
-          <rect x="29" y="29" width="342" height="342" rx="6" fill="none" stroke="#7a4e22" stroke-opacity=".5" stroke-width="7" stroke-dasharray="19 19"/>
-          <rect x="52" y="52" width="296" height="296" rx="4" fill="#15100f"/>
-          <rect x="84" y="94" width="234" height="212" rx="6" fill="#2a2d3c"/>
-          <circle cx="96" cy="106" r="4" fill="#8b8fa3"/><circle cx="306" cy="106" r="4" fill="#8b8fa3"/><circle cx="96" cy="294" r="4" fill="#8b8fa3"/><circle cx="306" cy="294" r="4" fill="#8b8fa3"/>
-          <g id="lames"></g>
-          <path d="M100 110h44l58 180H100z" fill="url(#g-acier)"/>
-          <circle cx="116" cy="140" r="5" fill="#5d6072"/><circle cx="116" cy="260" r="5" fill="#5d6072"/>
-          <rect x="258" y="100" width="18" height="14" rx="2" fill="#8b8fa3"/><rect x="258" y="286" width="18" height="14" rx="2" fill="#8b8fa3"/>
-          <rect x="236" y="112" width="62" height="176" rx="8" fill="url(#g-cyl)"/>
-          <g clip-path="url(#clip-cyl)"><g class="picots" id="picots"></g></g>
-          <rect x="236" y="112" width="62" height="176" rx="8" fill="url(#g-ombre)"/>
-          <rect x="298" y="194" width="100" height="8" fill="url(#g-acier)"/>
-          <circle cx="312" cy="198" r="11" fill="#c9a24a" stroke="#6b4d12" stroke-width="2" stroke-dasharray="3 2.5"/>
-          <g class="manivelle-grande">
-            <rect x="393" y="150" width="10" height="52" rx="5" fill="url(#g-acier)"/>
-            <rect x="396" y="138" width="36" height="18" rx="9" fill="#f4f4f8" stroke="#8b8fa3" stroke-width="1.5"/>
-          </g>
-        </svg>
+        <div class="monde" id="monde" role="img" aria-label="Boîte à musique en acrylique transparent : on voit le mécanisme doré, le cylindre à picots, le peigne d'acier et, dessous, la clé de remontage">
+          <div class="flotte"><div class="boite3d" id="boite3d"></div></div>
+        </div>
         <div class="notes" id="notes-heros" aria-hidden="true"></div>
       </div>
       <div class="pupitre">
@@ -724,24 +718,56 @@ function sonner(midi){
 }
 
 /* ---------- le lecteur : un seul air à la fois ---------- */
-var lecteur = { air:null, source:null, i:0, minuterie:null };
+var lecteur = { air:null, source:null, i:0, minuterie:null, remontage:null, joue:0, total:0 };
 var airHeros = 'etoile';
 
 function demarrer(air, source){
   arreter(true);
   preparerSon();
-  lecteur.air = air; lecteur.source = source; lecteur.i = 0;
+  lecteur.air = air; lecteur.source = source; lecteur.i = 0; lecteur.joue = 0;
+  lecteur.total = AIRS[air].notes.length * 2 - 1;      // un ressort remonté joue l'air deux fois
   afficherLecture();
   pas();
 }
+function tic(quand){
+  if (!audio) return;
+  var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + quand;
+  o.type = 'square'; o.frequency.value = 1900 + Math.random() * 500;
+  g.gain.setValueAtTime(.05, t); g.gain.exponentialRampToValueAtTime(.0001, t + .03);
+  o.connect(g); g.connect(sortie); o.start(t); o.stop(t + .04);
+}
+function remonter(air){
+  arreter(true);
+  preparerSon();
+  for (var k = 0; k < 11; k++) tic(.08 + k * .1);
+  $('#scene').classList.add('remonte');
+  etat('On remonte le ressort…');
+  afficherLecture();
+  lecteur.remontage = setTimeout(function(){
+    lecteur.remontage = null;
+    $('#scene').classList.remove('remonte');
+    etat('');
+    demarrer(air, 'heros');
+  }, 1300);
+}
+function etat(txt){ var e = $('#etat'); if (e) e.textContent = txt; }
 function pas(){
   var a = AIRS[lecteur.air], n = a.notes[lecteur.i];
   if (n[0] !== null) { sonner(n[0]); surNote(n[0]); }
   lecteur.i = (lecteur.i + 1) % a.notes.length;
-  lecteur.minuterie = setTimeout(pas, n[1] * 60000 / a.bpm);
+  var duree = n[1] * 60000 / a.bpm;
+  if (lecteur.source === 'heros') {                    // le ressort se détend : l'air ralentit puis s'arrête
+    lecteur.joue++;
+    var reste = lecteur.total - lecteur.joue;
+    if (reste < 10) duree *= 1 + (10 - reste) * .14;
+    if (reste <= 0) { lecteur.minuterie = setTimeout(function(){ arreter(); etat('Le ressort est détendu. Remontez la clé pour réécouter.'); }, duree); return; }
+  }
+  lecteur.minuterie = setTimeout(pas, duree);
 }
 function arreter(silence){
-  clearTimeout(lecteur.minuterie);
+  clearTimeout(lecteur.minuterie); clearTimeout(lecteur.remontage);
+  lecteur.remontage = null;
+  $('#scene').classList.remove('remonte');
   lecteur.air = null; lecteur.source = null;
   if (!silence) afficherLecture();
 }
@@ -752,8 +778,9 @@ function afficherLecture(){
   var h = lecteur.source === 'heros';
   $('#scene').classList.toggle('joue', h);
   var b = $('#jouer-heros');
-  b.setAttribute('aria-pressed', h ? 'true' : 'false');
-  b.textContent = h ? '■ Lâcher la manivelle' : '♪ Tourner la manivelle';
+  var r = !!lecteur.remontage;
+  b.setAttribute('aria-pressed', h || r ? 'true' : 'false');
+  b.textContent = h ? '■ Arrêter' : (r ? 'Remontage…' : '♪ Remonter la clé');
   document.querySelectorAll('[data-ecoute]').forEach(function(el){
     var actif = lecteur.source === el.getAttribute('data-ecoute');
     el.setAttribute('aria-pressed', actif ? 'true' : 'false');
@@ -786,41 +813,141 @@ function surNote(midi){
     var i = Math.round((midi - lo) / Math.max(1, hi - lo) * (lames.length - 1));
     var l = lames[i];
     if (l) { l.classList.remove('sonne'); void l.getBoundingClientRect(); l.classList.add('sonne'); }
-    envol($('#notes-heros'), 36 + Math.random() * 26, 22 + i * 2.4);
+    envol($('#notes-heros'), 34 + Math.random() * 30, 30 + Math.random() * 10);
   } else if (lecteur.source) {
     var c = document.querySelector('.boite.ouverte .notes');
     envol(c, 30 + Math.random() * 40, 60);
   }
 }
 
-/* ---------- la grande boîte : lames et picots ---------- */
+/* ---------- la grande boîte : acrylique, mécanisme doré, clé de remontage ---------- */
 (function(){
-  var NS = 'http://www.w3.org/2000/svg', g = $('#lames'), p = $('#picots'), i, k;
-  for (i = 0; i < 18; i++) {
-    var r = document.createElementNS(NS, 'rect');
-    r.setAttribute('x', 120); r.setAttribute('y', (114 + i * 9.6).toFixed(1));
-    r.setAttribute('width', 114); r.setAttribute('height', 6); r.setAttribute('rx', 1.5);
-    r.setAttribute('class', 'lame');
-    g.appendChild(r); lames.unshift(r);           // la lame du haut, la plus longue, est la plus grave
-  }
-  var graine = 7;
-  function alea(){ graine = (graine * 16807) % 2147483647; return graine / 2147483647; }
-  var motif = [];
-  for (i = 0; i < 18; i++) for (k = 0; k < 2; k++) if (alea() > .25) motif.push([alea() * 62, 117 + i * 9.6]);
-  [-62, 0].forEach(function(dx){
-    motif.forEach(function(m){
-      var c = document.createElementNS(NS, 'circle');
-      c.setAttribute('cx', (236 + m[0] + dx).toFixed(1)); c.setAttribute('cy', m[1].toFixed(1)); c.setAttribute('r', 1.9);
-      c.setAttribute('fill', '#fff6d2'); c.setAttribute('stroke', '#5c410d'); c.setAttribute('stroke-width', .8);
-      p.appendChild(c);
+  var W = 264, D = 220, H = 172, B = 26;              // largeur, profondeur, hauteur, socle plein
+  var LX = -.45, LY = .89;                             // d'où vient la lumière, vue de dessus
+  var h = '';
+  function px(n){ return (Math.round(n * 100) / 100) + 'px'; }
+  function mel(a, b, t){ return 'rgb(' + [0, 1, 2].map(function(i){ return Math.round(a[i] + (b[i] - a[i]) * t); }).join(',') + ')'; }
+  function contour(x, y, w, d, r, n){
+    var pts = [];
+    [[x + w - r, y + r, -90], [x + w - r, y + d - r, 0], [x + r, y + d - r, 90], [x + r, y + r, 180]].forEach(function(c){
+      for (var i = 0; i <= n; i++) { var a = (c[2] + 90 * i / n) * Math.PI / 180; pts.push([c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]); }
     });
+    return pts;
+  }
+  function murs(pts, z, haut, peindre){
+    for (var i = 0; i < pts.length; i++) {
+      var a = pts[i], b = pts[(i + 1) % pts.length], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.sqrt(dx * dx + dy * dy);
+      if (len < .05) continue;
+      var lum = Math.max(0, dy / len * LX - dx / len * LY);
+      h += '<div class="f" style="width:' + px(len + .7) + ';height:' + px(haut) + ';transform:translate3d(' + px(a[0]) + ',' + px(a[1]) + ',' + px(z) + ') rotateZ(' + (Math.atan2(dy, dx) * 180 / Math.PI).toFixed(2) + 'deg) rotateX(90deg);' + peindre(lum) + '"></div>';
+    }
+  }
+  function plan(x, y, w, d, z, r, style, dedans){
+    h += '<div style="left:' + px(x) + ';top:' + px(y) + ';width:' + px(w) + ';height:' + px(d) + ';border-radius:' + px(r) + ';transform:translateZ(' + px(z) + ');' + style + '">' + (dedans || '') + '</div>';
+  }
+  var OR = [[96, 68, 10], [247, 216, 124]], ACIER = [[78, 82, 100], [236, 239, 246]], CREME = [[150, 138, 104], [250, 243, 220]];
+  function metal(c){ return function(l){ return 'background:linear-gradient(to bottom,' + mel(c[0], c[1], .05 + .8 * l) + ',' + mel(c[0], c[1], .2 + .8 * l) + ')'; }; }
+  function bloc(x, y, w, d, z, haut, r, n, c, dessus, dedans){ murs(contour(x, y, w, d, r, n), z, haut, metal(c)); plan(x, y, w, d, z + haut, r, dessus, dedans); }
+  var orDessus = 'background:linear-gradient(135deg,#fdf0bd,#e9c253 42%,#c9992b 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)';
+
+  /* --- l'acrylique --- */
+  plan(0, 0, W, D, 0, 22, 'background:rgba(255,255,255,.1);box-shadow:0 0 40px rgba(255,255,255,.12)');
+  murs(contour(0, 0, W, D, 22, 4), 0, H, function(l){
+    var a = .05 + .2 * l * l;
+    return 'background:linear-gradient(to bottom,rgba(255,255,255,' + (a * 2.6).toFixed(3) + ') 0,rgba(255,255,255,' + (a * 1.3).toFixed(3) + ') 2%,rgba(255,255,255,' + (a * 1.7).toFixed(3) + ') 14.6%,rgba(255,255,255,' + (a * 3.6).toFixed(3) + ') 15.1%,rgba(255,255,255,' + a.toFixed(3) + ') 16%,rgba(255,255,255,' + (a * .45).toFixed(3) + ') 62%,rgba(255,255,255,' + (a * 1.2).toFixed(3) + ') 97%,rgba(255,255,255,' + (a * 3.4).toFixed(3) + ') 100%)';
   });
+  plan(0, 0, W, D, B, 22, 'background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)');
+  murs(contour(10, 10, W - 20, D - 20, 13, 3), B, H - B - 10, function(l){
+    var a = .02 + .07 * l;
+    return 'background:linear-gradient(to bottom,rgba(255,255,255,' + (a * 1.6).toFixed(3) + '),rgba(255,255,255,' + (a * .5).toFixed(3) + ') 60%,rgba(255,255,255,' + (a * 1.5).toFixed(3) + '))';
+  });
+  plan(10, 10, W - 20, D - 20, H - 10, 13, 'box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)');
+  plan(0, 0, W, D, H, 22, 'background:linear-gradient(118deg,rgba(255,255,255,.3),rgba(255,255,255,.06) 30%,rgba(255,255,255,.02) 58%,rgba(255,255,255,.2));box-shadow:inset 0 0 0 2px rgba(255,255,255,.62),inset 0 0 26px rgba(255,255,255,.14)',
+    '<div style="left:26px;top:14px;width:120px;height:5px;border-radius:3px;background:rgba(255,255,255,.75);filter:blur(1px)"></div>');
+
+  /* --- le mécanisme --- */
+  var Z = B;
+  plan(34, 36, 200, 156, Z + .5, 20, 'background:rgba(40,24,0,.5);filter:blur(9px)');
+  plan(20, 20, W - 40, D - 40, Z + 1, 60, 'background:radial-gradient(closest-side,rgba(255,221,130,.7),rgba(255,221,130,0));', '');
+  h = h.replace(/(<div style="left:20px;top:20px;[^"]*")/, '$1 class="lueur3d"');
+  bloc(28, 28, 208, 164, Z, 6, 18, 3, OR, 'background:radial-gradient(circle at 15px 15px,#3a2a08 0 4px,rgba(0,0,0,0) 4.6px),radial-gradient(circle at calc(100% - 15px) 15px,#3a2a08 0 4px,rgba(0,0,0,0) 4.6px),radial-gradient(circle at calc(100% - 15px) calc(100% - 15px),#3a2a08 0 4px,rgba(0,0,0,0) 4.6px),linear-gradient(135deg,#f7dc8a,#d9aa3a 50%,#b98c20);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)');
+  Z += 6;
+  /* régulateur */
+  bloc(36, 36, 60, 66, Z, 40, 22, 5, OR, orDessus, '<div class="embleme"></div>');
+  bloc(59, 62, 12, 12, Z + 40, 5, 6, 3, ACIER, 'background:radial-gradient(circle at 35% 30%,#fff,#9a9eb0)');
+  /* barillet du ressort */
+  bloc(44, 114, 66, 66, Z, 30, 33, 7, OR, 'background:conic-gradient(from 25deg,#fbe7a1,#b98c20,#fdf0bd,#c9992b,#fbe7a1,#b98c20,#fdf0bd,#c9992b,#fbe7a1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.4)');
+  bloc(60, 130, 34, 34, Z + 30, 5, 17, 5, CREME, 'background:radial-gradient(circle,#6d7186 0 3px,#d9dce6 3.4px 5.5px,#f8f1da 6px)');
+  /* paliers du cylindre */
+  bloc(104, 54, 6, 32, Z, 34, 2, 1, OR, orDessus);
+  bloc(218, 54, 7, 32, Z, 34, 2, 1, OR, orDessus);
+  /* bossage et peigne */
+  bloc(120, 142, 96, 38, Z, 22, 6, 2, OR, orDessus);
+  plan(118, 94, 98, 50, Z + .5, 4, 'background:rgba(40,24,0,.45);filter:blur(5px)');
+  var pg = '<svg viewBox="0 0 100 92" width="100" height="92" style="display:block;overflow:visible">';
+  for (var i = 0; i < 18; i++) pg += '<rect class="lame" x="' + (1 + i * 5.45).toFixed(2) + '" y="0" width="4.3" height="' + (66 - i * 1.8).toFixed(1) + '" rx=".8" fill="url(#g-lame)"/>';
+  pg += '<path d="M0 60L100 29V86a6 6 0 0 1-6 6H6a6 6 0 0 1-6-6z" fill="url(#g-acier-p)"/><path d="M0 60L100 29" stroke="#fff" stroke-opacity=".8" stroke-width="1"/>';
+  [[24, 75], [77, 62]].forEach(function(v){ pg += '<circle cx="' + v[0] + '" cy="' + v[1] + '" r="8" fill="url(#g-vis)" stroke="#5d6072" stroke-width=".8"/><path d="M' + (v[0] - 4.5) + ' ' + v[1] + 'h9M' + v[0] + ' ' + (v[1] - 4.5) + 'v9" stroke="#4a4d5e" stroke-width="1.8" stroke-linecap="round"/>'; });
+  pg += '</svg>';
+  plan(116, 90, 100, 92, Z + 24.2, 0, 'filter:brightness(.6)', pg.replace(/class="lame" /g, ''));
+  plan(116, 90, 100, 92, Z + 25.5, 0, '', pg);
+
+  /* cylindre à picots : faces fixes éclairées, picots qui tournent autour */
+  (function(){
+    var cx = 164, cy = 70, cz = Z + 24, L = 100, r = 20, n = 22, f = 2 * r * Math.tan(Math.PI / n) + .6, k, a, l, g = 11;
+    function alea(){ g = (g * 16807) % 2147483647; return g / 2147483647; }
+    h += '<div class="axe" style="left:' + px(cx - L / 2) + ';top:' + px(cy) + ';width:' + px(L) + ';height:0;transform:translateZ(' + px(cz) + ')">';
+    for (k = 0; k < n; k++) {
+      a = k * 360 / n; l = Math.max(0, -Math.sin(a * Math.PI / 180) * .42 + Math.cos(a * Math.PI / 180) * .91);
+      h += '<div style="width:' + px(L) + ';height:' + px(f) + ';top:' + px(-f / 2) + ';background:' + (l > .97 ? '#fff6d2' : mel([92, 64, 8], [250, 222, 128], Math.pow(l, 1.4))) + ';transform:rotateX(' + a + 'deg) translateZ(' + px(r) + ')"></div>';
+    }
+    h += '<div class="tourne" style="width:' + px(L) + ';height:0">';
+    for (k = 0; k < n; k++) {
+      var fonds = [], nb = alea() > .3 ? (alea() > .6 ? 2 : 1) : 0, q;
+      for (q = 0; q < nb; q++) fonds.push('radial-gradient(circle at ' + (6 + alea() * 88).toFixed(1) + '% 50%,#fffbe6 0 1.1px,#3d2a04 1.3px 2.3px,rgba(0,0,0,0) 2.5px)');
+      h += '<div class="pf" style="width:' + px(L) + ';height:' + px(f) + ';top:' + px(-f / 2) + ';' + (fonds.length ? 'background:' + fonds.join(',') + ';' : '') + 'transform:rotateX(' + (k * 360 / n) + 'deg) translateZ(' + px(r + .7) + ')"></div>';
+    }
+    [-7, -5, -3].forEach(function(x, j){
+      h += '<div style="width:' + px(2 * r + 5) + ';height:' + px(2 * r + 5) + ';left:' + px(x - r - 2.5) + ';top:' + px(-r - 2.5) + ';border-radius:50%;background:' + (j === 2 ? 'radial-gradient(circle,#b98c20 0 5px,#fffaf0 5.5px,#efe6cf 70%,#d6cbb0)' : '#d9cfb6') + ';border:2px dashed #b9ad90;box-sizing:border-box;transform:rotateY(90deg)"></div>';
+    });
+    h += '</div>';
+    h += '<div style="width:' + px(2 * r) + ';height:' + px(2 * r) + ';left:' + px(L - r) + ';top:' + px(-r) + ';border-radius:50%;background:radial-gradient(circle,#7a5a0e 0 3px,#f3d77c 3.5px,#c9992b 70%,#8a6a12);transform:rotateY(90deg)"></div>';
+    h += '</div>';
+  })();
+
+  /* clé de remontage, sous le socle, dans l'axe du barillet */
+  h += '<div class="cle3d" style="left:77px;top:147px;width:0;height:0">';
+  ['', 'rotateZ(90deg) '].forEach(function(t){ h += '<div style="width:9px;height:40px;left:-4.5px;transform-origin:50% 0;transform:' + t + 'rotateX(-90deg);background:linear-gradient(90deg,#8d91a3,#f1f2f7,#8d91a3)"></div>'; });
+  [-2.2, 0, 2.2].forEach(function(y, j){ h += '<div style="width:76px;height:30px;left:-38px;border-radius:15px;transform-origin:50% 0;transform:translateY(' + y + 'px) translateZ(-38px) rotateX(-90deg);background:' + (j === 1 ? '#a17a16' : 'radial-gradient(circle at 19px 50%,rgba(60,40,0,.75) 0 5px,rgba(0,0,0,0) 5.6px),radial-gradient(circle at 57px 50%,rgba(60,40,0,.75) 0 5px,rgba(0,0,0,0) 5.6px),linear-gradient(to bottom,#fdf0bd,#e3b53f 45%,#a17a16)') + ';box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)"></div>'; });
+  h += '</div>';
+
+  var boite = $('#boite3d');
+  boite.innerHTML = h;
+  lames = Array.prototype.slice.call(boite.querySelectorAll('.lame'));   // de la plus grave à la plus aiguë
+
+  /* taille, léger balancement, et inclinaison qui suit le pointeur */
+  var scene = $('#scene'), heros = $('#heros'), cible = [0, 0], pos = [0, 0], dernier = 0;
+  function echelle(){ boite.style.setProperty('--k', Math.max(.62, Math.min(1.2, scene.clientWidth / 400)).toFixed(3)); }
+  echelle();
+  window.addEventListener('resize', echelle);
+  if (calme) return;
+  heros.addEventListener('pointermove', function(e){
+    var r = heros.getBoundingClientRect();
+    cible = [(e.clientX - r.left) / r.width - .5, (e.clientY - r.top) / r.height - .5]; dernier = Date.now();
+  });
+  (function anime(t){
+    var libre = Date.now() - dernier > 2500, vx = libre ? Math.sin(t / 3800) * .28 : cible[0], vy = libre ? Math.cos(t / 5200) * .2 : cible[1];
+    pos[0] += (vx - pos[0]) * .05; pos[1] += (vy - pos[1]) * .05;
+    boite.style.setProperty('--rz', (-32 + pos[0] * 26).toFixed(2) + 'deg');
+    boite.style.setProperty('--rx', (58 - pos[1] * 12).toFixed(2) + 'deg');
+    requestAnimationFrame(anime);
+  })(0);
 })();
 
 /* ---------- pupitre du héros ---------- */
 function legende(){
   var a = AIRS[airHeros];
-  $('#legende').innerHTML = '<strong>' + a.nom + '</strong> · publié en ' + a.an + '. Aperçu joué par votre navigateur.';
+  $('#legende').innerHTML = '<strong>' + a.nom + '</strong> · publié en ' + a.an + '. Aperçu joué par votre navigateur.<br><span id="etat"></span>';
 }
 (function(){
   var zone = $('#airs');
@@ -832,13 +959,14 @@ function legende(){
       airHeros = k;
       zone.querySelectorAll('.puce').forEach(function(x){ x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
       legende();
-      demarrer(k, 'heros');
+      remonter(k);
     });
     zone.appendChild(b);
   });
   legende();
-  $('#jouer-heros').addEventListener('click', function(){ basculer(airHeros, 'heros'); });
-  $('#mecanisme').addEventListener('click', function(){ basculer(airHeros, 'heros'); });
+  function cle(){ if (lecteur.source === 'heros' || lecteur.remontage) { arreter(); etat(''); } else remonter(airHeros); }
+  $('#jouer-heros').addEventListener('click', cle);
+  $('#monde').addEventListener('click', cle);
 })();
 
 /* ---------- les petites boîtes ---------- */
