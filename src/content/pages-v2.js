@@ -3,8 +3,8 @@
 // ni demi-cadratin, aucun point-virgule, aucun prix écrit en dur (tout vient de src/config.js),
 // aucun chiffre sans source, et pas de phrase de 9 mots ou plus reprise d'une autre page.
 // Offre du 6 décembre 2026 : deux sites payés une fois (config.offreSite), assemblés à partir de nos modules (les « minis monstres »
-// créés et optimisés par l'équipe) : le Site Starter (avec des pages de visibilité Google comprises) et le Site Maxi (le Starter, la
-// boutique en ligne, plus de pages Google, et la première année du forfait Mini offerte). D'autres pages pour Google se prennent en
+// créés et optimisés par l'équipe) : le Site Starter (avec des pages de visibilité Google comprises) et le Site Ultra (le Starter, la
+// boutique en ligne, plus de pages Google, et le nom de domaine offert), 6 mois de forfait Mini offerts avec l'un ou l'autre. D'autres pages pour Google se prennent en
 // extra (« page de visibilité Google »). Puis Autonomie (config.creationSeule, sans abonnement, export du site remis au client) ou Mini (config.forfaits[0], au mois,
 // sans engagement, modifications incluses, une demande à la fois). L'abonnement est facultatif. Trois extras : la page de
 // visibilité Google (payée une fois, par carte, depuis l'espace client), la traduction anglaise et la fonctionnalité spécifique
@@ -19,13 +19,15 @@ const { site, creation, types, forfaits, fractionne, paiement, marche, fidelite,
 const eur = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ','));
 const mille = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ' '); // 1500 → 1 500
 const minus = (t) => t.charAt(0).toLowerCase() + t.slice(1);
-// Les deux sites (config.offreSite) : ESS = le Site Starter, BOU = le Site Maxi (le Starter avec la boutique en ligne).
+// Les deux sites (config.offreSite) : ESS = le Site Starter, BOU = le Site Ultra (le Starter avec la boutique en ligne).
 const { offreSite } = require('../config');
 const ESS = offreSite.starter, BOU = offreSite.maxi;
 
 const mini = forfaits.find((f) => f.id === 'base') || forfaits[0]; // Mini, le seul abonnement, facultatif
-// Le nom de domaine est compris dans le forfait Mini. Le client qui garde le sien reçoit des mois de forfait offerts (config : domaineMien).
-const moisMien = (mini.domaineMien || 1) > 1 ? `${mini.domaineMien} mois` : 'un mois';
+// 6 décembre 2026 : MOIS mois de forfait Mini offerts avec les deux sites. Le nom de domaine acheté et mis en place par nous : DOM €
+// à la commande (offert avec le Site Ultra si le nom est libre), rien si le client garde le sien ; son renouvellement est dans le forfait Mini.
+const MOIS = creation.moisOfferts;
+const DOM = eur(creation.domaineCreation);
 const AUTO = creationSeule.name; // sans abonnement
 const { sourcesMd, INDEPENDANT_DES } = require('../lib/components');
 const pageGoogle = aLaDemande.find((x) => x.id === 'packseo' && !x.retire) || { name: 'Page de visibilité Google', prix: 0 };
@@ -147,8 +149,8 @@ Aucun site ne part en ligne sans ce contrôle.
 
 Pas de devis à attendre. Tout se lit dans le même ordre.
 
-1. **D’abord la création du site** : ${eur(ESS.price)} € le ${ESS.name}, avec ${ESS.pagesGoogle} pages de visibilité Google. Pour vendre sur internet, le ${BOU.name} à ${eur(BOU.price)} € ajoute la boutique, ${BOU.pagesGoogle} pages Google et la première année du forfait ${mini.name}.
-2. **Ensuite, Forfait ${AUTO} ou Forfait ${mini.name}** : vous gérez le site vous-même sans rien payer chaque mois, ou nous nous en occupons pour ${eur(mini.month)} € par mois, sans engagement.
+1. **D’abord la création du site** : ${eur(ESS.price)} € le ${ESS.name}, avec ${ESS.pagesGoogle} pages de visibilité Google. Pour vendre sur internet, le ${BOU.name} à ${eur(BOU.price)} € ajoute la boutique, ${BOU.pagesGoogle} pages Google et votre nom de domaine offert.
+2. **Ensuite, Forfait ${AUTO} ou Forfait ${mini.name}** : vous gérez le site vous-même sans rien payer chaque mois, ou nous nous en occupons pour ${eur(mini.month)} € par mois, sans engagement, avec ${MOIS} mois offerts pour commencer.
 3. **Enfin, les extras, si besoin** : une ${minus(pageGoogle.name)} à ${prixPage} €, une traduction anglaise ou une fonctionnalité spécifique sur devis.
 
 Le site se règle à la commande, d’un coup ou ${EN_FOIS}, au choix sur la page de paiement. Le détail est sur la page [tarifs](/tarifs/).
@@ -157,7 +159,7 @@ Le site se règle à la commande, d’un coup ou ${EN_FOIS}, au choix sur la pag
 
 Face à un site vitrine de ${marche.pagesCompare} pages fait par un indépendant, notre ${ESS.name} à ${eur(ESS.price)} €, qui en reprend les mêmes parties, coûte ${marche.foisTexte} fois moins, d’après les fourchettes publiées.
 
-Côté entretien, les prestataires consultés demandent ${eur(marche.entretienMin)} à ${eur(marche.entretienMax)} € par mois, l’hébergement étant souvent en plus. Le forfait ${mini.name} coûte ${eur(mini.month)} € par mois, avec l’hébergement, le nom de domaine et les modifications : bien moins cher.
+Côté entretien, les prestataires consultés demandent ${eur(marche.entretienMin)} à ${eur(marche.entretienMax)} € par mois, l’hébergement étant souvent en plus. Le forfait ${mini.name} coûte ${eur(mini.month)} € par mois, avec l’hébergement, le renouvellement du nom de domaine et les modifications : bien moins cher.
 
 > Ces fourchettes viennent de prestataires, et chacun fixe ses prix. Des indépendants proposent aussi un site dès ${eur(INDEPENDANT_DES)} €, et l’écart devient alors presque nul.
 
@@ -253,10 +255,10 @@ Les autres métiers sont réunis sur la page [votre métier](/metiers/).
 Chez nous, c’est simple : deux sites au choix, puis ce dont vous avez besoin.
 
 - **${ESS.name}, ${eur(ESS.price)} €** : exister sur internet, être joignable, avec ${ESS.pagesGoogle} pages de visibilité Google.
-- **${BOU.name}, ${eur(BOU.price)} €** : vendre sur internet, avec ${BOU.pagesGoogle} pages de visibilité Google et la première année du forfait ${mini.name} offerte.
+- **${BOU.name}, ${eur(BOU.price)} €** : vendre sur internet, avec ${BOU.pagesGoogle} pages de visibilité Google et le nom de domaine offert.
 - **D’autres pages de visibilité Google, ${prixPage} € la page** : être trouvé sur plus de recherches, quand vous voulez.
 
-Ensuite, vous gérez votre site vous-même avec le forfait ${AUTO}, ou nous nous en occupons avec le forfait ${mini.name}, à ${eur(mini.month)} € par mois. Les prix sont détaillés sur la page [tarifs](/tarifs/).
+Ensuite, vous gérez votre site vous-même avec le forfait ${AUTO}, ou nous nous en occupons avec le forfait ${mini.name}, à ${eur(mini.month)} € par mois, ses ${MOIS} premiers mois offerts avec les deux sites. Les prix sont détaillés sur la page [tarifs](/tarifs/).
 
 > Vous hésitez entre une page et plusieurs ? Le guide [site une page ou site vitrine](/guides/site-une-page-ou-site-vitrine/) vous aide à choisir.`,
     faq: [
@@ -451,9 +453,9 @@ Votre site reste en ligne, protégé et à jour, donc visible, sans que vous aye
 - **Vos modifications**, incluses, une demande à la fois.
 - **Votre espace client**, où vous faites vos demandes et commandez vos extras.
 
-Et le nom de domaine, l’adresse de votre site ? Il est compris dans le forfait : nous le réservons à votre nom, sans rien de plus à payer. Vous en avez déjà un ? Il reste le vôtre, et nous vous offrons ${moisMien} de forfait.
+Et le nom de domaine, l’adresse de votre site ? Vous en avez déjà un ? Il reste le vôtre, sans rien de plus à payer. Sinon, nous l’achetons à votre nom et le mettons en place (réglages, liaison avec notre serveur, cadenas https) pour ${DOM} € à la commande, une seule fois. Avec le ${BOU.name}, c’est offert si le nom est libre. Chaque année, son renouvellement est compris dans le forfait.
 
-Avec le ${BOU.name}, le forfait ${mini.name} est offert pendant ${BOU.moisOfferts} mois, à partir de la mise en ligne.
+Avec le ${ESS.name} comme avec le ${BOU.name}, le forfait ${mini.name} est offert pendant ${MOIS} mois, à partir de la mise en ligne.
 
 ## Demander une modification
 

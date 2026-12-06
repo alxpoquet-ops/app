@@ -135,8 +135,11 @@ function aled08e_chantiers_liste(WP_REST_Request $req) {
         else $afaire = 'faire le site (questionnaire reçu, site installé et relié)';
         $l = ['commande' => (int) $cid, 'ref' => $c['ref'], 'prenom' => $c['prenom'], 'activite' => $c['entreprise'], 'type' => $c['type'], 'forfait' => $c['forfait'], 'domaine' => $c['domaine'],
             'statut' => $c['statut'], 'questionnaire_recu' => $brief, 'site_installe' => $pose, 'site_relie' => $relie, 'etat' => $etat ?: 'a_lire', 'role' => $role, 'a_faire' => $afaire,
-            // 6 décembre 2026 : les pages de visibilité Google comprises dans l'offre (Site Starter 5, Site Maxi 20), à faire avec le site
-            'pages_google_comprises' => aled08e_chantier_pages_comprises($c)];
+            // 6 décembre 2026 : les pages de visibilité Google comprises dans l'offre (Site Starter 5, Site Ultra 20), à faire avec le site
+            'pages_google_comprises' => aled08e_chantier_pages_comprises($c),
+            // l'offre, dite en clair aux agents (Alex, 6 décembre 2026) : Site Starter (le site) ou Site Ultra (le site + la boutique),
+            // le nom de domaine à acheter et mettre en place par nous (payé 50 € avec le Starter, offert avec l'Ultra), les mois offerts
+            'offre' => aled08e_chantier_offre($c)];
         if ($detail === (int) $cid) {
             $l['questionnaire'] = $brief ? aled08e_brief_texte($cid) : '';
             $l['echanges'] = aled08e_chantier_fil($cid);
@@ -301,6 +304,24 @@ function aled08e_chantier_resume_garder($cid, $p) {
 /* Le nombre de pages faites pour Google (Site Visibilité et Site Boutique) */
 /* Les pages de visibilité Google comprises dans la commande : celles du type (data.json, types[].pagesGoogle), pour les commandes
  * passées depuis la nouvelle offre (6 décembre 2026). Une commande plus ancienne n'en a pas (0). */
+/* Ce que la commande comprend, pour le constructeur et le contrôleur (Alex, 6 décembre 2026) :
+ * le nom de l'offre, la boutique ou non, le nom de domaine (le sien, ou à acheter et mettre en place par nous : achat, réglages,
+ * liaison avec notre serveur, https ; payé 50 € avec le Starter, offert avec l'Ultra) et les mois de forfait Mini offerts. */
+function aled08e_chantier_offre($c) {
+    $t = aled08e_type($c['type'] ?? '');
+    $m = is_array($c['montants'] ?? null) ? $c['montants'] : [];
+    $mien = !empty($c['domaine_mien']);
+    return [
+        'nom' => $t ? (string) $t['name'] : (string) ($c['type'] ?? ''),
+        'boutique' => ($c['type'] ?? '') === 'boutique',
+        'pages_google' => $t ? (int) ($t['pagesGoogle'] ?? 0) : 0,
+        'domaine' => (string) ($c['domaine'] ?? ''),
+        'domaine_a_acheter' => !$mien && !empty($c['domaine']) && !aled08e_est_seule($c['forfait'] ?? ''),
+        'domaine_paye' => (float) ($m['domaine_une_fois'] ?? 0),
+        'domaine_offert' => !$mien && !empty($t['domaineOffert']),
+        'mois_offerts' => (int) get_post_meta((int) ($c['id'] ?? 0), '_aled08_mois_offre', true),
+    ];
+}
 function aled08e_chantier_pages_comprises($c) {
     if (substr((string) ($c['date'] ?? ''), 0, 10) < '2026-12-06') return 0;
     $t = aled08e_type((string) ($c['type'] ?? ''));

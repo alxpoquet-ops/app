@@ -213,8 +213,15 @@
     if (r) r.checked = true;
   };
   var siteNom = function (t) { return tr(t.label || t.name || 'Site'); };
-  /* les mois de forfait offerts (6 décembre 2026) : la première année avec le Site Maxi (t.mois), et un mois si le client garde son nom de domaine */
+  /* les mois de forfait offerts (6 décembre 2026) : 6 mois avec le Site Starter et le Site Ultra (t.mois) ; data.domaineMien vaut 0 depuis */
   var moisOfferts = function (t, data, mien) { return (t.mois || 0) + (mien ? (data.domaineMien || 0) : 0); };
+  /* le nom de domaine acheté et mis en place par nous (6 décembre 2026) : data.domaineCreation (50 €) une fois à la commande,
+     offert avec le Site Ultra (t.domOffert). Rien s'il garde le sien, en création seule, ou pour le lot du jeu-concours. */
+  var domaineUneFois = function (t, data, own, seule, lot) { return (own || seule || lot || t.domOffert) ? 0 : (data.domaineCreation || 0); };
+  var domaineLigne = function (t, own, domText) {
+    if (own) return tr('Nom de domaine : le vôtre');
+    return (t.domOffert ? tr('Nom de domaine offert') : tr('Nom de domaine : achat et mise en place')) + (domText ? ' : ' + domText : '');
+  };
   var moisTexte = function (n) { return n >= 12 && n % 12 === 0 ? (n === 12 ? tr('la première année offerte') : (n / 12) + tr(' ans offerts')) : n === 1 ? tr('1 mois offert') : n + tr(' mois offerts'); };
   /* ---------- la case « Code promo » : vérifiée par le serveur ----------
      ok : true (code valable), false (inconnu), null (pas encore vérifié, ou vérification impossible ici)
@@ -618,15 +625,13 @@
       var per = tr(annual ? '/an' : '/mois');
       setText('type', siteNom(t));
       setText('type-price', euro(t.price));
-      // Forfait Mini (6 décembre 2026) : 9 € par mois, nom de domaine compris (data.domaine = 0) ; le client garde le sien : data.domaineMien mois offerts
+      // Forfait Mini (6 décembre 2026) : 9 € par mois, renouvellement du nom de domaine compris (data.domaine = 0)
       var domPlus = (!seule && !domain.own()) ? (data.domaine || 0) : 0;
       setText('forfait', seule ? tr('Forfait Autonome') : tr('Forfait ') + planName(f.name));
       setText('forfait-price', seule ? tr('sans abonnement') : euro(f.month * mult) + per);
       var dom = domain.get(), domText = '';
       if (domain.own()) domText = tr('Mon nom de domaine actuel');
       else if (dom.name) domText = dom.name + dom.tld + (dom.status === 'libre' ? tr(' (disponible)') : dom.status === 'pris' ? tr(' (déjà pris)') : '');
-      setText('domain', domain.own() ? tr('Nom de domaine : le vôtre, ') + moisTexte(data.domaineMien || 1) : tr('Nom de domaine compris') + (domText ? ' : ' + domText : ''));
-      setText('domain-prix', domPlus ? '+ ' + euro(domPlus) + per : euro(0));
       // code promo valable : la remise porte sur la création (le site et la boutique), jamais sur la formule
       var r = code.ok ? (code.remise || data.remise || 0) : 0;
       // le code du gagnant du jeu-concours (sur = 'site') : le Site Essentiel est offert, l'option e-commerce reste payante
@@ -639,9 +644,13 @@
       var rLab = rLine && rLine.querySelector('span');
       if (rLab && r) rLab.textContent = lot ? (EN ? 'Contest prize: your website is free' : 'Jeu-concours : votre site est offert') : (EN ? 'Promo code' : 'Code promo') + ' (- ' + r + ' %)';
       setText('remise', '- ' + euro(round2(t.price - prixSite)));
+      // le nom de domaine : 50 € une fois avec le Starter, offert avec l'Ultra, rien si le client garde le sien
+      var domUne = domaineUneFois(t, data, domain.own(), seule, lot);
+      setText('domain', domaineLigne(t, domain.own(), domText));
+      setText('domain-prix', domUne ? '+ ' + euro(domUne) : (!domain.own() && !seule && t.domOffert ? tr('offert') : euro(0)));
       // la création se paie en entier à la commande (data.acompte = 100) : en une fois, ou en 3 ou 4 fois avec un
       // organisme externe, sur la page de paiement. Le forfait démarre à la mise en ligne du site.
-      var aPayer = round2(prixSite * (data.acompte || 100) / 100);
+      var aPayer = round2(prixSite * (data.acompte || 100) / 100 + domUne);
       var recur = f.month * mult + domPlus;
       var lisse = lisseN > 0;
       setText('today-label', tr('Aujourd’hui, à la commande : votre site'));
@@ -650,9 +659,9 @@
       var parr = code.ok && code.type === 'parrain' && code.mois;
       var offM = (lot ? 6 : 0) + (parr ? code.mois : 0) + moisOfferts(t, data, domain.own());
       setText('recur', seule ? tr('rien') : offM ? moisTexte(offM) + tr(', puis ') + euro(recur) + per : euro(recur) + per);
-      setText('detail', tr('Prix total du site : ') + euro(prixSite) + '.');
+      setText('detail', tr('Prix total du site : ') + euro(prixSite) + (domUne ? tr(', et le nom de domaine : ') + euro(domUne) : '') + '.');
       var bar = $('[data-sum="bar"]', box);
-      if (bar) bar.innerHTML = '<b>' + euro(prixSite) + '</b>' + (seule ? tr(', sans abonnement') : (offM ? ', ' + moisTexte(offM) + ',' : '') + tr(' puis ') + '<b>' + euro(recur) + per + '</b>');
+      if (bar) bar.innerHTML = '<b>' + euro(round2(prixSite + domUne)) + '</b>' + (seule ? tr(', sans abonnement') : (offM ? ', ' + moisTexte(offM) + ',' : '') + tr(' puis ') + '<b>' + euro(recur) + per + '</b>');
       // Lien « Poser une question » (formulaire de contact, en clair)
       var q = { type: t.label, forfait: seule ? 'Forfait Autonome (je gère tout moi-même)' : f.name, paiement: seule ? '' : 'Au mois', lissage: lisse ? String(lisseN) : '', domaine: seule ? '' : domText, options: '' };
       $$('[data-sum-go]', box).forEach(function (a) { a.setAttribute('href', withParams(a.getAttribute('href'), q)); });
@@ -800,11 +809,13 @@
       // la création se paie en entier à la commande (data.acompte = 100)
       var aPayer = round2(prixSite * (data.acompte || 100) / 100);
       var forfaitFirst = f.month * mult;
-      // nom de domaine : compris (data.domaine = 0 depuis le 6 décembre 2026)
+      // nom de domaine : renouvellement compris dans le forfait (data.domaine = 0 depuis le 6 décembre 2026)
       var domPlus = (!seule && !domain.own()) ? (data.domaine || 0) : 0;
+      // achat et mise en place : 50 € une fois avec le Starter, offert avec l'Ultra
+      var domUne = domaineUneFois(t, data, domain.own(), seule, lot);
       $$('[data-avec-formule]', root).forEach(function (e) { e.hidden = seule; });
       $$('[data-seule-txt]', root).forEach(function (e) { e.hidden = !seule; });
-      setText('domain-prix', domPlus ? '+ ' + euro(domPlus) + per : euro(0));
+      setText('domain-prix', domUne ? '+ ' + euro(domUne) : (!domain.own() && !seule && t.domOffert ? tr('offert') : euro(0)));
       // aujourd'hui : la création en entier et les options payées une fois ; le forfait démarre à la mise en ligne du site
       lines.push([tr('Création du site (') + siteNom(t).toLowerCase() + ')', aPayer]);
       $$('.b-opt input:checked', form).forEach(function (i) {
@@ -814,6 +825,8 @@
       if (r) lines.push([lot ? tr('Jeu-concours : votre site est offert, et le forfait Mini pendant 6 mois') : tr('Code promo : ') + r + tr(' % de remise sur la création, déjà déduits'), 0]);
       optOnce = round2(optOnce * kOpt);
       if (pp) lines.push([ppNom(pp) + ' (' + pp + ' × ' + euro(data.pagePlus) + ')', pp * data.pagePlus]);
+      if (domUne) lines.push([tr('Nom de domaine : achat et mise en place'), domUne]);
+      else if (!domain.own() && !seule && t.domOffert) lines.push([tr('Nom de domaine offert avec le ') + siteNom(t), 0]);
       var today = round2(lines.reduce(function (s, l) { return s + l[1]; }, 0));
       var next = round2(forfaitFirst + domPlus + optRec);
       setText('today', euro(today));
@@ -851,7 +864,7 @@
       var dom = domain.get(), domText = '';
       if (domain.own()) domText = tr('Mon nom de domaine actuel');
       else if (dom.name) domText = dom.name + dom.tld + (dom.status === 'libre' ? tr(' (disponible)') : dom.status === 'pris' ? tr(' (déjà pris)') : '');
-      setText('domain', domain.own() ? tr('Nom de domaine : le vôtre, ') + moisTexte(data.domaineMien || 1) : tr('Nom de domaine compris') + (domText ? ' : ' + domText : ''));
+      setText('domain', domaineLigne(t, domain.own(), domText));
       if (hiddenDomain) hiddenDomain.value = domain.full();
       /* la configuration reste dans l'adresse (retour arrière, partage, erreur serveur) */
       if (fromUser && window.history && history.replaceState) {

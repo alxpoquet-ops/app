@@ -6,10 +6,10 @@
 // aide (facultatif), options (choix et multi), autre (true : champ libre « Autre »),
 // types (limite le champ à certains types de site), si (affiché seulement si un autre champ a cette valeur),
 // prerempli (valeur reprise de la commande), requis, max (images et listes), colonnes (listes).
-// 6 décembre 2026 : deux offres. 'une-page' = le Site Starter, 'boutique' = le Site Maxi (le Starter avec la boutique en ligne),
+// 6 décembre 2026 : deux offres. 'une-page' = le Site Starter, 'boutique' = le Site Ultra, ex-Maxi (le Starter avec la boutique en ligne),
 // 'vitrine' = l'ancien Site Visibilité (retiré, gardé pour les anciennes commandes). « Être trouvé sur Google » vaut pour tous les sites
 // (les réponses servent aussi aux pages de visibilité Google comprises) ; les parties du site (les modules) valent pour le Starter et
-// le Maxi ; la liste de pages ne reste que pour les anciens Sites Visibilité.
+// l'Ultra ; la liste de pages ne reste que pour les anciens Sites Visibilité.
 const sections = [
   {
     id: 'site',

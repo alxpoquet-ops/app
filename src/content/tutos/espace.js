@@ -7,7 +7,8 @@ const cfg = require('../../config');
 
 const eur = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ','));
 const mini = cfg.forfaits.find((f) => f.id === 'base') || cfg.forfaits[0];
-const MAXI = cfg.offreSite.maxi; // le Site Maxi : la boutique en ligne, et la première année du forfait Mini offerte
+const MAXI = cfg.offreSite.maxi; // le Site Ultra (ex-Maxi) : la boutique en ligne et le nom de domaine offert
+const MOIS = cfg.creation.moisOfferts; // les mois de forfait Mini offerts avec les deux sites (6 décembre 2026)
 const delai = cfg.delais.reponse; // « 48 heures » : la date affichée dans la jauge, une fois la demande confirmée
 const nom = (id) => (cfg.bande.find((b) => b.id === id) || {}).nom;
 const BRICOU = nom('constructeur'), CERISE = nom('support');
@@ -305,7 +306,7 @@ Un paiement en attente, un questionnaire oublié : votre espace vous le signale 
 
 ## Ce que vous payez chaque mois
 
-Le forfait ${mini.name} coûte ${eur(mini.month)} € par mois, nom de domaine compris : rien ne s’y ajoute. La partie « Le détail » montre chaque ligne, puis le total. Avec le ${MAXI.name}, rien n’est prélevé pendant les ${MAXI.moisOfferts} premiers mois : ils sont offerts.
+Le forfait ${mini.name} coûte ${eur(mini.month)} € par mois, renouvellement du nom de domaine compris : rien ne s’y ajoute. La partie « Le détail » montre chaque ligne, puis le total. Starter ou Ultra, rien n’est prélevé pendant les ${MOIS} premiers mois : ils sont offerts.
 
 Les extras sans abonnement, comme une page de visibilité Google, ne changent pas votre abonnement : ils se règlent par carte au moment de la commande, avec leur propre facture. Il n’y a qu’un forfait : rien à choisir, rien à changer.
 
@@ -342,7 +343,7 @@ Une question sur une facture ? Écrivez-nous, nous vous répondons nous-mêmes.`
     voir: ['mes-identifiants-et-le-mot-de-passe-oublie', 'suivre-ma-commande-et-mes-demandes'],
   },
 
-  // ------------------------------------------------------------------ la boutique (avec le Site Maxi)
+  // ------------------------------------------------------------------ la boutique (avec le Site Ultra)
   {
     slug: 'ma-boutique-ajouter-un-article',
     groupe: 'espace',

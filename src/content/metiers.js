@@ -3,8 +3,8 @@
 // ni demi-cadratin, aucun point-virgule, aucun prix écrit en dur (tout vient de config.js), aucun client,
 // avis ou chiffre inventé, et pas de phrase de 9 mots ou plus reprise d'une autre page.
 // Offre du 6 décembre 2026 : deux sites payés une fois (config.offreSite), assemblés à partir de nos modules : le Site Starter
-// (avec des pages de visibilité Google comprises) et le Site Maxi (le Starter, la boutique en ligne, plus de pages Google et la
-// première année du forfait Mini offerte). D'autres pages pour Google se prennent avec l'extra packseo.
+// (avec des pages de visibilité Google comprises) et le Site Ultra (le Starter, la boutique en ligne, plus de pages Google et le
+// nom de domaine offert), 6 mois de forfait Mini offerts avec l'un ou l'autre. D'autres pages pour Google se prennent avec l'extra packseo.
 // Puis Autonomie (config.creationSeule, sans abonnement, export du site remis au client) ou Mini (config.forfaits[0], au mois,
 // sans engagement, modifications incluses, une demande à la fois). L'abonnement est facultatif. Trois extras : la page de
 // visibilité Google (payée une fois, par carte), la traduction anglaise et la fonctionnalité spécifique (sur devis).
@@ -12,7 +12,7 @@
 // Ton (tour global du 19 novembre 2026) : « nous / on », Alex nommé quand c'est utile (jamais « je »), vouvoiement, « site internet »,
 // « modification ». Chaque page ouvre sur la visibilité (un site rend visible, c'est notre métier) et garde l'ordre de l'offre :
 // le site, puis Autonomie ou Mini, enfin les extras. Pages courtes, pensées pour le téléphone.
-// options : les conseils de la page (« Ce qu’on vous conseille »). Ids acceptés : 'boutique' (le Site Maxi, avec son prix),
+// options : les conseils de la page (« Ce qu’on vous conseille »). Ids acceptés : 'boutique' (le Site Ultra, avec son prix),
 // 'base' (l'abonnement Mini), ou l'id d'un extra de config.aLaDemande encore proposé ('packseo', 'anglais', 'specifique').
 // Le prix affiché vient de config.js. Chaque « pourquoi » doit coller à ce qui est conseillé.
 // (Le code événement a été retiré le 17 novembre 2026 : un seul champ « Code promo » à la commande ; le parrainage est retiré.)
@@ -22,17 +22,19 @@ const eur = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', 
 const mille = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ' '); // 1500 → 1 500
 
 const { offreSite, aLaDemande } = require('../config');
-const ESS = offreSite.starter, BOU = offreSite.maxi; // le Site Starter, et le Site Maxi (le Starter avec la boutique en ligne)
+const ESS = offreSite.starter, BOU = offreSite.maxi; // le Site Starter, et le Site Ultra (le Starter avec la boutique en ligne)
 const prixPage = eur((aLaDemande.find((x) => x.id === 'packseo' && !x.retire) || { prix: 0 }).prix); // une page de visibilité Google
 const mini = forfaits.find((f) => f.id === 'base') || forfaits[0]; // Mini, le seul abonnement, facultatif
 const AUTO = creationSeule.name; // sans abonnement
 const delaiModif = `jusqu’à ${mini.delai.replace(/ heures?$/, ' h')}`; // une modification peut prendre jusqu'à 48 h
 const prix = eur(ESS.price); // le Site Starter
-const prixBoutique = eur(BOU.price); // le Site Maxi, avec la boutique
+const prixBoutique = eur(BOU.price); // le Site Ultra, avec la boutique
 const pagesStarter = ESS.pagesGoogle; // les pages de visibilité Google comprises dans le Starter
-const pagesMaxi = BOU.pagesGoogle; // et dans le Maxi
-// Le nom de domaine est compris dans le forfait Mini. Le client qui garde le sien reçoit des mois de forfait offerts (domaineMien).
-const moisMien = (mini.domaineMien || 1) > 1 ? `${mini.domaineMien} mois` : 'un mois';
+const pagesUltra = BOU.pagesGoogle; // et dans l'Ultra
+// 6 décembre 2026 : MOIS mois de forfait Mini offerts avec les deux sites ; le nom de domaine acheté par nous : DOM € à la commande,
+// offert avec le Site Ultra (si le nom est libre), rien si le client garde le sien ; son renouvellement est dans le forfait Mini.
+const MOIS = creation.moisOfferts;
+const DOM = eur(creation.domaineCreation);
 const EN_FOIS = `en ${fractionne.fois} fois avec ${fractionne.organismes}`; // par un organisme externe, sur la page de paiement
 const marcheVitrine = `${mille(marche.vitrineMin)} et ${mille(marche.vitrineMax)} €`;
 const remise = `${evenement.remise} %`; // le code événement, sur la création du site
@@ -261,7 +263,7 @@ Vous nous envoyez vos photos et quelques notes sur chaque pièce. La petite band
 
 ## Le prix
 
-- **La création du site** : ${prix} € le ${ESS.name} pour la galerie, ou ${prixBoutique} € le ${BOU.name} pour vendre en ligne, avec ${pagesMaxi} pages de visibilité Google.
+- **La création du site** : ${prix} € le ${ESS.name} pour la galerie, ou ${prixBoutique} € le ${BOU.name} pour vendre en ligne, avec ${pagesUltra} pages de visibilité Google.
 - **Ensuite** : le forfait ${AUTO} ou le forfait ${mini.name}, à ${eur(mini.month)} € par mois, sans engagement.
 
 Le site se règle en commandant, d’un coup ou ${EN_FOIS}. Une nouvelle collection à présenter ? Avec le forfait ${mini.name}, c’est une modification incluse.`,
@@ -269,7 +271,7 @@ Le site se règle en commandant, d’un coup ou ${EN_FOIS}. Une nouvelle collect
       { q: 'Faut-il un statut pour vendre ses créations en ligne ?', a: 'Oui, dès que vous vendez de façon régulière. La micro-entreprise est la solution la plus courante pour démarrer. Les artistes auteurs ont un régime à part : renseignez-vous auprès de l’Urssaf avant d’ouvrir la boutique.' },
       { q: 'Mes photos sont-elles protégées une fois en ligne ?', a: 'Vos œuvres et vos photos restent à vous : le droit d’auteur s’applique sans aucune démarche. Nous publions des images assez grandes pour être belles à l’écran, sans mettre en ligne vos fichiers en pleine qualité.' },
       { q: 'Je vends déjà sur une place de marché, un site est-il utile ?', a: 'Oui, les deux se complètent. La place de marché amène du passage. Votre site, lui, porte votre nom, sans concurrent affiché à côté.' },
-      { q: 'Combien coûte un site avec boutique pour un créateur ?', a: `Le ${BOU.name} coûte ${prixBoutique} € pour la création. Il comprend le site, le panier, le paiement en ligne sécurisé, le suivi des commandes et ${pagesMaxi} pages de visibilité Google. Vous ajoutez vos pièces vous-même, autant que vous voulez.` },
+      { q: 'Combien coûte un site avec boutique pour un créateur ?', a: `Le ${BOU.name} coûte ${prixBoutique} € pour la création. Il comprend le site, le panier, le paiement en ligne sécurisé, le suivi des commandes et ${pagesUltra} pages de visibilité Google. Vous ajoutez vos pièces vous-même, autant que vous voulez.` },
     ],
     voir: ['/guides/creer-boutique-en-ligne/', '/realisations/', '/tarifs/'],
   },
@@ -799,7 +801,7 @@ Commande en ligne, puis un questionnaire précis : votre tournée, votre carte, 
 - **Le site** : ${prix} € la création d’un ${ESS.name}.
 - **Puis** : le forfait ${AUTO}, si vous mettez à jour vous-même, ou le forfait ${mini.name}, à ${eur(mini.month)} € par mois, sans engagement, pour qu’on s’en charge.
 
-Pas encore de nom de domaine ? Avec le forfait ${mini.name}, il est compris, et réservé à votre nom. Vous en avez déjà un ? Vous le gardez, avec ${moisMien} de forfait offert.`,
+Pas encore de nom de domaine ? Nous le prenons à votre nom et le branchons sur votre site pour ${DOM} €, une fois. Vous en avez déjà un ? Vous le gardez, gratuitement. Et les ${MOIS} premiers mois du forfait ${mini.name} vous sont offerts.`,
     faq: [
       { q: 'Ma tournée change chaque semaine, le site peut-il suivre ?', a: `Oui. Avec le forfait ${mini.name}, vous corrigez le planning vous-même depuis votre espace client, ou vous nous envoyez la nouvelle tournée pour qu’elle soit mise en ligne.` },
       { q: 'Puis-je prendre des commandes à l’avance par le site ?', a: `Pour commencer, un bouton d’appel suffit : le client commande et passe à l’heure convenue. Une commande payée en ligne est possible avec le ${BOU.name}, si votre organisation le permet.` },

@@ -4,9 +4,9 @@ const { types, forfaits, bande, creation, creationSeule, aLaDemande } = require(
 const minus = (t) => t.charAt(0).toLowerCase() + t.slice(1);
 const T = (id) => types.find((t) => t.id === id);
 const page = T('une-page'); // le Site Starter
-const maxi = T('boutique'); // le Site Maxi (le Starter avec la boutique en ligne)
+const maxi = T('boutique'); // le Site Ultra, ex-Maxi (le Starter avec la boutique en ligne)
 // L'offre (6 décembre 2026) : deux sites payés une fois, le Site Starter (avec des pages de visibilité Google comprises) et le
-// Site Maxi (avec la boutique en ligne, plus de pages Google et la première année du forfait Mini offerte). Puis Autonomie
+// Site Ultra (avec la boutique en ligne, plus de pages Google et le nom de domaine offert), 6 mois de forfait Mini offerts avec les deux. Puis Autonomie
 // (config.creationSeule, sans abonnement, export du site remis au client) ou Mini (au mois, sans engagement, facultatif :
 // modifications incluses, une demande à la fois). Une page de visibilité Google en plus se prend en extra depuis l'espace client,
 // payée une fois par carte. « Chez les Minis Monstres » reste : c'est le nom de la marque.
@@ -66,7 +66,7 @@ Une fleuriste prend un hébergement très bon marché pour son site. Tout va bie
 Avec le [forfait](/tarifs/) ${mini.name}, vous n'avez pas à chercher un hébergeur : l'hébergement est compris, sur un serveur de qualité, quel que soit votre site. Vous n'avez ni facture à part ni réglage à faire. Avec le forfait ${AUTO}, vous choisissez votre hébergeur et vous y installez l'export de votre site. Pour comprendre ce qu'est la machine elle-même, lisez la définition du [serveur](/lexique/serveur-web/).`,
     faq: [
       { q: 'Peut-on avoir un site sans hébergement ?', a: 'Non. Un site doit être posé quelque part pour être visible. Certaines plateformes intègrent l’hébergement dans leur abonnement, mais il existe toujours, même quand on ne le voit pas.' },
-      { q: 'Combien coûte un hébergement ?', a: `Les prix varient beaucoup selon la puissance et le service. Chez nous, il est compris dans le forfait ${mini.name}, à ${mini.month} € par mois, qui couvre aussi l’entretien du site et le nom de domaine, sans supplément.` },
+      { q: 'Combien coûte un hébergement ?', a: `Les prix varient beaucoup selon la puissance et le service. Chez nous, il est compris dans le forfait ${mini.name}, à ${mini.month} € par mois, qui couvre aussi l’entretien du site et le renouvellement du nom de domaine, sans supplément.` },
       { q: 'Puis-je changer d’hébergeur plus tard ?', a: 'Oui. On copie les fichiers du site chez le nouvel hébergeur, puis on fait pointer le nom de domaine vers lui. Bien fait, le changement passe inaperçu pour vos visiteurs.' },
     ],
     voir: ['serveur-web', 'maintenance-site', 'sauvegarde-site'],

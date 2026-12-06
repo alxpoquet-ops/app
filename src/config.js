@@ -128,14 +128,18 @@ const sections = {
 // La promo passe par le flyer : code LANCEMENT15, -15 % sur la création, jusqu'au 31 janvier 2027 (evenement ci-dessous).
 const lancement = { actif: false, nom: 'Offre de lancement', prix: 400, jusquau: '2027-11-25', jusquauTexte: '25 novembre 2027' };
 // 6 décembre 2026 (Alex) : DEUX OFFRES. « Starter » : le site comme aujourd'hui, avec 5 pages de visibilité Google, 400 €.
-// « Maxi » : le site, l'e-commerce et 20 pages de visibilité Google, 800 €, avec l'hébergement et le nom de domaine offerts
-// la première année (12 mois de forfait Mini offerts). Le forfait Mini passe à 9 € par mois, nom de domaine compris ; si le
-// client garde son propre nom de domaine, on lui offre un mois de forfait. « Votre site dès 400 €. »
-// Les ids ne changent pas (l'extension et les anciennes commandes les lisent) : 'une-page' = Starter, 'boutique' = Maxi.
-// ecommerce (et boutique, son ancien nom) : l'écart entre Maxi et Starter, lu par l'extension pour les anciennes commandes.
-// pagesStarter, pagesMaxi : les pages de visibilité Google comprises, écrites par l'équipe avec le site.
-// moisMaxi : les mois de forfait Mini offerts avec le Maxi, crédités au paiement (extension : aled08e_mois_offerts_ajouter).
-const creation = { prix: lancement.actif ? lancement.prix : 400, prixNormal: 400, ecommerce: 400, boutique: 400, pagesStarter: 5, pagesMaxi: 20, moisMaxi: 12, pagePlus: 10, pagesPlusMax: 0, boutiqueProduits: 0, boutiqueSlot: 0 };
+// « Ultra » (ex-Maxi, renommé le 6 décembre 2026) : le site, l'e-commerce et 20 pages de visibilité Google, 800 €.
+// Alex, 6 décembre 2026 (2e décision) : 6 mois de forfait Mini offerts avec les DEUX offres (moisOfferts) ; si le client n'a
+// pas de nom de domaine, 50 € de plus sur la commande (domaineCreation : achat du domaine, réglages, liaison avec le serveur
+// des Minis Monstres, https), OFFERTS avec le Site Ultra si le nom est libre (types[].domaineOffert). Le client qui garde
+// son nom de domaine ne paie rien de plus (plus de mois offert pour ça). Le forfait Mini reste à 9 € par mois, renouvellement
+// du nom de domaine compris. « Votre site dès 400 €. »
+// Les ids ne changent pas (l'extension et les anciennes commandes les lisent) : 'une-page' = Starter, 'boutique' = Ultra (ex-Maxi).
+// ecommerce (et boutique, son ancien nom) : l'écart entre Ultra et Starter, lu par l'extension pour les anciennes commandes.
+// pagesStarter, pagesMaxi : les pages de visibilité Google comprises (Starter 5, Ultra 20), écrites par l'équipe avec le site.
+// moisOfferts : les mois de forfait Mini offerts avec chaque offre, crédités au paiement (extension : aled08e_cmd_mois_offre).
+// domaineCreation : le nom de domaine acheté et mis en place par nous, payé une fois à la commande (offert avec l'Ultra).
+const creation = { prix: lancement.actif ? lancement.prix : 400, prixNormal: 400, ecommerce: 400, boutique: 400, pagesStarter: 5, pagesMaxi: 20, moisOfferts: 6, domaineCreation: 50, pagePlus: 10, pagesPlusMax: 0, boutiqueProduits: 0, boutiqueSlot: 0 };
 // Offre événement : un code donné sur une foire, un marché, un salon ou un événement professionnel.
 // remise : en %, sur la création du site (site et options payés une fois). Les codes valables se règlent dans
 // l'extension WordPress (Réglages, « Codes événement ») : le serveur vérifie le code et recalcule le prix.
@@ -213,19 +217,20 @@ const types = [
     price: creation.prix,
     prixNormal: creation.prixNormal,
     pagesGoogle: creation.pagesStarter,
-    moisOfferts: 0,
+    moisOfferts: creation.moisOfferts,
+    domaineOffert: false,
     delai: 'moins d’une semaine',
     pitch: `Votre site professionnel, créé avec vos informations, vos photos et vos couleurs, et ${creation.pagesStarter} pages de visibilité Google pour être trouvé.`,
     qui: 'Pour exister sur internet, être joignable et être trouvé sur Google.',
     ideal: 'idéal pour être visible vite, à petit prix',
     pourQui: 'Pour toute activité qui veut un site clair, rapide et à son image : artisan, commerçant, indépendant, association, profession libérale.',
-    inclus: [...INCLUS_ESSENTIEL.slice(0, 6), `${creation.pagesStarter} pages de visibilité Google comprises`, ...INCLUS_ESSENTIEL.slice(6)],
+    inclus: [...INCLUS_ESSENTIEL.slice(0, 6), `${creation.pagesStarter} pages de visibilité Google comprises`, ...INCLUS_ESSENTIEL.slice(6), `${creation.moisOfferts} mois d’hébergement offerts (forfait Mini)`],
   },
   {
     id: 'boutique',
-    name: 'Site Maxi',
-    label: 'Site Maxi',
-    court: 'Maxi',
+    name: 'Site Ultra',
+    label: 'Site Ultra',
+    court: 'Ultra',
     emoji: '🛒',
     but: 'Vendre en ligne et être trouvé partout',
     color: 'pink',
@@ -234,15 +239,16 @@ const types = [
     price: creation.prix + creation.ecommerce,
     prixNormal: creation.prixNormal + creation.ecommerce,
     pagesGoogle: creation.pagesMaxi,
-    moisOfferts: creation.moisMaxi,
+    moisOfferts: creation.moisOfferts,
+    domaineOffert: true,
     base: 'Site Starter',
     info: 'Une boutique complète sur votre site : vos produits et vos services, un panier et le paiement en ligne sécurisé. Vous recevez un e-mail à chaque commande, et vous gérez votre catalogue, vos prix, vos promotions, la livraison et vos paiements vous-même, depuis votre espace client.',
     delai: 'moins d’une semaine',
-    pitch: `Tout le Starter, avec une vraie boutique en ligne (carte bancaire, Apple Pay, Google Pay, PayPal et bien d’autres moyens de paiement), ${creation.pagesMaxi} pages de visibilité Google, et l’hébergement et le nom de domaine offerts la première année.`,
+    pitch: `Tout le Starter, avec une vraie boutique en ligne (carte bancaire, Apple Pay, Google Pay, PayPal et bien d’autres moyens de paiement), ${creation.pagesMaxi} pages de visibilité Google, et votre nom de domaine offert.`,
     qui: 'Pour vendre vos produits et vos services sur internet, et être trouvé sur beaucoup de recherches.',
     ideal: 'idéal pour vendre, avec le paiement en ligne',
     pourQui: 'Pour vous si vous voulez vendre vos produits ou vos services en ligne, même quand votre boutique est fermée, et être trouvé sur Google. Par exemple : créateur, commerçant, producteur.',
-    inclus: ['Tout le Site Starter', `${creation.pagesMaxi} pages de visibilité Google comprises`, ...INCLUS_ECOMMERCE, `Hébergement et nom de domaine offerts la première année (${creation.moisMaxi} mois de forfait Mini)`],
+    inclus: ['Tout le Site Starter', `${creation.pagesMaxi} pages de visibilité Google comprises`, ...INCLUS_ECOMMERCE, `Nom de domaine offert : achat, réglages, liaison avec notre serveur et https (s’il est libre)`, `${creation.moisOfferts} mois d’hébergement offerts (forfait Mini)`],
   },
   {
     // RETIRÉ le 21 novembre 2026 : plus proposé. Gardé pour les anciennes commandes (l'extension le lit encore).
@@ -289,7 +295,7 @@ const types = [
 // Les sites proposés aujourd'hui (sans les retirés ni le transfert, qui a sa propre page) : le Site Essentiel, et le Site Essentiel + e-commerce.
 const typesOfferts = types.filter((t) => !t.retire && !t.horsOffre);
 // L'offre, en un objet : le site, l'option e-commerce et ce qu'elle ajoute. Lu par les composants, les pages et les contenus.
-// 6 décembre 2026 : deux offres, le Starter et le Maxi. option : ce que le Maxi ajoute au Starter (la boutique), gardé pour les
+// 6 décembre 2026 : deux offres, le Starter et l'Ultra. option : ce que l'Ultra ajoute au Starter (la boutique), gardé pour les
 // textes qui parlent de la boutique et pour l'extension.
 const offreSite = {
   site: types[0],
@@ -307,7 +313,7 @@ const modules = [
   { id: 'galerie', nom: 'Galerie', icon: 'image', d: 'Vos photos : vos réalisations, votre lieu, vos produits.' },
   { id: 'faq', nom: 'Questions fréquentes', icon: 'message-circle', d: 'Les réponses aux questions que vos clients posent souvent.' },
   { id: 'contact', nom: 'Contact', icon: 'mail', d: 'Le formulaire, vos horaires, votre adresse.' },
-  { id: 'boutique', nom: 'Boutique', icon: 'shopping-bag', option: true, d: 'Avec le Site Maxi : vos articles, le panier et le paiement en ligne.' },
+  { id: 'boutique', nom: 'Boutique', icon: 'shopping-bag', option: true, d: 'Avec le Site Ultra : vos articles, le panier et le paiement en ligne.' },
 ];
 // (ancienne petite étoile des « révisions illimitées » : retirée le 21 novembre 2026, la V1 est livrée directement)
 const revisionsNote = '';
@@ -396,10 +402,11 @@ const forfaits = [
     emoji: '🔵',
     color: 'mint',
     month: 9,
-    // 6 décembre 2026 (Alex) : 9 € par mois, hébergement ET nom de domaine compris (avant : 10 €, + 2 € pour le nom de domaine).
-    // domaine : plus rien à ajouter. domaineMien : les mois de forfait offerts si le client garde son propre nom de domaine.
+    // 6 décembre 2026 (Alex) : 9 € par mois, hébergement et renouvellement du nom de domaine compris (avant : 10 €, + 2 €).
+    // domaine : plus rien à ajouter chaque mois. domaineMien : 0 depuis la 2e décision du 6 décembre 2026 (plus de mois
+    // offert à qui garde son nom de domaine) ; le nom de domaine acheté par nous se paie une fois : creation.domaineCreation.
     domaine: 0,
-    domaineMien: 1,
+    domaineMien: 0,
     quota: 1,
     periode: 'trimestre',
     illimite: true,
@@ -413,9 +420,9 @@ const forfaits = [
     modifs: 'modifications incluses',
     conseil: false,
     tagline: 'Sans engagement',
-    pitch: 'On s’occupe de tout : l’hébergement, le nom de domaine, et votre site qui reste en ligne, protégé et à jour. Vos modifications sont incluses, et vous les demandez directement depuis votre espace client. Vous avez déjà votre nom de domaine ? On vous offre un mois.',
-    main: ['Modifications incluses', 'Hébergement', 'Les Minis Monstres à votre service', 'Sauvegardes automatiques', 'Sécurité', 'Maintenance technique', 'Espace client', 'Demandes de modification directement depuis votre espace client', 'Nom de domaine compris', 'Vous gardez votre nom de domaine : un mois offert'],
-    details: ['Hébergement : l’endroit où votre site reste accessible 24 h/24', 'Nom de domaine : l’adresse de votre site, compris dans le forfait et à votre nom (déjà le vôtre ? un mois de forfait offert)', 'Sauvegardes automatiques : une copie de sécurité de votre site, faite toute seule', 'Sécurité : le petit cadenas et la protection contre les attaques', 'Maintenance technique : votre site reste à jour', 'Espace client : tout se gère au même endroit, depuis votre téléphone', 'Les Minis Monstres à votre service : une question, et on vous répond', 'Modifications incluses : Bricou clarifie votre demande, l’équipe fait la modification, une demande à la fois', 'Vos demandes se font directement depuis votre espace client'],
+    pitch: 'On s’occupe de tout : l’hébergement, le nom de domaine, et votre site qui reste en ligne, protégé et à jour. Vos modifications sont incluses, et vous les demandez directement depuis votre espace client.',
+    main: ['Modifications incluses', 'Hébergement', 'Les Minis Monstres à votre service', 'Sauvegardes automatiques', 'Sécurité', 'Maintenance technique', 'Espace client', 'Demandes de modification directement depuis votre espace client', 'Renouvellement du nom de domaine compris'],
+    details: ['Hébergement : l’endroit où votre site reste accessible 24 h/24', 'Nom de domaine : l’adresse de votre site, à votre nom, renouvelée chaque année dans le forfait', 'Sauvegardes automatiques : une copie de sécurité de votre site, faite toute seule', 'Sécurité : le petit cadenas et la protection contre les attaques', 'Maintenance technique : votre site reste à jour', 'Espace client : tout se gère au même endroit, depuis votre téléphone', 'Les Minis Monstres à votre service : une question, et on vous répond', 'Modifications incluses : Bricou clarifie votre demande, l’équipe fait la modification, une demande à la fois', 'Vos demandes se font directement depuis votre espace client'],
     features: ['Modifications incluses', 'Hébergement', 'Nom de domaine', 'Sauvegardes automatiques', 'Sécurité', 'Maintenance technique'],
   },
 ];

@@ -3,8 +3,8 @@
 // aucun tiret long, aucun prix d'un concurrent nommé (seule la fourchette du marché de config.marche est citée),
 // aucun faux avis, et pas de phrase de 9 mots ou plus reprise d'une autre page.
 // Offre du 6 décembre 2026 : deux sites payés une fois (config.offreSite), assemblés à partir de nos modules : le Site Starter
-// (type 'une-page', avec des pages de visibilité Google comprises) et le Site Maxi (type 'boutique' : le Starter, la boutique en ligne,
-// plus de pages Google et la première année du forfait Mini offerte). Pour grandir encore sur Google, l'extra « page de visibilité
+// (type 'une-page', avec des pages de visibilité Google comprises) et le Site Ultra (type 'boutique' : le Starter, la boutique en ligne,
+// plus de pages Google et le nom de domaine offert), 6 mois de forfait Mini offerts avec l'un ou l'autre. Pour grandir encore sur Google, l'extra « page de visibilité
 // Google » (prix et packs dans config.aLaDemande). Puis deux façons de faire vivre le site : Autonomie (config.creationSeule, sans abonnement, export du site remis au client)
 // ou Mini (config.forfaits[0], au mois, sans engagement, modifications incluses, une demande à la fois). L'abonnement est facultatif.
 // Trois extras seulement : la page de visibilité Google (payée une fois, par carte, depuis l'espace client), la traduction
@@ -20,12 +20,15 @@ const eur = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', 
 const mille = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ' '); // 1500 → 1 500
 const minus = (t) => t.charAt(0).toLowerCase() + t.slice(1);
 
-// L'offre : deux sites (ESS = le Site Starter, BOU = le Site Maxi), un abonnement facultatif (Mini) ou la formule Autonomie, et trois extras.
+// L'offre : deux sites (ESS = le Site Starter, BOU = le Site Ultra), un abonnement facultatif (Mini) ou la formule Autonomie, et trois extras.
 const ESS = cfg.offreSite.starter, BOU = cfg.offreSite.maxi;
 const mini = forfaits.find((f) => f.id === 'base') || forfaits[0]; // Mini, le seul abonnement
-// Le nom de domaine est compris dans le forfait Mini. Le client qui garde le sien reçoit des mois de forfait offerts (domaineMien).
-const moisMien = mini.domaineMien || 1;
-const moisMienTxt = moisMien > 1 ? `${moisMien} mois` : 'un mois';
+// 6 décembre 2026 : MOIS mois de forfait Mini offerts avec les deux sites (creation.moisOfferts). Le nom de domaine acheté et mis
+// en place par nous coûte DOM € à la commande (creation.domaineCreation), offert avec le Site Ultra si le nom est libre, rien si le
+// client garde le sien. Son renouvellement chaque année est compris dans le forfait Mini.
+const MOIS = creation.moisOfferts;
+const DOM = creation.domaineCreation;
+const AN1 = ESS.price + DOM + (12 - MOIS) * mini.month; // un Starter, avec le nom de domaine acheté par nous et le forfait Mini, la première année
 const AUTO = creationSeule.name; // sans abonnement
 const pageGoogle = aLaDemande.find((x) => x.id === 'packseo' && !x.retire) || { name: 'Page de visibilité Google', prix: 0 };
 const prixPage = eur(pageGoogle.prix); // la page de visibilité Google, payée une fois
@@ -189,7 +192,7 @@ Au démarrage, chaque euro compte. C'est pour cela que vous pouvez étaler le pa
 - **Ou ${EN_FOIS}**, directement sur la page de paiement : l’organisme règle le site pour vous, et vous le remboursez petit à petit, selon son accord.
 - **Ensuite, c’est vous qui choisissez** : ${eur(creationSeule.month)} € par mois avec le forfait ${AUTO}, où vous gérez tout vous-même, ou ${eur(mini.month)} € par mois avec le forfait ${mini.name}, sans engagement.
 
-Avec le forfait ${mini.name}, l’hébergement, l’endroit où votre site reste accessible jour et nuit, est compris, tout comme le nom de domaine (l’adresse de votre site), réservé à votre nom. Sur la première année, un ${ESS.name} avec le forfait ${mini.name} vous revient donc à ${eur(ESS.price)} € + 12 × ${eur(mini.month)} €, soit ${eur(ESS.price + 12 * mini.month)} €. Vous connaissez le coût exact avant de vous engager, sans devis à rallonge.
+Avec le forfait ${mini.name}, l’hébergement, l’endroit où votre site reste accessible jour et nuit, est compris, tout comme le renouvellement du nom de domaine (l’adresse de votre site). Ses ${MOIS} premiers mois sont offerts. Pas encore de nom de domaine ? Nous l’achetons à votre nom et le mettons en place pour ${eur(DOM)} € à la commande. Sur la première année, un ${ESS.name} avec le forfait ${mini.name} vous revient donc à ${eur(ESS.price)} € + ${eur(DOM)} € + ${12 - MOIS} × ${eur(mini.month)} €, soit ${eur(AN1)} €. Vous connaissez le coût exact avant de vous engager, sans devis à rallonge.
 
 ## Les mentions obligatoires
 
@@ -254,7 +257,7 @@ Chez nous, tout est affiché avant la commande, toujours dans le même ordre.
 ### 1. La création du site
 
 - **${ESS.name}, ${eur(ESS.price)} €** : votre site, créé par l’équipe avec vos textes, vos photos et vos couleurs, et ${ESS.pagesGoogle} pages de visibilité Google comprises.
-- **${BOU.name}, ${eur(BOU.price)} €** : tout le ${ESS.court}, plus une boutique complète pour vendre sur internet, ${BOU.pagesGoogle} pages de visibilité Google, et la première année du forfait ${mini.name} offerte.
+- **${BOU.name}, ${eur(BOU.price)} €** : tout le ${ESS.court}, plus une boutique complète pour vendre sur internet, ${BOU.pagesGoogle} pages de visibilité Google, et le nom de domaine offert.
 - **Des pages Google en plus, ${prixPage} € la page** : plus tard, depuis votre espace client, pour être trouvé sur plus de recherches.
 
 Ensuite, avec le forfait ${mini.name}, vous modifiez vous-même vos textes et vos photos, à volonté.
@@ -264,9 +267,9 @@ Ensuite, avec le forfait ${mini.name}, vous modifiez vous-même vos textes et vo
 - **Forfait ${AUTO}, ${eur(creationSeule.month)} € par mois** : vous recevez l’export du site, une copie complète avec une courte notice. L’hébergement, le nom de domaine, les sauvegardes et les mises à jour sont à votre charge.
 - **Forfait ${mini.name}, ${eur(mini.month)} € par mois**, sans engagement : nous gardons le site en ligne, protégé et à jour. Vos modifications sont incluses, une demande à la fois.
 
-Le nom de domaine est compris dans le forfait ${mini.name}, réservé à votre nom. Vous avez déjà le vôtre ? Gardez-le : nous vous offrons alors ${moisMienTxt} de forfait.
+Avec les deux sites, les ${MOIS} premiers mois du forfait ${mini.name} sont offerts. L’abonnement est facultatif, et il démarre le jour où votre site est mis en ligne.
 
-L’abonnement est facultatif, et il démarre le jour où votre site est mis en ligne.
+Le nom de domaine ? Vous avez déjà le vôtre : gardez-le, sans rien payer de plus. Sinon, nous l’achetons à votre nom, avec les réglages, la liaison avec notre serveur et le cadenas https : ${eur(DOM)} € une seule fois, à la commande, offerts avec le ${BOU.court} si le nom est libre. Le forfait ${mini.name} comprend ensuite son renouvellement.
 
 ### 3. Les extras, seulement si besoin
 
@@ -280,12 +283,12 @@ Côté paiement, le site se règle en entier en commandant. Sur la page de paiem
 ## Trois exemples sur la première année
 
 - **Un artisan avec un ${ESS.name}, avec le forfait ${AUTO}** : ${eur(ESS.price)} €. Son hébergement et son nom de domaine sont à sa charge.
-- **Un commerce avec un ${ESS.name} et le forfait ${mini.name}** : ${eur(ESS.price)} € + 12 × ${eur(mini.month)} € = **${eur(ESS.price + 12 * mini.month)} €**, nom de domaine et ${ESS.pagesGoogle} pages de visibilité Google compris. Avec ${ESS.pagesGoogle} pages Google de plus : ${eur(ESS.price + 12 * mini.month)} € + ${ESS.pagesGoogle} × ${prixPage} € = **${eur(ESS.price + 12 * mini.month + ESS.pagesGoogle * pageGoogle.prix)} €**.
-- **Un créateur avec un ${BOU.name} et le forfait ${mini.name}** : **${eur(BOU.price)} €**, car les ${BOU.moisOfferts} premiers mois du forfait sont offerts avec le ${BOU.court}.
+- **Un commerce avec un ${ESS.name} et le forfait ${mini.name}** : ${eur(ESS.price)} € + ${eur(DOM)} € pour son nom de domaine + ${12 - MOIS} × ${eur(mini.month)} € = **${eur(AN1)} €**, ${ESS.pagesGoogle} pages de visibilité Google comprises, car ses ${MOIS} premiers mois de forfait sont offerts. Avec ${ESS.pagesGoogle} pages Google de plus : ${eur(AN1)} € + ${ESS.pagesGoogle} × ${prixPage} € = **${eur(AN1 + ESS.pagesGoogle * pageGoogle.prix)} €**.
+- **Un créateur avec un ${BOU.name} et le forfait ${mini.name}** : ${eur(BOU.price)} € + ${12 - MOIS} × ${eur(mini.month)} € = **${eur(BOU.price + (12 - MOIS) * mini.month)} €**, nom de domaine offert, ${MOIS} mois de forfait offerts aussi.
 
-Le commerce garde son propre nom de domaine ? ${moisMien > 1 ? `${moisMien} mois` : 'Un mois'} de forfait lui est offert, soit ${eur(moisMien * mini.month)} € de moins.
+Le commerce garde son propre nom de domaine ? Il ne paie pas les ${eur(DOM)} €, soit **${eur(AN1 - DOM)} €** sur la première année.
 
-Les années suivantes, il ne reste que l’abonnement : ${eur(mini.month)} € par mois avec le forfait ${mini.name}, nom de domaine compris, que votre site soit un ${ESS.court} ou un ${BOU.court}.
+Les années suivantes, il ne reste que l’abonnement : ${eur(mini.month)} € par mois avec le forfait ${mini.name}, renouvellement du nom de domaine compris, que votre site soit un ${ESS.court} ou un ${BOU.court}.
 
 ## Pourquoi nos prix restent doux
 
@@ -489,11 +492,11 @@ Avant de vous attacher à un nom, vérifiez deux choses :
 
 ## Et si j'ai déjà un nom de domaine ?
 
-Vous le gardez : il suffit de l’indiquer à la commande, et nous le relions à votre nouveau site. Avec le forfait ${mini.name}, ${moisMienTxt} de forfait vous est alors offert. Vous avez aussi votre hébergement ? Choisissez le forfait ${AUTO} : vous recevez l’export de votre site, à installer chez votre hébergeur.
+Vous le gardez : il suffit de l’indiquer à la commande, et nous le relions à votre nouveau site, sans rien de plus à payer. Pas encore de nom ? Nous l’achetons à votre nom et le relions à votre site pour ${eur(DOM)} €, une seule fois, et c’est offert avec le ${BOU.name} si le nom est libre. Vous avez aussi votre hébergement ? Choisissez le forfait ${AUTO} : vous recevez l’export de votre site, à installer chez votre hébergeur.
 
 ## Qui s'occupe du renouvellement ?
 
-C’est le piège classique : on oublie l’échéance, le nom expire, et le site disparaît du jour au lendemain. Avec le [forfait](/tarifs/) ${mini.name}, le nom de domaine est compris : il est à votre nom, et nous le renouvelons pour vous chaque année, sans rien de plus à payer. Vous n’avez aucune date à surveiller. Si vous gardez le vôtre, le renouvellement reste chez vous. Avec le forfait ${AUTO}, notez bien la date : le renouvellement est à votre charge.`,
+C’est le piège classique : on oublie l’échéance, le nom expire, et le site disparaît du jour au lendemain. Avec le [forfait](/tarifs/) ${mini.name}, le renouvellement est compris : le nom est à votre nom, et nous le renouvelons pour vous chaque année, sans rien de plus à payer. Vous n’avez aucune date à surveiller. Si vous gardez le vôtre, le renouvellement reste chez vous. Avec le forfait ${AUTO}, notez bien la date : le renouvellement est à votre charge.`,
     faq: [
       { q: 'Le nom que je voulais est déjà pris, que faire ?', a: 'Essayez une variante simple : ajouter votre ville, votre prénom ou votre métier. Évitez seulement de changer une lettre par rapport à un concurrent, cela crée de la confusion pour vos clients.' },
       { q: 'Dois-je prendre le .fr et le .com en même temps ?', a: 'Ce n’est pas nécessaire pour démarrer. Un seul nom bien choisi suffit à la grande majorité des petites entreprises.' },
@@ -612,7 +615,7 @@ Vendre en ligne à des particuliers impose quelques obligations : afficher des *
 ## Combien ça coûte
 
 - **Le ${BOU.name} : ${eur(BOU.price)} €** pour la création. Il reprend tout le ${ESS.name}, avec ${BOU.pagesGoogle} pages de visibilité Google, et ajoute la boutique complète : le catalogue, le panier, le paiement en ligne sécurisé, la gestion des commandes et les e-mails automatiques. Nous configurons la boutique, puis vous gérez votre catalogue en toute liberté. Vous la réglez à la commande, d’un coup ou ${EN_FOIS}.
-- **Ensuite, Forfait ${AUTO} ou Forfait ${mini.name}.** Avec le forfait ${AUTO}, vous hébergez la boutique vous-même, sans rien nous payer chaque mois. Avec le forfait ${mini.name}, à ${eur(mini.month)} € par mois, nous gardons votre boutique en ligne et en bon état : l’hébergement (l’endroit où elle reste accessible 24 h/24), des copies de sécurité régulières, les vérifications techniques et le nom de domaine. Avec le ${BOU.court}, ce forfait vous est offert les ${BOU.moisOfferts} premiers mois. Le détail est sur la page [tarifs](/tarifs/).
+- **Ensuite, Forfait ${AUTO} ou Forfait ${mini.name}.** Avec le forfait ${AUTO}, vous hébergez la boutique vous-même, sans rien nous payer chaque mois. Avec le forfait ${mini.name}, à ${eur(mini.month)} € par mois, nous gardons votre boutique en ligne et en bon état : l’hébergement (l’endroit où elle reste accessible 24 h/24), des copies de sécurité régulières, les vérifications techniques et le renouvellement du nom de domaine. Les ${MOIS} premiers mois de ce forfait vous sont offerts, et avec le ${BOU.court}, le nom de domaine aussi. Le détail est sur la page [tarifs](/tarifs/).
 
 Le service de paiement prélève de son côté une petite commission sur chaque vente. C'est le cas pour toutes les boutiques en ligne, quelle que soit la solution choisie.
 

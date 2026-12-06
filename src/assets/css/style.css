@@ -3827,3 +3827,7 @@ button.app-logout { border: 0; background: none; font: inherit; cursor: pointer;
 .paiements { list-style: none; margin: .9rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem; }
 .paiements li { padding: .3rem .7rem; border-radius: 999px; background: var(--card); font-size: .85rem; font-weight: 600; }
 @media (min-width: 900px) { .site-cartes.is-duo { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 860px; margin: 0 auto; } }
+
+/* Le nom de domaine sur la carte du Site Starter (6 décembre 2026) : 50 € une fois, offert avec l'Ultra */
+.site-domaine { display: flex; align-items: flex-start; gap: 8px; margin: -2px 0 10px; padding: 6px 12px; font-size: .88rem; line-height: 1.35; color: var(--muted); }
+.site-domaine .ico { flex: none; width: 16px; height: 16px; margin-top: 2px; }

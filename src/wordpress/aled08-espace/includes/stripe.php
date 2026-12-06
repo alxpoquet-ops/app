@@ -211,6 +211,8 @@ function aled08e_stripe_checkout($cid) {
         $o = aled08e_option($oid);
         if ($o && $o['once'] > 0) $items[] = $once('Option : ' . $o['name'], $o['once'], 'option');
     }
+    // le nom de domaine acheté et mis en place par nous (50 €, offert avec le Site Ultra) : achat, réglages, liaison, https
+    if ((float) ($m['domaine_une_fois'] ?? 0) > 0) $items[] = $once('Nom de domaine ' . $c['domaine'] . ' : achat et mise en place (réglages, liaison avec notre serveur, https)', (float) $m['domaine_une_fois'], 'domaine');
     if (!empty($c['pages_plus'])) $items[] = $once('Option : ' . aled08e_cmd_pages_plus_txt($c['pages_plus']) . ' (' . (int) $c['pages_plus'] . ' × ' . aled08e_euro_txt(aled08e_cmd_page_prix()) . ')', $c['pages_plus'] * aled08e_cmd_page_prix(), 'option');
     $cfg = ['type' => $c['type'], 'forfait' => $c['forfait'], 'periode' => $c['periode'], 'lissage' => $c['lissage'], 'options' => $c['options'], 'pages_plus' => $c['pages_plus'] ?? 0, 'domaine' => $c['domaine'], 'domaine_mien' => $c['domaine_mien'], 'parrain' => $c['parrain']];
     $params = [

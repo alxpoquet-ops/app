@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Les Minis Monstres Espace client
  * Description: L'espace client des Minis Monstres sur la page /mon-espace/ et la gestion du site : commandes passées sur /commander/, paiement Stripe, comptes clients automatiques, demandes de modification, parrainage, tableau de bord.
- * Version: 2.19.4
+ * Version: 2.20.0
  * Requires PHP: 7.4
  * Author: Les Minis Monstres
  * License: GPL-2.0-or-later
  */
 defined('ABSPATH') || exit;
 
-define('ALED08E_VERSION', '2.19.4');
+define('ALED08E_VERSION', '2.20.0');
 define('ALED08E_FILE', __FILE__);
 define('ALED08E_ROLE', 'aled08_client');
 define('ALED08E_CPT', 'aled08_demande');
@@ -1004,6 +1004,7 @@ function aled08e_panel_commande($cmd, $u, $D) {
           <p class="app-sub">Paiement</p>
           <ul class="esp-amounts">
             <li><span><?php echo $toutPaye ? 'Création du site, à la commande' : 'Acompte de ' . (int) $D['acompte'] . ' % à la commande'; ?></span><b><?php echo aled08e_euro($m['acompte']); // phpcs:ignore ?></b><small><?php echo in_array($s, aled08e_cmd_statuts_payes(), true) ? 'payé, merci !' : ($toutPaye ? 'en une fois, ou en 3 ou 4 fois avec Alma ou Klarna' : 'à payer à la commande'); ?></small></li>
+            <?php if ((float) ($m['domaine_une_fois'] ?? 0) > 0) : ?><li><span>Nom de domaine : achat et mise en place</span><b><?php echo aled08e_euro($m['domaine_une_fois']); // phpcs:ignore ?></b><small>à la commande, une fois</small></li><?php endif; ?>
             <?php if ($m['options_ponctuel'] > 0) : ?><li><span>Options payées une fois</span><b><?php echo aled08e_euro($m['options_ponctuel']); // phpcs:ignore ?></b><small>à la commande</small></li><?php endif; ?>
             <?php if ($cmd['reception_payee'] && $cmd['lissage']) : ?>
             <li><span>Le reste, en <?php echo (int) $m['lissage_total_echeances']; ?> fois sans frais</span><b><?php echo aled08e_euro($m['lissage_mensualite']) . ' par mois'; // phpcs:ignore ?></b><small><?php echo (int) $cmd['lissage_paye']; ?> / <?php echo (int) $m['lissage_total_echeances']; ?> échéances payées, puis plus rien à payer</small></li>

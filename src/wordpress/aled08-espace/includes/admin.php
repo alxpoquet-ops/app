@@ -356,6 +356,7 @@ function aled08e_cmd_box_detail($post) {
         . ($c['reception_payee']
             ? ($c['lissage'] ? 'reste en ' . (int) $m['lissage_total_echeances'] . ' fois, ' . aled08e_euro($m['lissage_mensualite']) . ' par mois. <strong>' . (int) $c['lissage_paye'] . ' / ' . (int) $m['lissage_total_echeances'] . ' payées</strong>' . (get_post_meta($c['id'], '_aled08_lissage_fini', true) ? ' (terminé)' : '') : 'reste payé en une fois, ' . aled08e_euro($m['solde']) . ' <strong>(payé)</strong>')
             : 'reste ' . aled08e_euro($m['solde']) . ($c['solde_paye'] ? ' <strong>(payé à la main)</strong>' : ' <strong>(à régler, ' . ($c['lissage'] ? 'le client pensait payer en ' . (int) $c['lissage'] . ' fois' : 'en une fois prévu') . ')</strong>')));
+    if ((float) ($m['domaine_une_fois'] ?? 0) > 0) $row('Nom de domaine', 'achat et mise en place : ' . aled08e_euro($m['domaine_une_fois']) . ', payé une fois à la commande');
     $row('Montant du jour de la commande', '<strong>' . aled08e_euro($m['total_jour']) . '</strong>');
     if ($c['message']) $row('Message du client', '<div class="aled08-pre">' . esc_html($c['message']) . '</div>');
     $abo = $u ? aled08e_meta($u->ID, 'abonnement') : '';

@@ -155,6 +155,15 @@ function aled08e_code_evenement_ajax() {
 add_action('wp_ajax_aled08e_code_evenement', 'aled08e_code_evenement_ajax');
 add_action('wp_ajax_nopriv_aled08e_code_evenement', 'aled08e_code_evenement_ajax');
 
+/* Le prix du nom de domaine que nous achetons et mettons en place pour le client (payé une fois, à la commande).
+ * 0 s'il garde le sien, en création seule, pour un transfert, pour le lot du jeu-concours, ou avec le Site Ultra (offert). */
+function aled08e_cmd_domaine_prix($cfg) {
+    if (!empty($cfg['domaine_mien']) || aled08e_est_seule($cfg['forfait'] ?? '') || ($cfg['type'] ?? '') === 'transfert') return 0.0;
+    if (($cfg['remise_sur'] ?? '') === 'site') return 0.0;
+    $t = aled08e_type($cfg['type'] ?? '');
+    if (!$t || !empty($t['domaineOffert'])) return 0.0;
+    return (float) (aled08e_data()['domaineCreation'] ?? 0);
+}
 function aled08e_cmd_montants($cfg) {
     $D = aled08e_data();
     $type = aled08e_type($cfg['type'] ?? '');
@@ -168,6 +177,10 @@ function aled08e_cmd_montants($cfg) {
     // le nom de domaine fourni par nous : supplément par mois (data.json domainePrix ; 0 depuis le 6 décembre 2026, il est compris dans le forfait)
     $domaineMensuel = ((float) $f['month'] > 0 && empty($cfg['domaine_mien']) && !aled08e_est_seule($cfg['forfait'] ?? '')) ? (float) ($D['domainePrix'] ?? 0) * $mult : 0.0;
     $mensuelForfait += $domaineMensuel;
+    // le nom de domaine acheté et mis en place par nous (Alex, 6 décembre 2026) : achat, réglages, liaison avec notre serveur
+    // et https, payé une fois à la commande (data.json domaineCreation, 50 €), offert avec le Site Ultra (types[].domaineOffert).
+    // Rien si le client garde son nom de domaine, en création seule, pour un transfert ou pour le lot du jeu-concours.
+    $domaineUneFois = aled08e_cmd_domaine_prix($cfg);
     $mensuelOptions = 0.0;
     $ponctuel = 0.0;
     foreach ((array) ($cfg['options'] ?? []) as $oid) {
@@ -199,13 +212,14 @@ function aled08e_cmd_montants($cfg) {
     $nb = (int) ($cfg['lissage'] ?? 0);
     $lissage = $nb > 0;
     $mensualite = $lissage ? floor($solde / $nb * 100) / 100 : 0.0; // arrondi au centime inférieur : jamais plus que le reste dû
-    $totalJour = $acompte + $ponctuel;
+    $totalJour = $acompte + $ponctuel + $domaineUneFois;
     return [
         'creation' => $creation,
         'acompte' => $acompte,
         'solde' => $solde,
         'mensuel_forfait' => $mensuelForfait,
         'domaine_mensuel' => $domaineMensuel,
+        'domaine_une_fois' => $domaineUneFois,
         'mensuel_options' => $mensuelOptions,
         'options_ponctuel' => $ponctuel,
         'pages_plus' => $pagesPlus,
@@ -227,7 +241,7 @@ function aled08e_cmd_get($id) {
         return ($v === '' || $v === false || $v === null) ? $def : $v;
     };
     $m = $g('montants', []);
-    $m = (is_array($m) ? $m : []) + ['creation' => 0, 'acompte' => 0, 'solde' => 0, 'mensuel_forfait' => 0, 'mensuel_options' => 0, 'options_ponctuel' => 0, 'lissage_mensualite' => 0, 'lissage_total_echeances' => 0, 'total_jour' => 0];
+    $m = (is_array($m) ? $m : []) + ['creation' => 0, 'acompte' => 0, 'solde' => 0, 'mensuel_forfait' => 0, 'mensuel_options' => 0, 'options_ponctuel' => 0, 'domaine_une_fois' => 0, 'lissage_mensualite' => 0, 'lissage_total_echeances' => 0, 'total_jour' => 0];
     $out = [
         'id' => (int) $id, 'ref' => (string) $g('ref', '#' . $id), 'date' => $p->post_date, 'post' => $p,
         'type' => (string) $g('type'), 'forfait' => (string) $g('forfait'), 'periode' => (string) $g('periode', 'mois'),
@@ -302,7 +316,7 @@ function aled08e_cmd_recap_txt($c) {
     if (!empty($c['pages_plus'])) $opts[] = aled08e_cmd_pages_plus_txt($c['pages_plus']) . ', ' . aled08e_euro_txt($c['pages_plus'] * aled08e_cmd_page_prix()) . ' une fois';
     if (!$c['domaine']) $dom = 'à choisir ensemble';
     elseif ($c['domaine_mien']) $dom = $c['domaine'] . ' (le client l’a déjà)';
-    else $dom = $c['domaine'] . ' (à réserver au nom du client)';
+    else $dom = $c['domaine'] . ' (à réserver au nom du client, ' . ((float) $m['domaine_une_fois'] > 0 ? 'achat et mise en place : ' . aled08e_euro_txt($m['domaine_une_fois']) . ' une fois' : 'offert') . ')';
     if ((float) $m['solde'] <= 0) $pay = 'la création en entier à la commande, en une fois, ou en 3 ou 4 fois avec Alma ou Klarna sur la page de paiement' . (aled08e_est_seule($c['forfait']) ? '' : ' ; l’abonnement démarre à la mise en ligne du site');
     else $pay = 'acompte de ' . aled08e_euro_txt($m['acompte']) . ' à la commande, puis à la réception du site : '
         . ($c['lissage'] ? 'le reste en ' . (int) $m['lissage_total_echeances'] . ' fois sans frais, ' . aled08e_euro_txt($m['lissage_mensualite']) . ' par mois (engagement de ' . (int) $m['lissage_total_echeances'] . ' mois)' . (aled08e_est_seule($c['forfait']) ? '' : ', avec l’abonnement') : 'le reste en une fois, ' . aled08e_euro_txt($m['solde']) . (aled08e_est_seule($c['forfait']) ? '' : ', et l’abonnement démarre'));
@@ -646,7 +660,7 @@ function aled08e_cmd_set_statut($id, $statut, $note = '') {
     if ($statut === 'payee' && $old === 'attente_paiement') {
         if (!get_post_meta($id, '_aled08_paye_le', true)) update_post_meta($id, '_aled08_paye_le', time()); // le contrat est conclu : le délai de rétractation part d'ici
         aled08e_compte_metas_commande($cmd); // le compte reprend les choix de la commande, maintenant qu'elle est payée
-        aled08e_cmd_mois_offre($cmd); // 6 décembre 2026 : la première année offerte avec le Site Maxi, un mois si le client garde son nom de domaine
+        aled08e_cmd_mois_offre($cmd); // 6 décembre 2026 : 6 mois de forfait Mini offerts avec le Site Starter et le Site Ultra
         aled08e_cmd_mail_client_payee($cmd);
         aled08e_cmd_mail_owner_payee($cmd);
     }
@@ -659,8 +673,9 @@ function aled08e_cmd_set_statut($id, $statut, $note = '') {
     return true;
 }
 /* Les mois de forfait Mini offerts par l'offre (Alex, 6 décembre 2026), crédités une seule fois, au paiement :
- * - le Site Maxi : la première année (data.json, types[].moisOfferts = 12) ;
- * - le client garde son propre nom de domaine : un mois (data.json, domaineMienMois = 1).
+ * - 6 mois avec le Site Starter comme avec le Site Ultra (data.json, types[].moisOfferts) ;
+ * - domaineMienMois (un mois si le client garde son nom de domaine) : 0 depuis la 2e décision du 6 décembre 2026.
+ * Une commande déjà payée garde ce qui lui a été crédité (méta _aled08_mois_offre).
  * Seulement avec le forfait Mini (rien en Autonomie), et pour les commandes passées depuis la nouvelle offre.
  * Les mois vont au compteur du client (includes/parrainage.php) : ils deviennent l'essai gratuit de l'abonnement Stripe
  * à la mise en ligne, ou suspendent ses factures s'il a déjà un abonnement en cours. */
@@ -679,7 +694,7 @@ function aled08e_cmd_mois_offre($cmd) {
     update_post_meta($cmd['id'], '_aled08_mois_offre', (string) $mois);
     if ($mois <= 0) return 0;
     $txt = aled08e_mois_offerts_ajouter($cmd['user'], $mois, 'offre');
-    $pourquoi = array_filter([$maxi ? aled08e_mois_txt($maxi) . ' avec le ' . ($t['name'] ?? 'Site Maxi') : '', $dom ? aled08e_mois_txt($dom) . ' pour le nom de domaine gardé' : '']);
+    $pourquoi = array_filter([$maxi ? aled08e_mois_txt($maxi) . ' avec le ' . ($t['name'] ?? 'site') : '', $dom ? aled08e_mois_txt($dom) . ' pour le nom de domaine gardé' : '']);
     aled08e_cmd_journal($cmd['id'], 'Forfait ' . ($f['name'] ?? 'Mini') . ' offert : ' . implode(', ', $pourquoi) . '. ' . $txt);
     return $mois;
 }

@@ -70,8 +70,9 @@ process.stdout.write(
     optimisation: cfg.optimisation || null,
     // 21 novembre 2026 : une seule offre (Site Essentiel 400 €, option e-commerce + 200 € = type 'boutique'). Le Site Visibilité
     // ('vitrine') est gardé pour les anciennes commandes, avec retire: true : l'extension ne doit plus le proposer.
-    // pagesGoogle : les pages de visibilité Google comprises (Starter 5, Maxi 20) ; moisOfferts : les mois de forfait Mini offerts (Maxi 12)
-    types: types.map((t) => ({ id: t.id, name: t.name, label: t.label, court: t.court || '', price: t.price, delai: t.delai, but: t.but || '', inclus: t.inclus || [], retire: !!t.retire, horsOffre: !!t.horsOffre, pagesGoogle: t.pagesGoogle || 0, moisOfferts: t.moisOfferts || 0 })),
+    // pagesGoogle : les pages de visibilité Google comprises (Starter 5, Ultra 20) ; moisOfferts : les mois de forfait Mini offerts (6 avec les deux) ;
+    // domaineOffert : le nom de domaine acheté et mis en place par nous est offert (Ultra), sinon domaineCreation € à la commande
+    types: types.map((t) => ({ id: t.id, name: t.name, label: t.label, court: t.court || '', price: t.price, delai: t.delai, but: t.but || '', inclus: t.inclus || [], retire: !!t.retire, horsOffre: !!t.horsOffre, pagesGoogle: t.pagesGoogle || 0, moisOfferts: t.moisOfferts || 0, domaineOffert: !!t.domaineOffert })),
     // l'option e-commerce, cochée sous le Site Essentiel (son prix : creation.ecommerce)
     ecommerce: cfg.offreSite ? { name: cfg.offreSite.option.name, prix: cfg.offreSite.option.prix, inclus: cfg.offreSite.option.inclus } : null,
     // quand : 'creation' (payée une fois, à la commande) ou 'mois' (extra de l'abonnement, à ajouter ou retirer)
@@ -103,7 +104,9 @@ process.stdout.write(
     lancement: cfg.lancement || null,
     // le nom de domaine fourni par nous : supplément par mois sur le forfait (0 : compris)
     domainePrix: forfaits[0].domaine || 0,
-    domaineMienMois: forfaits[0].domaineMien || 0, // 6 décembre 2026 : le client garde son nom de domaine, un mois de forfait offert
+    domaineMienMois: forfaits[0].domaineMien || 0, // 0 depuis la 2e décision du 6 décembre 2026 (plus de mois offert à qui garde son nom de domaine)
+    // le nom de domaine acheté et mis en place par nous (achat, réglages, liaison avec notre serveur, https) : payé une fois à la commande
+    domaineCreation: (cfg.creation && cfg.creation.domaineCreation) || 0,
     moisOfferts: annuel.moisOfferts,
     boost: boost.prix,
     // extras à la demande, payés une fois (commandés depuis l'espace client, ajoutés à la prochaine facture)

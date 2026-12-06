@@ -7,10 +7,12 @@ const cfg = require('../../config');
 const { forfaits, creationSeule, fractionne, offreSite, aLaDemande } = cfg;
 
 const eur = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ','));
-const ESS = offreSite.starter, BOU = offreSite.maxi; // le Site Starter, et le Site Maxi (le Starter avec la boutique en ligne)
+const ESS = offreSite.starter, BOU = offreSite.maxi; // le Site Starter, et le Site Ultra (le Starter avec la boutique en ligne)
 const mini = forfaits.find((f) => f.id === 'base') || forfaits[0]; // Mini, le seul abonnement, facultatif
-// Le nom de domaine est compris dans le forfait Mini. Le client qui garde le sien reçoit des mois de forfait offerts (domaineMien).
-const moisMien = (mini.domaineMien || 1) > 1 ? `${mini.domaineMien} mois` : 'un mois';
+// 6 décembre 2026 : MOIS mois de forfait Mini offerts avec les deux sites ; le nom de domaine acheté et mis en place par nous coûte
+// DOM € à la commande, offert avec le Site Ultra si le nom est libre, rien si le client garde le sien ; renouvellement dans le forfait Mini.
+const MOIS = cfg.creation.moisOfferts;
+const DOM = eur(cfg.creation.domaineCreation);
 const AUTO = creationSeule.name; // Autonome, sans abonnement
 const pageGoogle = aLaDemande.find((x) => x.id === 'packseo' && !x.retire) || { name: 'Page de visibilité Google', prix: 0, packs: [1] };
 const packs = (pageGoogle.packs || [1]).join(', ').replace(/, (\d+)$/, ' ou $1'); // « 1, 5 ou 10 »
@@ -29,15 +31,15 @@ module.exports = [
     duree: 3,
     h1: 'Comment créer mon site avec les Minis Monstres ?',
     title: 'Créer son site avec nous : l’essentiel | Les Minis Monstres',
-    description: `Commander, payer, répondre au questionnaire, puis recevoir son site : le parcours complet pour créer votre site, Starter ou Maxi, expliqué simplement.`,
+    description: `Commander, payer, répondre au questionnaire, puis recevoir son site : le parcours complet pour créer votre site, Starter ou Ultra, expliqué simplement.`,
     lead: 'Vous commandez en ligne, vous répondez au questionnaire, puis votre site arrive. Voici le chemin, sans jargon.',
     espace: 'commande',
     body: `La réponse courte : tout commence sur la page [Créer mon site](/creer-mon-site/). Vous y choisissez votre site et vous payez en ligne. Votre espace client s’ouvre aussitôt, et la suite se passe là-bas, à votre rythme.
 
 ## Les étapes, dans l’ordre
 
-1. **Vous choisissez votre site.** Le ${ESS.name} coûte ${eur(ESS.price)} € la création, avec ${ESS.pagesGoogle} pages de visibilité Google. Vous voulez vendre en ligne ? Le ${BOU.name}, à ${eur(BOU.price)} €, ajoute la boutique, ${BOU.pagesGoogle} pages Google et la première année du forfait ${mini.name}.
-2. **Vous choisissez qui s’en occupe.** Avec le forfait ${mini.name}, nous hébergeons et entretenons votre site pour ${eur(mini.month)} € par mois, nom de domaine compris, sans engagement. Avec le forfait ${AUTO}, rien à payer chaque mois : vous installez le site vous-même.
+1. **Vous choisissez votre site.** Le ${ESS.name} coûte ${eur(ESS.price)} € la création, avec ${ESS.pagesGoogle} pages de visibilité Google. Vous voulez vendre en ligne ? Le ${BOU.name}, à ${eur(BOU.price)} €, ajoute la boutique, ${BOU.pagesGoogle} pages Google et votre nom de domaine offert.
+2. **Vous choisissez qui s’en occupe.** Avec le forfait ${mini.name}, nous hébergeons et entretenons votre site pour ${eur(mini.month)} € par mois, sans engagement, et les ${MOIS} premiers mois sont offerts. Avec le forfait ${AUTO}, rien à payer chaque mois : vous installez le site vous-même.
 3. **Vous donnez vos coordonnées**, et vous choisissez le mot de passe de votre espace client.
 4. **Vous payez** sur la page de paiement sécurisée, d’un seul coup ou en ${FOIS} fois avec ${ORG}.
 5. **Vous répondez au questionnaire de création**, depuis votre espace client. Comptez une dizaine de minutes. Son envoi lance la création.
@@ -229,11 +231,13 @@ L’organisme, ${ORG}, nous verse le prix entier tout de suite. Vous le rembours
 
 ## Et le forfait ${mini.name} ?
 
-Il se paie à part, chaque mois, et seulement à partir de la mise en ligne de votre site : ${eur(mini.month)} € par mois, nom de domaine compris. Vous enregistrez votre carte ce jour-là, pas avant. Vous avez choisi le ${BOU.name} ? Vos ${BOU.moisOfferts} premiers mois de forfait vous sont offerts, sans prélèvement. Avec le forfait ${AUTO}, il n’y a rien à payer chaque mois.
+Il se paie à part, chaque mois, et seulement à partir de la mise en ligne de votre site : ${eur(mini.month)} € par mois, renouvellement du nom de domaine compris. Vous enregistrez votre carte ce jour-là, pas avant. Starter ou Ultra, vos ${MOIS} premiers mois de forfait vous sont offerts, sans prélèvement.
+
+Et si vous n’avez pas encore de nom de domaine, son achat et sa mise en place s’ajoutent à la commande : ${DOM} €, une seule fois, offerts avec le ${BOU.name}. Avec le forfait ${AUTO}, il n’y a rien à payer chaque mois.
 
 > Bon à savoir : vous disposez de 14 jours pour vous rétracter. Vous aviez choisi un démarrage immédiat ? Seule la part du travail déjà faite est alors retenue, et le reste vous est remboursé. Le détail est dans nos [conditions générales](/conditions-generales/).
 
-Pas de frais cachés : le montant affiché avant de payer est celui de votre site, et les extras éventuels ont leur prix indiqué à l’avance.`,
+Pas de frais cachés : le montant affiché avant de payer est celui de votre site, avec le nom de domaine s’il y a lieu, et les extras éventuels ont leur prix indiqué à l’avance.`,
     faq: [
       { q: 'Puis-je payer le forfait en plusieurs fois ?', a: `Le forfait ${mini.name} se paie déjà au mois, sans engagement. Le paiement en ${FOIS} fois concerne le prix de création du site.` },
       { q: 'Et si l’organisme refuse ?', a: 'Vous pouvez régler en une fois sur la même page. Votre commande reste gardée si le paiement n’aboutit pas, et vous pouvez réessayer.' },
@@ -252,23 +256,30 @@ Pas de frais cachés : le montant affiché avant de payer est celui de votre sit
     duree: 3,
     h1: 'Le nom de domaine : garder le mien, ou prendre le vôtre ?',
     title: 'Nom de domaine : le mien ou le vôtre ? | Les Minis Monstres',
-    description: `Vous avez déjà une adresse pour votre site, ou il vous en faut une ? Les deux cas avec le forfait ${mini.name}, le prix, et ce qui reste toujours à votre nom.`,
-    lead: 'Le nom de domaine, c’est l’adresse de votre site, comme votre-activite.fr. Vous gardez le vôtre, ou nous vous en fournissons un, compris dans le forfait. Dans les deux cas, il est à votre nom.',
+    description: `Vous avez déjà une adresse pour votre site, ou il vous en faut une ? Les deux cas, le prix, offert avec le ${BOU.name}, et ce qui reste toujours à votre nom.`,
+    lead: 'Le nom de domaine, c’est l’adresse de votre site, comme votre-activite.fr. Vous gardez le vôtre, ou nous vous en achetons un et le mettons en place. Dans les deux cas, il est à votre nom.',
     espace: 'commande',
-    body: `La réponse tout de suite : avec le forfait ${mini.name}, à ${eur(mini.month)} € par mois, le nom de domaine est compris. Si votre adresse reste à créer, nous la réservons à votre nom, sans rien de plus à payer. Si elle existe déjà, vous la gardez, et nous vous offrons ${moisMien} de forfait. Avec le forfait ${AUTO}, vous gérez votre nom de domaine vous-même.
+    body: `La réponse tout de suite : si votre adresse existe déjà, vous la gardez, sans rien de plus à payer. Si elle reste à créer, nous l’achetons à votre nom et nous la mettons en place pour ${DOM} €, une seule fois, à la commande. Avec le ${BOU.name}, c’est offert, si le nom est libre. Ensuite, le forfait ${mini.name}, à ${eur(mini.month)} € par mois, comprend son renouvellement chaque année. Avec le forfait ${AUTO}, vous gérez votre nom de domaine vous-même.
+
+## Ce que comprennent les ${DOM} €
+
+- **L’achat du nom de domaine**, enregistré à votre nom.
+- **Le paramétrage** : tous les réglages techniques, faits par nous.
+- **La liaison avec notre serveur** : votre adresse mène à votre site.
+- **Le https**, le petit cadenas qui montre à vos visiteurs que le site est sécurisé.
 
 ## Vous n’avez pas encore de nom de domaine
 
 1. **Tapez le nom voulu** dans l’encadré « Votre nom de domaine » de la page de commande, et choisissez l’extension : .fr, .com, .net ou .org.
 2. **Cliquez sur « Vérifier »** : vous voyez tout de suite s’il est libre.
-3. **Commandez.** Le nom est réservé à votre nom après le paiement, s’il est toujours libre à ce moment-là.
+3. **Commandez.** Les ${DOM} € s’ajoutent au total, sauf avec le ${BOU.name}. Le nom est réservé à votre nom après le paiement, s’il est toujours libre à ce moment-là.
 4. **Laissez-nous faire le reste** : l’hébergement et le cadenas de sécurité se préparent ensuite, automatiquement.
 
 Pas d’idée de nom ? Laissez la case vide : nous le choisissons avec vous. Les autres extensions, et les noms vendus plus cher par les registres, se font sur devis.
 
 ## Vous avez déjà votre nom de domaine
 
-1. **Cochez « J’ai déjà un nom de domaine »** sur la page de commande, et indiquez-le. Cocher cette case vous vaut ${moisMien} de forfait offert. Oublié ? Le questionnaire vous le demandera.
+1. **Cochez « J’ai déjà un nom de domaine »** sur la page de commande, et indiquez-le. Rien ne s’ajoute alors à votre commande. Oublié ? Le questionnaire vous le demandera.
 2. **Recevez vos réglages par e-mail.** Pour que votre adresse mène à votre nouveau site, ses réglages se changent chez votre fournisseur actuel.
 3. **Faites-les vous-même, ou confiez-les-nous** : vous pouvez nous envoyer vos identifiants, et nous nous en chargeons. Vous pouvez aussi transférer votre nom chez nous.
 
@@ -302,7 +313,7 @@ Votre nom de domaine vous appartient. Vous pouvez le transférer chez le prestat
 ## Avec le forfait ${mini.name}
 
 1. **Ouvrez l’e-mail « Votre site est en ligne ! »** et cliquez sur « Voir mon site ». Regardez-le aussi sur votre téléphone, comme vos clients.
-2. **Enregistrez votre carte** pour le forfait, qui démarre ce jour-là : ${eur(mini.month)} € par mois, sans engagement. Avec le ${BOU.name}, ses ${BOU.moisOfferts} premiers mois sont offerts.
+2. **Enregistrez votre carte** pour le forfait, qui démarre ce jour-là : ${eur(mini.month)} € par mois, sans engagement. Ses ${MOIS} premiers mois sont offerts : rien n’est prélevé avant.
 3. **Un texte ou une photo à changer ?** Dans votre espace client, « Modifier mon site moi-même » ouvre votre site en mode modification. Vous touchez, vous changez, c’est en ligne tout de suite. « Annuler la dernière » revient en arrière.
 4. **Un changement plus important ?** Demandez-le dans « Mes modifications ». Bricou vous aide à le formuler, vous confirmez, et vous recevez un e-mail dès qu’il est en ligne. Une demande à la fois.
 5. **Envie d’aller plus loin ?** Les extras s’ouvrent dans votre espace client dès la mise en ligne.

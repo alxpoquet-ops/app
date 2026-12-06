@@ -32,12 +32,16 @@ const F = (id) => forfaits.find((f) => f.id === id);
 const T = (id) => types.find((t) => t.id === id);
 // L'offre unique : un abonnement, des options payées une fois à la création, des extras au mois
 const ABO = forfaits[0]; // Mini : le seul abonnement (Maxi est retiré, voir forfaitsAnciens dans config.js)
-// Le nom de domaine (6 décembre 2026) : compris dans le forfait Mini (DOM = 0). Le client garde le sien : un mois de forfait offert.
+// Le nom de domaine (Alex, 6 décembre 2026) : son renouvellement est compris dans le forfait Mini (DOM = 0). Pas encore de nom
+// de domaine : on l'achète et on le met en place pour DOM_CREA (50 €) une fois, à la commande, offert avec le Site Ultra.
+// Le client garde le sien : rien de plus à payer (DOM_MIEN vaut 0, plus de mois offert pour ça).
 const DOM = ABO.domaine || 0;
 const DOM_MIEN = ABO.domaineMien || 0;
+const DOM_CREA = creation.domaineCreation || 0;
+const MOIS_OFFERTS = creation.moisOfferts || 0;
 const moisTxt = (n) => `${n} mois`;
-const DOMAINE_REGLE = `Le nom de domaine est compris. Vous avez déjà le vôtre ? Vous le gardez, et on vous offre ${DOM_MIEN > 1 ? moisTxt(DOM_MIEN) : 'un mois'} de forfait.`;
-const DOMAINE_PLUS = 'Hébergement et nom de domaine compris';
+const DOMAINE_REGLE = `Pas encore de nom de domaine ? On l’achète à votre nom et on le met en place pour ${euro(DOM_CREA)}, une seule fois : réglages, liaison avec notre serveur et https. Il est offert avec le Site Ultra. Vous avez déjà le vôtre ? Vous le gardez, sans rien payer de plus.`;
+const DOMAINE_PLUS = 'Hébergement et renouvellement du nom de domaine compris';
 const delaiTxt = (f) => f.delaiTexte || '';
 // La liste d'un abonnement sans la ligne du délai (le délai a sa propre ligne sous la liste)
 const sansDelai = (arr) => arr.filter((x) => !/^Délai/.test(x));
@@ -190,20 +194,20 @@ const lisse = () => 0; // l'ancien étalement maison est arrêté : le paiement 
 const LMAX = 0;
 const lissageTxt = fractionne.fois;
 const ORGANISMES = fractionne.organismes;
-// « un Site Starter », « un Site Maxi » (et l'ancien Site Visibilité, pour les anciennes commandes)
+// « un Site Starter », « un Site Ultra » (et l'ancien Site Visibilité, pour les anciennes commandes)
 const unType = (t) => (t.id === 'boutique' ? `un ${offreSite.maxi.name}` : t.id === 'une-page' ? `un ${offreSite.starter.name}` : 'un Site Visibilité');
 
 function payBox() {
   return `<ul class="list-check">
-    <li><strong>À la commande</strong> : le site en entier, par exemple ${euro(acompteDe(creation.prix))} pour un ${ESSENTIEL.name}. Rien d’autre à payer pour la création. Avec le ${MAXI.name}, la première année du forfait ${ABO.name} est offerte.</li>
+    <li><strong>À la commande</strong> : le site en entier, par exemple ${euro(acompteDe(creation.prix))} pour un ${ESSENTIEL.name}. Avec le Starter comme avec l’Ultra, les ${MOIS_OFFERTS} premiers mois du forfait ${ABO.name} sont offerts.</li>
     <li><strong>En une fois ou en ${lissageTxt} fois</strong> : vous choisissez sur la page de paiement. En une fois par carte, Apple Pay, Google Pay ou PayPal. Ou en ${lissageTxt} fois avec ${ORGANISMES}, selon leur accord.</li>
     <li><strong>Ensuite</strong> : le forfait ${creationSeule.name}, ${euro(0)} par mois, vous gérez tout vous-même. Ou le forfait ${ABO.name}, ${euro(ABO.month)} par mois, sans engagement : on s’occupe de tout. ${DOMAINE_REGLE}</li>
   </ul>`;
 }
 
 // ---------------------------------------------------------------- l'offre (21 novembre 2026) : un site, une option e-commerce, puis Autonomie ou Mini
-// 6 décembre 2026 : deux offres. ESSENTIEL (nom gardé) = le Site Starter (400 €), BOUTIQUE_T = MAXI = le Site Maxi (800 €).
-// ECOMMERCE : ce que le Maxi ajoute (la boutique), pour les textes qui en parlent.
+// 6 décembre 2026 : deux offres. ESSENTIEL (nom gardé) = le Site Starter (400 €), BOUTIQUE_T = MAXI = le Site Ultra (800 €, ex-Maxi).
+// ECOMMERCE : ce que l'Ultra ajoute (la boutique), pour les textes qui en parlent.
 const ESSENTIEL = offreSite.site, BOUTIQUE_T = offreSite.avecBoutique, MAXI = offreSite.maxi, ECOMMERCE = offreSite.option;
 // « Votre site dès 400 € »
 const DES = `dès ${euro(offreSite.starter.price)}`;
@@ -218,11 +222,10 @@ const lancementPhrase = () => (enLancement() ? `${lancement.nom} : ${euro(ESSENT
 // 6 décembre 2026 (Alex : « 20 pourcent pour toute offre de lancement. Site comme flyer comme mails ») : un code, le même partout.
 const codeLancementOk = () => !!(evenement && evenement.code && evenement.remise && (!evenement.fin || new Date() <= new Date(evenement.fin + 'T23:59:59')));
 const codeLancement = ({ tag = 'p', cls = '' } = {}) => (codeLancementOk() ? `<${tag} class="code-lancement${cls ? ' ' + cls : ''}">${icon('ticket')}<span><strong>Offre de lancement : -${evenement.remise} %</strong> sur la création avec le code <b>${esc(evenement.code)}</b>, jusqu’au ${esc(evenement.finTexte || evenement.fin)}.</span></${tag}>` : '');
-// Ce que le Site Maxi ajoute au Starter (Alex, 6 décembre 2026 : « dire ce qui est ajouté, donc mode de paiement et tout ») : seulement du vrai
+// Ce que le Site Ultra ajoute au Starter (Alex, 6 décembre 2026 : « dire ce qui est ajouté, donc mode de paiement et tout ») : seulement du vrai
 // (boutique-gestion.php : Stripe, PayPal, virement, chèque, à la livraison, d'autres sur demande ; livraison et retrait ; articles illimités).
 const MOYENS_PAIEMENT = ['Carte bancaire', 'Apple Pay', 'Google Pay', 'PayPal', 'Virement', 'Chèque', 'Paiement à la livraison', 'Et d’autres sur demande'];
 function maxiAjoute() {
-  const an = MAXI.moisOfferts ? euro(MAXI.moisOfferts * forfaits[0].month) : '';
   const bloc = (ic, titre, txt) => `<li class="ajout c-${MAXI.color}">${icon(ic)}<div><strong>${titre}</strong><span>${txt}</span></div></li>`;
   return `<div class="maxi-ajoute">
   <h3>Ce que le ${esc(MAXI.name)} ajoute au Starter</h3>
@@ -230,9 +233,9 @@ function maxiAjoute() {
     ${bloc('shopping-bag', 'Une vraie boutique', 'Vos produits et vos services en nombre illimité, le panier, les e-mails de commande automatiques. Vous gérez tout depuis votre espace client, même sur votre téléphone.')}
     ${bloc('credit-card', 'Beaucoup de moyens de paiement', 'Vos clients paient comme ils préfèrent, en toute sécurité, sans être obligés de créer un compte.')}
     ${bloc('package', 'Livraison ou retrait', 'Vous choisissez vos frais de livraison, la livraison offerte dès un montant, ou le retrait sur place.')}
-    ${bloc('search-check', `${MAXI.pagesGoogle} pages pour Google`, `${ESSENTIEL.pagesGoogle} avec le Starter, ${MAXI.pagesGoogle} avec le Maxi : votre boutique est trouvée sur beaucoup plus de recherches.`)}
+    ${bloc('search-check', `${MAXI.pagesGoogle} pages pour Google`, `${ESSENTIEL.pagesGoogle} avec le Starter, ${MAXI.pagesGoogle} avec l’Ultra : votre boutique est trouvée sur beaucoup plus de recherches.`)}
     ${bloc('smartphone', 'Nos outils de gestion', `Votre espace client pour gérer la boutique, vos pages et vos modifications, même depuis votre téléphone, et Cerise pour répondre à vos questions.`)}
-    ${MAXI.moisOfferts ? bloc('gift', 'La première année offerte', `${MAXI.moisOfferts} mois de forfait ${esc(forfaits[0].name)} : hébergement, nom de domaine, sauvegardes, sécurité et modifications, soit ${an} que vous ne payez pas.`) : ''}
+    ${MAXI.domaineOffert && DOM_CREA ? bloc('globe', 'Votre nom de domaine offert', `On l’achète à votre nom et on le met en place : réglages, liaison avec notre serveur et https. ${euro(DOM_CREA)} avec le Starter, offert avec l’Ultra, si le nom est libre.`) : ''}
   </ul>
   <ul class="paiements" aria-label="Moyens de paiement possibles">${MOYENS_PAIEMENT.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>
 </div>`;
@@ -244,7 +247,7 @@ const INCLUS_MOI = creationSeule.main;
 const PACK_SEO = options.find((o) => o.id === 'packseo' && !o.retire);
 const prixPageSeo = PACK_SEO ? PACK_SEO.price.once : 10;
 const packsSeo = PACK_SEO && PACK_SEO.packs ? PACK_SEO.packs.filter((n) => n > 1).join(' ou ') : '5 ou 10';
-const PLUS_DE_PAGES = `Envie d’être trouvé sur encore plus de recherches ? En plus des pages comprises (${ESSENTIEL.pagesGoogle} avec le Starter, ${MAXI.pagesGoogle} avec le Maxi), ajoutez des pages de visibilité Google : ${euro(prixPageSeo)} la page, sans abonnement, à l’unité ou par ${packsSeo}. Elles se commandent depuis votre espace client, quand vous voulez.`;
+const PLUS_DE_PAGES = `Envie d’être trouvé sur encore plus de recherches ? En plus des pages comprises (${ESSENTIEL.pagesGoogle} avec le Starter, ${MAXI.pagesGoogle} avec l’Ultra), ajoutez des pages de visibilité Google : ${euro(prixPageSeo)} la page, sans abonnement, à l’unité ou par ${packsSeo}. Elles se commandent depuis votre espace client, quand vous voulez.`;
 // La boutique : le client gère tout lui-même depuis l'onglet « Ma boutique » de son espace client
 const BOUTIQUE_ARTICLES = 'Vous gérez votre catalogue vous-même depuis votre espace client : photo, description, prix, autant d’articles que vous voulez.';
 const BOUTIQUE_INCLUS = ECOMMERCE.inclus;
@@ -301,13 +304,14 @@ function siteOffreCarte(t, { compact = false, choose = true, sansPages = false }
     <p class="site-prix"><b>${euro(t.price)}</b><small>la création</small></p>
     ${lancementNote(t, { tag: 'p' })}
     ${sansPages ? '' : `<p class="site-pages">${icon('search-check')}<span><strong>${t.pagesGoogle} pages</strong> de visibilité Google comprises</span></p>`}
-    ${t.moisOfferts ? `<p class="site-cadeau">${icon('gift')}<span><strong>La première année offerte</strong> : hébergement et nom de domaine</span></p>` : ''}
+    ${t.moisOfferts ? `<p class="site-cadeau">${icon('gift')}<span><strong>${t.moisOfferts} mois d’hébergement offerts</strong> : le forfait ${esc(ABO.name)}, dès la mise en ligne</span></p>` : ''}
+    ${t.domaineOffert ? `<p class="site-cadeau is-domaine">${icon('globe')}<span><strong>Nom de domaine offert</strong> : acheté à votre nom et mis en place par nous</span></p>` : DOM_CREA ? `<p class="site-domaine">${icon('globe')}<span>Nom de domaine acheté et mis en place par nous : ${euro(DOM_CREA)}, rien si vous avez déjà le vôtre</span></p>` : ''}
     ${t.id === 'boutique' && marche.boutiqueMin ? `<p class="site-compare">Ailleurs, une boutique en ligne coûte souvent ${euro(marche.boutiqueMin)} à ${euro(marche.boutiqueMax)}.</p>` : ''}
-    ${listePlus(t.inclus.filter((x) => !/pages de visibilité Google comprises|offerts la première année/.test(x)), { vis: 99 })}
+    ${listePlus(t.inclus.filter((x) => !/pages de visibilité Google comprises|mois d’hébergement offerts|^Nom de domaine offert/.test(x)), { vis: 99 })}
     ${choose ? `<p class="site-go"><a class="btn ${t.vedette ? 'btn-primary' : 'btn-light'}" href="${creerUrl({ type: t.id })}">${icon(t.id === 'boutique' ? 'shopping-bag' : 'wand-sparkles')}<span>Choisir le ${esc(t.court || t.name)}</span></a></p>` : ''}
   </article>`;
 }
-// Ancien nom : la carte du Site Maxi (le Maxi remplace l'option e-commerce le 6 décembre 2026)
+// Ancien nom : la carte du Site Ultra (ex-Maxi, qui remplace l'option e-commerce le 6 décembre 2026)
 const optionEcommerceCarte = (o = {}) => siteOffreCarte(MAXI, o);
 // Les pages de visibilité Google, en carte : l'extra pour grandir sur Google, une fois le site en ligne
 function pagesGoogleCarte({ compact = false } = {}) {
@@ -332,7 +336,7 @@ function formuleCarte(f, { compact = false } = {}) {
 }
 // compact : pour l'accueil (moins de lignes) ; choose : avec les boutons
 // Deux choses bien séparées : « Créer le site » (une seule fois) et « Le faire vivre » (Autonomie ou Mini).
-// 6 décembre 2026 : deux offres, le Site Starter et le Site Maxi, et les pages de visibilité Google en plus, à côté.
+// 6 décembre 2026 : deux offres, le Site Starter et le Site Ultra, et les pages de visibilité Google en plus, à côté.
 // sansPages (accueil, Alex, 6 décembre 2026 : « parle de page de visibilité mais n'en parle pas sur la page d'accueil »)
 function offre({ compact = false, choose = true, sansPages = false } = {}) {
   return `<div class="offre offre-finale${compact ? ' is-compact' : ''}" id="offre">
@@ -343,7 +347,7 @@ function offre({ compact = false, choose = true, sansPages = false } = {}) {
   <p class="offre-sous">${icon('calendar-check')}<span>Réglé à la commande, en une fois ou en ${lissageTxt} fois avec ${ORGANISMES}, directement sur la page de paiement.</span></p>
   <p class="offre-k"><span>2</span>Ensuite, le forfait ${esc(creationSeule.name)} ou le forfait ${esc(ABO.name)}</p>
   <div class="formules is-duo">${[creationSeule, ...forfaits].map((f) => formuleCarte(f, { compact })).join('')}</div>
-  <p class="offre-sous">${icon('heart-handshake')}<span>Aucune obligation d’abonnement. Le forfait ${ABO.name} : ${euro(ABO.month)} par mois, sans engagement, hébergement et nom de domaine compris. Offert la première année avec le ${MAXI.name}, et un mois offert si vous gardez votre nom de domaine.</span></p>
+  <p class="offre-sous">${icon('heart-handshake')}<span>Aucune obligation d’abonnement. Le forfait ${ABO.name} : ${euro(ABO.month)} par mois, sans engagement, hébergement et renouvellement du nom de domaine compris. Les ${MOIS_OFFERTS} premiers mois sont offerts, avec le Starter comme avec l’Ultra.</span></p>
   ${choose ? `<p class="offre-go">${btnCreer('btn-primary btn-lg')}${compact ? btn(sections.forfaits.path, 'btn-light btn-lg', sections.forfaits.icon, 'Voir les tarifs') : ''}</p>` : ''}
 </div>`;
 }
@@ -351,8 +355,8 @@ function offre({ compact = false, choose = true, sansPages = false } = {}) {
 function positionnement() {
   const ligne = (t, href, nom, em) => `<li class="c-${t.color}"><a href="${href}"><span class="posi-art" aria-hidden="true">${siteIcone(t)}</span><strong>${esc(nom)}</strong>${icon('arrow-right')}<em>${esc(em)}</em></a></li>`;
   return `<ul class="posi reveal">${[
-    ligne(ESSENTIEL, creerUrl(), ESSENTIEL.name, `${euro(ESSENTIEL.price)}, avec ${ESSENTIEL.pagesGoogle} pages Google`),
-    ligne(MAXI, creerUrl({ type: MAXI.id }), MAXI.name, `${euro(MAXI.price)}, boutique, ${MAXI.pagesGoogle} pages Google et la première année offerte`),
+    ligne(ESSENTIEL, creerUrl(), ESSENTIEL.name, `${euro(ESSENTIEL.price)}, ${ESSENTIEL.pagesGoogle} pages Google et ${MOIS_OFFERTS} mois d’hébergement offerts`),
+    ligne(MAXI, creerUrl({ type: MAXI.id }), MAXI.name, `${euro(MAXI.price)}, boutique, ${MAXI.pagesGoogle} pages Google et nom de domaine offert`),
     ligne({ id: 'vitrine', color: 'butter', monstre: 'gelee' }, `${sections.forfaits.path}#extras`, 'Encore plus de pages Google', `${euro(prixPageSeo)} la page, quand vous voulez`),
   ].join('')}</ul>`;
 }
@@ -538,7 +542,7 @@ function processusModif({ titre = true } = {}) {
 function priceData() {
   return esc(
     JSON.stringify({
-      types: typesOfferts.map((t) => ({ id: t.id, label: t.label, price: t.price, delai: t.delai, mois: t.moisOfferts || 0, pages: t.pagesGoogle || 0 })),
+      types: typesOfferts.map((t) => ({ id: t.id, label: t.label, price: t.price, delai: t.delai, mois: t.moisOfferts || 0, pages: t.pagesGoogle || 0, domOffert: !!t.domaineOffert })),
       lissage: lissage.durees,
       acompte: paiement.acompte,
       forfaits: [...forfaits, ...(creationSeule ? [creationSeule] : [])].map((f) => ({ id: f.id, name: f.name, month: f.month })),
@@ -547,6 +551,7 @@ function priceData() {
       free: annuel.moisOfferts,
       domaine: forfaits[0].domaine || 0,
       domaineMien: forfaits[0].domaineMien || 0,
+      domaineCreation: creation.domaineCreation || 0,
       pagePlus: 0,
       pagesPlusMax: creation.pagesPlusMax,
     })
@@ -568,20 +573,21 @@ const cfLi = (x) => `<li>${icon('check')}<span>${inline(x)}</span></li>`;
 const cfListe = (items, vis = 4) => (true // tout est visible, sans menu déroulant
   ? `<ul class="cf-liste">${items.map(cfLi).join('')}</ul>`
   : `${vis ? `<ul class="cf-liste">${items.slice(0, vis).map(cfLi).join('')}</ul>` : ''}<details class="liste-plus" data-ordi><summary><span>Voir tout ce qui est compris</span>${icon('chevron-down')}</summary><ul class="cf-liste">${items.slice(vis).map(cfLi).join('')}</ul></details>`);
-// Le site (6 décembre 2026) : deux grandes cartes à choisir, le Site Starter et le Site Maxi. name : le champ envoyé.
-// Les valeurs restent les ids de l'extension WordPress : 'une-page' (Starter) et 'boutique' (Maxi).
+// Le site (6 décembre 2026) : deux grandes cartes à choisir, le Site Starter et le Site Ultra. name : le champ envoyé.
+// Les valeurs restent les ids de l'extension WordPress : 'une-page' (Starter) et 'boutique' (Ultra).
 function siteCarte({ name = 'b-type', court = false } = {}) {
   const carte = (t, coche) => `<label class="cf-choix cf-site-choix c-${t.color}">
       <input type="radio" name="${name}" value="${t.id}" class="cf-input"${coche ? ' checked' : ''}>
       <span class="cf-carte">
-        ${t.moisOfferts ? '<span class="cf-tag">Le plus complet</span>' : '<span class="cf-tag">Le plus simple</span>'}
+        ${t.domaineOffert ? '<span class="cf-tag">Le plus complet</span>' : '<span class="cf-tag">Le plus simple</span>'}
         <span class="cf-art" aria-hidden="true">${petit(t.monstre, { humeur: 'ravi' })}</span>
         <span class="cf-corps">
           <strong class="cf-nom">${esc(t.name)}</strong>
           <span class="cf-prix"><b>${euro(t.price)}</b><small>la création</small></span>
           ${lancementNote(t)}
           <span class="cf-but">${icon('search-check')}${t.pagesGoogle} pages de visibilité Google comprises</span>
-          ${t.moisOfferts ? `<span class="cf-but cf-cadeau">${icon('gift')}Hébergement et nom de domaine offerts la première année</span>` : ''}
+          ${t.moisOfferts ? `<span class="cf-but cf-cadeau">${icon('gift')}${t.moisOfferts} mois d’hébergement offerts</span>` : ''}
+          ${t.domaineOffert ? `<span class="cf-but cf-cadeau">${icon('globe')}Nom de domaine offert</span>` : ''}
           ${court ? `<span class="cf-txt">${esc(t.pitch)}</span>` : cfListe(t.inclus)}
         </span>
         <span class="cf-coche" aria-hidden="true">${icon('check')}</span>
@@ -699,7 +705,7 @@ function configurator() {
     ${etape('Votre site', `Créé par l’équipe avec vos réponses, ${DES}. Le ${esc(ESSENTIEL.court)} pour être visible, le ${esc(MAXI.court)} pour vendre en ligne et être trouvé partout.`, siteCarte())}
     ${partie('lilac', `Ensuite, le forfait ${esc(creationSeule.name)} ou le forfait ${esc(ABO.name)}`, 'Aucune obligation d’abonnement : c’est vous qui choisissez.')}
     ${etape('Qui s’occupe de votre site ?', 'L’hébergement, le nom de domaine, les sauvegardes et les mises à jour : on s’en charge, ou vous le faites vous-même.', gestionChoix())}
-    ${etape('Votre nom de domaine', `C’est l’adresse de votre site, par exemple mon-entreprise.fr. Il est compris dans le forfait, à votre nom. Vous en avez déjà une ? Cochez la case : vous la gardez, et on vous offre ${DOM_MIEN > 1 ? moisTxt(DOM_MIEN) : 'un mois'} de forfait.`, domainBox(), ' data-avec-formule')}
+    ${etape('Votre nom de domaine', `C’est l’adresse de votre site, par exemple mon-entreprise.fr. On l’achète à votre nom et on s’occupe de tout : réglages, liaison avec notre serveur et https. C’est ${euro(DOM_CREA)} une fois avec le ${esc(ESSENTIEL.court)}, et c’est offert avec l’${esc(MAXI.court)}. Vous avez déjà une adresse ? Cochez la case : vous la gardez, et il n’y a rien à payer en plus.`, domainBox(), ' data-avec-formule')}
     ${etape(`Le forfait ${esc(ABO.name)}`, `${euro(ABO.month)} par mois, sans engagement. Il démarre à la mise en ligne de votre site, et vous l’arrêtez quand vous voulez.`, `${formulesChoix({ court: 'sans-carte' })}<p class="cf-plus-tard">${icon('plus')}<span>Les extras (page de visibilité Google, traduction anglaise, fonctionnalité spécifique) se demandent plus tard, depuis votre espace client. <a href="${sections.forfaits.path}#extras">Voir les extras</a></span></p>`, ' data-avec-formule')}
     <section class="cf-etape cf-total b-sum" id="cf-total" aria-live="polite">
       <h2 class="cf-titre"><span class="cf-n" aria-hidden="true"></span>Votre total</h2>
@@ -833,7 +839,7 @@ function comparatifLignes() {
       ['Vous-même', 'quand vous avez le temps'],
     ] },
     { id: 'heberg', l: 'Hébergement et nom de domaine', c: [
-      [`Compris dans le forfait ${ABO.name}`, DOM ? `nom de domaine fourni pour ${euro(DOM)} de plus par mois, si vous n’en avez pas` : `nom de domaine compris, et la première année offerte avec le ${MAXI.name}`],
+      [`Compris dans le forfait ${ABO.name}`, DOM ? `nom de domaine fourni pour ${euro(DOM)} de plus par mois, si vous n’en avez pas` : `renouvellement du nom de domaine compris, et ${MOIS_OFFERTS} mois offerts à la création`],
       ['Souvent facturés à part', ''],
       ['Souvent facturés à part', 'ou compris dans un contrat'],
       ['Compris dans l’abonnement', 'le nom de domaine, selon la formule'],
@@ -1001,7 +1007,7 @@ module.exports = {
   contactUrl, acompteDe, flecheLia, euro, creerUrl, commanderUrl, year, btn, btnCreer, btnWa, breadcrumbs, pageHero, steps, faq, faqItem, faqSchema, ctaBand,
   billingSwitch, billed, lisse, typeCards, payBox, forfaitMinis, forfaitCards, offre, economie, sourcesMarche, sourcesMd, sourcesInline, ecartBas, INDEPENDANT_DES, ABO, DELAI_MODIF, optsCreation, optsMois, EXTRAS_PAR_FAMILLE, extrasListe, prixExtra, prixType, optPrice, optionsCompact, extrasDemande, priceData, optionChoices, domainBox,
   offreEvenement, processusModif, formuleCarte, codeEvenementBox, creationSeuleBox, siteCarte, boutiqueCarte, gestionChoix, formulesChoix, paiementChoix, INCLUS_NOUS, INCLUS_MOI, INCLUS_SITE, PLUS_DE_PAGES, BOUTIQUE_ARTICLES, BOUTIQUE_PAIEMENT, PACK_SEO, delaiTxt, sansDelai, BOUTIQUE_INCLUS, BOUTIQUE_ESPACE, BOUTIQUE_STOCK, ETAPES_MODIF,
-  DES, MAXI, DOM_MIEN,
+  DES, MAXI, DOM_MIEN, DOM_CREA, MOIS_OFFERTS,
   siteOffreCarte, optionEcommerceCarte, pagesGoogleCarte, modulesSite, siteIcone, positionnement, demoBande, ESSENTIEL, BOUTIQUE_T, ECOMMERCE, revisionsNote, phrase, prixPageSeo, packsSeo,
   configurator, phoneEdit, phoneSocial, statsCard, comparatifTable, objections, avantagesNous, prixJuste,
   codeLancement, codeLancementOk, maxiAjoute, MOYENS_PAIEMENT,
