@@ -1,6 +1,6 @@
 ---
 name: nouveau-site
-description: Créer, vérifier ou améliorer le site d'un client des Minis Monstres (Site Starter, Site Maxi avec la boutique, pages de visibilité Google). À utiliser quand Alex dit « créer un nouveau site », « nouveau client », « on lance un site », « fais le site de… », « vérifie le site de… », « ajoute des pages Google », ou tape /nouveau-site. Contient le parcours pas à pas et les règles de création (contenu, visuel, conversion, Google, vitesse, accessibilité, légal, livraison).
+description: Créer, vérifier ou améliorer le site d'un client des Minis Monstres (Site Starter, Site Ultra avec la boutique, pages de visibilité Google). À utiliser quand Alex dit « créer un nouveau site », « nouveau client », « on lance un site », « fais le site de… », « vérifie le site de… », « ajoute des pages Google », ou tape /nouveau-site. Contient le parcours pas à pas et les règles de création (contenu, visuel, conversion, Google, vitesse, accessibilité, légal, livraison).
 ---
 
 # Créer le site d'un client des Minis Monstres
@@ -29,7 +29,7 @@ Le détail et les autres règles : `regles/regles-d-or.md`. Lis-le en premier, �
 
 | Étape | Ce que tu fais | Fichier à lire |
 |---|---|---|
-| 1. Les questions de départ | Nom de domaine, site (Starter ou Maxi, pages Google en plus), forfait, client, contenu. Avec AskUserQuestion, puis un résumé en trois lignes. | `regles/offre.md` |
+| 1. Les questions de départ | Nom de domaine, site (Starter ou Ultra, pages Google en plus), forfait, client, contenu. Avec AskUserQuestion, puis un résumé en trois lignes. | `regles/offre.md` |
 | 2. Le nom de domaine et l'hébergement | Vérifier où pointe le domaine, puis installer (chemin automatique ou guidé). | `regles/installation.md` |
 | 3. L'espace client | Compte client, forfait, lien entre le site et sa fiche. | `regles/installation.md` |
 | 4. La recherche | Une marque connue du même métier que le client, et 2 ou 3 autres sites du métier : on prend exemple sur son organisation. | `regles/concurrents.md` |

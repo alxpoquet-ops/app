@@ -386,7 +386,7 @@ Vos questions avant la commande ne vous engagent à rien. Si notre offre ne corr
 
 ## Nos engagements
 
-- **Un prix affiché** : ${eur(ESS.price)} € le ${ESS.court}, ${eur(BOU.price)} € le ${BOU.court} avec la boutique en ligne, le même pour tout le monde.
+- **Un prix affiché** : ${eur(ESS.price)} € le ${ESS.court}, ${eur(BOU.price)} € l’${BOU.court} avec la boutique en ligne, le même pour tout le monde.
 - **Aucun abonnement imposé** : le forfait ${mini.name} est facultatif et sans engagement.
 - **Le nom de domaine à votre nom** : l’adresse de votre site vous appartient.
 - **Vous repartez avec votre site** : l’export reste possible à tout moment.
@@ -453,7 +453,7 @@ Votre site reste en ligne, protégé et à jour, donc visible, sans que vous aye
 - **Vos modifications**, incluses, une demande à la fois.
 - **Votre espace client**, où vous faites vos demandes et commandez vos extras.
 
-Et le nom de domaine, l’adresse de votre site ? Vous en avez déjà un ? Il reste le vôtre, sans rien de plus à payer. Sinon, nous l’achetons à votre nom et le mettons en place (réglages, liaison avec notre serveur, cadenas https) pour ${DOM} € à la commande, une seule fois. Avec le ${BOU.name}, c’est offert si le nom est libre. Chaque année, son renouvellement est compris dans le forfait.
+Et le nom de domaine, l’adresse de votre site ? Vous en avez déjà un ? Il reste le vôtre, sans rien de plus à payer. Sinon, nous l’achetons à votre nom et le mettons en place (réglages, liaison avec notre serveur, cadenas https) pour ${DOM} € à la commande, une seule fois. Le ${BOU.name} vous l’offre, pourvu que le nom soit libre. Chaque année, son renouvellement est compris dans le forfait.
 
 Avec le ${ESS.name} comme avec le ${BOU.name}, le forfait ${mini.name} est offert pendant ${MOIS} mois, à partir de la mise en ligne.
 
@@ -523,7 +523,7 @@ Vous revenez pour un deuxième site ? Il profite de ${fidelite.remiseSecondSite}
 
 Nous créons des sites internet depuis ${ville} (${site.address.postalCode}), avec notre petite bande de Minis Monstres. Nous travaillons pour toute la France, et les ${dept}, c’est chez nous.
 
-Artisans, commerçants, gîtes, associations : beaucoup d’activités d’ici font du très bon travail sans que personne ne les trouve sur internet. C’est ce que nous changeons : un site soigné, suivi de près, à un prix affiché et le même pour tous.
+Artisans, commerçants, gîtes, associations : beaucoup d’activités d’ici font du très bon travail sans que personne ne les trouve sur internet. C’est ce que nous changeons : un site soigné, une équipe à l’écoute, à un prix affiché et le même pour tous.
 
 ## Se rencontrer, ou tout faire à distance
 

@@ -29,6 +29,7 @@ function aled08e_bienvenue_html($u, $mdp, $clic = '') {
     $ligne = function ($txt) { return '<tr><td style="padding:5px 0;font-size:15px;line-height:1.5;color:#ECE9FF;"><span style="color:#7BDDB1;font-weight:bold;">&#10003;</span>&nbsp; ' . esc_html($txt) . '</td></tr>'; };
     $carte = function ($fond, $bord, $contenu) { return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:' . $fond . ';border:2px solid ' . $bord . ';border-radius:22px;"><tr><td style="padding:20px 22px;">' . $contenu . '</td></tr></table>'; };
 
+    $offerts = function_exists('aled08e_mois_offerts_txt') ? aled08e_mois_offerts_txt($uid) : '';
     $inclusSite = $type ? array_slice((array) ($type['inclus'] ?? []), 1, 5) : [];
     $inclusForfait = array_values(array_filter((array) ($f['main'] ?? []), function ($x) { return strpos($x, 'Nom de domaine fourni') !== 0; }));
 
@@ -58,8 +59,10 @@ function aled08e_bienvenue_html($u, $mdp, $clic = '') {
             . '<table role="presentation" cellpadding="0" cellspacing="0">' . implode('', array_map($ligne, $inclusSite)) . '</table>')
         . $carte('#1E3A32', '#7BDDB1',
             '<p style="margin:0 0 4px;font-size:13px;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;color:#7BDDB1;">Votre forfait</p>'
-            . '<p style="margin:0 0 4px;font-size:20px;font-weight:bold;color:#FFFFFF;">Forfait ' . $e($f['name'] ?? 'Mini') . ', nom de domaine compris</p>'
+            . '<p style="margin:0 0 4px;font-size:20px;font-weight:bold;color:#FFFFFF;">Forfait ' . $e($f['name'] ?? 'Mini') . ', hébergement compris</p>'
             . '<p style="margin:0 0 10px;font-size:15px;color:#A9D9C5;">' . $e(aled08e_euro_txt($prix)) . ' par mois, sans engagement</p>'
+            // les mois offerts (6 avec le Site Starter comme avec le Site Ultra, Alex, 6 décembre 2026 ; parrainage ; jeu-concours)
+            . ($offerts !== '' ? '<p style="margin:0 0 10px;font-size:15px;font-weight:bold;color:#7BDDB1;">' . $e($offerts) . '</p>' : '')
             . '<table role="presentation" cellpadding="0" cellspacing="0">' . implode('', array_map($ligne, array_merge($inclusForfait, $dom > 0 ? ['Votre nom de domaine, fourni et renouvelé pour vous'] : []))) . '</table>')
         // la bande
         . '<h2 style="margin:8px 0 12px;font-size:19px;color:#FFFFFF;">Qui fait quoi ?</h2>'
@@ -83,7 +86,7 @@ function aled08e_bienvenue_texte($u, $mdp, $clic = '') {
     $f = aled08e_forfait(aled08e_meta($uid, 'forfait'));
     $dom = function_exists('aled08e_domaine_mensuel') ? (float) aled08e_domaine_mensuel($uid) : 0.0;
     return 'Bienvenue dans la famille, ' . aled08e_prenom($u) . " !\n\nVotre espace client est prêt.\nPour vous connecter en un clic (pendant 14 jours) : " . ($clic ?: aled08e_url()) . "\nEnsuite, avec vos identifiants : " . aled08e_url() . "\n\nVotre e-mail : " . $u->user_email . "\nVotre mot de passe : " . $mdp
-        . "\n\nVotre offre : " . (aled08e_est_boutique($uid) ? 'votre site avec la boutique' : 'votre site') . ', avec le forfait ' . ($f['name'] ?? 'Mini') . ', nom de domaine compris (' . aled08e_euro_txt((float) ($f['month'] ?? 10) + $dom) . " par mois, sans engagement).\n\nUne question ? Répondez à cet e-mail.\n\nÀ très vite,\nLa bande des Minis Monstres\n";
+        . "\n\nVotre offre : " . (aled08e_est_boutique($uid) ? 'votre site avec la boutique' : 'votre site') . ', avec le forfait ' . ($f['name'] ?? 'Mini') . ', hébergement compris (' . aled08e_euro_txt((float) ($f['month'] ?? 10) + $dom) . " par mois, sans engagement)." . (function_exists('aled08e_mois_offerts_txt') && aled08e_mois_offerts_txt($uid) !== '' ? "\n" . aled08e_mois_offerts_txt($uid) : '') . "\n\nUne question ? Répondez à cet e-mail.\n\nÀ très vite,\nLa bande des Minis Monstres\n";
 }
 
 function aled08e_bienvenue_envoyer($uid, $mdp, $vers = '') {

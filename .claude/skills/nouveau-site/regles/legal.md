@@ -31,7 +31,7 @@ Donc pas de bandeau de consentement, tant qu'on n'ajoute rien d'autre. **N'ajout
 
 Si le client demande l'un de ces outils : c'est une demande à part, qui passe par Alex.
 
-## Avec la boutique (Site Maxi)
+## Avec la boutique (Site Ultra)
 
 Avant d'ouvrir la vente, la boutique doit afficher :
 

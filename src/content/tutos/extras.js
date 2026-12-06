@@ -4,9 +4,9 @@
 //  - la page de visibilité Google s'achète dans l'onglet « Extras » (includes/extras.php) : packs, case d'accord, paiement par
 //    carte sur la page sécurisée, puis Mirette choisit les sujets et la bande écrit et publie (includes/lumi.php, pages-google.php) ;
 //  - la traduction anglaise et la fonctionnalité spécifique sont sur devis (« Demander un devis », gratuit, rien à payer avant l'accord) ;
-//  - la boutique en ligne vient avec le Site Maxi (6 décembre 2026) et ne s'achète pas d'un clic : sans le Maxi (Site Starter),
+//  - la boutique en ligne vient avec le Site Ultra, ex-Maxi (6 décembre 2026) et ne s'achète pas d'un clic : sans l'Ultra (Site Starter),
 //    l'onglet « Ma boutique » est verrouillé et son bouton « Débloquer ma boutique : demander le prix » envoie une demande de prix
-//    pour passer au Maxi (includes/vacances.php).
+//    pour passer à l'Ultra (includes/vacances.php).
 // Les prix viennent de src/config.js : rien n'est écrit en dur.
 const cfg = require('../../config');
 
@@ -18,7 +18,7 @@ const prixPage = eur(page.prix || 0);
 const pack = (n) => eur((page.prix || 0) * n); // le prix d'un pack de n pages
 const ANGLAIS = x('anglais').name || 'Traduction anglaise';
 const MESURE = x('specifique').name || 'Fonctionnalité spécifique';
-const STARTER = cfg.offreSite.starter, MAXI = cfg.offreSite.maxi; // le Site Starter, et le Site Maxi (avec la boutique en ligne)
+const STARTER = cfg.offreSite.starter, MAXI = cfg.offreSite.maxi; // le Site Starter, et le Site Ultra (avec la boutique en ligne)
 const MINI = cfg.forfaits[0].name; // le forfait Mini
 const nom = (id) => (cfg.bande.find((b) => b.id === id) || {}).nom;
 const MIRETTE = nom('observateur'), PEPITE = nom('extras');
@@ -87,7 +87,7 @@ Personne ne choisit la place que Google vous donne, et une page ne promet pas la
     title: 'Le e-commerce sur votre site : les avantages | Les Minis Monstres',
     description: `La boutique en ligne vient avec le ${MAXI.name} : panier, paiement sécurisé, e-mail à chaque commande, articles gérés par vous. ${eur(MAXI.price)} € la création.`,
     lead: `Votre boutique ferme le soir, pas votre site. Avec le ${MAXI.name}, vos clients choisissent, paient en ligne, et vous recevez la commande.`,
-    body: `Le ${MAXI.name} ajoute **une vraie boutique à votre site** : vos articles avec leur photo et leur prix, un panier, le paiement en ligne sécurisé et un e-mail à chaque commande. Sa création coûte ${eur(MAXI.price)} €, contre ${eur(STARTER.price)} € pour le ${STARTER.name}, qui n’a pas de boutique. Il comprend aussi ${MAXI.pagesGoogle} pages de visibilité Google, et la première année du forfait ${MINI} offerte.
+    body: `Le ${MAXI.name} ajoute **une vraie boutique à votre site** : vos articles avec leur photo et leur prix, un panier, le paiement en ligne sécurisé et un e-mail à chaque commande. Sa création coûte ${eur(MAXI.price)} €, contre ${eur(STARTER.price)} € pour le ${STARTER.name}, qui n’a pas de boutique. Il comprend aussi ${MAXI.pagesGoogle} pages de visibilité Google et votre nom de domaine offert, et comme le ${STARTER.court}, ${MAXI.moisOfferts} mois de forfait ${MINI} offerts.
 
 ## Pourquoi vendre en ligne
 
@@ -108,10 +108,10 @@ Dans votre espace, l’onglet « Ma boutique » vous donne six rubriques : **Mes
 ## L’ajouter à votre site
 
 1. **Vous commandez votre site ?** Choisissez le ${MAXI.name} au moment de la commande. La boutique est créée avec le reste.
-2. **Votre ${STARTER.name} est déjà en ligne ?** Ouvrez « Mon site », puis **« Ma boutique »**. Sans le ${MAXI.court}, la rubrique s’affiche avec un cadenas, « Option verrouillée ».
-3. Touchez **« Débloquer ma boutique : demander le prix »**. Votre demande pour passer au ${MAXI.court} part, gratuite et sans engagement.
+2. **Votre ${STARTER.name} est déjà en ligne ?** Ouvrez « Mon site », puis **« Ma boutique »**. Sans l’${MAXI.court}, la rubrique s’affiche avec un cadenas, « Option verrouillée ».
+3. Touchez **« Débloquer ma boutique : demander le prix »**. Votre demande pour passer à l’${MAXI.court} part, gratuite et sans engagement.
 4. Nous vous répondons avec le prix pour votre site : vous le lisez dans l’historique de « Modifications ».
-5. Vous dites oui ? Votre site passe au ${MAXI.court}, la boutique est mise en place, puis l’onglet s’ouvre pour vous.
+5. Vous dites oui ? Votre site passe à l’${MAXI.court}, la boutique est mise en place, puis l’onglet s’ouvre pour vous.
 
 > Bon à savoir : rien n’est payé tant que vous n’avez pas accepté le prix. Et vous pouvez présenter un article sans le vendre, avec « Je ne mets pas de prix ».
 

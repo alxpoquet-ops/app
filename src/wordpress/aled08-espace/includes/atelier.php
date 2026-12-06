@@ -56,7 +56,7 @@ function aled08e_atelier_action(WP_REST_Request $req) {
  *   POST /aled08/v1/atelier/chantier { commande, faire: question | note | a_verifier | en_ligne (+ accord_alex), texte, resume }
  *   « resume » : le contenu du site expliqué au client, repris dans l'e-mail « Votre site est en ligne ».
  *   « pages_total » : le nombre de pages du site ; « pages_google » : celles faites pour Google. Tous deux annoncés dans ce même e-mail.
- *   « pages_google_comprises » (lecture) : les pages de visibilité Google comprises dans l'offre (Site Starter 5, Site Maxi 20, depuis
+ *   « pages_google_comprises » (lecture) : les pages de visibilité Google comprises dans l'offre (Site Starter 5, Site Ultra 20, depuis
  *   le 6 décembre 2026), à écrire et mettre en ligne avec le site, sujets choisis pour l'activité et la ville du client.
  *   « articles » : le nombre d'articles mis dans la boutique (Site Boutique), annoncé aussi.
  *  États (_aled08_chantier) : '' (à lire), question (on attend le client), reponse (le client a répondu), visuel, a_verifier.

@@ -854,7 +854,7 @@ function aled08e_profile_save($uid) {
             $corps = 'Bonjour ' . aled08e_prenom($p) . ",\n\n"
                 . 'Bonne nouvelle : ' . aled08e_prenom($u) . ' a créé son site grâce à vous. Vous recevez ' . aled08e_mois_txt($m) . " d’abonnement offert, merci !\n\n"
                 . "Vos parrainages sont dans votre espace client :\n" . aled08e_url() . "#parrainage\n\nÀ bientôt,\nLa bande des Minis Monstres\n";
-            wp_mail($p->user_email, 'Votre parrainage : un mois offert', $corps, aled08e_mail_headers());
+            wp_mail($p->user_email, 'Votre parrainage : ' . aled08e_mois_txt($m) . ' offert' . ($m > 1 ? 's' : ''), $corps, aled08e_mail_headers());
         }
     }
 }

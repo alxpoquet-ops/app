@@ -10,7 +10,7 @@ const { forfaits, creationSeule, offreSite, marche, bande, site } = cfg;
 const eur = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ','));
 const mille = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ' '); // 1500 → 1 500
 const minus = (t) => t.charAt(0).toLowerCase() + t.slice(1);
-const ESS = offreSite.starter, BOU = offreSite.maxi; // le Site Starter, et le Site Maxi (le Starter avec la boutique en ligne)
+const ESS = offreSite.starter, BOU = offreSite.maxi; // le Site Starter, et le Site Ultra (le Starter avec la boutique en ligne)
 const mini = forfaits.find((f) => f.id === 'base') || forfaits[0];
 const AUTO = creationSeule.name;
 const DELAI = ESS.delai;

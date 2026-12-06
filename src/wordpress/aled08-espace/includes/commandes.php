@@ -193,7 +193,7 @@ function aled08e_cmd_montants($cfg) {
     $ponctuel += $pagesPlus * aled08e_cmd_page_prix();
     // code événement : la remise porte sur la création (le site et ce qui se paie une fois), pas sur la formule
     // remise_sur 'creation' (le code personnel d'un mail de prospection) : seulement le prix de création du site
-    $lot = ($cfg['remise_sur'] ?? '') === 'site'; // le lot du jeu-concours : le Site Starter offert (avec le Site Maxi, la différence reste à payer)
+    $lot = ($cfg['remise_sur'] ?? '') === 'site'; // le lot du jeu-concours : le Site Starter offert (avec le Site Ultra, la différence reste à payer)
     $remise = max(0, min($lot ? 100 : 90, (int) ($cfg['remise'] ?? 0)));
     if ($remise && $lot) {
         $ess = aled08e_type('une-page');
@@ -684,6 +684,8 @@ function aled08e_cmd_mois_offre($cmd) {
     if (get_post_meta($cmd['id'], '_aled08_mois_offre', true) !== '') return 0;
     if (substr((string) $cmd['date'], 0, 10) < '2026-12-06') return 0;
     if (aled08e_est_seule($cmd['forfait'] ?? '') || $cmd['type'] === 'transfert') return 0;
+    // le gagnant du jeu-concours a déjà son forfait Mini offert 6 mois (règlement) : pas de mois de l'offre en plus
+    if (get_post_meta($cmd['id'], '_aled08_lot', true) || ($cmd['remise_sur'] ?? '') === 'site') return 0;
     $f = aled08e_forfait($cmd['forfait'] ?: 'base');
     if (!$f || (float) ($f['month'] ?? 0) <= 0) return 0;
     $D = aled08e_data();
@@ -723,7 +725,7 @@ function aled08e_cmd_parrainage_en_ligne($cmd) {
     $corps = 'Bonjour ' . aled08e_prenom($p) . ",\n\n"
         . 'Bonne nouvelle : ' . $cmd['prenom'] . ' a créé son site grâce à vous. Vous recevez ' . aled08e_mois_txt($mois) . " d’abonnement offert, merci !\n\n"
         . "Vos parrainages sont dans votre espace client :\n" . aled08e_url() . "#parrainage\n\nÀ bientôt,\nLa bande des Minis Monstres\n";
-    wp_mail($p->user_email, 'Votre parrainage : un mois offert', $corps, aled08e_mail_headers());
+    wp_mail($p->user_email, 'Votre parrainage : ' . aled08e_mois_txt($mois) . ' offert' . ($mois > 1 ? 's' : ''), $corps, aled08e_mail_headers());
     aled08e_cmd_journal($cmd['id'], 'Parrainage : ' . aled08e_mois_txt($mois) . ' offert au parrain ' . $p->display_name . ' et au client.');
 }
 

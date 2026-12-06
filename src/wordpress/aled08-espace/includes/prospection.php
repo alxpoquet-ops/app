@@ -129,8 +129,9 @@ function aled08e_px_hebergement() {
     $f = function_exists('aled08e_forfait') ? (array) aled08e_forfait('base') : [];
     $mois = (float) ($f['month'] ?? 9);
     $dom = (float) (aled08e_data()['domainePrix'] ?? 0);
+    $mo = (int) ((aled08e_type('une-page') ?: [])['moisOfferts'] ?? 0); // 6 mois offerts avec chaque site (Alex, 6 décembre 2026)
     return 'On peut aussi garder votre site en ligne pour vous : hébergement, ' . ($dom > 0 ? '' : 'nom de domaine, ') . 'sécurité, sauvegardes, mises à jour et vos modifications comprises, pour '
-        . aled08e_euro_txt($mois) . ' par mois' . ($dom > 0 ? ' (' . aled08e_euro_txt($mois + $dom) . ' si on vous fournit le nom de domaine)' : '') . '. Sans engagement.';
+        . aled08e_euro_txt($mois) . ' par mois' . ($dom > 0 ? ' (' . aled08e_euro_txt($mois + $dom) . ' si on vous fournit le nom de domaine)' : '') . ($mo > 0 ? ', et les ' . $mo . ' premiers mois sont offerts' : '') . '. Sans engagement.';
 }
 /* Le téléphone pour en parler (data.json « prospection.telephone », donné par Alex) : vide tant qu'il n'est pas réglé */
 function aled08e_px_telephone() {

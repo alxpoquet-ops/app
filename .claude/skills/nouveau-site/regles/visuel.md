@@ -3,7 +3,7 @@
 Le niveau minimum, validé par Alex, est celui des deux modèles :
 
 - `docs/modeles/site-essentiel-mougiline.html` : le Site Starter (ex-Site Essentiel).
-- `docs/modeles/site-boutique-mougiline.html` : le Site Maxi, avec la boutique (ex-option e-commerce).
+- `docs/modeles/site-boutique-mougiline.html` : le Site Ultra (ex-Site Maxi), avec la boutique (ex-option e-commerce).
 
 Chaque nouveau site atteint au moins ce niveau, avec son propre style et uniquement le contenu de son client.
 
@@ -88,7 +88,7 @@ En rapport avec le métier : flammes et gouttes de cire pour des bougies, pétal
   - Le résumé de livraison le dit : « Les images en place sont des images d'attente : remplacez-les par vos photos quand vous voulez, avec le bouton Modifier mon site moi-même. »
 - Les icônes sont dessinées dans le même style sur tout le site.
 
-## Avec la boutique (Site Maxi)
+## Avec la boutique (Site Ultra)
 
 La boutique en plus du reste :
 

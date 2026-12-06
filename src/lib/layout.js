@@ -17,8 +17,9 @@ const brandName = '<span class="brand-l1">Les Minis</span><span class="brand-l2"
 const { esc, typo } = require('./md');
 const C = require('./components');
 
-// L'offre (6 décembre 2026) : le Site Starter ou le Site Maxi (avec la boutique en ligne), payés une fois, puis Autonomie (0 € par mois)
-// ou Mini (au mois, sans engagement, nom de domaine compris, offert la première année avec le Maxi). Les prix viennent de config.js.
+// L'offre (6 décembre 2026) : le Site Starter ou le Site Ultra, ex-Maxi (avec la boutique en ligne et le nom de domaine offert), réglés
+// à la commande, puis Autonomie (0 € par mois) ou Mini (au mois, sans engagement, renouvellement du nom de domaine compris, 6 mois
+// offerts avec les deux sites). Les prix viennent de config.js.
 // Le Site Visibilité (config.types, retire: true) n'apparaît plus nulle part.
 const ABO = forfaits[0];
 const AUTO = creationSeule;
@@ -55,7 +56,7 @@ function businessSchema() {
     name: site.name,
     slogan: `Un site internet soigné pour être visible, ${marche.foisTexte} fois moins cher qu’un indépendant`,
     description:
-      `Un site internet rend votre activité visible : on crée le vôtre. Sites pour artisans, commerçants et associations, création : ${PRIX_SITES}. Ensuite, au choix : le forfait ${AUTO.name} à ${AUTO.month} € par mois, ou le forfait ${ABO.name} à ${ABO.month} € par mois sans engagement (hébergement, nom de domaine, sauvegardes, sécurité, maintenance, modifications), offert la première année avec le ${C.MAXI.name}. Tout se fait en ligne, pour des clients partout en France.`,
+      `Un site internet rend votre activité visible : on crée le vôtre. Sites pour artisans, commerçants et associations, création : ${PRIX_SITES}. Ensuite, au choix : le forfait ${AUTO.name} à ${AUTO.month} € par mois, ou le forfait ${ABO.name} à ${ABO.month} € par mois sans engagement (hébergement, renouvellement du nom de domaine, sauvegardes, sécurité, maintenance, modifications), ses ${creation.moisOfferts} premiers mois offerts avec les deux sites. Tout se fait en ligne, pour des clients partout en France.`,
     url: site.url + '/',
     ...(site.email ? { email: site.email } : {}),
     image: site.url + '/assets/img/og-image.png',
@@ -127,7 +128,7 @@ const SOUS_MENU = {
 };
 const DESC_ATELIER = {
   maison: 'Le concept et la petite bande',
-  sites: 'Votre site professionnel, soigné et suivi',
+  sites: 'Votre site professionnel, fait pour vous',
   ecole: 'Toutes vos questions, gratuites',
 };
 // La teinte de la première lettre (le monstre de l'onglet : Cerise en rose, Bricou en vert, Mochi en pêche)
@@ -318,7 +319,7 @@ function page(p) {
 <meta property="og:image" content="${ogImage}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="${esc(`${site.name} : un site internet soigné et suivi, pour être visible`)}">
+<meta property="og:image:alt" content="${esc(`${site.name} : un site internet professionnel, pour être visible`)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${esc(titreCourt(p.title))}">
 <meta name="twitter:description" content="${esc(p.description)}">

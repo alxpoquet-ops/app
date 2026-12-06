@@ -43,7 +43,7 @@
 - [ ] Nom, adresse et téléphone identiques partout.
 - [ ] Les données de l'entreprise sont présentes, exactes, sans avis inventé.
 - [ ] Le site n'est pas fermé aux moteurs de recherche, et le plan du site est à jour.
-- [ ] Pages de visibilité : le bon nombre (au moins `pages_google_comprises` du chantier : 5 pour le Site Starter, 20 pour le Site Maxi, plus celles achetées), aucune page jumelle, aucune ville non donnée par le client.
+- [ ] Pages de visibilité : le bon nombre (au moins `pages_google_comprises` du chantier : 5 pour le Site Starter, 20 pour le Site Ultra, plus celles achetées), aucune page jumelle, aucune ville non donnée par le client.
 
 ## 6. Vitesse et accessibilité (`vitesse-accessibilite.md`)
 
@@ -59,13 +59,20 @@
 - [ ] Mentions légales et politique de confidentialité complètes, ou signalées « à compléter » dans le résumé.
 - [ ] Aucun outil extérieur qui poserait un traceur.
 
-## 8. Avec la boutique (Site Maxi, ou ancienne option e-commerce)
+## 8. Avec la boutique (Site Ultra, ou ancienne option e-commerce)
 
 - [ ] Chaque produit a sa photo, son prix, sa fiche.
 - [ ] Le panier et la page de commande marchent sur téléphone.
 - [ ] Conditions de vente, rétractation, médiateur et moyen de paiement en place. Sinon la boutique est en vitrine, sans panier ni paiement.
 
-## 9. La livraison (`livraison.md`)
+## 9. L'offre de la commande (`offre.md`, champ `offre` du chantier)
+
+- [ ] Le site correspond à l'offre payée : Site Starter (`offre.boutique` faux) sans boutique ; Site Ultra (`offre.boutique` vrai) avec la boutique complète (partie 8 et les parties « Avec la boutique » des règles).
+- [ ] Les pages de visibilité Google comprises sont toutes là : au moins `pages_google_comprises` (5 ou 20).
+- [ ] **Le nom de domaine répond en https.** L'adresse `domaine` du chantier s'ouvre en `https://`, avec le cadenas (certificat valable, pas d'avertissement), sans redirection vers un autre nom de domaine, et c'est bien le site du client qui s'affiche (pas une page de l'hébergeur ou du registrar). Vrai pour tous les sites, et surtout quand `offre.domaine_a_acheter` est vrai (nom acheté et mis en place par nous : 50 € payés avec le Starter, offert avec l'Ultra). Par exemple : `curl -sI https://DOMAINE/` répond 200, et `curl -s "https://dns.google/resolve?name=DOMAINE&type=A"` donne l'adresse de notre serveur. Sinon, pas de livraison : une note (`faire: "note"`) et on attend le passage suivant ; le même blocage au passage d'après, c'est pour Alex (`escalade.md`).
+- [ ] Le résumé pour le client ne promet rien que l'offre ne donne (pas de boutique avec le Starter, pas d'autre prix que ceux de `offre.md`).
+
+## 10. La livraison (`livraison.md`)
 
 - [ ] Le résumé pour le client est écrit : une ligne par partie, ce qui manque, les conseils pour Google.
 - [ ] La note pour Alex dit ce qui a été décidé seul et ce qui reste.

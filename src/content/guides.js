@@ -269,7 +269,7 @@ Ensuite, avec le forfait ${mini.name}, vous modifiez vous-même vos textes et vo
 
 Avec les deux sites, les ${MOIS} premiers mois du forfait ${mini.name} sont offerts. L’abonnement est facultatif, et il démarre le jour où votre site est mis en ligne.
 
-Le nom de domaine ? Vous avez déjà le vôtre : gardez-le, sans rien payer de plus. Sinon, nous l’achetons à votre nom, avec les réglages, la liaison avec notre serveur et le cadenas https : ${eur(DOM)} € une seule fois, à la commande, offerts avec le ${BOU.court} si le nom est libre. Le forfait ${mini.name} comprend ensuite son renouvellement.
+Le nom de domaine ? Vous avez déjà le vôtre : gardez-le, sans rien payer de plus. Sinon, nous l’achetons à votre nom, avec les réglages, la liaison avec notre serveur et le cadenas https : ${eur(DOM)} € une seule fois, à la commande, offerts avec l’${BOU.court} si le nom est libre. Le forfait ${mini.name} comprend ensuite son renouvellement.
 
 ### 3. Les extras, seulement si besoin
 
@@ -615,7 +615,7 @@ Vendre en ligne à des particuliers impose quelques obligations : afficher des *
 ## Combien ça coûte
 
 - **Le ${BOU.name} : ${eur(BOU.price)} €** pour la création. Il reprend tout le ${ESS.name}, avec ${BOU.pagesGoogle} pages de visibilité Google, et ajoute la boutique complète : le catalogue, le panier, le paiement en ligne sécurisé, la gestion des commandes et les e-mails automatiques. Nous configurons la boutique, puis vous gérez votre catalogue en toute liberté. Vous la réglez à la commande, d’un coup ou ${EN_FOIS}.
-- **Ensuite, Forfait ${AUTO} ou Forfait ${mini.name}.** Avec le forfait ${AUTO}, vous hébergez la boutique vous-même, sans rien nous payer chaque mois. Avec le forfait ${mini.name}, à ${eur(mini.month)} € par mois, nous gardons votre boutique en ligne et en bon état : l’hébergement (l’endroit où elle reste accessible 24 h/24), des copies de sécurité régulières, les vérifications techniques et le renouvellement du nom de domaine. Les ${MOIS} premiers mois de ce forfait vous sont offerts, et avec le ${BOU.court}, le nom de domaine aussi. Le détail est sur la page [tarifs](/tarifs/).
+- **Ensuite, Forfait ${AUTO} ou Forfait ${mini.name}.** Avec le forfait ${AUTO}, vous hébergez la boutique vous-même, sans rien nous payer chaque mois. Avec le forfait ${mini.name}, à ${eur(mini.month)} € par mois, nous gardons votre boutique en ligne et en bon état : l’hébergement (l’endroit où elle reste accessible 24 h/24), des copies de sécurité régulières, les vérifications techniques et le renouvellement du nom de domaine. Les ${MOIS} premiers mois de ce forfait vous sont offerts, et avec l’${BOU.court}, le nom de domaine aussi. Le détail est sur la page [tarifs](/tarifs/).
 
 Le service de paiement prélève de son côté une petite commission sur chaque vente. C'est le cas pour toutes les boutiques en ligne, quelle que soit la solution choisie.
 

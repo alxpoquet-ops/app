@@ -657,7 +657,7 @@
       setText('today', euro(aPayer));
       setText('recur-label', seule ? tr('Ensuite, chaque mois') : tr('Dès la mise en ligne, chaque mois'));
       var parr = code.ok && code.type === 'parrain' && code.mois;
-      var offM = (lot ? 6 : 0) + (parr ? code.mois : 0) + moisOfferts(t, data, domain.own());
+      var offM = (lot ? 6 : moisOfferts(t, data, domain.own())) + (parr ? code.mois : 0); // le lot du jeu-concours : ses 6 mois, à la place de ceux de l'offre
       setText('recur', seule ? tr('rien') : offM ? moisTexte(offM) + tr(', puis ') + euro(recur) + per : euro(recur) + per);
       setText('detail', tr('Prix total du site : ') + euro(prixSite) + (domUne ? tr(', et le nom de domaine : ') + euro(domUne) : '') + '.');
       var bar = $('[data-sum="bar"]', box);
@@ -832,7 +832,7 @@
       setText('today', euro(today));
       setText('btn', euro(today));
       var parr = code.ok && code.type === 'parrain' && code.mois;
-      var offM = (lot ? 6 : 0) + (parr ? code.mois : 0) + moisOfferts(t, data, domain.own());
+      var offM = (lot ? 6 : moisOfferts(t, data, domain.own())) + (parr ? code.mois : 0); // le lot du jeu-concours : ses 6 mois, à la place de ceux de l'offre
       setText('next', seule ? tr('rien') : offM ? moisTexte(offM) + tr(', puis ') + euro(next) + per : euro(next) + per);
       setText('next-label', seule ? tr('Ensuite : pas d’abonnement') : tr('Dès la mise en ligne : votre forfait'));
       var ul = $('[data-order-lines]', root);

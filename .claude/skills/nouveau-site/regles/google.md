@@ -37,7 +37,7 @@ Jamais d'avis ni de note (`aggregateRating`, `review`) qu'il n'a pas fournis. Un
 
 ## 2. Les pages de visibilité Google (comprises, ou 10 € la page en plus)
 
-Depuis le 6 décembre 2026, chaque site en a : **5 avec le Site Starter, 20 avec le Site Maxi** (`pages_google_comprises` du chantier), faites avec le site et livrées avec lui. S'y ajoutent celles que le client achète ensuite (10 € la page), et celles d'un ancien Site Visibilité. Autant de pages que comprises ou payées, jamais moins. Chaque page est une porte d'entrée de plus : elle répond à une recherche précise.
+Depuis le 6 décembre 2026, chaque site en a : **5 avec le Site Starter, 20 avec le Site Ultra** (`pages_google_comprises` du chantier), faites avec le site et livrées avec lui. S'y ajoutent celles que le client achète ensuite (10 € la page), et celles d'un ancien Site Visibilité. Autant de pages que comprises ou payées, jamais moins. Chaque page est une porte d'entrée de plus : elle répond à une recherche précise.
 
 **Les quatre sortes de pages**
 

@@ -12,7 +12,7 @@ Le poste t'a donné ton travail (`travail`) : ce qui attend le contrôle.
 
 ## 1. Avant de commencer
 
-Lis `regles-d-or`, `escalade` et `controle-qualite`. Puis `conversion`, `google`, `vitesse-accessibilite`, `legal` et `livraison` pour un site ; `google` pour une page Google. Les décisions d'Alex et les leçons du poste s'appliquent.
+Lis `regles-d-or`, `escalade` et `controle-qualite`. Puis `offre`, `conversion`, `google`, `vitesse-accessibilite`, `legal` et `livraison` pour un site ; `google` pour une page Google. Les décisions d'Alex et les leçons du poste s'appliquent.
 
 ## 2. Contrôler un site
 
@@ -21,6 +21,7 @@ Lis `regles-d-or`, `escalade` et `controle-qualite`. Puis `conversion`, `google`
    - **Rien d'inventé** : chaque phrase, chaque prix, chaque horaire, chaque avis se retrouve dans le questionnaire.
    - **Le test des dix secondes** : quoi, où, quoi faire.
    - **Le résumé pour le client dit vrai** : il décrit ce qui est réellement sur le site.
+   Vérifie aussi **l'offre payée** (champ `offre` du chantier, `controle-qualite` partie 9) : le Site Starter sans boutique et avec ses 5 pages de visibilité Google, le Site Ultra avec la boutique complète et ses 20 pages ; et **le nom de domaine répond en https** (le site du client, avec le cadenas, à l'adresse `domaine`), surtout quand nous l'avons acheté et mis en place (`offre.domaine_a_acheter`). Tant qu'il ne répond pas en https, tu ne livres pas : une note (`faire: "note"`), et le passage suivant ; le même blocage au passage d'après, c'est pour Alex.
    Vérifie aussi « Jamais deux sites pareils » (`visuel`) : lis l'empreinte du site (`GET /aled08/v1/atelier/memoire` avec `{"type": "client", "q": "Empreinte", "limite": 15}`) et compare-la aux autres. Si elle manque, ou si le site ressemble trop à un site récent (moins de quatre différences, ou moins de cinq avec un site du même métier), renvoie-le au constructeur.
 3. **Tout est bon** : livre. `POST /aled08/v1/atelier/chantier` avec `{ "commande": ID, "faire": "livrer", "texte": "…" }`. Dans `texte`, ton verdict en deux lignes. Pour un SITE, ton « livrer » le met en ligne et prévient le client (depuis le 25 novembre 2026, Alex ne vérifie plus avant : c'est ton contrôle qui fait foi, sois exigeant). Si l'option `aled08_verif_alex` était rallumée, la réponse dirait `etat: a_verifier` : rien d'autre à faire alors. Le résumé remis par le constructeur est repris ; tu peux en envoyer un corrigé dans `resume` s'il contenait une erreur.
 4. **Un défaut** : renvoie. `{ "commande": ID, "faire": "corriger", "texte": "…" }`, avec une liste numérotée : où, quoi, et la règle concernée. Assez précise pour être corrigée sans te reposer de question.

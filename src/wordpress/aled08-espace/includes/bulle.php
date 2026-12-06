@@ -109,6 +109,54 @@ function aled08e_bulle_outils_faits() {
     return $f;
 }
 
+/* L'offre de site en clair (Alex, 6 décembre 2026) : dite par Cerise (bulle de l'espace client et du site) et donnée au
+ * Répondeur (aled08e_px_faits). Le Site Starter (type une-page) et le Site Ultra (type boutique, ex-Site Maxi), les pages de
+ * visibilité Google comprises, les mois de forfait Mini offerts avec chaque site, le nom de domaine (acheté et mis en place
+ * par nous : domaineCreation € à la commande, offert avec le Site Ultra s'il est libre, rien si le client garde le sien) et
+ * l'offre de lancement du site (code LANCEMENT20). Tout vient de data.json : aucun chiffre écrit ici. */
+function aled08e_offre_sites() {
+    return array_values(array_filter((array) (aled08e_data()['types'] ?? []), function ($t) { return empty($t['retire']) && empty($t['horsOffre']); }));
+}
+/* Un site de l'offre en une phrase : « Site Starter : 400 € la création, … » */
+function aled08e_offre_site_txt($t) {
+    $mini = aled08e_forfait('base') ?: [];
+    $l = $t['name'] . ' : ' . aled08e_euro_txt((float) $t['price']) . ' la création, '
+        . (($t['id'] ?? '') === 'boutique' ? 'le site avec une boutique en ligne complète (paiement en ligne, livraison ou retrait, articles en nombre illimité)' : 'le site, sans boutique');
+    if (!empty($t['pagesGoogle'])) $l .= ', ' . (int) $t['pagesGoogle'] . ' pages de visibilité Google comprises';
+    if (!empty($t['moisOfferts'])) $l .= ', ' . (int) $t['moisOfferts'] . ' mois de forfait ' . ($mini['name'] ?? 'Mini') . ' offerts';
+    if (!empty($t['domaineOffert'])) $l .= ', le nom de domaine offert s’il est libre';
+    return $l;
+}
+/* Les mois de forfait Mini offerts avec la création (crédités au paiement, includes/commandes.php aled08e_cmd_mois_offre) */
+function aled08e_offre_mois_txt() {
+    $mini = aled08e_forfait('base') ?: [];
+    $par = [];
+    foreach (aled08e_offre_sites() as $t) if (!empty($t['moisOfferts'])) $par[(int) $t['moisOfferts']][] = $t['name'];
+    if (!$par) return '';
+    $l = [];
+    foreach ($par as $n => $noms) $l[] = $n . ' mois de forfait ' . ($mini['name'] ?? 'Mini') . ' offerts avec le ' . implode(' comme avec le ', $noms);
+    return ucfirst(implode(' ; ', $l)) . ', si le client prend le forfait ' . ($mini['name'] ?? 'Mini') . ' : ils sont ajoutés à son compte au paiement de la commande, et le forfait, qui démarre à la mise en ligne du site, ne coûte rien pendant ces mois-là. Ensuite, ' . aled08e_euro_txt((float) ($mini['month'] ?? 9)) . ' par mois, sans engagement.';
+}
+/* Le nom de domaine : acheté et mis en place par nous (data.json domaineCreation), offert avec le Site Ultra (types[].domaineOffert) */
+function aled08e_offre_domaine_txt() {
+    $prix = (float) (aled08e_data()['domaineCreation'] ?? 0);
+    $offert = array_map(function ($t) { return $t['name']; }, array_values(array_filter(aled08e_offre_sites(), function ($t) { return !empty($t['domaineOffert']); })));
+    $mini = aled08e_forfait('base') ?: [];
+    $l = 'Nom de domaine (l’adresse du site) : si le client n’en a pas, nous l’achetons à son nom et le mettons en place (les réglages, la liaison avec le serveur des Minis Monstres et le https)';
+    if ($prix > 0) $l .= ' : ' . aled08e_euro_txt($prix) . ' de plus à la commande, une seule fois';
+    if ($offert) $l .= ($prix > 0 ? ', offerts' : ' ; c’est offert') . ' avec le ' . implode(' et le ', $offert) . ' si le nom est libre';
+    return $l . '. S’il a déjà le sien, il le garde et ne paie rien de plus pour ça. Le renouvellement chaque année du nom de domaine que nous avons acheté est compris dans le forfait ' . ($mini['name'] ?? 'Mini') . '.';
+}
+/* L'offre de lancement du site (data.json evenement : remise, code, fin), '' quand elle est finie */
+function aled08e_offre_lancement_txt() {
+    $E = (array) (aled08e_data()['evenement'] ?? []);
+    $r = (int) ($E['remise'] ?? 0);
+    if (empty($E['code']) || $r <= 0) return '';
+    if (!empty($E['fin'])) { $fin = date_create($E['fin'] . ' 23:59:59', wp_timezone()); if ($fin && time() > $fin->getTimestamp()) return ''; }
+    $prix = array_map(function ($t) use ($r) { return $t['name'] . ' ' . aled08e_euro_txt(round((float) $t['price'] * (100 - $r) / 100, 2)); }, aled08e_offre_sites());
+    return 'Offre de lancement : -' . $r . ' % sur la création du site avec le code ' . $E['code'] . ', à taper dans la case « Code promo » en commandant, jusqu’au ' . ($E['finTexte'] ?? $E['fin'] ?? '') . ' : ' . implode(', ', $prix) . ' la création. Un seul code par commande. Pas de prix barré ni de « au lieu de ».';
+}
+
 /* La consigne de Cerise dans la bulle : fixe, la même pour tous les clients */
 function aled08e_bulle_systeme() {
     return "Tu es Cerise, l'assistante des Minis Monstres, une petite entreprise française qui crée et entretient des sites internet pour des commerçants, des artisans et des associations. "
@@ -175,9 +223,12 @@ function aled08e_bulle_contexte($uid) {
     foreach ((array) $D['forfaits'] as $x) $fo[] = $x['name'] . ' ' . aled08e_euro_txt($x['month']) . ' par mois (' . implode(', ', (array) ($x['main'] ?? [])) . ')';
     if (count($fo) > 1) $offre[] = 'Les deux abonnements, à changer quand on veut dans Mon compte : ' . implode(' ; ', $fo) . '.';
     elseif (count($fo) === 1) $offre[] = 'Un seul abonnement, sans engagement, qui comprend tout : ' . $fo[0] . '.';
-    $offre[] = 'Nom de domaine (l’adresse du site) : compris dans le forfait Mini, au nom du client. S’il a déjà le sien, il le garde, et on lui offre ' . (int) ($D['domaineMienMois'] ?? 1) . ' mois de forfait. Avec le Site Maxi, la première année du forfait Mini est offerte.';
+    $offre[] = aled08e_offre_domaine_txt();
     if (!empty($D['creationSeule'])) $offre[] = 'Forfait Autonome, 0 € par mois : le client gère lui-même son hébergement, son nom de domaine, ses sauvegardes et ses mises à jour. Maintenance et modifications non comprises. Il peut passer à Mini quand il veut, depuis l’onglet « Mes modifications ».';
-    $offre[] = 'L’offre (depuis le 6 décembre 2026) : deux sites, ' . implode(' ; ', array_map(function ($t) { return $t['name'] . ' ' . aled08e_euro_txt($t['price']) . (!empty($t['pagesGoogle']) ? ', ' . (int) $t['pagesGoogle'] . ' pages de visibilité Google comprises' : '') . (!empty($t['moisOfferts']) ? ', boutique en ligne et ' . (int) $t['moisOfferts'] . ' mois de forfait Mini offerts' : ''); }, array_values(array_filter((array) ($D['types'] ?? []), function ($t) { return empty($t['retire']) && empty($t['horsOffre']); })))) . '. La boutique du Site Maxi ouvre l’onglet « Ma boutique » : le client y gère lui-même ses articles, ses prix, ses promos, ses paiements et sa livraison ; sans le Maxi, cet onglet est verrouillé, avec un bouton pour passer au Maxi. D’autres pages de visibilité Google se prennent en plus, 10 € la page, depuis l’espace client. Le client modifie lui-même les textes et les photos de ses pages avec « Modifier mon site moi-même ».';
+    $ultra = aled08e_type('boutique') ?: [];
+    $nomU = $ultra['name'] ?? 'Site Ultra';
+    $offre[] = 'L’offre de site (depuis le 6 décembre 2026), deux sites : ' . implode(' ; ', array_map('aled08e_offre_site_txt', aled08e_offre_sites())) . '. ' . aled08e_offre_mois_txt() . ' La boutique du ' . $nomU . ' ouvre l’onglet « Ma boutique » : le client y gère lui-même ses articles, ses prix, ses promos, ses paiements et sa livraison ; sans le ' . $nomU . ', cet onglet est verrouillé, avec un bouton pour demander le prix du passage au ' . $nomU . '. D’autres pages de visibilité Google se prennent en plus, 10 € la page, depuis l’espace client. Le client modifie lui-même les textes et les photos de ses pages avec « Modifier mon site moi-même ».';
+    if (($lanc = aled08e_offre_lancement_txt()) !== '') $offre[] = $lanc;
     $offre[] = 'Une modification (avec le forfait Mini) : le client écrit sa demande dans l’onglet « Mes modifications » de son espace client. Bricou la clarifie avec lui (une question si besoin, puis un résumé à confirmer) et l’envoie à l’équipe. C’est l’équipe qui fait la modification. Une demande à la fois. Ne donne jamais de délai.';
     foreach (aled08e_bulle_outils_faits() as $l) $offre[] = $l;
     $v = aled08e_bulle_ventes_fait();

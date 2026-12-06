@@ -137,11 +137,11 @@ function aled08e_vacances_html($uid) {
 }
 
 /* Sans boutique (Site Starter, ou ancien site sans l'option e-commerce) : l'onglet « Ma boutique » est là, mais verrouillé.
- * Il dit ce qu'il débloque, et comment l'ouvrir : passer au Site Maxi (6 décembre 2026), sur demande, le prix est donné par l'équipe. */
+ * Il dit ce qu'il débloque, et comment l'ouvrir : passer au Site Ultra (ex-Site Maxi, 6 décembre 2026), sur demande, le prix est donné par l'équipe. */
 function aled08e_boutique_verrou_html($uid) {
     $D = aled08e_data();
     $maxi = aled08e_type('boutique');
-    $nom = $maxi['name'] ?? 'Site Maxi';
+    $nom = $maxi['name'] ?? 'Site Ultra';
     $points = ['Vos articles : photo, description, prix', 'Vos prix et vos promotions', 'Vos moyens de paiement (Stripe, PayPal, virement…)', 'Le suivi de vos commandes'];
     $h = '<h2 class="app-h">Ma boutique</h2>' . (function_exists('aled08e_aide_html') ? aled08e_aide_html('vacances', 3, array_keys(aled08e_aide_a_la_une())) : '')
         . '<section class="verrou" aria-label="Option verrouillée">'

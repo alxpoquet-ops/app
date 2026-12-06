@@ -1,7 +1,8 @@
 // Pages du site
 const { site, sections, types, typesOfferts, forfaits, annuel, lissage, delais, fidelite, paiement, jetonsLia, creation, marche, enService, limites, creationSeule, bande, ateliers, outilsOffre, modules } = require('../config');
 // L'ancien système d'outils à énergie est en pause (config enService) : la page /outils/ suit désormais config.outilsOffre.
-// DEUX OFFRES (6 décembre 2026). Créer le site, payé une fois : le Site Starter (400 €) ou le Site Maxi (800 €, boutique comprise)
+// DEUX OFFRES (6 décembre 2026). Créer le site, réglé à la commande : le Site Starter (400 €) ou le Site Ultra, ex-Maxi (800 €, boutique
+// comprise, nom de domaine offert), 6 mois de forfait Mini offerts avec les deux ; le nom de domaine acheté par nous : 50 € avec le Starter
 // (+ 200 €). Les pages de visibilité Google sont un extra (10 € la page). Le Site Visibilité est retiré (config.types, retire: true).
 // Ensuite, au choix : Autonomie (creationSeule, 0 € par mois, le client gère tout) ou Mini (forfaits[0], 10 € par mois, sans engagement).
 // Trois extras seulement, depuis l'espace client (C.extrasListe) : page de visibilité Google, traduction anglaise, fonctionnalité spécifique.
@@ -13,9 +14,13 @@ const { md, inline, esc, plain } = require('../lib/md');
 const C = require('../lib/components');
 const FAQ = require('../content/faq');
 const legal = require('../content/legal');
-// Le site (Starter ou Maxi), et l'extra « page de visibilité Google » (10 € la page, payée une fois)
-// 6 décembre 2026 : ESS = le Site Starter (400 €), BOU = MAXI = le Site Maxi (800 €), ECO = la boutique que le Maxi ajoute
+// Le site (Starter ou Ultra), et l'extra « page de visibilité Google » (10 € la page, payée une fois)
+// 6 décembre 2026 : ESS = le Site Starter (400 €), BOU = MAXI = le Site Ultra, ex-Maxi (800 €), ECO = la boutique que l'Ultra ajoute
 const ESS = C.ESSENTIEL, BOU = C.BOUTIQUE_T, MAXI = C.MAXI, ECO = C.ECOMMERCE, DES = C.DES;
+// 6 décembre 2026 (2e décision) : les mois de forfait Mini offerts avec les deux sites, et le nom de domaine acheté et mis en place
+// par nous, réglé à la commande (offert avec l'Ultra si le nom est libre, rien si le client garde le sien)
+const MOIS_OFF = creation.moisOfferts || 0;
+const DOM_UNE = creation.domaineCreation || 0;
 const PAGE_GOOGLE = C.PACK_SEO || { name: 'Page de visibilité Google', price: { once: 10 }, exemples: [] };
 const PRIX_PAGE = PAGE_GOOGLE.price.once;
 // Un bloc repris tel quel sur plusieurs pages (scripts/check.js ne le compte pas comme une phrase en double)
@@ -187,7 +192,8 @@ function home() {
       ${C.codeLancement({ cls: 'hero-code' })}
       <div class="hero-ctas">${C.btnCreer('btn-primary btn-lg')}<a class="hero-lien" href="#compris">Tout ce qui est compris${icon('arrow-right')}</a></div>
       <ul class="hero-points">
-        <li>${icon('check')}Un site soigné, suivi par l’équipe</li>
+        <li>${icon('check')}${MOIS_OFF} mois d’hébergement offerts</li>
+        <li>${icon('check')}Nom de domaine offert avec le ${esc(MAXI.name)}</li>
         <li>${icon('check')}La main sur tout</li>
         <li>${icon('check')}Sans abonnement obligatoire</li>
       </ul>
@@ -213,7 +219,7 @@ function home() {
 
 <section class="section section-soft" id="tarifs-accueil"><div class="container">
   <h2 class="section-title">Votre site <mark>${DES}</mark></h2>
-  <p class="section-sub">Deux offres, des prix affichés et les mêmes pour tous. Votre site est à vous.</p>
+  <p class="section-sub">Deux offres, des prix affichés et les mêmes pour tous : ${MOIS_OFF} mois d’hébergement offerts avec chacune, et le nom de domaine offert avec le ${esc(MAXI.name)}.</p>
   ${commun(C.offre({ compact: true, sansPages: true }))}
 </div></section>
 
@@ -265,7 +271,7 @@ function home() {
 <section class="section"><div class="container">
   <a class="pr-pub c-pink reveal" href="${sections.fidelite.path}">
     <span class="pr-pub-ico" aria-hidden="true">${icon('gift')}</span>
-    <span class="pr-pub-txt"><strong>Parrainez vos proches : ${fidelite.parrainageMois} mois offerts pour vous, ${fidelite.parrainageMois} mois pour eux</strong><span>Chaque site créé avec votre code vous offre ${fidelite.parrainageMois} mois de forfait ${esc(forfaits[0].name)}, sans limite. Deux proches, c’est un an offert.</span></span>
+    <span class="pr-pub-txt"><strong>Parrainez vos proches : ${fidelite.parrainageMois} mois offerts pour vous, ${fidelite.parrainageMois} mois pour eux</strong><span>Chaque site créé avec votre code vous offre ${fidelite.parrainageMois} mois de forfait ${esc(forfaits[0].name)}, sans limite. Deux proches, ce sont ${2 * fidelite.parrainageMois} mois offerts.</span></span>
     <span class="pr-pub-go">${icon('arrow-right')}</span>
   </a>
 </div></section>
@@ -280,12 +286,12 @@ function home() {
   </a>
 </div></section>
 
-${C.ctaBand({ title: 'On ouvre votre vitrine ?', text: `Le ${esc(ESS.name)} à ${euro(ESS.price)}, ou le ${esc(MAXI.name)} à ${euro(MAXI.price)} pour vendre en ligne. Vous commandez en deux minutes, et la création démarre dès votre questionnaire.` })}`;
+${C.ctaBand({ title: 'On ouvre votre vitrine ?', text: `Le ${esc(ESS.name)} à ${euro(ESS.price)}, ou le ${esc(MAXI.name)} à ${euro(MAXI.price)} pour vendre en ligne, avec ${MOIS_OFF} mois d’hébergement offerts. Vous commandez en deux minutes, et la création démarre dès votre questionnaire.` })}`;
   return {
     path: '/',
     bodyClass: 'page-accueil',
     title: `Création de site internet professionnel dès ${ESS.price} € | Les Minis Monstres`,
-    description: `Votre site internet professionnel dès ${ESS.price} €, soigné et suivi par l’équipe. Le ${MAXI.name} à ${MAXI.price} € : la boutique en ligne et la première année offerte.`,
+    description: `Votre site internet professionnel dès ${ESS.price} €, avec ${MOIS_OFF} mois d’hébergement offerts. Le ${MAXI.name} à ${MAXI.price} € : la boutique et le nom de domaine offert.`,
     crumbs: [HOME],
     body,
     priority: 1,
@@ -321,7 +327,7 @@ function ancienneCreerPage() {
   const body = `${C.pageHero({
     section: 'creer',
     h1: 'Choisissez votre site en deux minutes',
-    lead: `Deux offres : le ${esc(ESS.court)} pour être visible, le ${esc(MAXI.court)} pour vendre en ligne. D’abord la création de votre site, puis le forfait ${AUTO.name} ou le forfait ${ABO.name}. Le total s’affiche en bas.`,
+    lead: `Deux offres : le ${esc(ESS.court)} pour être visible, l’${esc(MAXI.court)} pour vendre en ligne. D’abord la création de votre site, puis le forfait ${AUTO.name} ou le forfait ${ABO.name}. Le total s’affiche en bas.`,
     crumbs,
   })}
 <section class="section section-builder"><div class="container">${C.configurator()}</div></section>
@@ -354,19 +360,19 @@ ${f.html}`;
 
 // ====================================================================== TARIFS
 // La fonction garde son nom : la rubrique s'appelle toujours « forfaits » dans config.js (sections.forfaits).
-// Deux choses bien séparées : créer le site (le Site Starter ou le Site Maxi, payés une fois) et le faire vivre (Autonomie ou Mini). Puis les extras.
+// Deux choses bien séparées : créer le site (le Site Starter ou le Site Ultra, réglés à la commande) et le faire vivre (Autonomie ou Mini). Puis les extras.
 function forfaitsPage() {
   const crumbs = crumb('forfaits');
   const f = C.faq(FAQ.forfaits || FAQ.tarifs || [], 'Vos questions sur les tarifs', 'faq-tarifs');
   const body = `${C.pageHero({
     section: 'forfaits',
     h1: `Tarifs : votre site soigné, ${DES}`,
-    lead: `${C.lancementPhrase() ? `**${C.lancementPhrase()}** ` : ''}Des prix affichés, les mêmes pour tous, ${marche.foisTexte} fois moins chers qu’un indépendant. D’abord la création de votre site. Ensuite, le **forfait ${AUTO.name}** à ${euro(AUTO.month)} ou le **forfait ${ABO.name}** à ${euro(ABO.month)} par mois, hébergement et nom de domaine compris. Enfin, les extras, si vous en avez besoin.`,
+    lead: `${C.lancementPhrase() ? `**${C.lancementPhrase()}** ` : ''}Des prix affichés, les mêmes pour tous, ${marche.foisTexte} fois moins chers qu’un indépendant. D’abord la création de votre site. Ensuite, le **forfait ${AUTO.name}** à ${euro(AUTO.month)} ou le **forfait ${ABO.name}** à ${euro(ABO.month)} par mois, hébergement et renouvellement du nom de domaine compris, ses ${MOIS_OFF} premiers mois offerts. Enfin, les extras, si vous en avez besoin.`,
     crumbs,
   })}
 <section class="section"><div class="container" data-billing-scope>
   <h2 class="section-title">Deux offres, deux prix, tout compris</h2>
-  <p class="section-sub">Le ${esc(ESS.name)} à ${euro(ESS.price)}, avec ${ESS.pagesGoogle} pages pour Google. Le ${esc(MAXI.name)} à ${euro(MAXI.price)} : la boutique en ligne, ${MAXI.pagesGoogle} pages pour Google et la première année d’hébergement offerte. Pour aller encore plus loin, des pages à ${euro(PRIX_PAGE)}.</p>
+  <p class="section-sub">Le ${esc(ESS.name)} à ${euro(ESS.price)}, avec ${ESS.pagesGoogle} pages pour Google. Le ${esc(MAXI.name)} à ${euro(MAXI.price)} : la boutique en ligne, ${MAXI.pagesGoogle} pages pour Google et votre nom de domaine offert. Avec les deux, ${MOIS_OFF} mois d’hébergement offerts. Pour aller encore plus loin, des pages à ${euro(PRIX_PAGE)}.</p>
   ${commun(C.offre())}
   <a class="pr-pub c-pink reveal" href="${sections.fidelite.path}"><span class="pr-pub-ico" aria-hidden="true">${icon('gift')}</span><span class="pr-pub-txt"><strong>Et avec le parrainage, votre forfait peut ne rien vous coûter</strong><span>Chaque proche qui crée son site avec votre code : ${fidelite.parrainageMois} mois de forfait ${esc(forfaits[0].name)} offerts pour vous, et autant pour lui.</span></span><span class="pr-pub-go">${icon('arrow-right')}</span></a>
 </div></section>
@@ -423,7 +429,7 @@ ${C.ctaBand({ title: 'Le prix vous convient ?', text: 'Il ne reste qu’à deven
     path: sections.forfaits.path,
     section: 'forfaits',
     title: `Tarifs : un site internet pour être visible, dès ${creation.prix} € | Les Minis Monstres`,
-    description: `${ESS.name} : ${ESS.price} € avec ${ESS.pagesGoogle} pages Google. ${MAXI.name} : ${MAXI.price} €, boutique, ${MAXI.pagesGoogle} pages et un an offert. Puis forfait ${AUTO.name} à ${AUTO.month} € ou forfait ${ABO.name} à ${ABO.month} € par mois.`,
+    description: `${ESS.name} : ${ESS.price} € avec ${ESS.pagesGoogle} pages Google. ${MAXI.name} : ${MAXI.price} €, boutique, ${MAXI.pagesGoogle} pages, nom de domaine offert. ${MOIS_OFF} mois de forfait ${ABO.name} offerts, puis ${ABO.month} € par mois.`,
     crumbs,
     body,
     schema: [f.schema],
@@ -444,7 +450,7 @@ function seoPage() {
 
   // Les deux façons d'être plus visible : [couleur, monstre, titre, prix, liste]
   const levels = [
-    [ESS.color, ESS.monstre, `Avec votre site`, `Compris, ${DES}`, [`${ESS.pagesGoogle} pages de visibilité Google avec le ${ESS.court}, ${MAXI.pagesGoogle} avec le ${MAXI.court}`, 'Un site rapide et sécurisé', 'Lisible sur téléphone et sur ordinateur', 'Un titre et une description pour Google', 'Des pages pensées pour que Google comprenne votre activité']],
+    [ESS.color, ESS.monstre, `Avec votre site`, `Compris, ${DES}`, [`${ESS.pagesGoogle} pages de visibilité Google avec le ${ESS.court}, ${MAXI.pagesGoogle} avec l’${MAXI.court}`, 'Un site rapide et sécurisé', 'Lisible sur téléphone et sur ordinateur', 'Un titre et une description pour Google', 'Des pages pensées pour que Google comprenne votre activité']],
     ['lilac', 'gelee', `${pack.name}, en plus`, `${euro(pack.price.once)} la page, sans abonnement`, ['Une page de plus, quand vous voulez', `Par exemple : ${(pack.exemples || []).join(', ').toLowerCase().replace('faq', 'FAQ')}`, `À l’unité, ou par ${C.packsSeo} pages`, 'Commandée depuis votre espace client, une fois le site en ligne']],
   ];
   const body = `${C.pageHero({
@@ -545,7 +551,7 @@ function comparatifPage() {
   const body = `${C.pageHero({
     section: 'comparatif',
     h1: 'Les Minis Monstres et les autres solutions',
-    lead: 'Agence, indépendant ou plateforme à faire soi-même : chaque solution a sa place. La nôtre : un site soigné, suivi de près, et l’accès à tout depuis votre espace client.',
+    lead: 'Agence, indépendant ou plateforme à faire soi-même : chaque solution a sa place. La nôtre : un site soigné, une équipe qui vous répond, et l’accès à tout depuis votre espace client.',
     crumbs,
   })}
 <section class="section"><div class="container">
@@ -573,7 +579,7 @@ Le prix reste juste : assez doux pour vous, assez juste pour que nous vivions de
     C.deroulant('Ce que vous avez avec votre site', md(`Votre espace client vous montre la liste de toutes vos pages, dont vos pages de visibilité Google, avec un lien pour voir ou modifier chacune.
 
 Avec le forfait ${ABO.name}, vous changez un texte ou une photo vous-même, en direct. Vous suivez votre commande, vos demandes de modification et vos factures au même endroit.`), { ico: 'key-round' }),
-    C.deroulant('Et l’entretien, chaque mois ?', md(`Avec le forfait ${AUTO.name}, vous gérez tout vous-même, pour ${euro(AUTO.month)} par mois. Avec le forfait ${ABO.name}, ${euro(ABO.month)} par mois comprennent l’hébergement, le nom de domaine, les sauvegardes, la sécurité, la maintenance et les modifications. Les prestataires consultés demandent ${euro(marche.entretienMin)} à ${euro(marche.entretienMax)} par mois pour l’entretien d’un site : chez nous, c’est bien moins cher.`), { ico: 'repeat' }),
+    C.deroulant('Et l’entretien, chaque mois ?', md(`Avec le forfait ${AUTO.name}, vous gérez tout vous-même, pour ${euro(AUTO.month)} par mois. Avec le forfait ${ABO.name}, ${euro(ABO.month)} par mois comprennent l’hébergement, le renouvellement du nom de domaine, les sauvegardes, la sécurité, la maintenance et les modifications. Les prestataires consultés demandent ${euro(marche.entretienMin)} à ${euro(marche.entretienMax)} par mois pour l’entretien d’un site : chez nous, c’est bien moins cher.`), { ico: 'repeat' }),
     C.deroulant('Ce que vous ne faites pas vous-même', md(`Avec une plateforme à faire soi-même, le site n’est jamais fini : il faut apprendre l’outil, choisir les réglages, écrire pour Google. Ici, vous dites ce que vous voulez, et votre site est fait pour vous. Vous gardez votre temps pour votre métier.`), { ico: 'clock' }),
     C.deroulant('Quand on vous dira d’aller ailleurs', md(`Une application sur mesure, un logiciel métier, un catalogue de milliers de produits : ces projets demandent une agence ou un développeur. On vous le dit dès le premier échange.`), { ico: 'arrow-right' }),
   ])}
@@ -615,6 +621,7 @@ function commanderPage({ creer = false } = {}) {
   const crumbs = creer ? crumb('creer') : [HOME, { name: sections.creer.label, path: sections.creer.path }, { name: S.label, path: S.path }];
   const t0 = ESS, f0 = ABO; // le Site Starter au départ
   const today0 = round2((t0.price * paiement.acompte) / 100); // la création en entier, payée à la commande
+  const todayDom0 = round2(today0 + DOM_UNE); // avec le nom de domaine acheté et mis en place par nous (Starter, sans nom à soi)
   const field = (name, label, attrs, { req = true, hint = '' } = {}) =>
     `<div class="field"><label for="o-${name}">${label} ${req ? '<span class="req">*</span>' : '<span class="opt">(facultatif)</span>'}</label><input id="o-${name}" name="${name}" ${attrs}${req ? ' required' : ''}>${hint ? `<small class="field-hint">${hint}</small>` : ''}</div>`;
   // ce qui se passe après la commande : le domaine, l'espace client, puis le déroulement réel (C.DEROULEMENT, sans « Vous commandez »)
@@ -664,7 +671,7 @@ function commanderPage({ creer = false } = {}) {
       <fieldset class="o-card" data-avec-formule>
         <legend><span class="b-n">${icon('globe')}</span><span class="b-t">Votre nom de domaine</span></legend>
         <div class="o-in">
-        <p class="b-hint">Le nom de domaine, c’est l’adresse de votre site : avec le forfait Mini, il est compris et toujours à votre nom. Vous en avez déjà un ? Gardez-le, votre premier mois de forfait est offert.</p>
+        <p class="b-hint">Le nom de domaine, c’est l’adresse de votre site, toujours à votre nom. Vous en avez déjà un ? Gardez-le, sans rien payer de plus. Sinon, on l’achète et on le met en place pour vous (réglages, liaison avec notre serveur, https) : ${euro(DOM_UNE)} à la commande, offert avec le ${esc(MAXI.name)} si le nom est libre. Son renouvellement chaque année est compris dans le forfait ${esc(ABO.name)}.</p>
         ${C.domainBox({ prefix: 'o', ownName: 'domaine_mien' })}
         </div>
       </fieldset>
@@ -708,14 +715,15 @@ function commanderPage({ creer = false } = {}) {
           <label class="check"><input type="radio" name="demarrage" value="attendre" required><span><strong>Attendre 14 jours.</strong> La création commence à la fin du délai de rétractation. Je garde ce droit jusque-là. Mon nom de domaine n’est réservé qu’après ces 14 jours : s’il a été pris entre-temps, Les Minis Monstres n’en sont pas responsables et prennent la forme la plus proche encore libre. Je peux lancer mon site plus tôt à tout moment, depuis mon espace client.</span></label>
         </fieldset>
         <div class="o-pay">
-          <p class="o-pay-today"><span>Aujourd’hui vous payez</span><b data-order="today">${euro(today0)}</b></p>
+          <p class="o-pay-today"><span>Aujourd’hui vous payez</span><b data-order="today">${euro(todayDom0)}</b></p>
           <ul class="o-pay-lines" data-order-lines>
-            <li><span>Création du site (${t0.label.toLowerCase()})</span><b>${euro(today0)}</b></li>
+            <li><span>Création du site (${t0.label.toLowerCase()})</span><b>${euro(today0)}</b></li>${DOM_UNE ? `
+            <li><span>Nom de domaine : achat et mise en place</span><b>${euro(DOM_UNE)}</b></li>` : ''}
           </ul>
           <p class="o-pay-next"><span data-order="next-label">Dès la mise en ligne : votre forfait</span><b data-order="next">${euro(f0.month + C.DOM)}/mois</b></p>
-          <p class="o-pay-note">C’est le prix complet de votre site : rien d’autre à payer pour la création. Sur la page de paiement, vous réglez en une fois, ou en ${C.lissageTxt} fois avec ${C.ORGANISMES}.<span data-avec-formule> Votre forfait démarre à la mise en ligne : vous enregistrez alors votre carte.</span></p>
+          <p class="o-pay-note">C’est le prix complet de votre site, avec votre nom de domaine s’il y a lieu : rien d’autre à payer pour la création. Sur la page de paiement, vous réglez en une fois, ou en ${C.lissageTxt} fois avec ${C.ORGANISMES}.<span data-avec-formule> Votre forfait démarre à la mise en ligne : vous enregistrez alors votre carte.</span></p>
         </div>
-        <button class="btn btn-primary btn-lg btn-block btn-flaque" type="submit">${icon('lock')}<span>Commander et payer <b data-order="btn">${euro(today0)}</b></span></button>
+        <button class="btn btn-primary btn-lg btn-block btn-flaque" type="submit">${icon('lock')}<span>Commander et payer <b data-order="btn">${euro(todayDom0)}</b></span></button>
         <p class="o-trust">${icon('shield-check')}<span>Paiement sécurisé par Stripe. Vous recevez vos factures par e-mail.</span></p>
         </div>
       </fieldset>
@@ -727,14 +735,14 @@ function commanderPage({ creer = false } = {}) {
         <ul class="b-lines">
           <li><span data-order="type">${esc(t0.name)}</span><b data-order="type-price">${euro(t0.price)}</b></li>
           <li><span data-order="forfait">Forfait ${esc(f0.name)}</span><b data-order="forfait-price">${euro(f0.month)}/mois</b></li>
-          <li data-avec-formule><span data-order="domain">Nom de domaine compris</span><b data-order="domain-prix">${euro(0)}</b></li>
+          <li data-avec-formule><span data-order="domain">Nom de domaine : achat et mise en place</span><b data-order="domain-prix">+ ${euro(DOM_UNE)}</b></li>
           <li data-order-opts hidden><span data-order="opts-label">Options</span><b data-order="opts">0 €</b></li>
         </ul>
         <div class="b-total">
-          <p><span>Aujourd’hui</span><b data-order="today">${euro(today0)}</b></p>
+          <p><span>Aujourd’hui</span><b data-order="today">${euro(todayDom0)}</b></p>
           <p><span data-order="next-label">Dès la mise en ligne : votre forfait</span><b data-order="next">${euro(f0.month + C.DOM)}/mois</b></p>
         </div>
-        <p class="b-sum-note">${icon('check')}<span data-avec-formule>Votre forfait démarre à la mise en ligne de votre site, pas avant, et les mois offerts passent en premier. Le nom de domaine compris est réservé dès la commande.</span><span data-seule-txt hidden>Forfait ${esc(AUTO.name)} : pas d’abonnement. Une fois votre site validé, on vous le remet, prêt à installer.</span></p>
+        <p class="b-sum-note">${icon('check')}<span data-avec-formule>Votre forfait démarre à la mise en ligne de votre site, pas avant, et les mois offerts passent en premier. Un nouveau nom de domaine est réservé à votre nom après le paiement.</span><span data-seule-txt hidden>Forfait ${esc(AUTO.name)} : pas d’abonnement. Une fois votre site validé, on vous le remet, prêt à installer.</span></p>
       </div>
       <div class="o-next reveal">
         <h2 class="h3">${icon('list-checks')}Ce qui se passe ensuite</h2>
@@ -895,7 +903,7 @@ ${f.html}`;
 // ====================================================================== COMMANDE CONFIRMÉE
 function confirmationPage() {
   const S = sections.confirmation;
-  const delaiList = `${ESS.delai}, pour le ${ESS.court} comme pour le ${MAXI.court}`;
+  const delaiList = `${ESS.delai}, pour le ${ESS.court} comme pour l’${MAXI.court}`;
   const body = `${C.pageHero({
     section: 'confirmation',
     h1: 'Merci, votre commande est bien reçue !',
@@ -911,7 +919,7 @@ function confirmationPage() {
     ${C.steps([
       { t: 'Votre espace client est prêt', d: 'Vous y êtes connecté, avec le mot de passe choisi à la commande : vous y suivez votre commande et, ensuite, vos modifications.' },
       { t: 'Le questionnaire de création', d: 'Dans votre espace client : votre activité, vos couleurs, vos photos. Son envoi lance la création de votre site.' },
-      { t: 'Votre nom de domaine est prêt', d: `Vous gardez le vôtre, ou on vous en fournit un, à votre nom, avec le forfait ${ABO.name}.` },
+      { t: 'Votre nom de domaine est prêt', d: `Vous gardez le vôtre, ou on achète le nouveau à votre nom et on le relie à votre site, avec le forfait ${ABO.name}.` },
       { t: 'Votre site est en ligne', d: `Comptez ${delaiList} après l’envoi du questionnaire. Ensuite, vous le modifiez à volonté.` },
     ])}
     <div class="hero-ctas centered">${C.btn(sections.monespace.path, 'btn-primary btn-lg', 'circle-user', 'Accéder à mon espace')}${C.btnWa('btn-light btn-lg', 'Une question ? Nous écrire')}</div>
@@ -989,7 +997,7 @@ ${C.ctaBand()}`;
 // Refaite le 24 novembre 2026 (fin de soirée) pour ressembler à l'espace client RÉEL d'aujourd'hui (src/wordpress/aled08-espace) :
 // Accueil (cartes, fil de la bande, abonnement, petits mots), Mon site (Ma commande, Modifications, Extras, Ma boutique) et
 // Mon compte. Mêmes classes que le vrai espace (la page charge aussi assets/css/espace.css). Une cliente imaginaire,
-// « Pâtisserie Lila » (Site Maxi, en ligne) ; chaque bouton affiche seulement un petit message.
+// « Pâtisserie Lila » (Site Ultra, en ligne) ; chaque bouton affiche seulement un petit message.
 // Rien sur les outils, l'énergie, les jetons ou des tutos payants : ils n'existent plus dans l'espace.
 const DEMO = { nom: 'Pâtisserie Lila', prenom: 'Lila', domaine: 'patisserie-lila.fr', ref: 'DEMO-2611' };
 // Les sous-menus des onglets de la démo : le même dessin que le vrai espace (includes/sous-menus.php, aled08e_sm_html).
@@ -1242,7 +1250,7 @@ function monEspacePage() {
           <dl class="esp-grid">
             <div><dt>Type de site</dt><dd>${esc(MAXI.name)}<small>${euro(BOU.price)} de création</small></dd></div>
             <div><dt>Nom de domaine</dt><dd>${DEMO.domaine}<small>Réservé à votre nom</small></dd></div>
-            <div><dt>Abonnement</dt><dd>${euro(mensuel)} par mois<small>Nom de domaine, hébergement, suivi, modifications incluses</small></dd></div>
+            <div><dt>Abonnement</dt><dd>${euro(mensuel)} par mois<small>Hébergement, renouvellement du nom de domaine, modifications incluses</small></dd></div>
             <div><dt>Compris</dt><dd>Boutique en ligne, ${MAXI.pagesGoogle} pages Google</dd></div>
           </dl>
           <p class="app-sub">Paiement</p>
@@ -1910,7 +1918,7 @@ function metierPage(m) {
   const crumbs = [...crumb('metiers'), { name: m.nom, path }];
   const f = C.faq(m.faq, 'Vos questions', 'faq-metier');
   const ex = m.exemple && m.exemple.client ? clients.find((c) => c.domaine.startsWith(m.exemple.client)) : null;
-  // Conseils d'une page métier : le site (une-page = Starter, boutique = Maxi), Mini (base) ou un extra (packseo…). Le reste
+  // Conseils d'une page métier : le site (une-page = Starter, boutique = Ultra), Mini (base) ou un extra (packseo…). Le reste
   // est ignoré, y compris l'ancien Site Visibilité (vitrine, retiré le 21 novembre 2026).
   const opts = (m.options || []).map((o) => {
     const ty = typesOfferts.find((t) => t.id === o.id);
@@ -1942,7 +1950,7 @@ ${ex || opts.length ? `<section class="section"><div class="container">
 </div></section>
 ${f.html}
 ${voirCards(m.voir || [])}
-${C.ctaBand({ title: 'On vous rend visible ?', text: `Votre site, soigné et suivi : ${euro(creation.prix)} la création, à régler en commandant. Ou écrivez-nous pour en parler d’abord.` })}`;
+${C.ctaBand({ title: 'On vous rend visible ?', text: `Votre site, fait pour vous : ${euro(creation.prix)} la création, à régler en commandant. Ou écrivez-nous pour en parler d’abord.` })}`;
   return {
     path,
     section: 'metiers',
@@ -2030,7 +2038,7 @@ function docPage() {
     ['jetons', 'sparkles', 'La petite bande'],
     ['tableau', 'gauge', 'Mon site : vos chiffres'],
     ['messages', 'plus', 'Les extras'],
-    ['boutique', 'shopping-bag', 'La boutique du Site Maxi'],
+    ['boutique', 'shopping-bag', `La boutique du ${MAXI.name}`],
     ['seo', 'search-check', 'Être trouvé sur Google'],
     ['paiement', 'credit-card', 'Paiement et fidélité'],
   ];
@@ -2091,13 +2099,13 @@ ${chap('sites', `4. Votre site`, `  <div class="container-narrow">
   <p class="doc-more center">${C.btn(sections.confiance.path, 'btn-light', 'handshake', 'Voir les sites de nos clients')}</p>`)}
 
 ${chap('prix', `5. Le prix`, `  <div class="container-narrow">
-    <h2>Le site une fois, puis ${euro(AUTO.month)} ou ${euro(ABO.month)} par mois</h2>
-    <p>Les prix sont les mêmes pour tous. Vous payez votre site une fois. Ensuite, c’est vous qui choisissez, sans obligation d’abonnement.</p>
+    <h2>Le site à la commande, puis ${euro(AUTO.month)} ou ${euro(ABO.month)} par mois</h2>
+    <p>Les prix sont les mêmes pour tous. Vous payez votre site à la commande, sans abonnement. Ensuite, c’est vous qui choisissez, sans obligation d’abonnement.</p>
   </div>
   <div class="doc-types">
     <div class="doc-type reveal"><strong>Créer le site</strong><b>${DES}</b><span>${icon('wand-sparkles')}Sans abonnement</span><p>${esc(ESS.name)} ${euro(ESS.price)}, ${esc(MAXI.name)} ${euro(MAXI.price)}. Payable en ${C.lissageTxt} fois avec ${C.ORGANISMES}.</p></div>
     <div class="doc-type reveal"><strong>Forfait ${esc(AUTO.name)}</strong><b>${euro(AUTO.month)}</b><span>${icon('download')}Par mois</span><p>Vous gérez votre hébergement, votre nom de domaine, vos sauvegardes et vos mises à jour.</p></div>
-    <div class="doc-type reveal"><strong>Forfait ${esc(ABO.name)}</strong><b>${euro(ABO.month)}</b><span>${icon('repeat')}Par mois, sans engagement</span><p>On s’occupe de tout, modifications incluses.</p></div>
+    <div class="doc-type reveal"><strong>Forfait ${esc(ABO.name)}</strong><b>${euro(ABO.month)}</b><span>${icon('repeat')}Par mois, sans engagement</span><p>On s’occupe de tout, modifications incluses. Les ${MOIS_OFF} premiers mois sont offerts.</p></div>
     <div class="doc-type reveal"><strong>Les extras</strong><b>${euro(PRIX_PAGE)} la page</b><span>${icon('sparkles')}Ou sur devis</span><p>Page de visibilité Google, traduction anglaise, fonctionnalité spécifique. Depuis votre espace client.</p></div>
   </div>
   <div class="container-narrow">
@@ -2171,7 +2179,7 @@ ${chap('boutique', `10. La boutique du ${esc(MAXI.name)}`, `  <div class="contai
   ${fig('boutique', 'L’onglet Ma boutique', 'L’onglet « Ma boutique » : codes promo, soldes rapides et bandeau (exemple).', 'doc-fig-wide')}`)}
 
 ${chap('seo', `11. Être trouvé sur Google`, `  <h2>La visibilité Google, pas à pas</h2>
-  <p>Tous les sites partent avec de bonnes bases : des pages rapides, lisibles sur téléphone, avec un titre et une description pour Google, et des pages de visibilité Google comprises (${ESS.pagesGoogle} avec le ${esc(ESS.court)}, ${MAXI.pagesGoogle} avec le ${esc(MAXI.court)}). Pour aller plus loin, une fois votre site en ligne, vous ajoutez des pages de visibilité Google depuis votre espace client : ${euro(PRIX_PAGE)} la page, sans abonnement, à l’unité ou par ${C.packsSeo}.</p>
+  <p>Tous les sites partent avec de bonnes bases : des pages rapides, lisibles sur téléphone, avec un titre et une description pour Google, et des pages de visibilité Google comprises (${ESS.pagesGoogle} avec le ${esc(ESS.court)}, ${MAXI.pagesGoogle} avec l’${esc(MAXI.court)}). Pour aller plus loin, une fois votre site en ligne, vous ajoutez des pages de visibilité Google depuis votre espace client : ${euro(PRIX_PAGE)} la page, sans abonnement, à l’unité ou par ${C.packsSeo}.</p>
   <div class="go-links">
     <a class="go-link c-${sections.seo.color}" href="${sections.seo.path}"><span class="type-ico">${icon(sections.seo.icon)}</span><strong>Être trouvé sur Google, en détail</strong>${icon('arrow-right')}</a>
     <a class="go-link c-lilac" href="${HUB}"><span class="type-ico">${icon('book-open')}</span><strong>Les tutos de ${esc(ECOLE.label)}</strong>${icon('arrow-right')}</a>
@@ -2194,7 +2202,7 @@ ${C.ctaBand({ title: 'Une question qui n’est pas ici ?', text: 'Écrivez-nous 
     section: 'documentation',
     title: 'Documentation : tout comprendre en images | Les Minis Monstres',
     noindex: true, // V2 : la documentation est pour les clients
-    description: 'Tout comprendre en images : votre site, le prix, le forfait Autonome ou le forfait Mini, les modifications, l’espace client, les extras et la boutique du Site Maxi.',
+    description: `Tout comprendre en images : votre site, le prix, le forfait Autonome ou le forfait Mini, les modifications, l’espace client, les extras et la boutique du ${MAXI.name}.`,
     crumbs,
     body,
     priority: 0.7,

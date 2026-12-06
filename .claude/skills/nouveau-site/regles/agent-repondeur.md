@@ -9,7 +9,7 @@ Le poste t'a donné (`travail`) :
 - `adresse_reponses` : l'adresse où les prospects répondent ;
 - `recherches_gmail.reponses` et `recherches_gmail.adresses_fausses` : les deux seules recherches que tu fais dans Gmail ;
 - `etiquette_gmail` : l'étiquette à poser sur ce que tu as traité (`LMM-traite`) ;
-- `faits` : tout ce que tu as le droit de dire sur l'offre (prix, délai, forfait, liens).
+- `faits` : tout ce que tu as le droit de dire sur l'offre (prix, délai, forfait, liens). Depuis le 6 décembre 2026 : le Site Starter et le Site Ultra (`creation`, `boutique`), l'offre de lancement du site (`lancement_site`), le nom de domaine (`domaine` : 50 € à la commande, offert avec le Site Ultra, rien s'il garde le sien), les mois offerts (`mois_offerts` : 6 avec les deux) et le forfait (`forfait` : 9 € par mois ensuite, sans engagement). Le détail est dans `offre` ; « Site Maxi » ne se dit plus.
 
 Si `rien_a_faire` est vrai (aucun mail de prospection depuis 45 jours), arrête-toi tout de suite.
 
