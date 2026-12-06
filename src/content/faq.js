@@ -12,7 +12,7 @@
 // L'abonnement est facultatif. Trois extras seulement (config.aLaDemande non retirés) : la page de visibilité Google,
 // payée une fois par carte depuis l'espace client, la traduction anglaise et la fonctionnalité spécifique, sur devis.
 // La petite bande (config.bande) compte six Minis Monstres, présentés par leur prénom (Pépite, la spécialiste des extras, depuis le 19 novembre 2026).
-// Le parrainage est retiré du site (seule la remise sur un deuxième site reste). Bricou clarifie les demandes de modification et les envoie à Alex, qui fait la modification. Aucun délai n'est annoncé.
+// Fidélité : la remise sur un deuxième site. Bricou clarifie les demandes de modification et les envoie à Alex, qui fait la modification. Aucun délai n'est annoncé.
 // Tour global du 19 novembre 2026 : questions regroupées (59 → 44), même ordre que l'offre (le site, puis Autonomie ou Mini,
 // enfin les extras), « visibilité sur Google » plutôt que « référencement », « modification » plutôt que « retouche ».
 const cfg = require('../config');

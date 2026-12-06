@@ -52,9 +52,8 @@ function aled08e_compte_supprimable($u) {
 }
 
 /* Création ou rattachement d'un compte client pour une commande.
- * $d : prenom, nom, entreprise, email, telephone, forfait, periode, options (tableau), domaine, domaine_mien, parrain
- * Retour : ['id' => int, 'cree' => bool, 'login' => string] ou WP_Error
- * Le code de parrainage reste dans la commande : la méta du filleul n'est posée qu'à la mise en ligne de son site. */
+ * $d : prenom, nom, entreprise, email, telephone, forfait, periode, options (tableau), domaine, domaine_mien
+ * Retour : ['id' => int, 'cree' => bool, 'login' => string] ou WP_Error */
 function aled08e_compte_pour_commande($d) {
     $email = sanitize_email($d['email'] ?? '');
     if (!is_email($email)) return new WP_Error('aled08_compte', 'Adresse e-mail invalide.');

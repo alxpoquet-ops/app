@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Les Minis Monstres Espace client
  * Description: L'espace client des Minis Monstres sur la page /mon-espace/ et la gestion du site : commandes passées sur /commander/, paiement Stripe, comptes clients automatiques, demandes de modification, mois offerts, tableau de bord.
- * Version: 2.21.0
+ * Version: 2.21.1
  * Requires PHP: 7.4
  * Author: Les Minis Monstres
  * License: GPL-2.0-or-later
  */
 defined('ABSPATH') || exit;
 
-define('ALED08E_VERSION', '2.21.0');
+define('ALED08E_VERSION', '2.21.1');
 define('ALED08E_FILE', __FILE__);
 define('ALED08E_ROLE', 'aled08_client');
 define('ALED08E_CPT', 'aled08_demande');
@@ -26,7 +26,7 @@ function aled08e_data() {
         $d += [
             'name' => 'Les Minis Monstres', 'whatsapp' => '', 'email' => '',
             'forfaits' => [], 'types' => [], 'options' => [], 'icons' => [], 'monsters' => [],
-            'moisOfferts' => 2, 'boost' => 5, 'aLaDemande' => [], 'lissageDurees' => [6, 12], 'acompte' => 100, 'parrainageMois' => 1, 'remiseSecondSite' => 10,
+            'moisOfferts' => 2, 'boost' => 5, 'aLaDemande' => [], 'lissageDurees' => [6, 12], 'acompte' => 100, 'remiseSecondSite' => 10,
             'delais' => ['reponse' => '72 heures', 'titan' => '72 heures', 'urgent' => '24 heures'], 'creation' => ['prix' => 500, 'boutique' => 200],
         ];
     }
@@ -211,7 +211,7 @@ require_once __DIR__ . '/includes/transfert.php'; // le transfert d'un site Word
 require_once __DIR__ . '/includes/ouverture.php';
 require_once __DIR__ . '/includes/atelier.php';
 require_once __DIR__ . '/includes/delai.php';
-require_once __DIR__ . '/includes/parrainage.php'; // les mois offerts (et les parrainages d'avant le 6 décembre 2026, date de son arrêt)
+require_once __DIR__ . '/includes/mois-offerts.php'; // les mois de forfait Mini offerts (offre, jeu-concours)
 require_once __DIR__ . '/includes/concours.php';
 require_once __DIR__ . '/includes/copie.php'; // « Télécharger mon site » : un zip HTML et CSS, ou WordPress complet // le jeu-concours de Ruban, le monstre cadeau (éteint par défaut) // le site livré 12 heures après les informations complètes (annoncé « en moins d’une semaine »)
 require_once __DIR__ . '/includes/mails.php';
@@ -339,7 +339,7 @@ add_filter('wp_new_user_notification_email', function ($email, $user) {
     $email['message'] = 'Bonjour ' . aled08e_prenom($user) . ",\n\n"
         . ($ctx && !empty($ctx['ref'])
             ? 'Votre commande ' . $ctx['ref'] . ' est bien enregistrée. Votre espace client des Minis Monstres est prêt : vous y suivez votre commande, puis vous y envoyez vos demandes de modification. Vous y retrouvez aussi vos factures.' . "\n\n"
-            : (get_user_meta($user->ID, 'aled08_inscrit_seul', true) ? 'Votre compte des Minis Monstres est créé, merci ! Quand vous commanderez votre site, vous y suivrez tout : la commande, vos demandes de modification aux petits monstres ou à l’équipe et votre parrainage.' . "\n\n"
+            : (get_user_meta($user->ID, 'aled08_inscrit_seul', true) ? 'Votre compte des Minis Monstres est créé, merci ! Quand vous commanderez votre site, vous y suivrez tout : la commande et vos demandes de modification aux petits monstres ou à l’équipe.' . "\n\n"
             : 'Votre espace client des Minis Monstres est prêt. Vous y envoyez vos demandes de modification, vous suivez leur avancement, et vous retrouvez vos factures.' . "\n\n"))
         . "Pour choisir votre mot de passe, ouvrez ce lien :\n" . $link . "\n\n"
         . "Ensuite, connectez-vous ici :\n" . aled08e_url() . "\n"
@@ -357,48 +357,8 @@ add_action('template_redirect', function () {
     if (!defined('DONOTCACHEPAGE')) define('DONOTCACHEPAGE', true);
 }, 0);
 
-/* =========================================================================
- *  Parrainage
- * ========================================================================= */
+/* Les codes (promo, jeu-concours, mails de prospection) : lettres, chiffres et tirets, en capitales */
 function aled08e_clean_code($c) { return strtoupper(substr(preg_replace('/[^A-Za-z0-9-]/', '', (string) $c), 0, 20)); }
-function aled08e_user_by_code($code) {
-    $code = aled08e_clean_code($code);
-    if (strlen($code) < 3) return null;
-    $u = get_users(['meta_key' => 'aled08_code', 'meta_value' => $code, 'number' => 1]);
-    return $u ? $u[0] : null;
-}
-function aled08e_code($uid) {
-    $c = aled08e_meta($uid, 'code');
-    if ($c) return $c;
-    $u = get_userdata($uid);
-    $base = strtoupper(preg_replace('/[^A-Za-z]/', '', remove_accents($u->first_name ?: $u->display_name)));
-    $base = substr($base ?: 'ALED', 0, 6);
-    $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    do {
-        $suffix = '';
-        for ($i = 0; $i < 3; $i++) $suffix .= $chars[wp_rand(0, strlen($chars) - 1)];
-        $c = $base . '-' . $suffix;
-    } while (aled08e_user_by_code($c));
-    update_user_meta($uid, 'aled08_code', $c);
-    return $c;
-}
-function aled08e_filleuls($uid) {
-    $code = aled08e_meta($uid, 'code');
-    if (!$code) return [];
-    return get_users(['meta_key' => 'aled08_parrain', 'meta_value' => $code]);
-}
-
-/* Le formulaire de contact du thème signale un code de parrainage : on le note chez le parrain */
-add_filter('aled08_parrain_info', function ($info, $code, $nom) {
-    $p = aled08e_user_by_code($code);
-    if (!$p) return 'code inconnu';
-    $list = get_user_meta($p->ID, 'aled08_filleuls_demandes', true);
-    $list = is_array($list) ? $list : [];
-    $first = trim(strtok((string) $nom, ' '));
-    $list[] = ['nom' => mb_substr($first, 0, 40), 'date' => current_time('mysql')];
-    update_user_meta($p->ID, 'aled08_filleuls_demandes', array_slice($list, -50));
-    return $p->display_name . ' (' . $p->user_email . ')';
-}, 10, 3);
 
 /* =========================================================================
  *  Demandes de modification : envoi depuis l'espace
@@ -829,7 +789,6 @@ function aled08e_profile_save($uid) {
     if (!current_user_can('edit_users') || !isset($_POST['_aled08e_profile'])) return;
     if (!wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['_aled08e_profile'])), 'aled08e_profile')) return;
     $in = isset($_POST['aled08e']) && is_array($_POST['aled08e']) ? wp_unslash($_POST['aled08e']) : [];
-    $oldParrain = aled08e_meta($uid, 'parrain');
     foreach (aled08e_fields() as $k => [$label, $type, $extra]) {
         $v = $in[$k] ?? '';
         if ($type === 'check') $v = $v ? '1' : '';
@@ -837,25 +796,7 @@ function aled08e_profile_save($uid) {
         elseif ($type === 'textarea') $v = sanitize_textarea_field((string) $v);
         elseif ($type === 'select') $v = array_key_exists($v, $extra) ? $v : array_key_first($extra);
         else $v = sanitize_text_field((string) $v);
-        if ($k === 'code' || $k === 'parrain') $v = aled08e_clean_code($v);
-        if ($k === 'code' && $v) {
-            $other = aled08e_user_by_code($v);
-            if ($other && $other->ID !== (int) $uid) continue; // code déjà pris : on garde l'ancien
-        }
         update_user_meta($uid, 'aled08_' . $k, $v);
-    }
-    // un nouveau filleul en ligne : on prévient le parrain
-    $parrain = aled08e_meta($uid, 'parrain');
-    if (false && $parrain && $parrain !== $oldParrain) { // parrainage retiré (19 novembre 2026)
-        $p = aled08e_user_by_code($parrain);
-        $u = get_userdata($uid);
-        if ($p && $u && $p->ID !== $u->ID) {
-            $m = (int) aled08e_data()['parrainageMois'];
-            $corps = 'Bonjour ' . aled08e_prenom($p) . ",\n\n"
-                . 'Bonne nouvelle : ' . aled08e_prenom($u) . ' a créé son site grâce à vous. Vous recevez ' . aled08e_mois_txt($m) . " d’abonnement offert, merci !\n\n"
-                . "Vos parrainages sont dans votre espace client :\n" . aled08e_url() . "#parrainage\n\nÀ bientôt,\nLa bande des Minis Monstres\n";
-            wp_mail($p->user_email, 'Votre parrainage : ' . aled08e_mois_txt($m) . ' offert' . ($m > 1 ? 's' : ''), $corps, aled08e_mail_headers());
-        }
     }
 }
 add_action('personal_options_update', 'aled08e_profile_save');
@@ -1100,13 +1041,6 @@ function aled08e_dashboard() {
     // options mensuelles actives du compte (e-mail pro, stock, comptes clients, modifications illimitées)
     $optsMois = [];
     foreach (aled08e_extras() as $o) if (aled08e_extra_actif($uid, $o['id'])) $optsMois[] = $o;
-    $code = aled08e_code($uid);
-    $plink = home_url('/creer-mon-site/?parrain=' . rawurlencode($code));
-    $filleuls = aled08e_filleuls($uid);
-    $demandesFilleuls = get_user_meta($uid, 'aled08_filleuls_demandes', true);
-    $demandesFilleuls = is_array($demandesFilleuls) ? $demandesFilleuls : [];
-    $moisGagnes = count($filleuls) * (int) $D['parrainageMois'];
-    $moisDispo = (int) aled08e_meta($uid, 'mois_offerts');
     $delai = $D['delais']['reponse'];
     $boostTxt = aled08e_boost_txt();
 
@@ -1178,7 +1112,6 @@ function aled08e_dashboard() {
     $total = $price;
     if (!$offert) foreach ($optsMois as $o) $total += $annuel ? $o['month'] * (12 - (int) $D['moisOfferts']) : $o['month'];
     $wa = home_url('/contact/');
-    $share = 'https://wa.me/?text=' . rawurlencode('Je te recommande les Minis Monstres pour ton site internet. Avec mon lien, on a chacun un mois d’abonnement offert : ' . $plink);
 
     $stats = [];
     foreach (['visites' => 'visites', 'google' => 'apparitions sur Google', 'appels' => 'appels ou contacts', 'ventes' => 'ventes'] as $k => $lab) {
@@ -1243,7 +1176,7 @@ function aled08e_dashboard() {
           <?php if ($abo === 'past_due') : ?><p class="esp-warn">Votre dernier paiement n’a pas abouti. <button type="button" class="link-btn" data-go="forfait">Mettre à jour mon moyen de paiement</button></p><?php endif; ?>
           <?php echo aled08e_ateliers_cartes_html($uid, $siteInfo); // phpcs:ignore ?>
           <?php echo aled08e_fil_html($uid, 3); // phpcs:ignore -- l'Accueil simplifié (25 novembre 2026) : les 3 dernières nouvelles seulement ?>
-          <?php echo aled08e_parrainage_html($uid, true); // phpcs:ignore -- le compteur des mois offerts (plus de parrainage depuis le 6 décembre 2026) ?>
+          <?php echo aled08e_mois_offerts_html($uid); // phpcs:ignore -- le compteur des mois offerts ?>
           <?php echo aled08e_annonces_html(1); // phpcs:ignore ?>
         </div>
 
@@ -1342,30 +1275,6 @@ function aled08e_dashboard() {
           <?php if (!$famille && !aled08e_extra_actif($uid, 'mirette')) : ?><p class="app-note">Pour aller plus loin : l’analyse de Mirette et les pages de visibilité Google régulières se prennent dans l’onglet <button type="button" class="link-btn" data-go="extras">Extras</button>.</p><?php endif; ?>
         </div>
 
-
-        <?php endif; ?>
-        <?php if (false) : // retiré le 19 novembre 2026 (parrainage) ?>
-        <div class="app-panel" role="tabpanel" id="t-parrainage" aria-labelledby="tab-parrainage" hidden>
-          <h2 class="app-h">Parrainage</h2>
-          <p class="app-p">Un proche fait créer son site avec votre lien ou votre code : quand il est en ligne, vous recevez chacun <?php echo esc_html(aled08e_mois_txt($D['parrainageMois'])); ?> d’abonnement offert.</p>
-          <p class="app-sub">Votre code</p>
-          <p class="parrain-code"><?php echo esc_html($code); ?></p>
-          <p class="app-sub">Votre lien</p>
-          <div class="tool-card">
-            <input class="copy-in" id="parrain-link" type="text" readonly value="<?php echo esc_attr($plink); ?>" aria-label="Votre lien de parrainage">
-            <div class="share-row">
-              <button type="button" class="btn btn-primary" data-copy="parrain-link" data-copy-msg="Lien de parrainage copié"><?php echo aled08e_icon('link'); // phpcs:ignore ?><span>Copier le lien</span></button>
-              <a class="btn btn-wa" href="<?php echo esc_url($share); ?>" target="_blank" rel="noopener"><?php echo aled08e_icon('whatsapp'); // phpcs:ignore ?><span>Envoyer sur WhatsApp</span></a>
-            </div>
-          </div>
-          <div class="parrain-stats">
-            <div><b><?php echo (int) count($demandesFilleuls); ?></b><small>demande<?php echo count($demandesFilleuls) > 1 ? 's' : ''; ?> avec votre code</small></div>
-            <div><b><?php echo (int) count($filleuls); ?></b><small>site<?php echo count($filleuls) > 1 ? 's' : ''; ?> en ligne</small></div>
-            <div><b><?php echo (int) $moisGagnes; ?></b><small>mois offert<?php echo $moisGagnes > 1 ? 's' : ''; ?> gagné<?php echo $moisGagnes > 1 ? 's' : ''; ?></small></div>
-          </div>
-          <?php if ($filleuls) : ?><ul class="reqs"><?php foreach ($filleuls as $fl) echo '<li><span><strong>' . esc_html(aled08e_prenom($fl)) . '</strong><small>site en ligne</small></span><em class="st st-done">' . esc_html(aled08e_mois_txt($D['parrainageMois'])) . ' offert</em></li>'; // phpcs:ignore ?></ul><?php endif; ?>
-          <?php if ($moisDispo > 0) : ?><p class="esp-empty">Mois offerts à utiliser sur votre abonnement : <?php echo (int) $moisDispo; ?>.</p><?php endif; ?>
-        </div>
 
         <?php endif; ?>
         <div class="app-panel" role="tabpanel" id="t-compte" aria-labelledby="tab-compte" hidden>

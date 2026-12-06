@@ -139,11 +139,10 @@ function aled08e_code_evenement_ajax() {
         if ($refus !== '') wp_send_json_error(['message' => $refus]);
         wp_send_json_success(['type' => 'lot', 'remise' => 100, 'sur' => 'site']);
     }
-    // une seule case pour le code promo et le code de parrainage : on dit seulement de quel genre il est (jamais à qui il appartient)
+    // une seule case pour les codes : on dit seulement de quel genre il est (jamais à qui il appartient)
     if (aled08e_code_evenement_ok($code)) wp_send_json_success(['type' => 'promo', 'remise' => aled08e_remise_evenement()]);
     // le code personnel d'un mail de prospection (MAIL10-7KQ2) : sa remise, sur la création seulement, pendant 30 jours après l'envoi
     if (function_exists('aled08e_px_code_ok') && ($pxid = aled08e_px_code_ok($code))) wp_send_json_success(['type' => 'mail', 'remise' => aled08e_px_remise_de($pxid), 'sur' => 'creation']); // la remise de son mail (test des remises)
-    // le parrainage est arrêté (Alex, 6 décembre 2026 : « on fait plus ») : un code de parrainage n'est plus reconnu
     wp_send_json_error(['message' => 'Code inconnu.']);
 }
 add_action('wp_ajax_aled08e_code_evenement', 'aled08e_code_evenement_ajax');
@@ -242,7 +241,7 @@ function aled08e_cmd_get($id) {
         'lissage' => (int) $g('lissage', 0), 'options' => array_values((array) $g('options', [])), 'pages_plus' => (int) $g('pages_plus', 0),
         'domaine' => (string) $g('domaine'), 'domaine_mien' => (int) $g('domaine_mien', 0), 'domaine_statut' => (string) $g('domaine_statut', 'a_reserver'),
         'statut' => (string) $g('statut', 'attente_paiement'), 'montants' => $m,
-        'message' => (string) $g('message'), 'parrain' => (string) $g('parrain'), 'user' => (int) $g('user', $p->post_author),
+        'message' => (string) $g('message'), 'user' => (int) $g('user', $p->post_author),
         'code_evenement' => (string) $g('code_evenement'), 'remise' => (int) $g('remise', 0), 'remise_sur' => (string) $g('remise_sur'),
         'stripe_session' => (string) $g('stripe_session'), 'stripe_customer' => (string) $g('stripe_customer'), 'stripe_subscription' => (string) $g('stripe_subscription'),
         'stripe_lissage_item' => (string) $g('stripe_lissage_item'), 'lissage_paye' => (int) $g('lissage_paye', 0), 'solde_paye' => (int) $g('solde_paye', 0), 'solde_session' => (string) $g('solde_session'),
@@ -388,7 +387,7 @@ function aled08e_cmd_url_commander($cfg, $extra = []) {
     $q = $extra + [
         'type' => $cfg['type'] ?? '', 'forfait' => $cfg['forfait'] ?? '', 'periode' => $cfg['periode'] ?? '',
         'lissage' => !empty($cfg['lissage']) ? (string) (int) $cfg['lissage'] : '', 'domaine' => $cfg['domaine'] ?? '',
-        'domaine_statut' => !empty($cfg['domaine_mien']) ? 'mien' : '', 'options' => implode(',', (array) ($cfg['options'] ?? [])), 'pages_plus' => !empty($cfg['pages_plus']) ? (string) (int) $cfg['pages_plus'] : '', 'parrain' => $cfg['parrain'] ?? '', 'code' => $cfg['code_evenement'] ?? '',
+        'domaine_statut' => !empty($cfg['domaine_mien']) ? 'mien' : '', 'options' => implode(',', (array) ($cfg['options'] ?? [])), 'pages_plus' => !empty($cfg['pages_plus']) ? (string) (int) $cfg['pages_plus'] : '', 'code' => $cfg['code_evenement'] ?? '',
     ];
     $q = array_filter($q, function ($v) { return (string) $v !== ''; });
     // le transfert a sa propre page : on y revient avec le message d'erreur
@@ -443,7 +442,6 @@ function aled08e_cmd_traiter_post() {
         'pages_plus' => aled08e_cmd_pages_plus($get('pages_plus', 4)),
         'domaine' => aled08e_cmd_nettoyer_domaine($get('domaine', 253)),
         'domaine_mien' => $get('domaine_mien', 2) === '1',
-        'parrain' => '', // parrainage retiré (19 novembre 2026)
         'code_evenement' => aled08e_clean_code($get('code_evenement', 30)),
     ];
     // code événement : vérifié ici, la remise est recalculée par le serveur
@@ -462,9 +460,6 @@ function aled08e_cmd_traiter_post() {
     if (sanitize_key($get('gestion', 10)) === 'moi') $cfg['forfait'] = 'sans';
     if (aled08e_est_seule($cfg['forfait'])) { $cfg['domaine_mien'] = true; $cfg['domaine'] = ''; $cfg['periode'] = 'mois'; }
     $err = function ($code) use ($cfg) { aled08e_cmd_redirect_erreur($code, $cfg); };
-    // le parrainage est arrêté (Alex, 6 décembre 2026) : un code de parrainage tapé dans la case du code promo est refusé
-    // comme un code inconnu, et aucune nouvelle commande n'a de parrain. Les commandes d'avant gardent le leur (includes/parrainage.php).
-    $cfg['parrain'] = '';
     if ($cfg['code_evenement'] !== '' && !$cfg['remise']) $err('code');
 
     // anti-robot : champ piège rempli ; horodatage absent, envoi en moins de 3 secondes, horodatage dans le futur ou vieux de plus de 24 heures
@@ -555,8 +550,6 @@ function aled08e_cmd_traiter_post() {
         wp_set_auth_cookie($compte['id'], true, is_ssl());
     }
     $uid = $compte['id'];
-    // le parrainage : jamais son propre code, et un seul parrain par client
-    if ($cfg['parrain'] !== '') { $pp = aled08e_user_by_code($cfg['parrain']); if (!$pp || (int) $pp->ID === (int) $uid || aled08e_meta($uid, 'parrain') !== '') $cfg['parrain'] = ''; }
 
     // un nouvel envoi du même formulaire (après une erreur
     // Stripe, un retour arrière…) reprend la commande encore en attente au lieu d'en créer une deuxième
@@ -585,7 +578,7 @@ function aled08e_cmd_traiter_post() {
     $metas = [
         'ref' => $ref, 'type' => $cfg['type'], 'forfait' => $cfg['forfait'], 'periode' => $cfg['periode'], 'lissage' => (int) $cfg['lissage'], 'options' => $cfg['options'], 'pages_plus' => (int) $cfg['pages_plus'],
         'domaine' => $cfg['domaine'], 'domaine_mien' => $cfg['domaine_mien'] ? 1 : 0, 'domaine_statut' => $cfg['domaine_mien'] ? 'client' : 'a_reserver',
-        'statut' => 'attente_paiement', 'montants' => $m, 'message' => $message, 'parrain' => $cfg['parrain'], 'user' => $uid,
+        'statut' => 'attente_paiement', 'montants' => $m, 'message' => $message, 'user' => $uid,
         'code_evenement' => $cfg['remise'] ? $cfg['code_evenement'] : '', 'remise' => (int) $cfg['remise'], 'remise_sur' => $cfg['remise_sur'],
         'stripe_session' => '', 'stripe_customer' => '', 'stripe_subscription' => '', 'stripe_lissage_item' => '', 'lissage_paye' => 0, 'solde_paye' => 0, 'solde_session' => '',
     ];
@@ -659,7 +652,6 @@ function aled08e_cmd_set_statut($id, $statut, $note = '') {
         if ($cmd['domaine'] && !$cmd['domaine_mien'] && $cmd['domaine_statut'] !== 'client') { update_post_meta($id, '_aled08_domaine_statut', 'en_ligne'); $cmd['domaine_statut'] = 'en_ligne'; }
         if ($cmd['user'] && $cmd['domaine'] && aled08e_meta($cmd['user'], 'site') === '') update_user_meta($cmd['user'], 'aled08_site', 'https://' . $cmd['domaine']);
         if ($cmd['type'] !== 'transfert') aled08e_cmd_mail_client_en_ligne($cmd); // le transfert envoie son propre e-mail (includes/transfert.php)
-        aled08e_cmd_parrainage_en_ligne($cmd);
     }
     return true;
 }
@@ -668,7 +660,7 @@ function aled08e_cmd_set_statut($id, $statut, $note = '') {
  * - domaineMienMois (un mois si le client garde son nom de domaine) : 0 depuis la 2e décision du 6 décembre 2026.
  * Une commande déjà payée garde ce qui lui a été crédité (méta _aled08_mois_offre).
  * Seulement avec le forfait Mini (rien en Autonomie), et pour les commandes passées depuis la nouvelle offre.
- * Les mois vont au compteur du client (includes/parrainage.php) : ils deviennent l'essai gratuit de l'abonnement Stripe
+ * Les mois vont au compteur du client (includes/mois-offerts.php) : ils deviennent l'essai gratuit de l'abonnement Stripe
  * à la mise en ligne, ou suspendent ses factures s'il a déjà un abonnement en cours. */
 function aled08e_cmd_mois_offre($cmd) {
     if (empty($cmd['id']) || empty($cmd['user']) || !function_exists('aled08e_mois_offerts_ajouter')) return 0;
@@ -697,29 +689,6 @@ function aled08e_cmd_set_domaine($id, $statut) {
     aled08e_cmd_journal($id, 'Nom de domaine : ' . aled08e_cmd_domaine_statuts()[$statut] . '.');
     return true;
 }
-/* Site du filleul en ligne : le parrain reçoit son mois offert (une seule fois par commande).
- * C'est ici, et seulement ici, que le filleul reçoit la méta aled08_parrain : le parrain ne compte un filleul
- * « en ligne » qu'une fois le site vraiment en ligne, pas dès le formulaire de commande. */
-function aled08e_cmd_parrainage_en_ligne($cmd) {
-    if (function_exists('aled08e_parrainage_programmer')) { aled08e_parrainage_programmer($cmd); return; } // 25 novembre 2026 : 6 mois chacun, un mois après la mise en ligne
-    return;
-    if (!$cmd['parrain'] || get_post_meta($cmd['id'], '_aled08_parrain_prevenu', true)) return;
-    $p = aled08e_user_by_code($cmd['parrain']);
-    if (!$p || $p->ID === $cmd['user']) return;
-    update_post_meta($cmd['id'], '_aled08_parrain_prevenu', 1);
-    $mois = (int) aled08e_data()['parrainageMois'];
-    update_user_meta($p->ID, 'aled08_mois_offerts', (int) aled08e_meta($p->ID, 'mois_offerts') + $mois);
-    if ($cmd['user']) {
-        update_user_meta($cmd['user'], 'aled08_mois_offerts', (int) aled08e_meta($cmd['user'], 'mois_offerts') + $mois);
-        if (aled08e_meta($cmd['user'], 'parrain') === '') update_user_meta($cmd['user'], 'aled08_parrain', aled08e_clean_code($cmd['parrain']));
-    }
-    $corps = 'Bonjour ' . aled08e_prenom($p) . ",\n\n"
-        . 'Bonne nouvelle : ' . $cmd['prenom'] . ' a créé son site grâce à vous. Vous recevez ' . aled08e_mois_txt($mois) . " d’abonnement offert, merci !\n\n"
-        . "Vos parrainages sont dans votre espace client :\n" . aled08e_url() . "#parrainage\n\nÀ bientôt,\nLa bande des Minis Monstres\n";
-    wp_mail($p->user_email, 'Votre parrainage : ' . aled08e_mois_txt($mois) . ' offert' . ($mois > 1 ? 's' : ''), $corps, aled08e_mail_headers());
-    aled08e_cmd_journal($cmd['id'], 'Parrainage : ' . aled08e_mois_txt($mois) . ' offert au parrain ' . $p->display_name . ' et au client.');
-}
-
 /* ---------- e-mails ---------- */
 function aled08e_cmd_mail_owner_nouvelle($c, $compte, $stripe) {
     $sujet = 'Nouvelle commande ' . $c['ref'] . ' : ' . aled08e_cmd_nom($c);

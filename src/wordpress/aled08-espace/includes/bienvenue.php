@@ -61,7 +61,7 @@ function aled08e_bienvenue_html($u, $mdp, $clic = '') {
             '<p style="margin:0 0 4px;font-size:13px;font-weight:bold;letter-spacing:.06em;text-transform:uppercase;color:#7BDDB1;">Votre forfait</p>'
             . '<p style="margin:0 0 4px;font-size:20px;font-weight:bold;color:#FFFFFF;">Forfait ' . $e($f['name'] ?? 'Mini') . ', hébergement compris</p>'
             . '<p style="margin:0 0 10px;font-size:15px;color:#A9D9C5;">' . $e(aled08e_euro_txt($prix)) . ' par mois, sans engagement</p>'
-            // les mois offerts (6 avec le Site Starter comme avec le Site Ultra, Alex, 6 décembre 2026 ; parrainage ; jeu-concours)
+            // les mois offerts (6 avec le Site Starter comme avec le Site Ultra, Alex, 6 décembre 2026 ; jeu-concours)
             . ($offerts !== '' ? '<p style="margin:0 0 10px;font-size:15px;font-weight:bold;color:#7BDDB1;">' . $e($offerts) . '</p>' : '')
             . '<table role="presentation" cellpadding="0" cellspacing="0">' . implode('', array_map($ligne, array_merge($inclusForfait, $dom > 0 ? ['Votre nom de domaine, fourni et renouvelé pour vous'] : []))) . '</table>')
         // la bande

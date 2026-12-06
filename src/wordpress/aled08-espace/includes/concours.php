@@ -237,7 +237,7 @@ function aled08e_concours_designer(&$e, $id, $exclus = [], $faire = 'tirer') {
     if ($g) {
         update_user_meta($g['user'], 'aled08_concours_gagne', $id);
         if (aled08e_concours_est_client($g['user'])) {
-            // un client : un an de forfait Mini offert, ajoutés tout de suite à ses mois offerts (includes/parrainage.php)
+            // un client : un an de forfait Mini offert, ajoutés tout de suite à ses mois offerts (includes/mois-offerts.php)
             $t['lot'] = 'mois';
             $t['mois'] = ALED08E_LOT_CLIENT_MOIS;
             $t['detail'] = function_exists('aled08e_mois_offerts_ajouter') ? aled08e_mois_offerts_ajouter($g['user'], ALED08E_LOT_CLIENT_MOIS, 'concours') : '';

@@ -481,7 +481,7 @@ function aled08e_essai_faire(WP_REST_Request $req) {
         $ex = get_user_by('email', $email);
         if ($ex && get_user_meta($ex->ID, 'aled08_essai', true) !== '1') return new WP_Error('aled08_essai', 'Cette adresse est déjà celle d’un vrai compte.', ['status' => 409]);
         $cfg = ['type' => in_array(($p['type'] ?? ''), ['une-page', 'vitrine', 'boutique'], true) ? $p['type'] : 'vitrine', 'forfait' => 'base', 'periode' => 'mois', 'lissage' => 0, 'options' => [], 'pages_plus' => 0,
-            'domaine' => aled08e_cmd_nettoyer_domaine((string) ($p['domaine'] ?? '')) ?: 'essai-minis-monstres.fr', 'domaine_mien' => true, 'parrain' => '', 'code_evenement' => '', 'remise' => 0];
+            'domaine' => aled08e_cmd_nettoyer_domaine((string) ($p['domaine'] ?? '')) ?: 'essai-minis-monstres.fr', 'domaine_mien' => true, 'code_evenement' => '', 'remise' => 0];
         $t = function ($k, $def) use ($p) { $v = sanitize_text_field((string) ($p[$k] ?? '')); return $v !== '' ? $v : $def; };
         $c = ['prenom' => $t('prenom', 'Camille'), 'nom' => $t('nom', 'Essai'), 'entreprise' => $t('entreprise', 'La Boulangerie d’Essai'), 'adresse' => $t('adresse', '1 rue de l’Essai'),
             'code_postal' => $t('code_postal', '08000'), 'ville' => $t('ville', 'Charleville-Mézières'), 'telephone' => '0600000000', 'email' => $email];
@@ -493,7 +493,7 @@ function aled08e_essai_faire(WP_REST_Request $req) {
         $pid = wp_insert_post(['post_type' => ALED08E_CPT_CMD, 'post_status' => 'private', 'post_author' => $uid, 'post_title' => 'ESSAI : ' . $c['prenom'] . ' ' . $c['nom'] . ' (' . $type['label'] . ')', 'comment_status' => 'closed', 'ping_status' => 'closed'], true);
         if (is_wp_error($pid)) return $pid;
         $metas = ['ref' => 'ESSAI-' . $pid, 'essai' => 1, 'type' => $cfg['type'], 'forfait' => 'base', 'periode' => 'mois', 'lissage' => 0, 'options' => [], 'pages_plus' => 0, 'domaine' => $cfg['domaine'], 'domaine_mien' => 1, 'domaine_statut' => 'client',
-            'statut' => 'attente_paiement', 'montants' => aled08e_cmd_montants($cfg), 'message' => '', 'parrain' => '', 'user' => $uid, 'code_evenement' => '', 'remise' => 0,
+            'statut' => 'attente_paiement', 'montants' => aled08e_cmd_montants($cfg), 'message' => '', 'user' => $uid, 'code_evenement' => '', 'remise' => 0,
             'stripe_session' => '', 'stripe_customer' => '', 'stripe_subscription' => '', 'stripe_lissage_item' => '', 'lissage_paye' => 0, 'solde_paye' => 0, 'solde_session' => '', 'demarrage' => 'oui', 'demarrage_le' => time()];
         foreach ($c + $metas as $k => $v) update_post_meta($pid, '_aled08_' . $k, $v);
         aled08e_cmd_journal($pid, 'Commande d’essai créée par l’atelier : rien n’est payé, rien n’est acheté.');

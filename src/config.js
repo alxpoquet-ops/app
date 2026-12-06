@@ -539,9 +539,8 @@ const phrase = {
   titre: 'Avoir une activité sans site internet, c’est comme posséder une magnifique vitrine dans une rue où personne ne passe.',
   suite: 'Vos futurs clients ne peuvent pas découvrir ce que vous proposez si vous n’êtes pas visible.',
 };
-// Fidélité : la remise sur un deuxième site. Le parrainage est arrêté (Alex, 6 décembre 2026 : « Retire le parrainage entièrement
-// du site, on fait plus ») : plus de page, plus de code ; parrainageMois sert seulement aux parrainages déjà enregistrés avant.
-const fidelite = { parrainageMois: 3, remiseSecondSite: 10 };
+// Fidélité : la remise sur un deuxième site (le parrainage est arrêté depuis le 6 décembre 2026).
+const fidelite = { remiseSecondSite: 10 };
 // 20 novembre 2026 : la création du site se paie en entier à la commande (acompte: 100, le nom de la clé est gardé : le PHP la lit).
 // Sur la page de paiement Stripe, le client choisit : en une fois, ou en 3 ou 4 fois avec Alma ou Klarna (l'organisme nous
 // verse tout de suite la somme entière). Plus de « reste à la réception ». Le forfait démarre à la mise en ligne du site.

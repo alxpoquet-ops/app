@@ -15,7 +15,7 @@
 // options : les conseils de la page (« Ce qu’on vous conseille »). Ids acceptés : 'boutique' (le Site Ultra, avec son prix),
 // 'base' (l'abonnement Mini), ou l'id d'un extra de config.aLaDemande encore proposé ('packseo', 'anglais', 'specifique').
 // Le prix affiché vient de config.js. Chaque « pourquoi » doit coller à ce qui est conseillé.
-// (Le code événement a été retiré le 17 novembre 2026 : un seul champ « Code promo » à la commande ; le parrainage est retiré.)
+// (Le code événement a été retiré le 17 novembre 2026 : un seul champ « Code promo » à la commande.)
 const { creation, forfaits, paiement, fractionne, marche, bande, evenement, creationSeule } = require('../config');
 const minus = (t) => t.charAt(0).toLowerCase() + t.slice(1);
 const eur = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ','));

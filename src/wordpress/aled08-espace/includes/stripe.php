@@ -214,7 +214,7 @@ function aled08e_stripe_checkout($cid) {
     // le nom de domaine acheté et mis en place par nous (50 €, offert avec le Site Ultra) : achat, réglages, liaison, https
     if ((float) ($m['domaine_une_fois'] ?? 0) > 0) $items[] = $once('Nom de domaine ' . $c['domaine'] . ' : achat et mise en place (réglages, liaison avec notre serveur, https)', (float) $m['domaine_une_fois'], 'domaine');
     if (!empty($c['pages_plus'])) $items[] = $once('Option : ' . aled08e_cmd_pages_plus_txt($c['pages_plus']) . ' (' . (int) $c['pages_plus'] . ' × ' . aled08e_euro_txt(aled08e_cmd_page_prix()) . ')', $c['pages_plus'] * aled08e_cmd_page_prix(), 'option');
-    $cfg = ['type' => $c['type'], 'forfait' => $c['forfait'], 'periode' => $c['periode'], 'lissage' => $c['lissage'], 'options' => $c['options'], 'pages_plus' => $c['pages_plus'] ?? 0, 'domaine' => $c['domaine'], 'domaine_mien' => $c['domaine_mien'], 'parrain' => $c['parrain']];
+    $cfg = ['type' => $c['type'], 'forfait' => $c['forfait'], 'periode' => $c['periode'], 'lissage' => $c['lissage'], 'options' => $c['options'], 'pages_plus' => $c['pages_plus'] ?? 0, 'domaine' => $c['domaine'], 'domaine_mien' => $c['domaine_mien']];
     $params = [
         'mode' => 'payment',
         'locale' => 'fr',
@@ -287,7 +287,7 @@ function aled08e_stripe_reception_session($cid, $n = 0, $expire = 0) {
     if ($sansAbo) $params['invoice_creation'] = ['enabled' => 'true', 'invoice_data' => ['footer' => aled08e_stripe_footer(), 'metadata' => ['commande' => (string) $cid]]];
     else {
         $params['subscription_data'] = ['metadata' => ['commande' => (string) $cid, 'ref' => $c['ref']]];
-        // les mois offerts par le parrainage (includes/parrainage.php) : une période d'essai, la carte est enregistrée et rien n'est prélevé
+        // les mois offerts (includes/mois-offerts.php) : une période d'essai, la carte est enregistrée et rien n'est prélevé
         $moisOff = $c['user'] ? (int) aled08e_meta($c['user'], 'mois_offerts') : 0;
         if ($moisOff > 0 && !$n && $dejaPaye) {
             $params['subscription_data']['trial_end'] = strtotime('+' . $moisOff . ' months');
@@ -768,7 +768,7 @@ function aled08e_stripe_on_reception($s) {
     $cus = aled08e_stripe_id($s['customer'] ?? '');
     $sub = aled08e_stripe_id($s['subscription'] ?? '');
     if ($c['reception_payee']) return $c['ref'] . ' : réception déjà notée';
-    // le forfait démarre avec des mois offerts (parrainage) : rien n'est prélevé aujourd'hui, Stripe répond « no_payment_required »
+    // le forfait démarre avec des mois offerts : rien n'est prélevé aujourd'hui, Stripe répond « no_payment_required »
     $moisOff = (int) ($s['metadata']['mois_offerts'] ?? 0);
     if ($moisOff > 0 && ($s['payment_status'] ?? '') === 'no_payment_required') {
         $s['payment_status'] = 'paid';

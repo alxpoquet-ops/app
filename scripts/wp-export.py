@@ -426,7 +426,6 @@ add_action('template_redirect', function () {
     $forfait = aled08_line(aled08_field('forfait', 40));
     $paiement = aled08_line(aled08_field('paiement', 40));
     $domaine = aled08_line(aled08_field('domaine', 120));
-    $parrain = strtoupper(preg_replace('/[^A-Za-z0-9-]/', '', aled08_field('parrain', 20)));
     $message = aled08_field('message', 5000);
     $consent = aled08_field('consentement', 5);
 
@@ -434,7 +433,6 @@ add_action('template_redirect', function () {
     if (!is_email($email)) { wp_safe_redirect($error, 303); exit; }
     if ($tel !== '' && !preg_match('/^[0-9 +().-]{6,20}$/', $tel)) $tel = 'invalide : ' . $tel;
 
-    $parrainInfo = $parrain ? apply_filters('aled08_parrain_info', '', $parrain, $nom) : '';
     $sujet = $simple ? 'Contact : message de ' . $nom
         : 'Demande (' . ($motif ?: 'site') . ') : ' . $type . ($forfait && $forfait !== 'Je ne sais pas encore' ? ', forfait ' . $forfait : '') . ' (' . $nom . ')';
     $corps = ($simple ? "Message reçu depuis le site " : "Nouvelle demande reçue depuis le site ") . home_url('/') . "\n\n"
@@ -446,7 +444,6 @@ add_action('template_redirect', function () {
         . ($simple ? '' : 'Forfait     : ' . ($forfait ?: 'non précisé') . "\n"
             . 'Paiement    : ' . ($paiement ?: 'non précisé') . "\n"
             . 'Domaine     : ' . ($domaine ?: 'non précisé') . "\n")
-        . ($parrain && !$simple ? "Parrainage  : $parrain" . ($parrainInfo ? " ($parrainInfo)" : '') . "\n" : '')
         . "\nMessage :\n$message\n\n---\nConsentement RGPD : oui, le " . wp_date('d/m/Y H:i') . "\n";
     $headers = ['Content-Type: text/plain; charset=UTF-8', 'Reply-To: ' . $nom . ' <' . $email . '>'];
 

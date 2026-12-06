@@ -215,7 +215,7 @@ Offre du 19 novembre 2026 : les modifications sont incluses dans le forfait Mini
 
 ## 10. Le parrainage (arrêté)
 
-Le parrainage, revenu le 25 novembre 2026, est arrêté depuis le 6 décembre 2026 : voir la partie « Le parrainage (arrêté le 6 décembre 2026) », plus bas.
+Arrêté le 6 décembre 2026 : voir la partie « Le parrainage (arrêté le 6 décembre 2026) », plus bas.
 
 ## 11. Hébergement : OVH ou o2switch, et la migration
 
@@ -566,27 +566,7 @@ La copie d'essai a l'adresse du sous-domaine, reste fermée aux moteurs de reche
 
 ## Le parrainage (arrêté le 6 décembre 2026)
 
-**Arrêté par Alex le 6 décembre 2026** (« Retire le parrainage entièrement du site, on fait plus », extension 2.21.0) : la page `/parrainage/` redirige vers `/tarifs/`, les encarts de l'accueil et des Tarifs, le code et la rubrique « Parrainage » de l'espace client sont retirés, et un code de parrainage tapé à la commande est refusé comme un code inconnu. Ce qui reste : les mois déjà offerts, les parrainages déjà enregistrés dans une commande d'avant (honorés un mois après la mise en ligne), et le compteur des mois offerts sur l'Accueil de l'espace client. Ce qui suit décrit l'ancien fonctionnement.
-
-
-Alex, 26 novembre 2026 : « 6 mois c'est trop, on baisse à 3 mois chacun » (`fidelite.parrainageMois`).
-
-Décision d'Alex (25 novembre 2026) : on insiste sur le parrainage. Le code est dans `includes/parrainage.php`, la page publique est `/parrainage/` (l'ancienne `/fidelite/` y redirige), et le règlement est l'article 17 des conditions générales.
-
-**Le principe**
-- Chaque compte a un code (par exemple `LUCIE-B54`). Il est affiché sur l'accueil de l'espace client et dans Mon compte, rubrique « Parrainage », avec le lien et des boutons de partage : copier, WhatsApp, SMS, e-mail.
-- Un nouveau client tape ce code dans « Code promo ou parrainage ». Le formulaire annonce : « 3 mois de forfait Mini offerts, pour vous et pour votre parrain ».
-- Interdit : son propre code, être parrainé deux fois, cumuler avec un autre code.
-- À la mise en ligne du site du filleul, l'avantage est programmé **un mois plus tard** (décision d'Alex : le délai de rétractation passé). Le parrain reçoit un e-mail tout de suite, avec la date.
-- Un mois après, si la commande est toujours en ligne (ni annulée ni remboursée), le filleul reçoit 3 mois de forfait Mini offerts (s'il a ce forfait). Le parrain reçoit aussi 3 mois, pour chaque filleul, sans limite. Une tâche WordPress s'en charge, avec un filet de sécurité chaque jour.
-- Trois e-mails partent : au parrain, au filleul et à Alex.
-
-**Comment les mois sont offerts** (`aled08e_mois_offerts_ajouter`)
-- **Abonnement Stripe en cours** : ses factures sont suspendues (`pause_collection`, factures annulées) jusqu'à une date reculée de 3 mois à chaque filleul.
-- **Forfait déjà offert** (lot du jeu-concours) : la date de fin recule de 6 mois.
-- **Forfait pas encore démarré** : les mois sont gardés (méta `aled08_mois_offerts`). Au démarrage du forfait, ils deviennent une période d'essai Stripe (`trial_end`) : la carte est enregistrée, rien n'est prélevé.
-
-La durée se règle dans `src/config.js` (`fidelite.parrainageMois`, 6).
+Alex, 6 décembre 2026 : « Retire le parrainage entièrement du site, on fait plus », puis « garde rien en trop ». Tout le code du parrainage est retiré (extension 2.21.1) : plus de page (`/parrainage/` redirige vers `/tarifs/`), plus de code client, plus de champ dans le formulaire de contact ; un code de parrainage est refusé comme un code inconnu. Aucun parrainage n'était en attente. Il reste les mois offerts (`includes/mois-offerts.php` : `aled08e_mois_offerts_ajouter()`, le compteur sur l'Accueil de l'espace client), utilisés par l'offre (6 mois) et le jeu-concours. CGV article 17 : les mois déjà offerts restent acquis.
 
 ## La prospection par e-mail
 

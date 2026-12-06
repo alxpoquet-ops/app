@@ -115,7 +115,6 @@ process.stdout.write(
     fractionne: cfg.fractionne || { fois: '3 ou 4', organismes: 'Alma ou Klarna' },
     acompte: paiement.acompte || 25,
     delais: { reponse: delais.reponse || '72 heures', titan: delais.titan || delais.reponse || '72 heures', urgent: delais.urgent || '24 heures' },
-    parrainageMois: fidelite.parrainageMois,
     remiseSecondSite: fidelite.remiseSecondSite || 0,
       // les icônes de l'espace client, plus celles des outils de Cerise (lues dans leur définition)
     icons: Object.fromEntries([...new Set([...ICONS, ...require('../src/content/brief').sections.map((s) => s.icon), ...require('../src/content/outils-lia').outils.map((o) => o.icon), ...options.map((o) => o.icon).filter(Boolean), ...(cfg.aLaDemande || []).map((x) => x.icon), ...(cfg.extrasGroupes || []).map((g) => g.icon)])].map((n) => [n, icon(n)])),

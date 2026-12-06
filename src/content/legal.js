@@ -10,8 +10,8 @@ const contact = site.email ? `e-mail à ${site.email} ou le formulaire de contac
 const addr = `${(site.legal || {}).adresse ? site.legal.adresse + ', ' : site.address.street ? site.address.street + ', ' : ''}${site.address.postalCode} ${site.address.city}`;
 const UPDATED = '2026-11-26'; // mentions légales : 26 novembre 2026, soir : le médiateur CM2C, et l'activité inscrite au SIRET. 26 novembre 2026 : le SIRET du siège et son adresse (24 novembre : le SIREN)
 const UPDATED_CONF = '2026-11-25'; // 25 novembre 2026 : le jeu-concours de Ruban (l'adresse e-mail des participants). 24 novembre : politique de confidentialité : 24 novembre 2026, les outils au mois (comptes sans site, réseaux reliés, photos, avis et devis confiés aux outils). Avant : offre du 19 novembre 2026 (abonnement facultatif, paiement des extras par carte).
-const UPDATED_CGV = '2026-12-06'; // 6 décembre 2026 : fin du parrainage (article 17). 2e décision : le Site Maxi devient le Site Ultra ; 6 mois de forfait Mini offerts avec les deux sites (article 3) ; le nom de domaine acheté et mis en place par nous, DOM € à la commande, offert avec l'Ultra si le nom est libre, renouvellement compris dans le forfait Mini, plus de mois offert à qui garde le sien (articles 2, 3, 5, 6, 10) ; article 7 : les commandes d'avant gardent leurs avantages. Plus tôt le 6 décembre 2026 : deux offres, le Site Starter (pages de visibilité Google comprises) et le Site Maxi (boutique, plus de pages, 12 mois de forfait Mini offerts si le client le prend, rien en échange avec Autonome) aux articles 2, 3, 5, 11, 16. Forfait Mini à 9 €, nom de domaine compris, un mois offert à qui garde le sien (articles 3, 5, 6, 10). Article 7 : les commandes passées avant gardent leurs conditions. Jeu-concours : le Site Starter offert, le Maxi en payant la différence. 26 novembre 2026, nuit : article 17, parrainage ramené à 3 mois chacun (6 avant). Article 14, le site du client sur la page « Nos réalisations » (refus possible). 26 novembre 2026, soir : article 19, le médiateur CM2C. 26 novembre 2026, soir : article 11, « Ce qui n’est pas remboursé » (pas de satisfait ou remboursé, pas de résultat garanti, frais déjà engagés, contestation abusive). article 9, le nom de domaine d'un client qui attend ses 14 jours n'est réservé qu'après (il peut être pris entre-temps). 26 novembre 2026 : l'identité du prestataire en tête (SIRET et adresse du siège). 25 novembre 2026, nuit : le parrainage revient (article 17, 6 mois offerts chacun). 25 novembre 2026, soir : la copie du site se télécharge depuis l'espace client (article 3, export). 25 novembre 2026 : plus d'appel avant la création (article 11), chaque site relu par un autre outil avant la livraison (article 15). 24 novembre 2026, tard : vérification par Alex (retirée le 25). Au soir : les outils mis de côté (article 20 gardé pour les abonnements en cours, avec une phrase en tête). Plus tôt le 24 novembre : article 20, les outils au mois (essai de 14 jours sans carte, abonnement outil par outil, limites, rétractation). 23 novembre 2026 : la bande fait et relit le travail (Alex pour les cas délicats), bouton de résiliation, rétractation des extras, formulaire type, garantie de conformité ; conditions générales : l'ancienne offre unique du 21 novembre 2026 (un site, avec ou sans boutique)
-// La petite bande (config.bande) : six Minis Monstres, présentés par leur prénom et leur rôle. Le parrainage est retiré (19 novembre 2026).
+const UPDATED_CGV = '2026-12-06'; // 6 décembre 2026 : fin du parrainage (article 17), article 20 (outils au mois) retiré. 2e décision : le Site Maxi devient le Site Ultra ; 6 mois de forfait Mini offerts avec les deux sites (article 3) ; le nom de domaine acheté et mis en place par nous, DOM € à la commande, offert avec l'Ultra si le nom est libre, renouvellement compris dans le forfait Mini, plus de mois offert à qui garde le sien (articles 2, 3, 5, 6, 10) ; article 7 : les commandes d'avant gardent leurs avantages. Plus tôt le 6 décembre 2026 : deux offres, le Site Starter (pages de visibilité Google comprises) et le Site Maxi (boutique, plus de pages, 12 mois de forfait Mini offerts si le client le prend, rien en échange avec Autonome) aux articles 2, 3, 5, 11, 16. Forfait Mini à 9 €, nom de domaine compris, un mois offert à qui garde le sien (articles 3, 5, 6, 10). Article 7 : les commandes passées avant gardent leurs conditions. Jeu-concours : le Site Starter offert, le Maxi en payant la différence. 26 novembre 2026, nuit : article 17, parrainage ramené à 3 mois chacun (6 avant). Article 14, le site du client sur la page « Nos réalisations » (refus possible). 26 novembre 2026, soir : article 19, le médiateur CM2C. 26 novembre 2026, soir : article 11, « Ce qui n’est pas remboursé » (pas de satisfait ou remboursé, pas de résultat garanti, frais déjà engagés, contestation abusive). article 9, le nom de domaine d'un client qui attend ses 14 jours n'est réservé qu'après (il peut être pris entre-temps). 26 novembre 2026 : l'identité du prestataire en tête (SIRET et adresse du siège). 25 novembre 2026, nuit : le parrainage revient (article 17, 6 mois offerts chacun). 25 novembre 2026, soir : la copie du site se télécharge depuis l'espace client (article 3, export). 25 novembre 2026 : plus d'appel avant la création (article 11), chaque site relu par un autre outil avant la livraison (article 15). 24 novembre 2026, tard : vérification par Alex (retirée le 25). Au soir : les outils mis de côté (article 20 gardé pour les abonnements en cours, avec une phrase en tête). Plus tôt le 24 novembre : article 20, les outils au mois (essai de 14 jours sans carte, abonnement outil par outil, limites, rétractation). 23 novembre 2026 : la bande fait et relit le travail (Alex pour les cas délicats), bouton de résiliation, rétractation des extras, formulaire type, garantie de conformité ; conditions générales : l'ancienne offre unique du 21 novembre 2026 (un site, avec ou sans boutique)
+// La petite bande (config.bande) : six Minis Monstres, présentés par leur prénom et leur rôle.
 // Une seule mention du système automatisé qui les fait fonctionner : l'article 15 des conditions générales
 // (règlement européen sur ces systèmes, obligation de transparence). La politique de confidentialité nomme le fournisseur.
 
@@ -72,9 +72,8 @@ const OO = cfg.outilsOffre || { actif: false, outils: [], bande: {}, essaiJours:
 const outilsPrets = (OO.outils || []).filter((o) => o.statut === 'pret');
 const outilsBientot = (OO.outils || []).filter((o) => o.statut === 'bientot');
 const AVEC_OUTILS = !!OO.actif && outilsPrets.length > 0;
-// Outils mis de côté (actif: false, 24 novembre 2026 au soir) : l'article 20 reste, avec une phrase en tête, pour les abonnements
-// déjà pris (son ancre #20-les-outils-au-mois reste valable). Le reste des conditions ne parle plus des outils.
-const ARTICLE_OUTILS = outilsPrets.length > 0;
+// Outils mis de côté (actif: false, 24 novembre 2026 au soir). L'article 20 (outils au mois) est retiré le 6 décembre 2026 :
+// personne n'y était abonné (Alex : « garde rien en trop »). Les phrases ci-dessous ne s'affichent que si les outils reviennent.
 const outilOffert = outilsPrets.find((o) => o.inclusSite);
 const listeOutils = outilsPrets
   .map((o) => `- **${o.nom}, ${eur(o.prix)} € par mois**${o.inclusSite ? `, compris sans supplément tant que le client a le forfait ${mini.name}` : ''} : jusqu’à ${o.limite} ${o.unite} par mois.`)
@@ -327,7 +326,7 @@ Le forfait ${mini.name} est facultatif. Le client peut le prendre au moment de l
 
 Le délai de traitement des modifications est un délai habituel, donné à titre indicatif. Il ne constitue pas une garantie.
 
-**Paiement.** L’abonnement est prélevé d’avance, chaque mois : ${eur(mini.month)} € par mois pour le forfait ${mini.name}, renouvellement du nom de domaine compris (article 10). Rien n’est prélevé pendant les mois offerts : les ${MOIS} premiers mois avec le ${ESS.name} ou le ${BOU.name} (article 3) et les mois déjà acquis par un ancien parrainage (article 17).
+**Paiement.** L’abonnement est prélevé d’avance, chaque mois : ${eur(mini.month)} € par mois pour le forfait ${mini.name}, renouvellement du nom de domaine compris (article 10). Rien n’est prélevé pendant les mois offerts : les ${MOIS} premiers mois avec le ${ESS.name} ou le ${BOU.name} (article 3).
 
 Les paiements sont confiés à Stripe, le prestataire de paiement en ligne, par carte bancaire ou par prélèvement SEPA, c’est-à-dire directement sur le compte bancaire. Les Minis Monstres ne voient pas et ne conservent pas les données bancaires. Chaque facture est envoyée par e-mail et reste disponible dans l’espace client.
 
@@ -448,7 +447,7 @@ Dans tous les cas, la visibilité Google est une obligation de moyens : les Mini
 
 Un deuxième site commandé par le même client bénéficie de ${fidelite.remiseSecondSite} % de remise sur la création. Cet avantage n’est pas convertible en argent.
 
-**Parrainage.** Le parrainage a pris fin le 6 décembre 2026 : depuis, aucun code de parrainage n’est accepté à la commande. Les mois de forfait ${mini.name} déjà offerts au titre d’un parrainage restent acquis, et un parrainage enregistré dans une commande passée avant cette date s’applique aux conditions annoncées lors de cette commande. Les mois offerts ne sont ni remboursables, ni convertibles en argent, ni cessibles.
+**Parrainage.** Le parrainage a pris fin le 6 décembre 2026 : aucun code de parrainage n’est accepté. Les mois de forfait ${mini.name} déjà offerts restent acquis. Ils ne sont ni remboursables, ni convertibles en argent, ni cessibles.
 
 ## 18. Responsabilité
 
@@ -458,45 +457,7 @@ Garantie légale de conformité. Le client consommateur bénéficie de la garant
 
 ## 19. Médiation et litiges
 
-En cas de désaccord, le client écrit d’abord par ${contact} : la plupart des questions se règlent en quelques échanges. Si la réponse ne lui convient pas, le client consommateur peut saisir gratuitement un médiateur de la consommation : ${L.mediator}. Le droit français s’applique.${ARTICLE_OUTILS ? `
-
-## 20. Les outils au mois
-${AVEC_OUTILS ? '' : `
-**Les outils ne sont pas proposés pour l’instant.** Aucun essai ni abonnement ne peut être pris. Un abonnement déjà en cours s’arrête depuis l’espace client, dans Mon compte, et plus rien n’est prélevé ensuite. Cet article reste valable pour ces abonnements, jusqu’à leur arrêt.
-`}
-**Objet.** Les Minis Monstres ${AVEC_OUTILS ? 'proposent aussi' : 'ont proposé'} de petits outils en ligne, utilisés depuis l’espace client : préparer des publications pour les réseaux sociaux, demander des avis Google et y répondre, préparer des fiches produits, comparer des devis de fournisseurs. ${AVEC_OUTILS ? 'Ils sont ouverts' : 'Ils étaient ouverts'} à tous, professionnels et particuliers, avec ou sans site chez les Minis Monstres. Ce sont des petits monstres au sens de l’article 15.
-
-**Compte.** Un espace client est nécessaire (article 13). Il se crée gratuitement, sans commander de site.
-
-**Les outils et leur prix.** Chaque outil se prend seul, par abonnement au mois. L’usage est compris dans le prix, sans jeton ni supplément, dans une limite raisonnable par mois, affichée dans chaque outil :
-
-${listeOutils}
-
-**${OO.bande.nom}, ${eur(OO.bande.prix)} € par mois** : tous les outils en vente, avec les mêmes limites, et ceux qui seront mis en vente ensuite, dès leur sortie.${outilsBientot.length ? ` ${nomsBientot} ${outilsBientot.length > 1 ? 'sont annoncés' : 'est annoncé'}, mais pas encore en vente : rien n’est facturé pour ${outilsBientot.length > 1 ? 'eux' : 'lui'}, et aucune date de sortie n’est promise.` : ''}
-
-**Essai gratuit.** Chaque outil s’essaie gratuitement pendant ${OO.essaiJours} jours, sans carte bancaire. Il y a un essai par outil et par compte. À la fin de l’essai, l’outil s’arrête tout seul, sans rien coûter. Pour continuer, le client s’abonne lui-même depuis son espace client : aucun paiement ne démarre sans cette démarche.
-
-**Paiement et facture.** L’abonnement à un outil se paie d’avance, chaque mois, par Stripe (article 6). Si le client a déjà le forfait ${mini.name}, ses outils s’ajoutent à la même facture mensuelle. Sinon, ils ont leur propre facture chaque mois. Chaque facture est envoyée par e-mail et reste dans l’espace client. En cas d’échec de paiement, le client est prévenu par e-mail, et l’outil peut être mis en pause jusqu’au règlement.
-
-**Limite du mois.** Une fois la limite d’un outil atteinte, il reprend le mois suivant. Rien n’est facturé en plus. Le client qui a besoin de davantage écrit aux Minis Monstres.
-
-**Sans engagement.** Chaque outil s’arrête séparément, à tout moment, depuis l’espace client. L’arrêt prend effet à la fin de la période déjà payée : l’outil reste utilisable jusque-là. Les autres outils et le forfait du site continuent.${outilOffert ? ` ${outilOffert.nom}, compris avec le forfait ${mini.name}, s’arrête avec ce forfait, sauf si le client choisit de s’y abonner à part.` : ''}
-
-**Changement de prix.** Si le prix d’un outil change, le client abonné est prévenu par e-mail au moins 30 jours avant. Il peut arrêter l’outil avant que le nouveau prix s’applique.
-
-**Disponibilité et résultats.** Les Minis Monstres font de leur mieux pour que les outils restent disponibles, sans garantir qu’ils fonctionnent sans interruption : maintenance, panne d’un prestataire, panne ou changement de règles d’un réseau social ou de Google. Si un réseau ferme la publication directe, le client peut encore partager avec le bouton Partager de son téléphone. Les outils ne garantissent aucun résultat : ni nombre de vues, d’abonnés, d’avis ou de ventes, ni note sur Google.
-
-**Ce que le client publie.** Les textes, réponses et fiches préparés par un outil sont des propositions (article 15). Le client les relit et peut les modifier. C’est lui qui décide de les publier, avec le bouton « Tout publier » ou en les partageant lui-même : les Minis Monstres ne publient rien à sa place. Le client reste seul responsable de ce qu’il publie, des photos qu’il envoie et des prix qu’il affiche (article 14).
-
-**Comptes reliés.** Pour publier sans quitter son espace, le client relie ses comptes (Facebook, Instagram, LinkedIn, Bluesky, Mastodon) en donnant son autorisation sur le réseau. Il peut les délier à tout moment depuis l’outil, ou retirer son autorisation depuis le réseau. La politique de confidentialité explique ce que deviennent ces autorisations.
-
-**Règles des réseaux et de Google.** Le client respecte les conditions d’utilisation de chaque réseau social et de Google. Pour les avis, il ne donne rien en échange d’un avis (remise, cadeau, participation à un jeu), il ne demande pas d’avis seulement aux clients satisfaits, il n’écrit pas d’avis sur sa propre activité et ne publie pas de faux avis, que la loi interdit aussi.
-
-**Suspension en cas d’abus.** Les Minis Monstres peuvent suspendre un outil en cas d’usage contraire à ces conditions, à la loi ou aux règles d’un réseau : envois en masse non sollicités, contenu illicite, faux avis, usage par un robot ou pour contourner les limites. Le client est prévenu, avec le motif, avant la suspension, sauf urgence, et peut s’expliquer. Si l’abus est grave ou continue, l’abonnement à cet outil peut être résilié.
-
-**Droit de rétractation.** Le client consommateur dispose de 14 jours pour se rétracter à partir du jour où il s’abonne à un outil, avec un simple message ou le modèle de l’article 9. L’essai gratuit, lui, ne coûte rien et s’arrête quand le client veut. En s’abonnant, le client demande expressément que l’outil fonctionne tout de suite, avant la fin de ce délai. S’il se rétracte ensuite, il paie seulement la part du mois déjà écoulée, au prorata, et le reste lui est remboursé.
-
-**Données.** Les photos, textes, avis et devis confiés à un outil servent seulement à préparer le résultat demandé. La politique de confidentialité précise ce qui est gardé, combien de temps, et qui le reçoit.` : ''}`,
+En cas de désaccord, le client écrit d’abord par ${contact} : la plupart des questions se règlent en quelques échanges. Si la réponse ne lui convient pas, le client consommateur peut saisir gratuitement un médiateur de la consommation : ${L.mediator}. Le droit français s’applique.`,
   },
   // Le jeu-concours des Rubans, les petits monstres cadeaux (25 novembre 2026). Le code : src/wordpress/aled08-espace/includes/concours.php.
   // Les 5 catégories ci-dessous sont celles de aled08e_concours_cachettes_defaut() : les garder identiques.
