@@ -2,6 +2,8 @@
 
 Décision d'Alex (22 novembre 2026) : LMM tourne seul. Les agents font tout ce qui est prévu par les règles, et **seuls les cas compliqués lui remontent**. Un e-mail à Alex est une exception : avant de l'envoyer, demande-toi si une règle te permet de décider seul.
 
+Décision d'Alex (6 décembre 2026) : « Tu dois gérer tout tout seul. Je t'ai donné toutes les liaisons, tu me contactes seulement pour un énorme souci que tu ne sais pas régler. » Un bilan, un point ou un compte rendu ne pose **aucune question** à Alex : il dit ce qui est fait et le choix pris (le plus prudent, le plus vrai). Même pour un cas de la liste ci-dessous, propose ce que tu feras s'il ne répond pas.
+
 ## Ce qui remonte toujours à Alex
 
 1. **L'argent** : un remboursement, un geste commercial, un prix à changer, un devis, un impayé, un litige de paiement.
