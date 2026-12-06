@@ -49,8 +49,8 @@ Après avoir passé lui-même toute la liste de `controle-qualite.md`, **le cons
 - **`resume`** : le contenu du site expliqué au client (voir plus bas). Obligatoire.
 - **`lien`** : l'adresse du site, en https.
 - **`texte`** : sa note pour le contrôle et pour Alex. Ce qui est fait, la référence du métier choisie et ce qu'on a repris de son organisation, ce qu'il a décidé seul, les images d'attente, les pages de conseils écrites, ce qui reste à compléter.
-- **`pages_total`** et **`pages_google`** : quand le site a des pages de visibilité Google ou l'option e-commerce. Le total des pages, et celles faites pour Google (pages produits ou services, pages locales, conseils, questions fréquentes).
-- **`articles`** : avec l'option e-commerce, le nombre d'articles mis dans la boutique.
+- **`pages_total`** et **`pages_google`** : toujours depuis le 6 décembre 2026 (chaque site a ses pages de visibilité Google comprises : 5 avec le Starter, 20 avec le Maxi ; `pages_google` au moins égal à `pages_google_comprises`). Le total des pages, et celles faites pour Google (pages produits ou services, pages locales, conseils, questions fréquentes).
+- **`articles`** : avec la boutique (Site Maxi), le nombre d'articles mis dans la boutique.
 
 **Le contrôleur** relit tout, puis envoie `faire: "livrer"` avec son verdict dans `texte` (ou `corriger`).
 

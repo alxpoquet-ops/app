@@ -2,8 +2,8 @@
 
 Le niveau minimum, validé par Alex, est celui des deux modèles :
 
-- `docs/modeles/site-essentiel-mougiline.html` : le Site Essentiel.
-- `docs/modeles/site-boutique-mougiline.html` : avec l'option e-commerce.
+- `docs/modeles/site-essentiel-mougiline.html` : le Site Starter (ex-Site Essentiel).
+- `docs/modeles/site-boutique-mougiline.html` : le Site Maxi, avec la boutique (ex-option e-commerce).
 
 Chaque nouveau site atteint au moins ce niveau, avec son propre style et uniquement le contenu de son client.
 
@@ -15,7 +15,7 @@ Chaque nouveau site atteint au moins ce niveau, avec son propre style et uniquem
 
 ## Une page longue et riche
 
-Même le Site Essentiel est une page longue, découpée en parties qu'on fait défiler. Voici notre base. L'ordre des parties 3 à 10 et la façon de montrer les produits suivent l'exemple de la référence du métier (par exemple les produits avant les points forts, si c'est ce que fait la marque connue) :
+Même le Site Starter est une page longue, découpée en parties qu'on fait défiler. Voici notre base. L'ordre des parties 3 à 10 et la façon de montrer les produits suivent l'exemple de la référence du métier (par exemple les produits avant les points forts, si c'est ce que fait la marque connue) :
 
 1. **L'en-tête, collé en haut et toujours affiché** (Alex, 26 novembre 2026) : le nom, les liens vers chaque partie (celle qu'on lit s'allume), un bouton « Contact » toujours visible, le bouton soleil / lune. Il ne disparaît jamais en descendant. Dans un thème à blocs, WordPress enveloppe l'en-tête dans `<header class="wp-block-template-part">` : un `position:sticky` posé à l'intérieur s'arrête au bas de cette enveloppe et l'en-tête s'en va. Mettre `header.wp-block-template-part{display:contents}` (ou le `sticky` sur l'enveloppe elle-même). Le `scroll-padding-top` vaut la hauteur réelle de l'en-tête plus 6 à 10 px, sur ordinateur et sur téléphone : un lien du menu amène le titre de la partie juste sous l'en-tête, sans grand vide au-dessus.
 2. **L'ouverture** : un titre fort, une phrase, deux boutons d'action (voir `conversion.md` pour le titre et les boutons).
@@ -88,7 +88,7 @@ En rapport avec le métier : flammes et gouttes de cire pour des bougies, pétal
   - Le résumé de livraison le dit : « Les images en place sont des images d'attente : remplacez-les par vos photos quand vous voulez, avec le bouton Modifier mon site moi-même. »
 - Les icônes sont dessinées dans le même style sur tout le site.
 
-## Avec l'option e-commerce
+## Avec la boutique (Site Maxi)
 
 La boutique en plus du reste :
 

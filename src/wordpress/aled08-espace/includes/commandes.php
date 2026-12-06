@@ -165,7 +165,7 @@ function aled08e_cmd_montants($cfg) {
     $acompte = round($creation * (int) $D['acompte'] / 100, 2);
     $solde = round($creation - $acompte, 2);
     $mensuelForfait = (float) $f['month'] * $mult;
-    // le nom de domaine fourni par nous : + 2 € par mois sur le forfait (pas si le client a déjà le sien, ni en Autonomie)
+    // le nom de domaine fourni par nous : supplément par mois (data.json domainePrix ; 0 depuis le 6 décembre 2026, il est compris dans le forfait)
     $domaineMensuel = ((float) $f['month'] > 0 && empty($cfg['domaine_mien']) && !aled08e_est_seule($cfg['forfait'] ?? '')) ? (float) ($D['domainePrix'] ?? 0) * $mult : 0.0;
     $mensuelForfait += $domaineMensuel;
     $mensuelOptions = 0.0;
@@ -180,7 +180,7 @@ function aled08e_cmd_montants($cfg) {
     $ponctuel += $pagesPlus * aled08e_cmd_page_prix();
     // code événement : la remise porte sur la création (le site et ce qui se paie une fois), pas sur la formule
     // remise_sur 'creation' (le code personnel d'un mail de prospection) : seulement le prix de création du site
-    $lot = ($cfg['remise_sur'] ?? '') === 'site'; // le lot du jeu-concours : le Site Essentiel offert (l'option e-commerce reste payante)
+    $lot = ($cfg['remise_sur'] ?? '') === 'site'; // le lot du jeu-concours : le Site Starter offert (avec le Site Maxi, la différence reste à payer)
     $remise = max(0, min($lot ? 100 : 90, (int) ($cfg['remise'] ?? 0)));
     if ($remise && $lot) {
         $ess = aled08e_type('une-page');
@@ -443,7 +443,7 @@ function aled08e_cmd_traiter_post() {
     $cfg['remise_sur'] = '';
     // ou le code personnel d'un mail de prospection : -10 % sur la création seulement, accepté 30 jours après l'envoi (includes/prospection.php)
     if (!$cfg['remise'] && $cfg['code_evenement'] !== '' && function_exists('aled08e_px_code_ok') && ($pxid = aled08e_px_code_ok($cfg['code_evenement']))) { $cfg['remise'] = aled08e_px_remise_de($pxid); $cfg['remise_sur'] = 'creation'; }
-    // ou le code du gagnant du jeu-concours : le Site Essentiel offert, et le forfait Mini offert 6 mois (includes/concours.php)
+    // ou le code du gagnant du jeu-concours : le Site Starter offert, et le forfait Mini offert 6 mois (includes/concours.php)
     $cfg['lot'] = false;
     if (!$cfg['remise'] && $cfg['code_evenement'] !== '' && function_exists('aled08e_concours_lot') && aled08e_concours_lot($cfg['code_evenement']) && aled08e_concours_lot_refus($cfg['code_evenement'], get_current_user_id()) === '') {
         $cfg['remise'] = 100; $cfg['remise_sur'] = 'site'; $cfg['lot'] = true; $cfg['lissage'] = 0;
@@ -613,7 +613,7 @@ function aled08e_cmd_traiter_post() {
             update_user_meta($uid, 'aled08_offert_fin', strtotime('+' . (defined('ALED08E_LOT_SITE_MOIS') ? ALED08E_LOT_SITE_MOIS : 6) . ' months'));
             delete_user_meta($uid, 'aled08_offert_rappel');
         }
-        aled08e_cmd_journal($pid, 'Lot du jeu-concours (code ' . $cfg['code_evenement'] . ') : Site Essentiel offert' . ($cfg['forfait'] === 'base' ? ', forfait Mini offert jusqu’au ' . aled08e_date_fr((int) get_user_meta($uid, 'aled08_offert_fin', true), false) : '') . '.');
+        aled08e_cmd_journal($pid, 'Lot du jeu-concours (code ' . $cfg['code_evenement'] . ') : Site Starter offert' . ($cfg['forfait'] === 'base' ? ', forfait Mini offert jusqu’au ' . aled08e_date_fr((int) get_user_meta($uid, 'aled08_offert_fin', true), false) : '') . '.');
         if ($m['total_jour'] <= 0) {
             aled08e_cmd_set_statut($pid, 'payee', 'Lot du jeu-concours : rien à payer');
             wp_safe_redirect(home_url('/commande-confirmee/?ref=' . rawurlencode($ref)), 303);
@@ -646,6 +646,7 @@ function aled08e_cmd_set_statut($id, $statut, $note = '') {
     if ($statut === 'payee' && $old === 'attente_paiement') {
         if (!get_post_meta($id, '_aled08_paye_le', true)) update_post_meta($id, '_aled08_paye_le', time()); // le contrat est conclu : le délai de rétractation part d'ici
         aled08e_compte_metas_commande($cmd); // le compte reprend les choix de la commande, maintenant qu'elle est payée
+        aled08e_cmd_mois_offre($cmd); // 6 décembre 2026 : la première année offerte avec le Site Maxi, un mois si le client garde son nom de domaine
         aled08e_cmd_mail_client_payee($cmd);
         aled08e_cmd_mail_owner_payee($cmd);
     }
@@ -656,6 +657,31 @@ function aled08e_cmd_set_statut($id, $statut, $note = '') {
         aled08e_cmd_parrainage_en_ligne($cmd);
     }
     return true;
+}
+/* Les mois de forfait Mini offerts par l'offre (Alex, 6 décembre 2026), crédités une seule fois, au paiement :
+ * - le Site Maxi : la première année (data.json, types[].moisOfferts = 12) ;
+ * - le client garde son propre nom de domaine : un mois (data.json, domaineMienMois = 1).
+ * Seulement avec le forfait Mini (rien en Autonomie), et pour les commandes passées depuis la nouvelle offre.
+ * Les mois vont au compteur du client (includes/parrainage.php) : ils deviennent l'essai gratuit de l'abonnement Stripe
+ * à la mise en ligne, ou suspendent ses factures s'il a déjà un abonnement en cours. */
+function aled08e_cmd_mois_offre($cmd) {
+    if (empty($cmd['id']) || empty($cmd['user']) || !function_exists('aled08e_mois_offerts_ajouter')) return 0;
+    if (get_post_meta($cmd['id'], '_aled08_mois_offre', true) !== '') return 0;
+    if (substr((string) $cmd['date'], 0, 10) < '2026-12-06') return 0;
+    if (aled08e_est_seule($cmd['forfait'] ?? '') || $cmd['type'] === 'transfert') return 0;
+    $f = aled08e_forfait($cmd['forfait'] ?: 'base');
+    if (!$f || (float) ($f['month'] ?? 0) <= 0) return 0;
+    $D = aled08e_data();
+    $t = aled08e_type($cmd['type']);
+    $maxi = (int) ($t['moisOfferts'] ?? 0);
+    $dom = !empty($cmd['domaine_mien']) ? (int) ($D['domaineMienMois'] ?? 0) : 0;
+    $mois = $maxi + $dom;
+    update_post_meta($cmd['id'], '_aled08_mois_offre', (string) $mois);
+    if ($mois <= 0) return 0;
+    $txt = aled08e_mois_offerts_ajouter($cmd['user'], $mois, 'offre');
+    $pourquoi = array_filter([$maxi ? aled08e_mois_txt($maxi) . ' avec le ' . ($t['name'] ?? 'Site Maxi') : '', $dom ? aled08e_mois_txt($dom) . ' pour le nom de domaine gardé' : '']);
+    aled08e_cmd_journal($cmd['id'], 'Forfait ' . ($f['name'] ?? 'Mini') . ' offert : ' . implode(', ', $pourquoi) . '. ' . $txt);
+    return $mois;
 }
 function aled08e_cmd_set_domaine($id, $statut) {
     if (!isset(aled08e_cmd_domaine_statuts()[$statut])) return false;

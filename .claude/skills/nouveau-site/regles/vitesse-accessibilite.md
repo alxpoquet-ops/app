@@ -56,7 +56,7 @@ Elles servent tout le monde : une personne malvoyante, quelqu'un en plein soleil
 - Les animations s'arrêtent quand le visiteur demande moins d'animations (`prefers-reduced-motion`).
 - Rien ne clignote, rien ne défile tout seul.
 
-## Avec l'option e-commerce
+## Avec la boutique (Site Maxi)
 
 Depuis le 28 juin 2025, une règle européenne demande que le commerce en ligne soit accessible. Les très petites entreprises en sont en principe dispensées, mais nous appliquons quand même les règles ci-dessus à toutes les boutiques : c'est mieux pour les clients, et ce point de droit reste à confirmer sur une source officielle avant de l'affirmer à un client.
 

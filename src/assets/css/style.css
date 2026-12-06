@@ -3785,3 +3785,27 @@ button.app-logout { border: 0; background: none; font: inherit; cursor: pointer;
 .objectif-ico { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 16px; background: var(--lilac); color: var(--lilac-dd); }
 .objectif-ico svg { width: 26px; height: 26px; }
 @media (max-width: 600px) { .objectif { grid-template-columns: minmax(0, 1fr); padding: 22px 18px; gap: 12px; } }
+
+/* Deux offres, le Site Starter et le Site Maxi (6 décembre 2026) : « Votre site dès 400 € » dans le premier écran,
+   les pages Google comprises et la première année offerte sur les cartes, et les deux cartes à choisir du parcours de commande. */
+.hero-prix { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 18px 0 4px; padding: 10px 18px; border-radius: 20px; background: var(--butter); color: var(--ink); box-shadow: var(--shadow-sm); transform: rotate(-1.5deg); }
+.hero-prix span { font-weight: 800; font-size: 1.05rem; }
+.hero-prix strong { font-weight: 900; font-size: 2rem; line-height: 1; color: var(--ink); white-space: nowrap; }
+.hero-prix small { flex-basis: 100%; font-weight: 700; font-size: .86rem; color: var(--butter-dd); }
+@media (max-width: 720px) {
+  .page-accueil .hero-prix { order: 4; align-self: center; justify-content: center; margin: 14px auto 0; padding: 8px 16px; }
+  .page-accueil .hero-prix strong { font-size: 1.7rem; }
+  .page-accueil .hero-prix small { text-align: center; }
+}
+.site-pages, .site-cadeau { display: flex; align-items: flex-start; gap: 8px; margin: -2px 0 10px; padding: 8px 12px; border-radius: 14px; background: var(--card); color: var(--ink); font-weight: 700; font-size: .93rem; line-height: 1.35; }
+.site-pages .ico, .site-cadeau .ico { flex: none; width: 18px; height: 18px; margin-top: 1px; color: var(--c-dd); }
+.site-pages strong, .site-cadeau strong { font-weight: 900; }
+.site-cadeau { background: var(--butter); }
+.site-cadeau .ico { color: var(--butter-dd); }
+.cf-sites .cf-prix { display: flex; align-items: baseline; gap: 6px; }
+.cf-sites .cf-prix b { font-size: 2.1rem; line-height: 1; font-weight: 900; color: var(--ink); }
+.cf-sites .cf-prix small { font-weight: 800; color: var(--c-dd); }
+.cf-sites .cf-but { display: flex; align-items: flex-start; gap: 6px; line-height: 1.35; }
+.cf-sites .cf-but .ico { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+.cf-sites .cf-cadeau { padding: 6px 10px; border-radius: 12px; background: var(--butter); color: var(--ink); }
+.cf-sites .cf-cadeau .ico { color: var(--butter-dd); }

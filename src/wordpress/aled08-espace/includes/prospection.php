@@ -127,9 +127,9 @@ function aled08e_px_inclus() {
 /* L'hébergement proposé (le forfait Mini, sans le nommer) : prix tirés de la configuration */
 function aled08e_px_hebergement() {
     $f = function_exists('aled08e_forfait') ? (array) aled08e_forfait('base') : [];
-    $mois = (float) ($f['month'] ?? 10);
+    $mois = (float) ($f['month'] ?? 9);
     $dom = (float) (aled08e_data()['domainePrix'] ?? 0);
-    return 'On peut aussi garder votre site en ligne pour vous : hébergement, sécurité, sauvegardes, mises à jour et vos modifications comprises, pour '
+    return 'On peut aussi garder votre site en ligne pour vous : hébergement, ' . ($dom > 0 ? '' : 'nom de domaine, ') . 'sécurité, sauvegardes, mises à jour et vos modifications comprises, pour '
         . aled08e_euro_txt($mois) . ' par mois' . ($dom > 0 ? ' (' . aled08e_euro_txt($mois + $dom) . ' si on vous fournit le nom de domaine)' : '') . '. Sans engagement.';
 }
 /* Le téléphone pour en parler (data.json « prospection.telephone », donné par Alex) : vide tant qu'il n'est pas réglé */
@@ -178,7 +178,7 @@ function aled08e_px_remise() { return isset($GLOBALS['aled08e_px_remise_force'])
  * sur sa fiche (méta « remise ») : son mail, sa relance, son code et sa commande utilisent toujours la sienne. */
 function aled08e_px_remises_test() { $l = array_values(array_filter(array_map('intval', (array) get_option('aled08_px_remises_test', [70, 50, 30])), function ($x) { return $x > 0 && $x <= 90; })); return $l; }
 function aled08e_px_remise_de($id) { $r = $id ? (int) aled08e_px_meta($id, 'remise', 0) : 0; return $r > 0 ? $r : aled08e_px_offre()['remise']; }
-/* Le prix de création du Site Essentiel (data.json), et le prix avec la remise du mail */
+/* Le prix de création du Site Starter (data.json, type une-page : « dès 400 € »), et le prix avec la remise du mail */
 function aled08e_px_prix() {
     $t = aled08e_type('une-page');
     $prix = (float) ($t['price'] ?? (aled08e_data()['creation']['prix'] ?? 0));

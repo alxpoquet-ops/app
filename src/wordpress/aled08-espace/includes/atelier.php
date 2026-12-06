@@ -55,7 +55,9 @@ function aled08e_atelier_action(WP_REST_Request $req) {
  *   GET  /aled08/v1/atelier/chantiers                 les commandes payées pas encore en ligne
  *   POST /aled08/v1/atelier/chantier { commande, faire: question | note | a_verifier | en_ligne (+ accord_alex), texte, resume }
  *   « resume » : le contenu du site expliqué au client, repris dans l'e-mail « Votre site est en ligne ».
- *   « pages_total » : le nombre de pages du site ; « pages_google » : celles faites pour Google (Site Visibilité et Site Boutique). Tous deux annoncés dans ce même e-mail.
+ *   « pages_total » : le nombre de pages du site ; « pages_google » : celles faites pour Google. Tous deux annoncés dans ce même e-mail.
+ *   « pages_google_comprises » (lecture) : les pages de visibilité Google comprises dans l'offre (Site Starter 5, Site Maxi 20, depuis
+ *   le 6 décembre 2026), à écrire et mettre en ligne avec le site, sujets choisis pour l'activité et la ville du client.
  *   « articles » : le nombre d'articles mis dans la boutique (Site Boutique), annoncé aussi.
  *  États (_aled08_chantier) : '' (à lire), question (on attend le client), reponse (le client a répondu), visuel, a_verifier.
  * ========================================================================= */
@@ -132,7 +134,9 @@ function aled08e_chantiers_liste(WP_REST_Request $req) {
         elseif (!$relie) $afaire = 'lire le questionnaire ; poser une question seulement si l’essentiel manque ; le site n’est pas encore installé (' . $c['statut'] . ')';
         else $afaire = 'faire le site (questionnaire reçu, site installé et relié)';
         $l = ['commande' => (int) $cid, 'ref' => $c['ref'], 'prenom' => $c['prenom'], 'activite' => $c['entreprise'], 'type' => $c['type'], 'forfait' => $c['forfait'], 'domaine' => $c['domaine'],
-            'statut' => $c['statut'], 'questionnaire_recu' => $brief, 'site_installe' => $pose, 'site_relie' => $relie, 'etat' => $etat ?: 'a_lire', 'role' => $role, 'a_faire' => $afaire];
+            'statut' => $c['statut'], 'questionnaire_recu' => $brief, 'site_installe' => $pose, 'site_relie' => $relie, 'etat' => $etat ?: 'a_lire', 'role' => $role, 'a_faire' => $afaire,
+            // 6 décembre 2026 : les pages de visibilité Google comprises dans l'offre (Site Starter 5, Site Maxi 20), à faire avec le site
+            'pages_google_comprises' => aled08e_chantier_pages_comprises($c)];
         if ($detail === (int) $cid) {
             $l['questionnaire'] = $brief ? aled08e_brief_texte($cid) : '';
             $l['echanges'] = aled08e_chantier_fil($cid);
@@ -295,6 +299,13 @@ function aled08e_chantier_resume_garder($cid, $p) {
     if (isset($p['articles'])) update_post_meta($cid, '_aled08_articles', max(0, min(5000, (int) $p['articles'])));
 }
 /* Le nombre de pages faites pour Google (Site Visibilité et Site Boutique) */
+/* Les pages de visibilité Google comprises dans la commande : celles du type (data.json, types[].pagesGoogle), pour les commandes
+ * passées depuis la nouvelle offre (6 décembre 2026). Une commande plus ancienne n'en a pas (0). */
+function aled08e_chantier_pages_comprises($c) {
+    if (substr((string) ($c['date'] ?? ''), 0, 10) < '2026-12-06') return 0;
+    $t = aled08e_type((string) ($c['type'] ?? ''));
+    return (int) ($t['pagesGoogle'] ?? 0);
+}
 function aled08e_chantier_pages_google($cid) { return (int) get_post_meta($cid, '_aled08_pages_google', true); }
 function aled08e_chantier_pages_total($cid) { return (int) get_post_meta($cid, '_aled08_pages_total', true); }
 /* Le nombre d'articles mis dans la boutique (Site Boutique) */

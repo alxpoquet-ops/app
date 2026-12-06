@@ -27,12 +27,12 @@ Les sites sont hébergés chez **o2switch**. Les noms de domaine sont achetés c
 2. Dans le cPanel o2switch : Domaines › Créer un domaine, dossier `public_html/DOMAINE`.
 3. Attendre le https (vérifie avec `curl -sI https://DOMAINE/`). Les DNS peuvent prendre quelques heures.
 4. Dans le cPanel : installer WordPress sur ce domaine (Softaculous), en français.
-5. Envoyer à Alex l'extension du site avec SendUserFile : `extensions/minis-site-essentiel.zip` (Site Essentiel), `minis-site-boutique.zip` (avec l'option e-commerce), ou `minis-site-visibilite.zip` (seulement pour un ancien Site Visibilité). Si le connecteur a changé depuis, refais-les d'abord avec `python3 scripts/wp-export.py --sans-sdk`.
+5. Envoyer à Alex l'extension du site avec SendUserFile : `extensions/minis-site-essentiel.zip` (Site Starter), `minis-site-boutique.zip` (Site Maxi, avec la boutique), ou `minis-site-visibilite.zip` (seulement pour un ancien Site Visibilité). Si le connecteur a changé depuis, refais-les d'abord avec `python3 scripts/wp-export.py --sans-sdk`.
 6. Dans le WordPress du client : Extensions › Ajouter › Téléverser, installer, activer. La page « Minis Monstres » fait tout et chaque ligne passe au vert. Si une ligne reste rouge : « Relancer l'installation ».
 
 ## 3. L'espace client
 
-- Le client a-t-il déjà un compte sur les-minis-monstres.fr ? Sinon, crée-le (rôle `aled08_client`) avec les outils WordPress « Mini monstres », et règle `aled08_forfait` (`base` pour le Forfait Mini), `aled08_boutique` (1 avec l'option e-commerce), `aled08_domaine_fourni` (1 si le domaine est fourni) et `aled08_site` (l'adresse du site, en https).
+- Le client a-t-il déjà un compte sur les-minis-monstres.fr ? Sinon, crée-le (rôle `aled08_client`) avec les outils WordPress « Mini monstres », et règle `aled08_forfait` (`base` pour le Forfait Mini), `aled08_boutique` (1 avec le Site Maxi), `aled08_domaine_fourni` (1 si le domaine est fourni ; sans supplément depuis le 6 décembre 2026) et `aled08_site` (l'adresse du site, en https).
 - Le lien entre le site et l'espace client se fait tout seul dès que `aled08_site` porte l'adresse du site. Vérifie dans la fiche du client que la ligne Connexion dit OK.
 - Le mail de bienvenue part avec la note temporaire `aled08e_bienvenue_envoi` (voir `includes/bienvenue.php`). Ne l'envoie que si Alex le demande, et n'écris jamais le mot de passe dans le dépôt.
 

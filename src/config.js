@@ -126,8 +126,16 @@ const sections = {
 // référence valable (règle du prix antérieur). On annonce donc un prix de lancement et le prix d'après, sans « au lieu de ».
 // 1er décembre 2026 : Alex retire l'offre de lancement du site (« on va retirer aussi la promo du site ») ; le site repasse à 749 €.
 // La promo passe par le flyer : code LANCEMENT50, -50 % sur la création, jusqu'au 31 janvier 2027 (evenement ci-dessous).
-const lancement = { actif: false, nom: 'Offre de lancement', prix: 549, jusquau: '2027-11-25', jusquauTexte: '25 novembre 2027' };
-const creation = { prix: lancement.actif ? lancement.prix : 749, prixNormal: 749, ecommerce: 200, boutique: 200, pagePlus: 10, pagesPlusMax: 0, boutiqueProduits: 0, boutiqueSlot: 0 };
+const lancement = { actif: false, nom: 'Offre de lancement', prix: 400, jusquau: '2027-11-25', jusquauTexte: '25 novembre 2027' };
+// 6 décembre 2026 (Alex) : DEUX OFFRES. « Starter » : le site comme aujourd'hui, avec 5 pages de visibilité Google, 400 €.
+// « Maxi » : le site, l'e-commerce et 20 pages de visibilité Google, 800 €, avec l'hébergement et le nom de domaine offerts
+// la première année (12 mois de forfait Mini offerts). Le forfait Mini passe à 9 € par mois, nom de domaine compris ; si le
+// client garde son propre nom de domaine, on lui offre un mois de forfait. « Votre site dès 400 €. »
+// Les ids ne changent pas (l'extension et les anciennes commandes les lisent) : 'une-page' = Starter, 'boutique' = Maxi.
+// ecommerce (et boutique, son ancien nom) : l'écart entre Maxi et Starter, lu par l'extension pour les anciennes commandes.
+// pagesStarter, pagesMaxi : les pages de visibilité Google comprises, écrites par l'équipe avec le site.
+// moisMaxi : les mois de forfait Mini offerts avec le Maxi, crédités au paiement (extension : aled08e_mois_offerts_ajouter).
+const creation = { prix: lancement.actif ? lancement.prix : 400, prixNormal: 400, ecommerce: 400, boutique: 400, pagesStarter: 5, pagesMaxi: 20, moisMaxi: 12, pagePlus: 10, pagesPlusMax: 0, boutiqueProduits: 0, boutiqueSlot: 0 };
 // Offre événement : un code donné sur une foire, un marché, un salon ou un événement professionnel.
 // remise : en %, sur la création du site (site et options payés une fois). Les codes valables se règlent dans
 // l'extension WordPress (Réglages, « Codes événement ») : le serveur vérifie le code et recalcule le prix.
@@ -189,43 +197,48 @@ const INCLUS_ECOMMERCE = ['Boutique en ligne complète', 'Vente de produits et s
 const types = [
   {
     id: 'une-page',
-    name: 'Site Essentiel',
-    label: 'Site Essentiel',
+    name: 'Site Starter',
+    label: 'Site Starter',
+    court: 'Starter',
     emoji: '👾',
-    but: 'Être visible sur internet',
+    but: 'Être visible sur internet et sur Google',
     color: 'sky',
     icon: 'layout-template',
     monstre: 'bricou',
     vedette: true,
     price: creation.prix,
-    prixNormal: creation.prixNormal, // le prix après l'offre de lancement
+    prixNormal: creation.prixNormal,
+    pagesGoogle: creation.pagesStarter,
+    moisOfferts: 0,
     delai: 'moins d’une semaine',
-    pitch: 'Votre site professionnel, créé avec vos informations, vos photos et vos couleurs.',
-    qui: 'Pour exister sur internet, être joignable et présenter votre activité.',
+    pitch: `Votre site professionnel, créé avec vos informations, vos photos et vos couleurs, et ${creation.pagesStarter} pages de visibilité Google pour être trouvé.`,
+    qui: 'Pour exister sur internet, être joignable et être trouvé sur Google.',
     ideal: 'idéal pour être visible vite, à petit prix',
     pourQui: 'Pour toute activité qui veut un site clair, rapide et à son image : artisan, commerçant, indépendant, association, profession libérale.',
-    inclus: INCLUS_ESSENTIEL,
+    inclus: [...INCLUS_ESSENTIEL.slice(0, 6), `${creation.pagesStarter} pages de visibilité Google comprises`, ...INCLUS_ESSENTIEL.slice(6)],
   },
   {
     id: 'boutique',
-    name: 'Site Essentiel + e-commerce',
-    label: 'Site Essentiel + e-commerce',
+    name: 'Site Maxi',
+    label: 'Site Maxi',
+    court: 'Maxi',
     emoji: '🛒',
-    but: 'Vendre sur internet',
+    but: 'Vendre en ligne et être trouvé partout',
     color: 'pink',
     icon: 'shopping-bag',
     monstre: 'mochi',
     price: creation.prix + creation.ecommerce,
     prixNormal: creation.prixNormal + creation.ecommerce,
-    base: 'Site Essentiel',
-    option: true, // le Site Essentiel avec la case « E-commerce » cochée
+    pagesGoogle: creation.pagesMaxi,
+    moisOfferts: creation.moisMaxi,
+    base: 'Site Starter',
     info: 'Une boutique complète sur votre site : vos produits et vos services, un panier et le paiement en ligne sécurisé. Vous recevez un e-mail à chaque commande, et vous gérez votre catalogue, vos prix, vos promotions, la livraison et vos paiements vous-même, depuis votre espace client.',
     delai: 'moins d’une semaine',
-    pitch: 'Le Site Essentiel avec une boutique : vos clients choisissent, paient en ligne sur votre site, et vous recevez la commande.',
-    qui: 'Pour vendre vos produits et vos services sur internet.',
+    pitch: `Tout le Starter, avec la boutique en ligne, ${creation.pagesMaxi} pages de visibilité Google, et l’hébergement et le nom de domaine offerts la première année.`,
+    qui: 'Pour vendre vos produits et vos services sur internet, et être trouvé sur beaucoup de recherches.',
     ideal: 'idéal pour vendre, avec le paiement en ligne',
-    pourQui: 'Pour vous si vous voulez vendre vos produits ou vos services en ligne, même quand votre boutique est fermée. Par exemple : créateur, commerçant, producteur.',
-    inclus: ['Tout le Site Essentiel', ...INCLUS_ECOMMERCE, 'Export du site possible'],
+    pourQui: 'Pour vous si vous voulez vendre vos produits ou vos services en ligne, même quand votre boutique est fermée, et être trouvé sur Google. Par exemple : créateur, commerçant, producteur.',
+    inclus: ['Tout le Site Starter', `${creation.pagesMaxi} pages de visibilité Google comprises`, ...INCLUS_ECOMMERCE, `Hébergement et nom de domaine offerts la première année (${creation.moisMaxi} mois de forfait Mini)`],
   },
   {
     // RETIRÉ le 21 novembre 2026 : plus proposé. Gardé pour les anciennes commandes (l'extension le lit encore).
@@ -272,9 +285,13 @@ const types = [
 // Les sites proposés aujourd'hui (sans les retirés ni le transfert, qui a sa propre page) : le Site Essentiel, et le Site Essentiel + e-commerce.
 const typesOfferts = types.filter((t) => !t.retire && !t.horsOffre);
 // L'offre, en un objet : le site, l'option e-commerce et ce qu'elle ajoute. Lu par les composants, les pages et les contenus.
+// 6 décembre 2026 : deux offres, le Starter et le Maxi. option : ce que le Maxi ajoute au Starter (la boutique), gardé pour les
+// textes qui parlent de la boutique et pour l'extension.
 const offreSite = {
   site: types[0],
   avecBoutique: types[1],
+  starter: types[0],
+  maxi: types[1],
   option: { id: 'ecommerce', name: 'E-commerce', prix: creation.ecommerce, icon: 'shopping-bag', inclus: INCLUS_ECOMMERCE, court: 'La boutique en ligne : produits et services, panier, paiement sécurisé, e-mails de commande.' },
 };
 // Les modules dont un site est fait (« Comment est fait votre site ») : créés et optimisés une fois, modifiables chacun de leur côté.
@@ -286,7 +303,7 @@ const modules = [
   { id: 'galerie', nom: 'Galerie', icon: 'image', d: 'Vos photos : vos réalisations, votre lieu, vos produits.' },
   { id: 'faq', nom: 'Questions fréquentes', icon: 'message-circle', d: 'Les réponses aux questions que vos clients posent souvent.' },
   { id: 'contact', nom: 'Contact', icon: 'mail', d: 'Le formulaire, vos horaires, votre adresse.' },
-  { id: 'boutique', nom: 'Boutique', icon: 'shopping-bag', option: true, d: 'Avec l’option e-commerce : vos articles, le panier et le paiement en ligne.' },
+  { id: 'boutique', nom: 'Boutique', icon: 'shopping-bag', option: true, d: 'Avec le Site Maxi : vos articles, le panier et le paiement en ligne.' },
 ];
 // (ancienne petite étoile des « révisions illimitées » : retirée le 21 novembre 2026, la V1 est livrée directement)
 const revisionsNote = '';
@@ -374,9 +391,11 @@ const forfaits = [
     name: 'Mini',
     emoji: '🔵',
     color: 'mint',
-    month: 10,
-    // 19 novembre 2026 : le forfait est à 10 € par mois avec le nom de domaine du client. S'il n'en a pas, on le lui fournit : + 2 € par mois (12 € en tout).
-    domaine: 2,
+    month: 9,
+    // 6 décembre 2026 (Alex) : 9 € par mois, hébergement ET nom de domaine compris (avant : 10 €, + 2 € pour le nom de domaine).
+    // domaine : plus rien à ajouter. domaineMien : les mois de forfait offerts si le client garde son propre nom de domaine.
+    domaine: 0,
+    domaineMien: 1,
     quota: 1,
     periode: 'trimestre',
     illimite: true,
@@ -390,10 +409,10 @@ const forfaits = [
     modifs: 'modifications incluses',
     conseil: false,
     tagline: 'Sans engagement',
-    pitch: 'On s’occupe de tout : votre site reste en ligne, protégé et à jour. Vos modifications sont incluses, et vous les demandez directement depuis votre espace client. Pas encore de nom de domaine ? On vous le fournit pour 2 € de plus par mois.',
-    main: ['Modifications incluses', 'Hébergement', 'Les Minis Monstres à votre service', 'Sauvegardes automatiques', 'Sécurité', 'Maintenance technique', 'Espace client', 'Demandes de modification directement depuis votre espace client', 'Nom de domaine fourni si vous n’en avez pas : + 2 € par mois'],
-    details: ['Hébergement : l’endroit où votre site reste accessible 24 h/24', 'Nom de domaine : l’adresse de votre site. Vous avez le vôtre : rien à ajouter. Vous n’en avez pas : on vous le fournit, à votre nom, pour 2 € de plus par mois', 'Sauvegardes automatiques : une copie de sécurité de votre site, faite toute seule', 'Sécurité : le petit cadenas et la protection contre les attaques', 'Maintenance technique : votre site reste à jour', 'Espace client : tout se gère au même endroit, depuis votre téléphone', 'Les Minis Monstres à votre service : une question, et on vous répond', 'Modifications incluses : Bricou clarifie votre demande, l’équipe fait la modification, une demande à la fois', 'Vos demandes se font directement depuis votre espace client'],
-    features: ['Modifications incluses', 'Hébergement', 'Sauvegardes automatiques', 'Sécurité', 'Maintenance technique'],
+    pitch: 'On s’occupe de tout : l’hébergement, le nom de domaine, et votre site qui reste en ligne, protégé et à jour. Vos modifications sont incluses, et vous les demandez directement depuis votre espace client. Vous avez déjà votre nom de domaine ? On vous offre un mois.',
+    main: ['Modifications incluses', 'Hébergement', 'Les Minis Monstres à votre service', 'Sauvegardes automatiques', 'Sécurité', 'Maintenance technique', 'Espace client', 'Demandes de modification directement depuis votre espace client', 'Nom de domaine compris', 'Vous gardez votre nom de domaine : un mois offert'],
+    details: ['Hébergement : l’endroit où votre site reste accessible 24 h/24', 'Nom de domaine : l’adresse de votre site, compris dans le forfait et à votre nom (déjà le vôtre ? un mois de forfait offert)', 'Sauvegardes automatiques : une copie de sécurité de votre site, faite toute seule', 'Sécurité : le petit cadenas et la protection contre les attaques', 'Maintenance technique : votre site reste à jour', 'Espace client : tout se gère au même endroit, depuis votre téléphone', 'Les Minis Monstres à votre service : une question, et on vous répond', 'Modifications incluses : Bricou clarifie votre demande, l’équipe fait la modification, une demande à la fois', 'Vos demandes se font directement depuis votre espace client'],
+    features: ['Modifications incluses', 'Hébergement', 'Nom de domaine', 'Sauvegardes automatiques', 'Sécurité', 'Maintenance technique'],
   },
 ];
 // Les anciens abonnements : plus proposés, mais un client qui en a un le garde (l'extension WordPress les lit ici).
@@ -401,7 +420,8 @@ marche.entretienFois = Math.round(marche.entretienMin / forfaits[0].month) + ' �
 const forfaitsAnciens = [
   {
     id: 'evolution',
-    name: 'Maxi',
+    // 6 décembre 2026 : renommé « Évolution » (son premier nom) pour ne pas se confondre avec le nouveau Site Maxi.
+    name: 'Évolution',
     color: 'lilac',
     month: 20,
     quota: 1,

@@ -5,7 +5,7 @@
  * - les extras payés une fois (aLaDemande dans data.json) : on les commande, ils s'ajoutent à la prochaine facture, Alex les fait ;
  * - les extras au mois (options) : on les ajoute ou on les retire d'un clic, ils s'ajoutent à l'abonnement.
  * Les prix et les textes viennent de src/config.js (data.json). Rien n'est facturé sans que le client ait coché son accord.
- * « À la une » (config.tutosOffre.aLaUne, 24 novembre 2026) : la page de visibilité Google, l'option e-commerce et la traduction
+ * « À la une » (config.tutosOffre.aLaUne, 24 novembre 2026) : la page de visibilité Google, la boutique (Site Maxi) et la traduction
  * anglaise passent en premier, avec un petit badge et le lien vers leur tuto gratuit (includes/aide.php). Rien de plus voyant.
  */
 defined('ABSPATH') || exit;
@@ -30,15 +30,16 @@ function aled08e_ex_tuto_html($id) {
     $l = $slug !== '' ? aled08e_aide_lien_html($slug, 'Le tuto') : '';
     return $l !== '' ? '<p class="ex-tuto">' . $l . '</p>' : '';
 }
-/* L'option e-commerce (« À la une ») : ce n'est pas un extra qu'on commande ici, la carte mène à « Ma boutique » */
+/* La boutique en ligne (« À la une ») : elle vient avec le Site Maxi (6 décembre 2026). Ce n'est pas un extra qu'on commande ici :
+ * la carte mène à « Ma boutique » (ouverte, ou verrouillée avec la demande pour passer au Site Maxi). */
 function aled08e_ex_carte_ecommerce($uid) {
     $D = aled08e_data();
-    $prix = isset($D['creation']['ecommerce']) ? (int) $D['creation']['ecommerce'] : 200;
+    $maxi = aled08e_type('boutique');
     $actif = aled08e_est_boutique($uid);
     $badge = $actif ? '<em class="ex-badge ex-badge-actif">' . aled08e_icon('check') . 'Active</em>' : aled08e_ex_une_badge('ecommerce');
     return '<article class="ex-carte c-' . aled08e_ex_couleur('boutique') . ($actif ? ' is-actif' : '') . '" id="ex-ecommerce">'
-        . '<header class="ex-tete"><span class="ex-ico">' . aled08e_icon('shopping-bag') . '</span><div class="ex-nom"><strong>Option e-commerce</strong>' . $badge . '</div>'
-        . ($actif ? '' : '<span class="ex-prix"><b>+ ' . esc_html(aled08e_euro_txt($prix)) . '</b><small>sans abonnement</small></span>') . '</header>'
+        . '<header class="ex-tete"><span class="ex-ico">' . aled08e_icon('shopping-bag') . '</span><div class="ex-nom"><strong>Boutique en ligne</strong>' . $badge . '</div>'
+        . ($actif ? '' : '<span class="ex-prix"><b>' . esc_html($maxi['court'] ?? 'Maxi') . '</b><small>avec le ' . esc_html($maxi['name'] ?? 'Site Maxi') . '</small></span>') . '</header>'
         . '<p class="ex-court">' . ($actif ? 'Votre boutique en ligne est ouverte : vos articles, vos prix, vos paiements et vos commandes se gèrent dans « Ma boutique ».' : 'Une boutique en ligne sur votre site : vos articles, vos prix, vos paiements et vos commandes, que vous gérez vous-même dans « Ma boutique ».') . '</p>'
         . aled08e_ex_tuto_html('ecommerce')
         . '<button type="button" class="btn ' . ($actif ? 'btn-light' : 'btn-primary') . ' btn-sm ex-go" data-go="vacances">' . aled08e_icon($actif ? 'store' : 'key-round') . '<span>' . ($actif ? 'Ouvrir ma boutique' : 'Voir comment l’ajouter') . '</span></button>'
@@ -203,7 +204,7 @@ function aled08e_extras_html($uid, $famille, $flash = '') {
     }
     $filtre .= '</div>';
     if ($corps === '') return $h . '<p class="esp-empty">Les extras arrivent bientôt.</p>';
-    // peu d'extras (offre finale : trois, plus l'option e-commerce « À la une ») : une seule grille, sans filtre ni titres de
+    // peu d'extras (offre finale : trois, plus la boutique du Site Maxi « À la une ») : une seule grille, sans filtre ni titres de
     // famille ; les extras « À la une » d'abord, dans leur ordre
     $liste = [];
     foreach ($groupes as $g) { foreach ($mois[$g['id']] ?? [] as $o) $liste[] = [$o['id'], aled08e_ex_carte_mois($o, $uid, $actifs, $mult, $per)]; foreach ($unique[$g['id']] ?? [] as $x) $liste[] = [$x['id'], aled08e_ex_carte_unique($x, $uid, $famille, $sans)]; }

@@ -1,8 +1,8 @@
 # Être trouvé sur Google (et par les assistants IA)
 
-Trois niveaux : ce que tout site reçoit, les pages de visibilité Google achetées en plus, et ce que le client doit faire de son côté. Sources dans `sources.md`.
+Trois niveaux : ce que tout site reçoit, les pages de visibilité Google (comprises dans l'offre ou achetées en plus), et ce que le client doit faire de son côté. Sources dans `sources.md`.
 
-## 1. Sur chaque site, même le Site Essentiel
+## 1. Sur chaque site, même le Site Starter
 
 **Le titre et la description pour Google**
 
@@ -35,9 +35,9 @@ Jamais d'avis ni de note (`aggregateRating`, `review`) qu'il n'a pas fournis. Un
 - Le titre, la description et une image pour le partage sur les réseaux (Open Graph).
 - Le plan du site est à jour, et le site n'est pas fermé aux moteurs (Réglages › Lecture : la case « ne pas indexer » est décochée).
 
-## 2. Les pages de visibilité Google (10 € la page)
+## 2. Les pages de visibilité Google (comprises, ou 10 € la page en plus)
 
-Seulement quand le client en a acheté (ou pour un ancien Site Visibilité). Autant de pages que payées. Chaque page est une porte d'entrée de plus : elle répond à une recherche précise.
+Depuis le 6 décembre 2026, chaque site en a : **5 avec le Site Starter, 20 avec le Site Maxi** (`pages_google_comprises` du chantier), faites avec le site et livrées avec lui. S'y ajoutent celles que le client achète ensuite (10 € la page), et celles d'un ancien Site Visibilité. Autant de pages que comprises ou payées, jamais moins. Chaque page est une porte d'entrée de plus : elle répond à une recherche précise.
 
 **Les quatre sortes de pages**
 

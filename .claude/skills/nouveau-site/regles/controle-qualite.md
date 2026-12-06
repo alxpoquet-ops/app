@@ -43,7 +43,7 @@
 - [ ] Nom, adresse et téléphone identiques partout.
 - [ ] Les données de l'entreprise sont présentes, exactes, sans avis inventé.
 - [ ] Le site n'est pas fermé aux moteurs de recherche, et le plan du site est à jour.
-- [ ] Pages de visibilité : le bon nombre, aucune page jumelle, aucune ville non donnée par le client.
+- [ ] Pages de visibilité : le bon nombre (au moins `pages_google_comprises` du chantier : 5 pour le Site Starter, 20 pour le Site Maxi, plus celles achetées), aucune page jumelle, aucune ville non donnée par le client.
 
 ## 6. Vitesse et accessibilité (`vitesse-accessibilite.md`)
 
@@ -59,7 +59,7 @@
 - [ ] Mentions légales et politique de confidentialité complètes, ou signalées « à compléter » dans le résumé.
 - [ ] Aucun outil extérieur qui poserait un traceur.
 
-## 8. Avec l'option e-commerce
+## 8. Avec la boutique (Site Maxi, ou ancienne option e-commerce)
 
 - [ ] Chaque produit a sa photo, son prix, sa fiche.
 - [ ] Le panier et la page de commande marchent sur téléphone.

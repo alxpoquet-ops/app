@@ -136,25 +136,26 @@ function aled08e_vacances_html($uid) {
     return ob_get_clean();
 }
 
-/* Sans l'option e-commerce : l'onglet « Ma boutique » est là, mais verrouillé. Il dit ce qu'il débloque, et comment l'ouvrir. */
+/* Sans boutique (Site Starter, ou ancien site sans l'option e-commerce) : l'onglet « Ma boutique » est là, mais verrouillé.
+ * Il dit ce qu'il débloque, et comment l'ouvrir : passer au Site Maxi (6 décembre 2026), sur demande, le prix est donné par l'équipe. */
 function aled08e_boutique_verrou_html($uid) {
     $D = aled08e_data();
-    $prix = isset($D['creation']['ecommerce']) ? (int) $D['creation']['ecommerce'] : 200;
-    $nom = 'option e-commerce (+ ' . $prix . ' €)';
+    $maxi = aled08e_type('boutique');
+    $nom = $maxi['name'] ?? 'Site Maxi';
     $points = ['Vos articles : photo, description, prix', 'Vos prix et vos promotions', 'Vos moyens de paiement (Stripe, PayPal, virement…)', 'Le suivi de vos commandes'];
     $h = '<h2 class="app-h">Ma boutique</h2>' . (function_exists('aled08e_aide_html') ? aled08e_aide_html('vacances', 3, array_keys(aled08e_aide_a_la_une())) : '')
         . '<section class="verrou" aria-label="Option verrouillée">'
         . '<span class="verrou-art" aria-hidden="true">' . aled08e_monster('mochi') . '</span>'
         . '<p class="verrou-tag">' . aled08e_icon('lock') . '<span>Option verrouillée</span></p>'
-        . '<h3>Cette partie s’ouvre avec l’' . esc_html($nom) . '</h3>'
-        . '<p>Vous n’avez pas de boutique en ligne sur votre site pour le moment. Avec l’option e-commerce, vous gérez tout ici, vous-même, depuis votre téléphone :</p>'
+        . '<h3>Cette partie s’ouvre avec la boutique du ' . esc_html($nom) . '</h3>'
+        . '<p>Vous n’avez pas de boutique en ligne sur votre site pour le moment. Avec le ' . esc_html($nom) . ', vous gérez tout ici, vous-même, depuis votre téléphone :</p>'
         . '<ul class="verrou-liste">';
     foreach ($points as $l) $h .= '<li>' . aled08e_icon('check') . '<span>' . esc_html($l) . '</span></li>';
     $h .= '</ul>' . (function_exists('aled08e_aide_tuto_extra') && ($l = aled08e_aide_lien_html(aled08e_aide_tuto_extra('ecommerce'), 'Le tuto : la boutique en ligne')) !== '' ? '<p class="ex-tuto">' . $l . '</p>' : '');
     if (aled08e_a_la_demande('specifique')) {
         $h .= '<form method="post" action="' . esc_url(aled08e_url()) . '">'
             . '<input type="hidden" name="aled08e_demande" value="1"><input type="hidden" name="extra" value="specifique"><input type="hidden" name="extra_ok" value="1">' . wp_nonce_field('aled08e_demande', '_aled08e', true, false)
-            . '<input type="hidden" name="demande" value="Je voudrais ajouter une boutique en ligne à mon site (l’' . esc_attr($nom) . '). Pouvez-vous me dire le prix ?">'
+            . '<input type="hidden" name="demande" value="Je voudrais ajouter une boutique en ligne à mon site (passer au ' . esc_attr($nom) . '). Pouvez-vous me dire le prix ?">'
             . '<button class="btn btn-primary" type="submit">' . aled08e_icon('key-round') . '<span>Débloquer ma boutique : demander le prix</span></button></form>'
             . '<p class="verrou-note">Gratuit et sans engagement : vous recevez un prix, et vous décidez.</p>';
     } else {
@@ -165,7 +166,7 @@ function aled08e_boutique_verrou_html($uid) {
 
 /* Client en Autonomie (sans abonnement) : ce qu'il peut faire ici, et un bouton pour passer à Mini */
 function aled08e_autonomie_html($uid) {
-    $f = aled08e_data()['forfaits'][0] ?? ['name' => 'Mini', 'month' => 10, 'main' => []];
+    $f = aled08e_data()['forfaits'][0] ?? ['name' => 'Mini', 'month' => 9, 'main' => []];
     $h = '<section class="verrou verrou-mini" aria-label="Modifications verrouillées">'
         . '<span class="verrou-art" aria-hidden="true">' . aled08e_monster('maxi') . '</span>'
         . '<p class="verrou-tag">' . aled08e_icon('lock') . '<span>Option verrouillée</span></p>'
@@ -183,7 +184,9 @@ function aled08e_autonomie_html($uid) {
     return $h . '</section>';
 }
 
-/* Le nom de domaine fourni par nous : supplément par mois sur le forfait de ce client (0 s'il a le sien) */
+/* Le nom de domaine fourni par nous : supplément par mois sur le forfait de ce client (0 s'il a le sien).
+ * Depuis le 6 décembre 2026, le nom de domaine est compris dans le forfait (domainePrix = 0) : seules les anciennes commandes
+ * gardent leur supplément (montants.domaine_mensuel enregistré à la commande). */
 function aled08e_domaine_mensuel($uid) {
     // réglé à la main sur le compte : « nom de domaine fourni » (clients créés sans commande en ligne)
     if (aled08e_meta($uid, 'domaine_fourni') === '1') return (float) (aled08e_data()['domainePrix'] ?? 0);

@@ -2,14 +2,14 @@
 /**
  * Plugin Name: Les Minis Monstres Espace client
  * Description: L'espace client des Minis Monstres sur la page /mon-espace/ et la gestion du site : commandes passées sur /commander/, paiement Stripe, comptes clients automatiques, demandes de modification, parrainage, tableau de bord.
- * Version: 2.18.5
+ * Version: 2.19.0
  * Requires PHP: 7.4
  * Author: Les Minis Monstres
  * License: GPL-2.0-or-later
  */
 defined('ABSPATH') || exit;
 
-define('ALED08E_VERSION', '2.18.5');
+define('ALED08E_VERSION', '2.19.0');
 define('ALED08E_FILE', __FILE__);
 define('ALED08E_ROLE', 'aled08_client');
 define('ALED08E_CPT', 'aled08_demande');
@@ -1163,7 +1163,7 @@ function aled08e_dashboard() {
     if ($m === 'portail_erreur') $flashForfait = '<p class="esp-warn" role="status">La page de gestion du paiement n’a pas pu s’ouvrir. Réessayez dans un instant, ou écrivez-moi.</p>';
 
     $prixForfait = $annuel ? ($f['month'] * (12 - (int) $D['moisOfferts'])) : $f['month'];
-    $domMois = (float) aled08e_domaine_mensuel($uid); // le nom de domaine fourni : + 2 € par mois
+    $domMois = (float) aled08e_domaine_mensuel($uid); // le nom de domaine fourni (anciennes commandes : + 2 € par mois ; compris depuis le 6 décembre 2026)
     $prixDomaine = $annuel ? $domMois * (12 - (int) $D['moisOfferts']) : $domMois;
     $price = $prixForfait + $prixDomaine;
     $prixPlein = $price;

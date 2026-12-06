@@ -13,7 +13,7 @@
  *    numéro ; les doublons d'appareil ou d'adresse internet sont signalés).
  *  - À la fin des 100 jours, le tirage se fait tout seul (random_int). Le gagnant reçoit un e-mail « Félicitations » avec un code
  *    personnel (GAGNANT-…), valable 30 jours, à taper dans « Créer mon site » : il suit le même parcours qu'un client, sans rien
- *    payer pour le Site Essentiel, et son forfait Mini est offert 6 mois (includes/commandes.php). Alex reçoit une copie.
+ *    payer pour le Site Starter (le Site Maxi : seule la différence), et son forfait Mini est offert 6 mois (includes/commandes.php). Alex reçoit une copie.
  *    Puis une nouvelle manche commence, avec de nouvelles cachettes.
  *  - Sur la page d'accueil, un encart montre le chrono et les derniers gagnants dont le site est en ligne (jamais de faux gagnants).
  *
@@ -154,7 +154,7 @@ function aled08e_concours_lot_txt($uid) {
     if (aled08e_concours_est_client($uid)) return 'un an de forfait Mini offert (12 mois), ajouté tout seul à vos mois offerts';
     $valeur = (float) ($D['creation']['prixNormal'] ?? ($D['creation']['prix'] ?? 0));
     $mini = 0; foreach ((array) ($D['forfaits'] ?? []) as $f) { $mini = (float) ($f['month'] ?? 0); break; }
-    return 'un site internet offert (le Site Essentiel, d’une valeur de ' . aled08e_euro_txt($valeur) . ') et ' . ALED08E_LOT_SITE_MOIS . ' mois de forfait Mini (' . aled08e_euro_txt($mini * ALED08E_LOT_SITE_MOIS) . ')';
+    return 'un site internet offert (le Site Starter, d’une valeur de ' . aled08e_euro_txt($valeur) . ') et ' . ALED08E_LOT_SITE_MOIS . ' mois de forfait Mini (' . aled08e_euro_txt($mini * ALED08E_LOT_SITE_MOIS) . ')';
 }
 /* Un numéro de portable français (métropole et outre-mer : 06 et 07), sous la forme +33XXXXXXXXX ; '' s'il n'est pas valable */
 function aled08e_concours_tel($t) {
@@ -252,7 +252,7 @@ function aled08e_concours_designer(&$e, $id, $exclus = [], $faire = 'tirer') {
     $e['tirages'][] = $t;
     $txt = !$g ? 'Personne n’a trouvé les dix Rubans : pas de gagnant pour cette manche.'
         : 'Gagnant tiré au sort parmi ' . $g['parmi'] . ' participation' . ($g['parmi'] > 1 ? 's' : '') . ' : ' . $g['nom'] . ' (' . $g['email'] . '). '
-          . ($t['lot'] === 'mois' ? 'Déjà client : un an de forfait Mini offert (' . ALED08E_LOT_CLIENT_MOIS . ' mois), ajouté tout seul. ' . ($t['detail'] ?? '') : 'Code ' . $t['code'] . ', valable jusqu’au ' . aled08e_date_fr($t['code_fin'], false) . '. Il commande son site sur « Créer mon site » comme un client, sans payer le Site Essentiel, et son forfait Mini est offert ' . ALED08E_LOT_SITE_MOIS . ' mois.')
+          . ($t['lot'] === 'mois' ? 'Déjà client : un an de forfait Mini offert (' . ALED08E_LOT_CLIENT_MOIS . ' mois), ajouté tout seul. ' . ($t['detail'] ?? '') : 'Code ' . $t['code'] . ', valable jusqu’au ' . aled08e_date_fr($t['code_fin'], false) . '. Il commande son site sur « Créer mon site » comme un client, sans payer le Site Starter, et son forfait Mini est offert ' . ALED08E_LOT_SITE_MOIS . ' mois.')
           . ($g['doublon_possible'] ? ' Attention : ' . $g['doublon_possible'] . '.' : '');
     wp_mail(aled08e_to(), $g ? 'Jeu-concours : le gagnant de la manche ' . (int) $e['manche'] : 'Jeu-concours : pas de gagnant pour la manche ' . (int) $e['manche'], $txt . "\n\nLe gagnant a reçu son e-mail de félicitations.\n", aled08e_mail_headers());
     if (function_exists('aled08e_memoire_ajouter')) aled08e_memoire_ajouter('journal', 'Jeu-concours, manche ' . (int) $e['manche'] . ' : ' . ($faire === 'retirer' ? 'nouveau tirage' : 'tirage'), $txt, $g ? $g['user'] : 0, 'claude');
@@ -276,14 +276,14 @@ function aled08e_concours_mail_gagnant($t) {
     $lien = add_query_arg('code', $t['code'], home_url('/creer-mon-site/'));
     $corps = 'Bonjour ' . $prenom . ",\n\n"
         . "Félicitations : vous avez gagné un site internet !\n\n"
-        . 'Vous avez trouvé les dix Rubans, et le tirage au sort vous a désigné. Votre lot : un Site Essentiel (valeur ' . aled08e_euro_txt($valeur) . ') et ' . ALED08E_LOT_SITE_MOIS . " mois de forfait Mini, offerts. Le site est à vous : vous le gardez.\n\n"
+        . 'Vous avez trouvé les dix Rubans, et le tirage au sort vous a désigné. Votre lot : un Site Starter (valeur ' . aled08e_euro_txt($valeur) . ') et ' . ALED08E_LOT_SITE_MOIS . " mois de forfait Mini, offerts. Le site est à vous : vous le gardez.\n\n"
         . "Votre code personnel : " . $t['code'] . "\n"
         . 'Il est valable jusqu’au ' . aled08e_date_fr($t['code_fin'], false) . ", seulement avec votre compte.\n\n"
         . "Pour recevoir votre site :\n"
         . "1. Connectez-vous à votre espace client, puis ouvrez « Créer mon site » avec ce lien (le code est déjà rempli) :\n   " . $lien . "\n"
         . '2. Faites les mêmes choix qu’un client : votre nom de domaine, puis vos coordonnées. Vous ne payez rien pour le site, et le forfait Mini est offert ' . ALED08E_LOT_SITE_MOIS . " mois.\n"
         . "3. Remplissez le questionnaire de création dans votre espace : votre site est en ligne en moins d’une semaine.\n\n"
-        . "Si vous ajoutez l’option e-commerce, seule cette option est à payer.\n\n"
+        . "Vous préférez le Site Maxi, avec la boutique en ligne ? Choisissez-le : seule la différence est à payer.\n\n"
         . "Encore bravo, et à très vite !\nLa bande des Minis Monstres\n";
     return wp_mail($t['email'], 'Félicitations : vous avez gagné un site internet !', $corps, aled08e_mail_headers('Les Minis Monstres <' . aled08e_to() . '>'));
 }
@@ -400,7 +400,7 @@ add_action('wp_footer', function () {
     $mini = 0; foreach ((array) ($D['forfaits'] ?? []) as $f) { $mini = (float) ($f['month'] ?? 0); break; }
     $cfg = ['ajax' => admin_url('admin-ajax.php'), 'espace' => function_exists('aled08e_url') ? aled08e_url() : home_url('/mon-espace/'),
         'reglement' => home_url('/jeu-concours/'), 'ruban' => aled08e_monster('ruban'), 'icones' => ['x' => aled08e_icon('x'), 'check' => aled08e_icon('check'), 'gift' => aled08e_icon('gift'), 'clock' => aled08e_icon('clock')],
-        'lot' => 'un site internet offert (le Site Essentiel, d’une valeur de ' . aled08e_euro_txt($valeur) . ') et ' . ALED08E_LOT_SITE_MOIS . ' mois de forfait Mini (' . aled08e_euro_txt($mini * ALED08E_LOT_SITE_MOIS) . ')'];
+        'lot' => 'un site internet offert (le Site Starter, d’une valeur de ' . aled08e_euro_txt($valeur) . ') et ' . ALED08E_LOT_SITE_MOIS . ' mois de forfait Mini (' . aled08e_euro_txt($mini * ALED08E_LOT_SITE_MOIS) . ')'];
     ?>
 <script id="lmm-rubans">
 (function (C) {
