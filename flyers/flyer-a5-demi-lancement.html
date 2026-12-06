@@ -28,14 +28,15 @@ body { font-family: Nunito, Arial, sans-serif; color: #2E2A47; -webkit-print-col
 .offre { background: #fff; border-radius: 6mm; padding: 4.5mm 5mm; box-shadow: 0 1.6mm 0 #E8E0FF; border: .6mm solid #E8E0FF; }
 .offre .ligne { display: flex; align-items: flex-end; justify-content: space-between; gap: 3mm; }
 .offre .quoi { font-size: 11pt; font-weight: 900; line-height: 1.2; }
-.offre .quoi small { display: block; font-size: 9pt; font-weight: 800; color: #6B6789; }
-.offre .prix { font-size: 27pt; font-weight: 1000; color: #5B3FC4; line-height: 1; white-space: nowrap; }
+.offre .quoi small { display: block; font-size: 10pt; font-weight: 800; color: #6B6789; }
+.offre .prix { font-size: 27pt; font-weight: 1000; color: #5B3FC4; line-height: 1; white-space: nowrap; text-align: right; }
+.offre .prix small { display: block; font-size: 10pt; font-weight: 900; color: #6B6789; margin-bottom: .6mm; }
 .offre .code { margin-top: 3mm; display: flex; align-items: center; justify-content: space-between; gap: 3mm; background: #FFF1C2; border-radius: 99mm; padding: 1.8mm 2mm 1.8mm 4mm; }
-.offre .code span { font-size: 9.5pt; font-weight: 900; color: #7A5600; }
+.offre .code span { font-size: 10.5pt; font-weight: 900; color: #7A5600; }
 .offre .code b { background: #5B3FC4; color: #fff; border-radius: 99mm; padding: 1.4mm 4mm; font-size: 13pt; letter-spacing: .05em; font-weight: 1000; }
 .offre .heb { margin-top: 3mm; display: flex; align-items: center; gap: 2.5mm; font-size: 11pt; font-weight: 900; }
 .offre .heb svg { width: 11mm; height: 11mm; flex: none; }
-.offre .heb em { font-style: normal; color: #176A4C; font-size: 15pt; font-weight: 1000; }
+.offre .heb em { font-style: normal; color: #176A4C; font-weight: 1000; }
 .pied { margin-top: auto; text-align: center; font-weight: 900; line-height: 1.4; }
 .pied .web { font-size: 15pt; color: #5B3FC4; }
 .pied .mail { font-size: 11pt; }
@@ -48,13 +49,14 @@ body { font-family: Nunito, Arial, sans-serif; color: #2E2A47; -webkit-print-col
 .carte { position: relative; border-radius: 5mm; padding: 4mm 4.5mm; margin-bottom: 3.5mm; }
 .carte h3 { margin: 0 0 2mm; font-size: 13pt; font-weight: 1000; display: flex; align-items: center; gap: 2mm; }
 .carte h3 svg { width: 11mm; height: 11mm; }
-.carte h3 .px { margin-left: auto; font-size: 10pt; font-weight: 1000; background: #fff; border-radius: 99mm; padding: 1mm 3mm; color: #5B3FC4; }
+.carte h3 .px { margin-left: auto; font-size: 10pt; font-weight: 1000; background: #fff; border-radius: 99mm; padding: 1mm 3mm; color: #5B3FC4; font-size: 12pt; white-space: nowrap; }
 .carte ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.4mm; }
-.carte li { display: flex; gap: 2mm; align-items: flex-start; font-size: 10.5pt; font-weight: 700; line-height: 1.3; }
+.carte li { display: flex; gap: 2mm; align-items: flex-start; font-size: 11pt; font-weight: 700; line-height: 1.3; }
 .carte li svg { flex: none; margin-top: .4mm; }
 .c1 { background: #E8E0FF; } .c2 { background: #D5F5E8; }
-.c2 h3 .px { color: #176A4C; }
-.bande { display: flex; justify-content: center; align-items: flex-end; gap: 2mm; margin: 1mm 0 2mm; }
+.carte .plus { margin: 2.5mm 0 0; font-size: 10.5pt; font-weight: 900; color: #176A4C; }
+.bande { display: flex; justify-content: center; align-items: flex-end; gap: 2mm; margin: auto 0 2mm; }
+.c2 .bande { display: none; }
 .bande svg { width: 13mm; height: 13mm; }
 .verso .pied .web { font-size: 14pt; }
 .legal { text-align: center; font-size: 6.8pt; font-weight: 700; color: #7a7795; margin-top: 1.2mm; line-height: 1.35; }
@@ -76,11 +78,11 @@ body { font-family: Nunito, Arial, sans-serif; color: #2E2A47; -webkit-print-col
 .pastille b { font-size: 14pt; } .pastille span { font-size: 6.5pt; }
 .offre { border-radius: 5mm; padding: 4mm; }
 .offre .ligne { flex-direction: column; align-items: flex-start; gap: 1.5mm; }
-.offre .quoi { font-size: 11pt; } .offre .quoi small { font-size: 8.3pt; }
-.offre .prix { font-size: 28pt; }
+.offre .quoi { font-size: 11pt; } .offre .quoi small { font-size: 9.3pt; }
+.offre .prix { font-size: 28pt; text-align: left; } .offre .prix small { font-size: 9.5pt; }
 .offre .code { flex-direction: column; align-items: stretch; gap: 1.2mm; border-radius: 4mm; padding: 2mm; text-align: center; }
-.offre .code span { font-size: 8.5pt; } .offre .code b { font-size: 13pt; padding: 1.4mm 3mm; }
-.offre .heb { font-size: 9.5pt; gap: 2mm; } .offre .heb svg { width: 9mm; height: 9mm; } .offre .heb em { font-size: 13pt; }
+.offre .code span { font-size: 9.5pt; } .offre .code b { font-size: 13pt; padding: 1.4mm 3mm; }
+.offre .heb { font-size: 10pt; gap: 2mm; } .offre .heb svg { width: 9mm; height: 9mm; flex: none; }
 .pied .web { font-size: 13pt; } .pied .mail { font-size: 9.5pt; }
 .astuce { font-size: 6.3pt; white-space: nowrap; }
 .demi-r .offre { margin-top: 1mm; }
@@ -90,12 +92,11 @@ body { font-family: Nunito, Arial, sans-serif; color: #2E2A47; -webkit-print-col
 .cartes { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
 .carte { border-radius: 4mm; padding: 3mm 3.2mm; margin: 0; }
 .carte h3 { font-size: 10.2pt; gap: 1.5mm; margin-bottom: 2mm; white-space: nowrap; } .carte h3 svg { width: 8mm; height: 8mm; flex: none; }
-.carte h3 .px { font-size: 9pt; padding: .7mm 2.4mm; white-space: nowrap; }
-.carte ul { gap: 1.3mm; } .carte li { font-size: 8.8pt; gap: 1.5mm; line-height: 1.25; } .carte li svg { width: 3.4mm; height: 3.4mm; margin-top: .2mm; }
-.ultra { margin-top: 3mm; background: #FFF1C2; border-radius: 99mm; padding: 1.6mm 4mm; font-size: 8.6pt; font-weight: 800; color: #5A4200; text-align: center; }
-.ultra b { font-weight: 1000; color: #2E2A47; }
-.demi-v .bande { margin: auto 0 1mm; } .demi-v .bande svg { width: 9mm; height: 9mm; }
-.demi-v .pied { margin-top: 0; display: flex; justify-content: center; align-items: baseline; gap: 5mm; }
+.carte h3 .px { font-size: 11pt; padding: .7mm 2.4mm; }
+.carte ul { gap: 1.3mm; } .carte li { font-size: 9.6pt; gap: 1.5mm; line-height: 1.25; } .carte li svg { width: 3.4mm; height: 3.4mm; margin-top: .2mm; }
+.demi-v .c2 { display: flex; flex-direction: column; } .demi-v .c2 .bande { display: flex; margin: auto 0 0; gap: 3mm; } .demi-v .c2 .bande svg { width: 10mm; height: 10mm; }
+.demi-v > .bande { display: none; }
+.demi-v .pied { margin-top: auto; display: flex; justify-content: center; align-items: baseline; gap: 5mm; }
 .demi-v .pied .web { font-size: 12pt; } .demi-v .pied .mail { font-size: 9.5pt; }
 .demi-v .legal { font-size: 5.9pt; margin-top: .8mm; }
 
@@ -104,8 +105,7 @@ body { font-family: Nunito, Arial, sans-serif; color: #2E2A47; -webkit-print-col
   <path d="M148 58l1.4 3.2 3.2 1.4-3.2 1.4-1.4 3.2-1.4-3.2-3.2-1.4 3.2-1.4z" fill="#F2B83A"/><path d="M5 96l1.1 2.5 2.5 1.1-2.5 1.1-1.1 2.5-1.1-2.5-2.5-1.1 2.5-1.1z" fill="#8C6CF2"/>
   <circle cx="5" cy="200" r="1.6" fill="#F27BA8"/><circle cx="150" cy="112" r="1.3" fill="#34B27F"/>
 </svg><div class="in demi-r">
-  <div class="g">
-    <div class="marque"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+  <div class="g"><div class="marque"><svg class="logo" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
 <g fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"><path d="M8 44C8 27 18 17 32 17S56 27 56 44C56 54 48 59 32 59S8 54 8 44Z"/><path d="M12 27C13 14 21 6 32 6S51 14 52 27Z"/><rect x="7" y="24" width="50" height="7" rx="3.5"/></g>
 <path d="M8 44C8 27 18 17 32 17S56 27 56 44C56 54 48 59 32 59S8 54 8 44Z" fill="#BCC8FF" stroke="#4F5FC4" stroke-width="2.2"/>
 <path d="M14 42c1-5 3-8 6-9.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".6"/>
@@ -117,10 +117,8 @@ body { font-family: Nunito, Arial, sans-serif; color: #2E2A47; -webkit-print-col
 <g fill="rgba(255,255,255,.22)" stroke="#2E2A47" stroke-width="2.3" stroke-linejoin="round"><rect x="15" y="33.5" width="16" height="13" rx="4"/><rect x="33" y="33.5" width="16" height="13" rx="4"/></g>
 <path d="M31 38.5q1-1.4 2 0M15 37l-4.5-1.2M49 37l4.5-1.2" fill="none" stroke="#2E2A47" stroke-width="2" stroke-linecap="round"/>
 <ellipse cx="13.5" cy="50" rx="3.6" ry="2.1" fill="#FF7FAE" opacity=".65"/><ellipse cx="50.5" cy="50" rx="3.6" ry="2.1" fill="#FF7FAE" opacity=".65"/>
-<path d="M28 51q2 2.6 4 0q2 2.6 4 0" fill="none" stroke="#2E2A47" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Les Minis Monstres</span></div>
-    <h1>La même chance d’être <mark>visible</mark>, pour tous.</h1>
-    <p class="sous">Un site qui vous fait connaître… <b>et qui ne vous ruine pas.</b></p>
-    <div class="scene"><svg class="ecrans" viewBox="0 0 300 190" aria-hidden="true">
+<path d="M28 51q2 2.6 4 0q2 2.6 4 0" fill="none" stroke="#2E2A47" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Les Minis Monstres</span></div><h1>La même chance d’être <mark>visible</mark>, pour tous.</h1>
+  <p class="sous">Un site qui vous fait connaître… <b>et qui ne vous ruine pas.</b></p><div class="scene"><svg class="ecrans" viewBox="0 0 300 190" aria-hidden="true">
   <defs><linearGradient id="hero" x1="0" x2="1"><stop offset="0" stop-color="#8C6CF2"/><stop offset="1" stop-color="#F27BA8"/></linearGradient></defs>
   <rect x="18" y="8" width="230" height="150" rx="12" fill="#2E2A47"/>
   <rect x="26" y="16" width="214" height="134" rx="6" fill="#fff"/>
@@ -152,24 +150,19 @@ body { font-family: Nunito, Arial, sans-serif; color: #2E2A47; -webkit-print-col
 <path d="M47 56c2-4 4-7 7-8" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".6"/>
 <g class="p-cligne"><path d="M45.775 65.9q5.225 -7.6 10.45 0" fill="none" stroke="#2E2A47" stroke-width="2.8499999999999996" stroke-linecap="round"/><path d="M63.775 65.9q5.225 -7.6 10.45 0" fill="none" stroke="#2E2A47" stroke-width="2.8499999999999996" stroke-linecap="round"/></g><ellipse cx="44" cy="73" rx="4.800000000000001" ry="2.72" fill="#FF8FB8" opacity=".6"/><ellipse cx="76" cy="73" rx="4.800000000000001" ry="2.72" fill="#FF8FB8" opacity=".6"/><path d="M56 72q4 4.5 8 0" fill="none" stroke="#2E2A47" stroke-width="2.6" stroke-linecap="round"/>
 <path d="M100 24q1.2000000000000002 4.800000000000001 6 6q-4.800000000000001 1.2000000000000002 -6 6q-1.2000000000000002 -4.800000000000001 -6 -6q4.800000000000001 -1.2000000000000002 6 -6Z" fill="#FFE07A"/><path d="M18 30q0.8 3.2 4 4q-3.2 0.8 -4 4q-0.8 -3.2 -4 -4q3.2 -0.8 4 -4Z" fill="#FFB3D1"/>
-</g></svg></span><div class="pastille"><b>-20 %</b><span>lancement</span></div></div>
-  </div>
-  <div class="d">
-    <div class="offre">
-      <div class="ligne"><div class="quoi">Votre site professionnel<small>avec 5 pages pour Google, en moins d’une semaine</small></div><div class="prix">320 €</div></div>
-      <div class="code"><span>avec le code (jusqu’au 31/01/2027)</span><b>LANCEMENT20</b></div>
-      <div class="heb"><svg class="petit petit-mochi" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><ellipse class="p-ombre" cx="60" cy="112" rx="34" ry="4.5" fill="#2E2A47" opacity=".12"/><g class="p-bob">
+</g></svg></span><div class="pastille"><b>-20 %</b><span>lancement</span></div></div></div>
+  <div class="d"><div class="offre">
+    <div class="ligne"><div class="quoi">Votre site professionnel<small>avec 5 pages pour Google, en moins d’une semaine</small></div><div class="prix"><small>à partir de</small>320 €</div></div>
+    <div class="code"><span>avec le code, jusqu’au 31/01/2027</span><b>LANCEMENT20</b></div>
+    <div class="heb"><svg class="petit petit-mochi" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><ellipse class="p-ombre" cx="60" cy="112" rx="34" ry="4.5" fill="#2E2A47" opacity=".12"/><g class="p-bob">
 <path d="M42 46l-4-12 12 7ZM78 46l4-12-12 7Z" fill="#FFE07A" stroke="#C99A00" stroke-width="2.4" stroke-linejoin="round"/>
 <ellipse cx="44" cy="107" rx="9" ry="5" fill="#FFC4AC" stroke="#C2603F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="76" cy="107" rx="9" ry="5" fill="#FFC4AC" stroke="#C2603F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M20 92C20 60 38 40 60 40S100 60 100 92C100 104 90 108 60 108S20 104 20 92Z" fill="#FFC4AC" stroke="#C2603F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 <ellipse cx="60" cy="96" rx="22" ry="8" fill="#FFE3D6"/>
 <path d="M33 66c4-9 11-14 19-16" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".6"/>
 <g class="p-cligne"><path d="M39.125 78.5q6.875 -10 13.75 0" fill="none" stroke="#2E2A47" stroke-width="3.75" stroke-linecap="round"/><path d="M67.125 78.5q6.875 -10 13.75 0" fill="none" stroke="#2E2A47" stroke-width="3.75" stroke-linecap="round"/></g><ellipse cx="35" cy="88" rx="6" ry="3.4" fill="#FF8FB8" opacity=".6"/><ellipse cx="85" cy="88" rx="6" ry="3.4" fill="#FF8FB8" opacity=".6"/><path d="M55 87q2.5 3.4 5 0q2.5 3.4 5 0" fill="none" stroke="#2E2A47" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-</g></svg><span>6 mois d’hébergement offerts, puis <em>9 €*</em></span></div>
-    </div>
-    <div class="pied"><div class="web">les-minis-monstres.fr</div><div class="mail">contact@les-minis-monstres.fr</div></div>
-    <div class="astuce">* par mois, sans engagement. Tous les détails sur le site.</div>
-  </div>
+</g></svg><span>Une boutique en ligne ? <em>C’est possible</em>, tout est sur le site.</span></div>
+  </div><div class="pied"><div class="web">les-minis-monstres.fr</div><div class="mail">contact@les-minis-monstres.fr</div></div><div class="astuce">Tous les détails sur le site.</div></div>
 </div></section><section class="page verso"><svg class="deco" viewBox="0 0 154 216" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
   <circle cx="146" cy="16" r="16" fill="#FFD9E7" opacity=".7"/><circle cx="2" cy="128" r="18" fill="#D5F5E8" opacity=".8"/><circle cx="154" cy="168" r="22" fill="#FFF1C2" opacity=".7"/>
   <path d="M148 58l1.4 3.2 3.2 1.4-3.2 1.4-1.4 3.2-1.4-3.2-3.2-1.4 3.2-1.4z" fill="#F2B83A"/><path d="M5 96l1.1 2.5 2.5 1.1-2.5 1.1-1.1 2.5-1.1-2.5-2.5-1.1 2.5-1.1z" fill="#8C6CF2"/>
@@ -189,8 +182,7 @@ body { font-family: Nunito, Arial, sans-serif; color: #2E2A47; -webkit-print-col
 <ellipse cx="13.5" cy="50" rx="3.6" ry="2.1" fill="#FF7FAE" opacity=".65"/><ellipse cx="50.5" cy="50" rx="3.6" ry="2.1" fill="#FF7FAE" opacity=".65"/>
 <path d="M28 51q2 2.6 4 0q2 2.6 4 0" fill="none" stroke="#2E2A47" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Les Minis Monstres</span></div></div>
   <p class="lead">Une petite équipe des Ardennes, pour les artisans, les commerçants et les associations.</p>
-  <div class="cartes">
-    <div class="carte c1"><h3><svg class="petit petit-bricou" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><ellipse class="p-ombre" cx="60" cy="112" rx="32" ry="4.5" fill="#2E2A47" opacity=".12"/><g class="p-bob">
+  <div class="cartes"><div class="carte c1"><h3><svg class="petit petit-bricou" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><ellipse class="p-ombre" cx="60" cy="112" rx="32" ry="4.5" fill="#2E2A47" opacity=".12"/><g class="p-bob">
 <ellipse cx="45" cy="107" rx="9" ry="5" fill="#A8E6EE" stroke="#2E8FA0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="75" cy="107" rx="9" ry="5" fill="#A8E6EE" stroke="#2E8FA0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M22 86C22 60 38 46 60 46S98 60 98 86C98 103 88 108 60 108S22 103 22 86Z" fill="#A8E6EE" stroke="#2E8FA0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 <ellipse cx="60" cy="95" rx="21" ry="9" fill="#DDF7FA"/>
@@ -201,29 +193,55 @@ body { font-family: Nunito, Arial, sans-serif; color: #2E2A47; -webkit-print-col
 <g transform="rotate(30 98 84)"><path d="M95 64c-4 1-6 5-5 9l3 2v17c0 2 2 4 4 4s4-2 4-4V75l3-2c1-4-1-8-5-9v6h-4Z" fill="#E4E2F2" stroke="#6B6789" stroke-width="2.2" stroke-linejoin="round"/></g>
 <path class="p-salut" d="M93 86c9 1 13-6 9-10-3-3-8-1-10 3" fill="#A8E6EE" stroke="#2E8FA0" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
 <g class="p-cligne"><path d="M40.4 78.4q6.6 -9.6 13.2 0" fill="none" stroke="#2E2A47" stroke-width="3.5999999999999996" stroke-linecap="round"/><path d="M66.4 78.4q6.6 -9.6 13.2 0" fill="none" stroke="#2E2A47" stroke-width="3.5999999999999996" stroke-linecap="round"/></g><ellipse cx="36" cy="86" rx="6" ry="3.4" fill="#FF8FB8" opacity=".6"/><ellipse cx="84" cy="86" rx="6" ry="3.4" fill="#FF8FB8" opacity=".6"/><path d="M55 86q2.5 3.4 5 0q2.5 3.4 5 0" fill="none" stroke="#2E2A47" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-</g></svg>Site Starter<span class="px">320 €</span></h3><ul>
-      <li><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#34B27F"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Créé par l’équipe, à votre image</span></li>
-      <li><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#34B27F"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Rempli avec vos informations et vos photos</span></li>
-      <li><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#34B27F"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Parfait sur téléphone et ordinateur</span></li>
-      <li><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#34B27F"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>5 pages pour être trouvé sur Google</span></li>
-      <li><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#34B27F"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>En ligne en moins d’une semaine</span></li>
-    </ul></div>
-    <div class="carte c2"><h3><svg class="petit petit-mochi" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><ellipse class="p-ombre" cx="60" cy="112" rx="34" ry="4.5" fill="#2E2A47" opacity=".12"/><g class="p-bob">
+</g></svg>Votre site<span class="px">dès 320 €</span></h3><ul>
+    <li><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#34B27F"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Créé par l’équipe, à votre image</span></li>
+    <li><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#34B27F"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Rempli avec vos informations et vos photos</span></li>
+    <li><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#34B27F"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Parfait sur téléphone et ordinateur</span></li>
+    <li><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#34B27F"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>5 pages pour être trouvé sur Google</span></li>
+    <li><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#34B27F"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>En ligne en moins d’une semaine</span></li>
+    <li><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#34B27F"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Boutique en ligne possible : voyez sur le site</span></li>
+  </ul></div>
+  <div class="carte c2"><h3><svg class="petit petit-mochi" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><ellipse class="p-ombre" cx="60" cy="112" rx="34" ry="4.5" fill="#2E2A47" opacity=".12"/><g class="p-bob">
 <path d="M42 46l-4-12 12 7ZM78 46l4-12-12 7Z" fill="#FFE07A" stroke="#C99A00" stroke-width="2.4" stroke-linejoin="round"/>
 <ellipse cx="44" cy="107" rx="9" ry="5" fill="#FFC4AC" stroke="#C2603F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="76" cy="107" rx="9" ry="5" fill="#FFC4AC" stroke="#C2603F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M20 92C20 60 38 40 60 40S100 60 100 92C100 104 90 108 60 108S20 104 20 92Z" fill="#FFC4AC" stroke="#C2603F" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 <ellipse cx="60" cy="96" rx="22" ry="8" fill="#FFE3D6"/>
 <path d="M33 66c4-9 11-14 19-16" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".6"/>
 <g class="p-cligne"><path d="M39.125 78.5q6.875 -10 13.75 0" fill="none" stroke="#2E2A47" stroke-width="3.75" stroke-linecap="round"/><path d="M67.125 78.5q6.875 -10 13.75 0" fill="none" stroke="#2E2A47" stroke-width="3.75" stroke-linecap="round"/></g><ellipse cx="35" cy="88" rx="6" ry="3.4" fill="#FF8FB8" opacity=".6"/><ellipse cx="85" cy="88" rx="6" ry="3.4" fill="#FF8FB8" opacity=".6"/><path d="M55 87q2.5 3.4 5 0q2.5 3.4 5 0" fill="none" stroke="#2E2A47" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-</g></svg>Hébergement et suivi<span class="px">9 €*</span></h3><ul>
-      <li><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#34B27F"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Les 6 premiers mois offerts</span></li>
-      <li><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#34B27F"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Hébergement, nom de domaine, sauvegardes et sécurité</span></li>
-      <li><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#34B27F"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Vos modifications faites par l’équipe</span></li>
-      <li><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#34B27F"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Une vraie équipe qui vous répond</span></li>
-      <li><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#34B27F"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Sans engagement</span></li>
-    </ul></div>
-  </div>
-  <div class="ultra"><b>Site Ultra 640 €</b> : la boutique en ligne, 20 pages pour Google et le nom de domaine offert</div>
+</g></svg>Votre espace client</h3><ul>
+    <li><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#34B27F"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Tous les outils pour gérer votre site internet</span></li>
+  </ul><p class="plus">Plus d’informations sur le site</p><div class="bande"><svg class="petit petit-fantome" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><ellipse class="p-ombre" cx="60" cy="112" rx="26" ry="4.5" fill="#2E2A47" opacity=".12"/><g class="p-bob">
+<path class="p-salut" d="M31 70c-9-2-13-10-9-14 4-3 9 1 11 7" fill="#DCD2FF" stroke="#6E54D6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M89 70c9-2 13-10 9-14-4-3-9 1-11 7" fill="#DCD2FF" stroke="#6E54D6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M30 100V64C30 41 44 28 60 28S90 41 90 64V100c-5 6-10 6-15 0-5 6-10 6-15 0-5 6-10 6-15 0-5 6-10 6-15 0Z" fill="#DCD2FF" stroke="#6E54D6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M40 52c3-9 9-14 16-15" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".6"/>
+<g class="p-cligne"><path d="M42.675 64.3q6.324999999999999 -9.2 12.649999999999999 0" fill="none" stroke="#2E2A47" stroke-width="3.4499999999999997" stroke-linecap="round"/><path d="M64.675 64.3q6.324999999999999 -9.2 12.649999999999999 0" fill="none" stroke="#2E2A47" stroke-width="3.4499999999999997" stroke-linecap="round"/></g><ellipse cx="41" cy="73" rx="6" ry="3.4" fill="#FF8FB8" opacity=".6"/><ellipse cx="79" cy="73" rx="6" ry="3.4" fill="#FF8FB8" opacity=".6"/><path d="M55.5 73.5q4.5 9 9 0Z" fill="#8A2C52" stroke="#2E2A47" stroke-width="2.2" stroke-linejoin="round"/><path d="M58 77.6q2 1.4 4 0" fill="none" stroke="#FF8FB8" stroke-width="1.8" stroke-linecap="round"/>
+</g></svg><svg class="petit petit-chaton" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><ellipse class="p-ombre" cx="60" cy="112" rx="30" ry="4.5" fill="#2E2A47" opacity=".12"/><g class="p-bob">
+<path d="M28 58L30 30 50 46ZM92 58L90 30 70 46Z" fill="#FFE59A" stroke="#B98A10" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M33 50l1-12 9 8ZM87 50l-1-12-9 8Z" fill="#FF8FB8" opacity=".7"/>
+<path d="M24 80C24 56 40 44 60 44S96 56 96 80V92C96 103 88 108 78 108H42C32 108 24 103 24 92Z" fill="#FFE59A" stroke="#B98A10" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="60" cy="98" rx="20" ry="7" fill="#FFF4CF"/>
+<path d="M33 66c3-8 9-12 16-13" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".6"/>
+<g class="p-cligne"><path d="M39.29 76.44q6.71 -9.76 13.42 0" fill="none" stroke="#2E2A47" stroke-width="3.66" stroke-linecap="round"/><path d="M67.29 76.44q6.71 -9.76 13.42 0" fill="none" stroke="#2E2A47" stroke-width="3.66" stroke-linecap="round"/></g><ellipse cx="36" cy="85" rx="6" ry="3.4" fill="#FF8FB8" opacity=".6"/><ellipse cx="84" cy="85" rx="6" ry="3.4" fill="#FF8FB8" opacity=".6"/>
+<path d="M55.5 81.5h9l-4.5 4Z" fill="#FF8FB8" stroke="#2E2A47" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M55 87q2.5 3.4 5 0q2.5 3.4 5 0" fill="none" stroke="#2E2A47" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M27 79l-11-2M27 85l-11 2M93 79l11-2M93 85l11 2" stroke="#B98A10" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+</g></svg><svg class="petit petit-gelee" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><ellipse class="p-ombre" cx="60" cy="112" rx="32" ry="4.5" fill="#2E2A47" opacity=".12"/><g class="p-bob">
+<path d="M60 44C60 34 62 26 67 21" fill="none" stroke="#2E9A71" stroke-width="3" stroke-linecap="round"/>
+<path d="M67 21c-6-8-15-2-10 4l10 8 10-8c5-6-4-12-10-4Z" fill="#FF8FB8" stroke="#C24A80" stroke-width="2.2" stroke-linejoin="round" transform="translate(0 -6)"/>
+<path d="M24 98C24 62 40 44 60 44S96 62 96 98C96 104 91 106 87 102 83 98 79 106 73 104 67 102 65 108 59 106 53 104 51 99 45 102 39 106 31 106 24 98Z" fill="#A9EFD4" stroke="#2E9A71" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M34 72c3-10 10-17 19-19" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".6"/>
+<g class="p-cligne"><path d="M51.2 75.2q8.8 -12.8 17.6 0" fill="none" stroke="#2E2A47" stroke-width="4.800000000000001" stroke-linecap="round"/></g>
+<ellipse cx="38" cy="86" rx="6" ry="3.4" fill="#FF8FB8" opacity=".6"/><ellipse cx="82" cy="86" rx="6" ry="3.4" fill="#FF8FB8" opacity=".6"/><path d="M55 92q5 5 10 0" fill="none" stroke="#2E2A47" stroke-width="2.6" stroke-linecap="round"/><path d="M57.8 93.9l1.3 2.8 1.5-2.5Z" fill="#fff" stroke="#2E2A47" stroke-width="1.1" stroke-linejoin="round"/>
+</g></svg><svg class="petit petit-dino" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><ellipse class="p-ombre" cx="60" cy="112" rx="32" ry="4.5" fill="#2E2A47" opacity=".12"/><g class="p-bob">
+<path d="M40 50l2-14 10 9ZM56 44l4-15 8 13ZM73 46l8-12 4 15Z" fill="#FFB38A" stroke="#C2603F" stroke-width="2.4" stroke-linejoin="round"/>
+<ellipse cx="45" cy="107" rx="9" ry="5" fill="#BDEFAA" stroke="#4E9A3A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="75" cy="107" rx="9" ry="5" fill="#BDEFAA" stroke="#4E9A3A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M22 88C22 60 38 44 60 44S98 60 98 88C98 103 88 108 60 108S22 103 22 88Z" fill="#BDEFAA" stroke="#4E9A3A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="60" cy="94" rx="21" ry="10" fill="#E6FADD"/>
+<path class="p-salut" d="M27 86c-9 1-13-6-9-10 3-3 8-1 10 3" fill="#BDEFAA" stroke="#4E9A3A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M34 66c3-8 9-13 17-14" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".6"/>
+<g class="p-cligne"><path d="M40.29 74.44q6.71 -9.76 13.42 0" fill="none" stroke="#2E2A47" stroke-width="3.66" stroke-linecap="round"/><path d="M66.29 74.44q6.71 -9.76 13.42 0" fill="none" stroke="#2E2A47" stroke-width="3.66" stroke-linecap="round"/></g><ellipse cx="36" cy="83" rx="6" ry="3.4" fill="#FF8FB8" opacity=".6"/><ellipse cx="84" cy="83" rx="6" ry="3.4" fill="#FF8FB8" opacity=".6"/><path d="M55 84q5 5 10 0" fill="none" stroke="#2E2A47" stroke-width="2.6" stroke-linecap="round"/><path d="M57.8 85.9l1.3 2.8 1.5-2.5Z" fill="#fff" stroke="#2E2A47" stroke-width="1.1" stroke-linejoin="round"/>
+</g></svg></div></div></div>
   <div class="bande"><svg class="petit petit-fantome" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><ellipse class="p-ombre" cx="60" cy="112" rx="26" ry="4.5" fill="#2E2A47" opacity=".12"/><g class="p-bob">
 <path class="p-salut" d="M31 70c-9-2-13-10-9-14 4-3 9 1 11 7" fill="#DCD2FF" stroke="#6E54D6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M89 70c9-2 13-10 9-14-4-3-9 1-11 7" fill="#DCD2FF" stroke="#6E54D6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -257,5 +275,5 @@ body { font-family: Nunito, Arial, sans-serif; color: #2E2A47; -webkit-print-col
 <g class="p-cligne"><path d="M40.29 74.44q6.71 -9.76 13.42 0" fill="none" stroke="#2E2A47" stroke-width="3.66" stroke-linecap="round"/><path d="M66.29 74.44q6.71 -9.76 13.42 0" fill="none" stroke="#2E2A47" stroke-width="3.66" stroke-linecap="round"/></g><ellipse cx="36" cy="83" rx="6" ry="3.4" fill="#FF8FB8" opacity=".6"/><ellipse cx="84" cy="83" rx="6" ry="3.4" fill="#FF8FB8" opacity=".6"/><path d="M55 84q5 5 10 0" fill="none" stroke="#2E2A47" stroke-width="2.6" stroke-linecap="round"/><path d="M57.8 85.9l1.3 2.8 1.5-2.5Z" fill="#fff" stroke="#2E2A47" stroke-width="1.1" stroke-linejoin="round"/>
 </g></svg></div>
   <div class="pied"><div class="web">les-minis-monstres.fr</div><div class="mail">contact@les-minis-monstres.fr</div></div>
-  <div class="legal">Prix de la création avec le code LANCEMENT20 (-20 %), valable jusqu’au 31 janvier 2027. Nom de domaine : 50 € de plus avec le Starter si vous n’en avez pas (achat et mise en place), offert avec l’Ultra. * 9 € par mois, sans engagement, 6 mois offerts. Ne pas jeter sur la voie publique.</div>
+  <div class="legal">320 € : création du site avec le code LANCEMENT20 (-20 %), jusqu’au 31 janvier 2027. Hébergement et suivi par abonnement sans engagement, tarifs sur le site. Ne pas jeter sur la voie publique.</div>
 </div></section></body></html>

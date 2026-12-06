@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 // Le flyer recto verso des Minis Monstres (Alex, 1er décembre 2026).
+// Version 5 (6 décembre 2026, Alex) : un seul prix, « à partir de 320 € » avec le code ; la boutique en ligne est « possible, voir
+// le site » ; l'espace client « avec tous les outils pour gérer votre site », sans prix ; plus de Site Ultra ni de prix du forfait
+// (une petite ligne dit seulement qu'il y a un abonnement sans engagement, tarifs sur le site, pour ne pas tromper) ; textes plus grands.
 // Version 4 (6 décembre 2026) : Site Starter et Site Ultra (ex-Maxi), 6 mois d'hébergement offerts avec les deux, nom de domaine
 // 50 € (achat et mise en place) offert avec l'Ultra, forfait Mini 9 € par mois. Version 3 : -20 % avec le code LANCEMENT20.
 // Version 2 : -15 % de lancement avec le code LANCEMENT15 et le prix payé, l'hébergement « 10 € » (le « par mois » en petit,
 // avec renvoi au site), plus de visuel (un ordinateur et un téléphone qui montrent un site, une pastille, des petits monstres).
 // Sorties dans flyers/ : PDF pour l'imprimeur (format + 3 mm de fond perdu de chaque côté) et aperçus PNG de chaque face.
 // Usage : node scripts/flyer-a5.js        → A5 (148 × 210 mm)
-//         node scripts/flyer-a5.js a6     → A6 (105 × 148 mm, en hauteur), verso allégé, plus une planche A4 de quatre flyers
+//         node scripts/flyer-a5.js a6     → A6 (105 × 148 mm, en hauteur), plus une planche A4 de quatre flyers
 //                                           par face (2 × 2), à couper en croix (Alex, 6 décembre 2026)
 //         node scripts/flyer-a5.js demi   → un A5 coupé en deux sur la hauteur (148 × 105 mm, à l'horizontale), recto verso
 //                                           (Alex, 6 décembre 2026), plus une planche A5 avec deux flyers par face, à couper au milieu
@@ -29,14 +32,9 @@ const font = 'data:font/woff2;base64,' + fs.readFileSync(path.join(__dirname, '.
 const code = cfg.evenement.code || (cfg.evenement.codes || ['LANCEMENT20'])[0]; // 6 décembre 2026 : LANCEMENT20, -20 %
 const remise = cfg.evenement.remise;
 const prixSite = cfg.creation.prix; // Site Starter, 400 €
-const prixMaxi = cfg.creation.prix + cfg.creation.ecommerce; // Site Ultra, 800 €
-const moisOff = cfg.creation.moisOfferts || 6; // mois de forfait Mini offerts avec les deux offres
-const domCrea = cfg.creation.domaineCreation || 50; // nom de domaine acheté et mis en place par nous (offert avec l'Ultra)
-const prixMaxiCode = Math.round(prixMaxi * (100 - remise)) / 100; // 640 €
-const pagesS = cfg.creation.pagesStarter, pagesM = cfg.creation.pagesMaxi;
-const prixCode = Math.round(prixSite * (100 - remise)) / 100; // 320 €
+const pagesS = cfg.creation.pagesStarter;
+const prixCode = Math.round(prixSite * (100 - remise)) / 100; // 320 € : le seul prix du flyer (« à partir de »)
 const eur = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',')) + ' €';
-const mini = cfg.forfaits[0].month; // 9, renouvellement du nom de domaine compris
 const fin = '31 janvier 2027';
 const site = 'les-minis-monstres.fr';
 const mail = 'contact@les-minis-monstres.fr';
@@ -80,7 +78,7 @@ body { font-family: Nunito, Arial, sans-serif; color: #2E2A47; -webkit-print-col
 .deco { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* zone sûre : 3 mm de fond perdu + 6 mm de marge (A5) */
 .in { position: absolute; left: 9mm; top: 9mm; width: 136mm; height: 198mm; display: flex; flex-direction: column; }
-${A6 ? `.in > * { flex-shrink: 0; } .recto h1 { font-size: 22pt !important; margin: 4mm 0 2mm !important; } .scene { height: 36mm !important; margin: 2mm 0 3mm !important; } .offre .code span { font-size: 9pt !important; } .scene .ecrans { left: 16mm !important; width: 62mm !important; height: 39mm !important; } .scene .m1 { width: 19mm !important; height: 19mm !important; left: -1mm !important; } .scene .m2 { width: 17mm !important; height: 17mm !important; } .pastille { width: 25mm !important; height: 25mm !important; right: 0 !important; } .pastille b { font-size: 17pt !important; } .offre .heb svg { width: 9mm !important; height: 9mm !important; } .in { left: 7mm; top: 7mm; width: calc(97mm / ${ECH}); height: calc(140mm / ${ECH}); transform: scale(${ECH}); transform-origin: 0 0; } .a6non { display: none !important; }` : ''}
+${A6 ? `.in > * { flex-shrink: 0; } .recto h1 { font-size: 22pt !important; margin: 4mm 0 2mm !important; } .scene { height: 36mm !important; margin: 2mm 0 3mm !important; } .offre .code span { font-size: 10pt !important; } .scene .ecrans { left: 16mm !important; width: 62mm !important; height: 39mm !important; } .scene .m1 { width: 19mm !important; height: 19mm !important; left: -1mm !important; } .scene .m2 { width: 17mm !important; height: 17mm !important; } .pastille { width: 25mm !important; height: 25mm !important; right: 0 !important; } .pastille b { font-size: 17pt !important; } .offre .heb svg { width: 9mm !important; height: 9mm !important; } .in { left: 7mm; top: 7mm; width: calc(97mm / ${ECH}); height: calc(140mm / ${ECH}); transform: scale(${ECH}); transform-origin: 0 0; } .a6non { display: none !important; } .verso h2 { margin-top: 3.5mm !important; } .verso .lead { margin-bottom: 3mm !important; } .carte { margin-bottom: 2.6mm !important; }` : ''}
 .marque { display: flex; align-items: center; gap: 3mm; font-weight: 900; font-size: 13pt; }
 .marque svg { width: 12mm; height: 12mm; }
 /* RECTO */
@@ -99,14 +97,15 @@ ${A6 ? `.in > * { flex-shrink: 0; } .recto h1 { font-size: 22pt !important; marg
 .offre { background: #fff; border-radius: 6mm; padding: 4.5mm 5mm; box-shadow: 0 1.6mm 0 #E8E0FF; border: .6mm solid #E8E0FF; }
 .offre .ligne { display: flex; align-items: flex-end; justify-content: space-between; gap: 3mm; }
 .offre .quoi { font-size: 11pt; font-weight: 900; line-height: 1.2; }
-.offre .quoi small { display: block; font-size: 9pt; font-weight: 800; color: #6B6789; }
-.offre .prix { font-size: 27pt; font-weight: 1000; color: #5B3FC4; line-height: 1; white-space: nowrap; }
+.offre .quoi small { display: block; font-size: 10pt; font-weight: 800; color: #6B6789; }
+.offre .prix { font-size: 27pt; font-weight: 1000; color: #5B3FC4; line-height: 1; white-space: nowrap; text-align: right; }
+.offre .prix small { display: block; font-size: 10pt; font-weight: 900; color: #6B6789; margin-bottom: .6mm; }
 .offre .code { margin-top: 3mm; display: flex; align-items: center; justify-content: space-between; gap: 3mm; background: #FFF1C2; border-radius: 99mm; padding: 1.8mm 2mm 1.8mm 4mm; }
-.offre .code span { font-size: 9.5pt; font-weight: 900; color: #7A5600; }
+.offre .code span { font-size: 10.5pt; font-weight: 900; color: #7A5600; }
 .offre .code b { background: #5B3FC4; color: #fff; border-radius: 99mm; padding: 1.4mm 4mm; font-size: 13pt; letter-spacing: .05em; font-weight: 1000; }
 .offre .heb { margin-top: 3mm; display: flex; align-items: center; gap: 2.5mm; font-size: 11pt; font-weight: 900; }
 .offre .heb svg { width: 11mm; height: 11mm; flex: none; }
-.offre .heb em { font-style: normal; color: #176A4C; font-size: 15pt; font-weight: 1000; }
+.offre .heb em { font-style: normal; color: #176A4C; font-weight: 1000; }
 .pied { margin-top: auto; text-align: center; font-weight: 900; line-height: 1.4; }
 .pied .web { font-size: 15pt; color: #5B3FC4; }
 .pied .mail { font-size: 11pt; }
@@ -119,13 +118,14 @@ ${A6 ? `.in > * { flex-shrink: 0; } .recto h1 { font-size: 22pt !important; marg
 .carte { position: relative; border-radius: 5mm; padding: 4mm 4.5mm; margin-bottom: 3.5mm; }
 .carte h3 { margin: 0 0 2mm; font-size: 13pt; font-weight: 1000; display: flex; align-items: center; gap: 2mm; }
 .carte h3 svg { width: 11mm; height: 11mm; }
-.carte h3 .px { margin-left: auto; font-size: 10pt; font-weight: 1000; background: #fff; border-radius: 99mm; padding: 1mm 3mm; color: #5B3FC4; }
+.carte h3 .px { margin-left: auto; font-size: 10pt; font-weight: 1000; background: #fff; border-radius: 99mm; padding: 1mm 3mm; color: #5B3FC4; font-size: 12pt; white-space: nowrap; }
 .carte ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.4mm; }
-.carte li { display: flex; gap: 2mm; align-items: flex-start; font-size: 10.5pt; font-weight: 700; line-height: 1.3; }
+.carte li { display: flex; gap: 2mm; align-items: flex-start; font-size: 11pt; font-weight: 700; line-height: 1.3; }
 .carte li svg { flex: none; margin-top: .4mm; }
 .c1 { background: #E8E0FF; } .c2 { background: #D5F5E8; }
-.c2 h3 .px { color: #176A4C; }
-.bande { display: flex; justify-content: center; align-items: flex-end; gap: 2mm; margin: 1mm 0 2mm; }
+.carte .plus { margin: 2.5mm 0 0; font-size: 10.5pt; font-weight: 900; color: #176A4C; }
+.bande { display: flex; justify-content: center; align-items: flex-end; gap: 2mm; margin: auto 0 2mm; }
+.c2 .bande { display: none; }
 .bande svg { width: 13mm; height: 13mm; }
 .verso .pied .web { font-size: 14pt; }
 .legal { text-align: center; font-size: 6.8pt; font-weight: 700; color: #7a7795; margin-top: 1.2mm; line-height: 1.35; }
@@ -147,11 +147,11 @@ ${DEMI ? `
 .pastille b { font-size: 14pt; } .pastille span { font-size: 6.5pt; }
 .offre { border-radius: 5mm; padding: 4mm; }
 .offre .ligne { flex-direction: column; align-items: flex-start; gap: 1.5mm; }
-.offre .quoi { font-size: 11pt; } .offre .quoi small { font-size: 8.3pt; }
-.offre .prix { font-size: 28pt; }
+.offre .quoi { font-size: 11pt; } .offre .quoi small { font-size: 9.3pt; }
+.offre .prix { font-size: 28pt; text-align: left; } .offre .prix small { font-size: 9.5pt; }
 .offre .code { flex-direction: column; align-items: stretch; gap: 1.2mm; border-radius: 4mm; padding: 2mm; text-align: center; }
-.offre .code span { font-size: 8.5pt; } .offre .code b { font-size: 13pt; padding: 1.4mm 3mm; }
-.offre .heb { font-size: 9.5pt; gap: 2mm; } .offre .heb svg { width: 9mm; height: 9mm; } .offre .heb em { font-size: 13pt; }
+.offre .code span { font-size: 9.5pt; } .offre .code b { font-size: 13pt; padding: 1.4mm 3mm; }
+.offre .heb { font-size: 10pt; gap: 2mm; } .offre .heb svg { width: 9mm; height: 9mm; flex: none; }
 .pied .web { font-size: 13pt; } .pied .mail { font-size: 9.5pt; }
 .astuce { font-size: 6.3pt; white-space: nowrap; }
 .demi-r .offre { margin-top: 1mm; }
@@ -161,97 +161,70 @@ ${DEMI ? `
 .cartes { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
 .carte { border-radius: 4mm; padding: 3mm 3.2mm; margin: 0; }
 .carte h3 { font-size: 10.2pt; gap: 1.5mm; margin-bottom: 2mm; white-space: nowrap; } .carte h3 svg { width: 8mm; height: 8mm; flex: none; }
-.carte h3 .px { font-size: 9pt; padding: .7mm 2.4mm; white-space: nowrap; }
-.carte ul { gap: 1.3mm; } .carte li { font-size: 8.8pt; gap: 1.5mm; line-height: 1.25; } .carte li svg { width: 3.4mm; height: 3.4mm; margin-top: .2mm; }
-.ultra { margin-top: 3mm; background: #FFF1C2; border-radius: 99mm; padding: 1.6mm 4mm; font-size: 8.6pt; font-weight: 800; color: #5A4200; text-align: center; }
-.ultra b { font-weight: 1000; color: #2E2A47; }
-.demi-v .bande { margin: auto 0 1mm; } .demi-v .bande svg { width: 9mm; height: 9mm; }
-.demi-v .pied { margin-top: 0; display: flex; justify-content: center; align-items: baseline; gap: 5mm; }
+.carte h3 .px { font-size: 11pt; padding: .7mm 2.4mm; }
+.carte ul { gap: 1.3mm; } .carte li { font-size: 9.6pt; gap: 1.5mm; line-height: 1.25; } .carte li svg { width: 3.4mm; height: 3.4mm; margin-top: .2mm; }
+.demi-v .c2 { display: flex; flex-direction: column; } .demi-v .c2 .bande { display: flex; margin: auto 0 0; gap: 3mm; } .demi-v .c2 .bande svg { width: 10mm; height: 10mm; }
+.demi-v > .bande { display: none; }
+.demi-v .pied { margin-top: auto; display: flex; justify-content: center; align-items: baseline; gap: 5mm; }
 .demi-v .pied .web { font-size: 12pt; } .demi-v .pied .mail { font-size: 9.5pt; }
 .demi-v .legal { font-size: 5.9pt; margin-top: .8mm; }
 ` : ''}
 `;
 
-const recto = `<section class="page recto">${deco}<div class="in">
-  <div class="marque">${logoMark()}<span>Les Minis Monstres</span></div>
-  <h1>La même chance d’être <mark>visible</mark>, pour tous.</h1>
-  <p class="sous">Un site qui vous fait connaître… <b>et qui ne vous ruine pas.</b></p>
-  <div class="scene">${ecrans}<span class="m1">${m('bricou')}</span><span class="m2">${m('etoile')}</span><div class="pastille"><b>-${remise} %</b><span>lancement</span></div></div>
-  <div class="offre">
-    <div class="ligne"><div class="quoi">Votre site professionnel<small>avec ${pagesS} pages pour Google, en moins d’une semaine</small></div><div class="prix">${eur(prixCode)}</div></div>
-    <div class="code"><span>avec le code (jusqu’au 31/01/2027)</span><b>${code}</b></div>
-    <div class="heb">${m('mochi')}<span>${moisOff} mois d’hébergement offerts, puis <em>${eur(mini)}*</em></span></div>
-  </div>
-  <div class="pied"><div class="web">${site}</div><div class="mail">${mail}</div></div>
-  <div class="astuce">* par mois, sans engagement. Tous les détails sur ${site}</div>
-</div></section>`;
-
-const verso = `<section class="page verso">${deco}<div class="in">
-  <div class="marque">${logoMark()}<span>Les Minis Monstres</span></div>
-  <h2>Votre site, <mark>on s’en occupe.</mark></h2>
-  <p class="lead">Une petite équipe des Ardennes, pour les artisans, les commerçants et les associations.</p>
-  <div class="carte c1"><h3>${m('bricou')}Site Starter<span class="px">${eur(prixCode)}</span></h3><ul>
+const offre = `<div class="offre">
+    <div class="ligne"><div class="quoi">Votre site professionnel<small>avec ${pagesS} pages pour Google, en moins d’une semaine</small></div><div class="prix"><small>à partir de</small>${eur(prixCode)}</div></div>
+    <div class="code"><span>avec le code, jusqu’au 31/01/2027</span><b>${code}</b></div>
+    <div class="heb">${m('mochi')}<span>Une boutique en ligne ? <em>C’est possible</em>, tout est sur le site.</span></div>
+  </div>`;
+const titre = `<h1>La même chance d’être <mark>visible</mark>, pour tous.</h1>
+  <p class="sous">Un site qui vous fait connaître… <b>et qui ne vous ruine pas.</b></p>`;
+const scene = `<div class="scene">${ecrans}<span class="m1">${m('bricou')}</span><span class="m2">${m('etoile')}</span><div class="pastille"><b>-${remise} %</b><span>lancement</span></div></div>`;
+const marque = `<div class="marque">${logoMark()}<span>Les Minis Monstres</span></div>`;
+const pied = `<div class="pied"><div class="web">${site}</div><div class="mail">${mail}</div></div>`;
+const cartes = `<div class="carte c1"><h3>${m('bricou')}Votre site<span class="px">dès ${eur(prixCode)}</span></h3><ul>
     ${li('Créé par l’équipe, à votre image')}
-    ${li('Rempli avec vos informations et vos photos', 'a6non')}
+    ${li('Rempli avec vos informations et vos photos')}
     ${li('Parfait sur téléphone et ordinateur')}
     ${li(`${pagesS} pages pour être trouvé sur Google`)}
     ${li('En ligne en moins d’une semaine')}
-    ${li(`Site Ultra : la boutique en ligne, ${pagesM} pages et le nom de domaine offert, ${eur(prixMaxiCode)}`, 'a6non')}
+    ${li('Boutique en ligne possible : voyez sur le site')}
   </ul></div>
-  <div class="carte c2"><h3>${m('mochi')}Hébergement et suivi<span class="px">${eur(mini)}*</span></h3><ul>
-    ${li(`Les ${moisOff} premiers mois offerts`)}
-    ${li('Hébergement, nom de domaine, sauvegardes et sécurité', 'a6non')}
-    ${li('Vos modifications faites par l’équipe')}
-    ${li('Un espace client sur votre téléphone', 'a6non')}
-    ${li('Une vraie équipe qui vous répond')}
-    ${li('Sans engagement')}
-  </ul></div>
+  <div class="carte c2"><h3>${m('mochi')}Votre espace client</h3><ul>
+    ${li('Tous les outils pour gérer votre site internet')}
+  </ul><p class="plus">Plus d’informations sur le site</p><div class="bande">${m('fantome')}${m('chaton')}${m('gelee')}${m('dino')}</div></div>`;
+const legal = `<div class="legal">${eur(prixCode)} : création du site avec le code ${code} (-${remise} %), jusqu’au ${fin}. Hébergement et suivi par abonnement sans engagement, tarifs sur le site. Ne pas jeter sur la voie publique.</div>`;
+
+const recto = `<section class="page recto">${deco}<div class="in">
+  ${marque}
+  ${titre}
+  ${scene}
+  ${offre}
+  ${pied}
+  <div class="astuce">Tous les détails sur ${site}</div>
+</div></section>`;
+
+const verso = `<section class="page verso">${deco}<div class="in">
+  ${marque}
+  <h2>Votre site, <mark>on s’en occupe.</mark></h2>
+  <p class="lead">Une petite équipe des Ardennes, pour les artisans, les commerçants et les associations.</p>
+  ${cartes}
   <div class="bande a6non">${m('fantome')}${m('chaton')}${m('gelee')}${m('dino')}</div>
-  <div class="pied"><div class="web">${site}</div><div class="mail">${mail}</div></div>
-  <div class="legal">${eur(prixCode)} : prix de la création du Site Starter avec le code ${code} (-${remise} %), ${eur(prixMaxiCode)} pour le Site Ultra avec la boutique, valable jusqu’au ${fin}. Nom de domaine : ${eur(domCrea)} de plus avec le Starter si vous n’en avez pas (achat et mise en place), offert avec l’Ultra. * ${eur(mini)} par mois, sans engagement, ${moisOff} mois offerts. Ne pas jeter sur la voie publique.</div>
+  ${pied}
+  ${legal}
 </div></section>`;
 
 // le demi-A5 à l'horizontale : deux colonnes au recto, deux cartes côte à côte au verso
 const rectoDemi = `<section class="page recto">${deco}<div class="in demi-r">
-  <div class="g">
-    <div class="marque">${logoMark()}<span>Les Minis Monstres</span></div>
-    <h1>La même chance d’être <mark>visible</mark>, pour tous.</h1>
-    <p class="sous">Un site qui vous fait connaître… <b>et qui ne vous ruine pas.</b></p>
-    <div class="scene">${ecrans}<span class="m1">${m('bricou')}</span><span class="m2">${m('etoile')}</span><div class="pastille"><b>-${remise} %</b><span>lancement</span></div></div>
-  </div>
-  <div class="d">
-    <div class="offre">
-      <div class="ligne"><div class="quoi">Votre site professionnel<small>avec ${pagesS} pages pour Google, en moins d’une semaine</small></div><div class="prix">${eur(prixCode)}</div></div>
-      <div class="code"><span>avec le code (jusqu’au 31/01/2027)</span><b>${code}</b></div>
-      <div class="heb">${m('mochi')}<span>${moisOff} mois d’hébergement offerts, puis <em>${eur(mini)}*</em></span></div>
-    </div>
-    <div class="pied"><div class="web">${site}</div><div class="mail">${mail}</div></div>
-    <div class="astuce">* par mois, sans engagement. Tous les détails sur le site.</div>
-  </div>
+  <div class="g">${marque}${titre}${scene}</div>
+  <div class="d">${offre}${pied}<div class="astuce">Tous les détails sur le site.</div></div>
 </div></section>`;
 const versoDemi = `<section class="page verso">${deco}<div class="in demi-v">
-  <div class="tete"><h2>Votre site, <mark>on s’en occupe.</mark></h2><div class="marque">${logoMark()}<span>Les Minis Monstres</span></div></div>
+  <div class="tete"><h2>Votre site, <mark>on s’en occupe.</mark></h2>${marque}</div>
   <p class="lead">Une petite équipe des Ardennes, pour les artisans, les commerçants et les associations.</p>
-  <div class="cartes">
-    <div class="carte c1"><h3>${m('bricou')}Site Starter<span class="px">${eur(prixCode)}</span></h3><ul>
-      ${li('Créé par l’équipe, à votre image')}
-      ${li('Rempli avec vos informations et vos photos')}
-      ${li('Parfait sur téléphone et ordinateur')}
-      ${li(`${pagesS} pages pour être trouvé sur Google`)}
-      ${li('En ligne en moins d’une semaine')}
-    </ul></div>
-    <div class="carte c2"><h3>${m('mochi')}Hébergement et suivi<span class="px">${eur(mini)}*</span></h3><ul>
-      ${li(`Les ${moisOff} premiers mois offerts`)}
-      ${li('Hébergement, nom de domaine, sauvegardes et sécurité')}
-      ${li('Vos modifications faites par l’équipe')}
-      ${li('Une vraie équipe qui vous répond')}
-      ${li('Sans engagement')}
-    </ul></div>
-  </div>
-  <div class="ultra"><b>Site Ultra ${eur(prixMaxiCode)}</b> : la boutique en ligne, ${pagesM} pages pour Google et le nom de domaine offert</div>
+  <div class="cartes">${cartes}</div>
   <div class="bande">${m('fantome')}${m('chaton')}${m('gelee')}${m('dino')}</div>
-  <div class="pied"><div class="web">${site}</div><div class="mail">${mail}</div></div>
-  <div class="legal">Prix de la création avec le code ${code} (-${remise} %), valable jusqu’au ${fin}. Nom de domaine : ${eur(domCrea)} de plus avec le Starter si vous n’en avez pas (achat et mise en place), offert avec l’Ultra. * ${eur(mini)} par mois, sans engagement, ${moisOff} mois offerts. Ne pas jeter sur la voie publique.</div>
+  ${pied}
+  ${legal}
 </div></section>`;
 const R = DEMI ? rectoDemi : recto, V = DEMI ? versoDemi : verso;
 
