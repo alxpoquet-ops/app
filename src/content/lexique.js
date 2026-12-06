@@ -3,16 +3,16 @@
 const { types, forfaits, bande, creation, creationSeule, aLaDemande } = require('../config');
 const minus = (t) => t.charAt(0).toLowerCase() + t.slice(1);
 const T = (id) => types.find((t) => t.id === id);
-const page = T('une-page'); // le Site Essentiel
-// L'offre (21 novembre 2026) : un seul site payé une fois, le Site Essentiel, avec l'option e-commerce. Le Site Visibilité est
-// retiré : les pages pour Google sont l'extra « page de visibilité Google ». Puis Autonomie
+const page = T('une-page'); // le Site Starter
+const maxi = T('boutique'); // le Site Maxi (le Starter avec la boutique en ligne)
+// L'offre (6 décembre 2026) : deux sites payés une fois, le Site Starter (avec des pages de visibilité Google comprises) et le
+// Site Maxi (avec la boutique en ligne, plus de pages Google et la première année du forfait Mini offerte). Puis Autonomie
 // (config.creationSeule, sans abonnement, export du site remis au client) ou Mini (au mois, sans engagement, facultatif :
 // modifications incluses, une demande à la fois). Une page de visibilité Google en plus se prend en extra depuis l'espace client,
 // payée une fois par carte. « Chez les Minis Monstres » reste : c'est le nom de la marque.
 // Ton (tour global du 19 novembre 2026) : « nous / on », Alex nommé quand c'est utile (jamais « je »). Les mots techniques (SEO, CMS,
 // responsive, extension…) ne sont définis qu'ici, en mots simples ; les liens vers /referencement-seo/ s'appellent « visibilité sur Google ».
 const mini = forfaits.find((f) => f.id === 'base') || forfaits[0]; // Mini, le seul abonnement
-const dom = mini.domaine || 2; // nom de domaine fourni : en plus, par mois
 const AUTO = creationSeule.name; // sans abonnement
 const delaiModif = `jusqu’à ${mini.delai.replace(/ heures?$/, ' h')}`; // une modification peut prendre jusqu'à 48 h
 const prixPage = (aLaDemande.find((x) => x.id === 'packseo' && !x.retire) || { prix: 0 }).prix; // la page de visibilité Google
@@ -66,7 +66,7 @@ Une fleuriste prend un hébergement très bon marché pour son site. Tout va bie
 Avec le [forfait](/tarifs/) ${mini.name}, vous n'avez pas à chercher un hébergeur : l'hébergement est compris, sur un serveur de qualité, quel que soit votre site. Vous n'avez ni facture à part ni réglage à faire. Avec le forfait ${AUTO}, vous choisissez votre hébergeur et vous y installez l'export de votre site. Pour comprendre ce qu'est la machine elle-même, lisez la définition du [serveur](/lexique/serveur-web/).`,
     faq: [
       { q: 'Peut-on avoir un site sans hébergement ?', a: 'Non. Un site doit être posé quelque part pour être visible. Certaines plateformes intègrent l’hébergement dans leur abonnement, mais il existe toujours, même quand on ne le voit pas.' },
-      { q: 'Combien coûte un hébergement ?', a: `Les prix varient beaucoup selon la puissance et le service. Chez nous, il est compris dans le forfait ${mini.name}, à ${mini.month} € par mois, qui couvre aussi l’entretien du site. Le nom de domaine, si nous le fournissons, coûte ${dom} € de plus par mois.` },
+      { q: 'Combien coûte un hébergement ?', a: `Les prix varient beaucoup selon la puissance et le service. Chez nous, il est compris dans le forfait ${mini.name}, à ${mini.month} € par mois, qui couvre aussi l’entretien du site et le nom de domaine, sans supplément.` },
       { q: 'Puis-je changer d’hébergeur plus tard ?', a: 'Oui. On copie les fichiers du site chez le nouvel hébergeur, puis on fait pointer le nom de domaine vers lui. Bien fait, le changement passe inaperçu pour vos visiteurs.' },
     ],
     voir: ['serveur-web', 'maintenance-site', 'sauvegarde-site'],
@@ -434,7 +434,7 @@ Une esthéticienne écrit sur son site « Bienvenue dans mon univers de douceur 
 
 Derrière ce mot technique, il y a une idée simple : être visible. C'est le cœur de notre métier.
 
-Le ${page.name} pose les bases : des pages rapides, un titre et une description pour chacune. Pour être trouvé sur plus de recherches, vous ajoutez des pages de visibilité Google, chacune écrite pour une recherche de vos clients. Elles se prennent en extra, depuis votre espace client, à ${prixPage} € la page, sans abonnement. Tout est expliqué sur la page [visibilité sur Google](/referencement-seo/). Pour la partie liée à votre ville, voyez le [référencement local](/lexique/referencement-local/).`,
+Le ${page.name} pose les bases : des pages rapides, un titre et une description pour chacune, et ${page.pagesGoogle} pages de visibilité Google, chacune écrite pour une recherche de vos clients. Le ${maxi.name} en compte ${maxi.pagesGoogle}. Pour être trouvé sur plus de recherches encore, d’autres se prennent en extra, depuis votre espace client, à ${prixPage} € la page, sans abonnement. Tout est expliqué sur la page [visibilité sur Google](/referencement-seo/). Pour la partie liée à votre ville, voyez le [référencement local](/lexique/referencement-local/).`,
     faq: [
       { q: 'Quelle différence entre SEO et publicité Google ?', a: 'La publicité vous place en haut des résultats tant que vous payez chaque clic. Le SEO vise les résultats gratuits : il demande du travail au départ, mais ne s’arrête pas le jour où vous cessez de payer.' },
       { q: 'Au bout de combien de temps voit-on des effets ?', a: 'Cela dépend de votre métier, de votre ville et de la concurrence. Il faut en général compter plusieurs mois avant de juger. C’est un travail de fond, pas un interrupteur.' },
@@ -968,7 +968,7 @@ Un salon de toilettage distribue des cartes chez les vétérinaires du coin, ave
 
 ## Chez les Minis Monstres
 
-Un site simple, centré sur une seule offre, peut faire office de landing page pour lancer une activité ou un événement. Le ${page.name}, à ${page.price} €, s'y prête bien. Son prix et l'option e-commerce sont détaillés sur [créer mon site](/creer-mon-site/). Le bouton qui fait agir est détaillé à la page [call to action](/lexique/call-to-action/).`,
+Un site simple, centré sur une seule offre, peut faire office de landing page pour lancer une activité ou un événement. Le ${page.name}, à ${page.price} €, s'y prête bien. Ce qu’il comprend, et le ${maxi.name} pour vendre en ligne, sont détaillés sur [créer mon site](/creer-mon-site/). Le bouton qui fait agir est détaillé à la page [call to action](/lexique/call-to-action/).`,
     faq: [
       { q: 'Quelle différence entre landing page et page d’accueil ?', a: 'La page d’accueil présente toute l’entreprise et oriente vers le reste du site. La landing page parle d’une seule offre et vise une seule action.' },
       { q: 'Faut-il faire de la publicité pour avoir une landing page ?', a: 'Non. Elle peut aussi recevoir des visiteurs depuis un e-mail, un QR code, un post sur les réseaux ou une carte de visite. Ce qui compte, c’est qu’ils arrivent avec une attente précise.' },

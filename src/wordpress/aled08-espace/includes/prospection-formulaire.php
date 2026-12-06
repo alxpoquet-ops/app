@@ -57,7 +57,7 @@ function aled08e_pxf_message($p, $phrase, $code, $fin) {
     // le message familial (Alex, 1er décembre 2026) : qui nous sommes, notre envie, la réduction, et la maquette sur demande
     $t = "Bonjour,\n\n" . trim($phrase) . "\n\n";
     $t .= 'Nous, c’est Les Minis Monstres : une toute petite équipe des Ardennes. On a créé les Minis Monstres pour que tout le monde puisse être visible sur internet, de l’artisan du coin à la petite association. Pour nous, être trouvé quand quelqu’un vous cherche, c’est super important.' . "\n\n";
-    $t .= 'On vient de se lancer et on a envie de se faire connaître : c’est pour ça qu’on fait de grosses réductions à nos premiers clients.';
+    $t .= 'On vient de se lancer et on a envie de se faire connaître : c’est pour ça qu’on fait une réduction de lancement à nos premiers clients.';
     if ($r > 0 && $code !== '') $t .= ' Pour ' . $nom . ' : -' . $r . ' % sur la création de votre site, soit ' . aled08e_euro_txt($prix['reduit']) . ', avec le code ' . $code . ', jusqu’au ' . wp_date('j F Y', $fin) . ' (possibilité de fractionner en 4 fois).';
     elseif (function_exists('aled08e_px_lancement') && ($lanc = aled08e_px_lancement())) $t .= ' Notre prix de lancement : ' . aled08e_euro_txt($prix['prix']) . ' la création de votre site (possibilité de fractionner en 4 fois), jusqu’au ' . $lanc['jusquau'] . '.';
     $t .= "\n\n" . 'Et si on vous préparait une maquette ? Avec un visuel, c’est tellement plus facile de se projeter. Si vous voulez, on prend 24 à 48 heures pour vous préparer la maquette de la page d’accueil de votre site. C’est gratuit et sans engagement.' . "\n";

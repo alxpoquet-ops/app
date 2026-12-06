@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Le flyer recto verso des Minis Monstres (Alex, 1er décembre 2026).
+// Version 3 (6 décembre 2026) : -20 % de lancement avec le code LANCEMENT20, Site Starter et Site Maxi, 9 € nom de domaine compris.
 // Version 2 : -15 % de lancement avec le code LANCEMENT15 et le prix payé, l'hébergement « 10 € » (le « par mois » en petit,
 // avec renvoi au site), plus de visuel (un ordinateur et un téléphone qui montrent un site, une pastille, des petits monstres).
 // Sorties dans flyers/ : PDF pour l'imprimeur (format + 3 mm de fond perdu de chaque côté) et aperçus PNG de chaque face.
@@ -20,12 +21,15 @@ const ECH = Number(process.env.ECH || 0.9);
 const F = A6 ? { w: 111, h: 154, nom: 'a6' } : { w: 154, h: 216, nom: 'a5' };
 const font = 'data:font/woff2;base64,' + fs.readFileSync(path.join(__dirname, '..', 'src/assets/fonts/nunito-var.woff2')).toString('base64');
 
-const code = (cfg.evenement.codes || ['LANCEMENT15'])[0];
+const code = cfg.evenement.code || (cfg.evenement.codes || ['LANCEMENT20'])[0]; // 6 décembre 2026 : LANCEMENT20, -20 %
 const remise = cfg.evenement.remise;
-const prixSite = cfg.creation.prix; // 749 €
-const prixCode = Math.round(prixSite * (100 - remise)) / 100; // 636,65 €
+const prixSite = cfg.creation.prix; // Site Starter, 400 €
+const prixMaxi = cfg.creation.prix + cfg.creation.ecommerce; // Site Maxi, 800 €
+const prixMaxiCode = Math.round(prixMaxi * (100 - remise)) / 100; // 640 €
+const pagesS = cfg.creation.pagesStarter, pagesM = cfg.creation.pagesMaxi;
+const prixCode = Math.round(prixSite * (100 - remise)) / 100; // 320 €
 const eur = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',')) + ' €';
-const mini = cfg.forfaits[0].month; // 10
+const mini = cfg.forfaits[0].month; // 9, nom de domaine compris
 const fin = '31 janvier 2027';
 const site = 'les-minis-monstres.fr';
 const mail = 'contact@les-minis-monstres.fr';
@@ -126,9 +130,9 @@ const recto = `<section class="page recto">${deco}<div class="in">
   <p class="sous">Un site qui vous fait connaître… <b>et qui ne vous ruine pas.</b></p>
   <div class="scene">${ecrans}<span class="m1">${m('bricou')}</span><span class="m2">${m('etoile')}</span><div class="pastille"><b>-${remise} %</b><span>lancement</span></div></div>
   <div class="offre">
-    <div class="ligne"><div class="quoi">Votre site professionnel<small>créé pour vous, en moins d’une semaine</small></div><div class="prix">${eur(prixCode)}</div></div>
+    <div class="ligne"><div class="quoi">Votre site professionnel<small>avec ${pagesS} pages pour Google, en moins d’une semaine</small></div><div class="prix">${eur(prixCode)}</div></div>
     <div class="code"><span>avec le code (jusqu’au 31/01/2027)</span><b>${code}</b></div>
-    <div class="heb">${m('mochi')}<span>Hébergement et suivi : <em>${eur(mini)}*</em></span></div>
+    <div class="heb">${m('mochi')}<span>Hébergement, nom de domaine et suivi : <em>${eur(mini)}*</em></span></div>
   </div>
   <div class="pied"><div class="web">${site}</div><div class="mail">${mail}</div></div>
   <div class="astuce">* par mois, sans engagement. Tous les détails sur ${site}</div>
@@ -142,12 +146,12 @@ const verso = `<section class="page verso">${deco}<div class="in">
     ${li('Créé par l’équipe, à votre image')}
     ${li('Rempli avec vos informations et vos photos', 'a6non')}
     ${li('Parfait sur téléphone et ordinateur')}
-    ${li('Les bases pour être trouvé sur Google')}
+    ${li(`${pagesS} pages pour être trouvé sur Google`)}
     ${li('En ligne en moins d’une semaine')}
-    ${li('Boutique en ligne en option', 'a6non')}
+    ${li(`Avec la boutique en ligne et ${pagesM} pages : ${eur(prixMaxiCode)}`, 'a6non')}
   </ul></div>
   <div class="carte c2"><h3>${m('mochi')}Hébergement et suivi<span class="px">${eur(mini)}*</span></h3><ul>
-    ${li('Hébergement, sauvegardes et sécurité')}
+    ${li('Hébergement, nom de domaine, sauvegardes et sécurité')}
     ${li('Vos modifications faites par l’équipe')}
     ${li('Un espace client sur votre téléphone', 'a6non')}
     ${li('Une vraie équipe qui vous répond')}
@@ -155,7 +159,7 @@ const verso = `<section class="page verso">${deco}<div class="in">
   </ul></div>
   <div class="bande a6non">${m('fantome')}${m('chaton')}${m('gelee')}${m('dino')}</div>
   <div class="pied"><div class="web">${site}</div><div class="mail">${mail}</div></div>
-  <div class="legal">${eur(prixCode)} : prix de la création du site avec le code ${code} (-${remise} %), valable jusqu’au ${fin}. * Hébergement et suivi : ${eur(mini)} par mois, sans engagement. Ne pas jeter sur la voie publique.</div>
+  <div class="legal">${eur(prixCode)} : prix de la création du Site Starter avec le code ${code} (-${remise} %), ${eur(prixMaxiCode)} pour le Site Maxi avec la boutique, valable jusqu’au ${fin}. * Hébergement, nom de domaine et suivi : ${eur(mini)} par mois, sans engagement. Ne pas jeter sur la voie publique.</div>
 </div></section>`;
 
 const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Flyer Les Minis Monstres</title><style>${css}</style></head><body>${recto}${verso}</body></html>`;

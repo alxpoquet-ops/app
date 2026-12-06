@@ -7,7 +7,7 @@ const cfg = require('../../config');
 
 const eur = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ','));
 const mini = cfg.forfaits.find((f) => f.id === 'base') || cfg.forfaits[0];
-const dom = mini.domaine || 0; // le nom de domaine fourni par nos soins, en plus chaque mois
+const MAXI = cfg.offreSite.maxi; // le Site Maxi : la boutique en ligne, et la première année du forfait Mini offerte
 const delai = cfg.delais.reponse; // « 48 heures » : la date affichée dans la jauge, une fois la demande confirmée
 const nom = (id) => (cfg.bande.find((b) => b.id === id) || {}).nom;
 const BRICOU = nom('constructeur'), CERISE = nom('support');
@@ -211,7 +211,7 @@ Si ${BRICOU} attend votre réponse pendant sept jours, la demande s’annule tou
 
 - **Vous-même**, avec « Modifier mon site moi-même » : c’est en ligne à la seconde où vous enregistrez.
 - **La bande**, avec une demande : une fois que vous avez confirmé le résumé de ${BRICOU}, la jauge affiche une date. En général, c’est fait sous ${delai}.
-- **Votre boutique**, si vous avez l’option e-commerce : un prix, un article, une promo ou le mode vacances changent dès que vous enregistrez.
+- **Votre boutique**, si vous avez le ${MAXI.name} : un prix, un article, une promo ou le mode vacances changent dès que vous enregistrez.
 
 ## Lire la jauge de ma demande
 
@@ -305,9 +305,9 @@ Un paiement en attente, un questionnaire oublié : votre espace vous le signale 
 
 ## Ce que vous payez chaque mois
 
-Le forfait ${mini.name} coûte ${eur(mini.month)} € par mois. Si nous vous fournissons votre nom de domaine, il s’ajoute ${eur(dom)} € par mois, soit ${eur(mini.month + dom)} € en tout. La partie « Le détail » montre chaque ligne, puis le total.
+Le forfait ${mini.name} coûte ${eur(mini.month)} € par mois, nom de domaine compris : rien ne s’y ajoute. La partie « Le détail » montre chaque ligne, puis le total. Avec le ${MAXI.name}, rien n’est prélevé pendant les ${MAXI.moisOfferts} premiers mois : ils sont offerts.
 
-Les extras payés une fois, comme une page de visibilité Google, ne changent pas votre abonnement : ils se règlent par carte au moment de la commande, avec leur propre facture. Il n’y a qu’un forfait : rien à choisir, rien à changer.
+Les extras sans abonnement, comme une page de visibilité Google, ne changent pas votre abonnement : ils se règlent par carte au moment de la commande, avec leur propre facture. Il n’y a qu’un forfait : rien à choisir, rien à changer.
 
 ## Retrouver une facture
 
@@ -342,7 +342,7 @@ Une question sur une facture ? Écrivez-nous, nous vous répondons nous-mêmes.`
     voir: ['mes-identifiants-et-le-mot-de-passe-oublie', 'suivre-ma-commande-et-mes-demandes'],
   },
 
-  // ------------------------------------------------------------------ la boutique (option e-commerce)
+  // ------------------------------------------------------------------ la boutique (avec le Site Maxi)
   {
     slug: 'ma-boutique-ajouter-un-article',
     groupe: 'espace',
@@ -353,8 +353,8 @@ Une question sur une facture ? Écrivez-nous, nous vous répondons nous-mêmes.`
     resume: 'Une photo, un nom, un prix : votre article est en vente. Et le mode vacances.',
     h1: 'Ma boutique : ajouter un article, changer un prix, partir en vacances',
     title: 'Ma boutique : ajouter un article | Les Minis Monstres',
-    description: 'Avec l’option e-commerce, vous gérez votre boutique vous-même : ajouter un article et sa photo, changer un prix, créer un code promo, fermer pour les vacances.',
-    lead: 'Avec l’option e-commerce, votre boutique se gère depuis votre téléphone, sans passer par nous. Un nouvel article prend une minute.',
+    description: `Avec le ${MAXI.name}, vous gérez votre boutique vous-même : ajouter un article et sa photo, changer un prix, créer un code promo, fermer pour les vacances.`,
+    lead: `Avec le ${MAXI.name}, votre boutique se gère depuis votre téléphone, sans passer par nous. Un nouvel article prend une minute.`,
     body: `L’onglet **« Ma boutique »** se trouve sous « Mon site ». Il se range en six rubriques : **Mes articles**, **Mes prix**, **Paiements**, **Livraison**, **Commandes**, **Promos et soldes**. Tout ce que vous y faites part sur votre site dès que vous enregistrez, et ne compte pas dans vos modifications.
 
 ## Ajouter un article
@@ -385,7 +385,7 @@ Toujours dans « Promos et soldes », la partie **« Mode vacances »** met la b
 
 Tout repart seul à la date de retour. « Arrêter, rouvrir la boutique » met fin aux vacances plus tôt.
 
-> Bon à savoir : vous n’avez pas encore l’option e-commerce ? L’onglet « Ma boutique » s’affiche fermé, avec un cadenas, et vous propose de la débloquer.
+> Bon à savoir : votre site n’a pas encore de boutique ? L’onglet « Ma boutique » s’affiche fermé, avec un cadenas. La boutique vient avec le ${MAXI.name}, et un bouton vous permet de nous demander le prix pour y passer.
 
 Les commandes reçues se lisent dans **« Commandes »**, et vos moyens de paiement se règlent dans **« Paiements »**.`,
     faq: [

@@ -10,7 +10,7 @@ const { forfaits, creationSeule, offreSite, marche, bande, site } = cfg;
 const eur = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ','));
 const mille = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ' '); // 1500 → 1 500
 const minus = (t) => t.charAt(0).toLowerCase() + t.slice(1);
-const ESS = offreSite.site, BOU = offreSite.avecBoutique, ECO = offreSite.option;
+const ESS = offreSite.starter, BOU = offreSite.maxi; // le Site Starter, et le Site Maxi (le Starter avec la boutique en ligne)
 const mini = forfaits.find((f) => f.id === 'base') || forfaits[0];
 const AUTO = creationSeule.name;
 const DELAI = ESS.delai;
@@ -47,7 +47,7 @@ module.exports = [
 
 ## Ce que vous trouvez chez nous
 
-1. **Un prix clair, le même pour tous.** ${eur(ESS.price)} € la création du ${ESS.name}, ${eur(BOU.price)} € avec l’option ${ECO.name}. Pas de devis à attendre, pas de ligne surprise.
+1. **Un prix clair, le même pour tous.** ${eur(ESS.price)} € la création du ${ESS.name}, ${eur(BOU.price)} € celle du ${BOU.name}, qui vend en ligne. Pas de devis à attendre, pas de ligne surprise.
 2. **Un vrai site, fait pour vous.** Nous le créons avec vos textes, vos informations et vos photos. Vous n’avez rien à monter vous-même.
 3. **Un parcours sans mauvaise surprise.** Un questionnaire précis, et votre site se construit avec vos réponses. Rien n’est inventé sur votre activité.
 4. **Une vérification avant chaque livraison.** Votre site est relu d’un œil neuf avant d’arriver chez vous.
@@ -143,7 +143,7 @@ Le prix doit rester doux pour vous, et assez juste pour que nous vivions de notr
 
 ## Un prix qui suit votre budget
 
-Le ${ESS.name} est une base complète. Vous l’enrichissez plus tard, une page ou un extra à la fois, quand vous en avez envie et les moyens. Rien ne vous oblige à tout prendre d’un coup.
+Le ${ESS.name} est une base complète, avec ses ${ESS.pagesGoogle} pages de visibilité Google. Vous l’enrichissez plus tard, une page ou un extra à la fois, quand vous en avez envie et les moyens. Rien ne vous oblige à tout prendre d’un coup.
 
 > Bon à savoir : la méthode complète, avec les repères du marché et leurs sources, est expliquée sur la page [pourquoi moins cher](/pourquoi-moins-cher/).`,
     voir: ['minis-monstres-ou-developpeur-web', 'qui-sont-les-minis-monstres', 'pourquoi-choisir-les-minis-monstres'],

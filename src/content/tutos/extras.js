@@ -4,8 +4,9 @@
 //  - la page de visibilité Google s'achète dans l'onglet « Extras » (includes/extras.php) : packs, case d'accord, paiement par
 //    carte sur la page sécurisée, puis Mirette choisit les sujets et la bande écrit et publie (includes/lumi.php, pages-google.php) ;
 //  - la traduction anglaise et la fonctionnalité spécifique sont sur devis (« Demander un devis », gratuit, rien à payer avant l'accord) ;
-//  - l'option e-commerce ne s'achète pas d'un clic : sans boutique, l'onglet « Ma boutique » est verrouillé et son bouton
-//    « Débloquer ma boutique : demander le prix » envoie une demande de prix (includes/vacances.php).
+//  - la boutique en ligne vient avec le Site Maxi (6 décembre 2026) et ne s'achète pas d'un clic : sans le Maxi (Site Starter),
+//    l'onglet « Ma boutique » est verrouillé et son bouton « Débloquer ma boutique : demander le prix » envoie une demande de prix
+//    pour passer au Maxi (includes/vacances.php).
 // Les prix viennent de src/config.js : rien n'est écrit en dur.
 const cfg = require('../../config');
 
@@ -17,7 +18,8 @@ const prixPage = eur(page.prix || 0);
 const pack = (n) => eur((page.prix || 0) * n); // le prix d'un pack de n pages
 const ANGLAIS = x('anglais').name || 'Traduction anglaise';
 const MESURE = x('specifique').name || 'Fonctionnalité spécifique';
-const site = cfg.creation.prix, eco = cfg.creation.ecommerce; // le Site Essentiel, l'option e-commerce
+const STARTER = cfg.offreSite.starter, MAXI = cfg.offreSite.maxi; // le Site Starter, et le Site Maxi (avec la boutique en ligne)
+const MINI = cfg.forfaits[0].name; // le forfait Mini
 const nom = (id) => (cfg.bande.find((b) => b.id === id) || {}).nom;
 const MIRETTE = nom('observateur'), PEPITE = nom('extras');
 
@@ -47,7 +49,7 @@ Quelques idées selon les métiers : un couvreur avec une page par type de toitu
 
 ## Le prix
 
-${prixPage} € la page, sans abonnement. Vous choisissez :
+Votre site en compte déjà : ${STARTER.pagesGoogle} avec le ${STARTER.name}, ${MAXI.pagesGoogle} avec le ${MAXI.name}. Celles-ci viennent en plus, à ${prixPage} € la page, sans abonnement. Vous choisissez :
 
 - **une page** : ${pack(packs[0])} € ;
 - **un pack de ${packs[1]} pages** : ${pack(packs[1])} € ;
@@ -83,9 +85,9 @@ Personne ne choisit la place que Google vous donne, et une page ne promet pas la
     resume: 'Vendre même quand vous êtes fermé, être payé en ligne, et tout gérer vous-même.',
     h1: 'Le e-commerce : vendre sur votre site, jour et nuit',
     title: 'Le e-commerce sur votre site : les avantages | Les Minis Monstres',
-    description: `L’option e-commerce ajoute une boutique à votre site : panier, paiement sécurisé, e-mail à chaque commande, articles gérés par vous. + ${eco} € une fois.`,
-    lead: 'Votre boutique ferme le soir, pas votre site. Avec l’option e-commerce, vos clients choisissent, paient en ligne, et vous recevez la commande.',
-    body: `L’option e-commerce ajoute **une vraie boutique à votre site** : vos articles avec leur photo et leur prix, un panier, le paiement en ligne sécurisé et un e-mail à chaque commande. Elle coûte ${eco} € de plus, payés une fois : le Site Essentiel passe de ${site} € à ${site + eco} €.
+    description: `La boutique en ligne vient avec le ${MAXI.name} : panier, paiement sécurisé, e-mail à chaque commande, articles gérés par vous. ${eur(MAXI.price)} € la création.`,
+    lead: `Votre boutique ferme le soir, pas votre site. Avec le ${MAXI.name}, vos clients choisissent, paient en ligne, et vous recevez la commande.`,
+    body: `Le ${MAXI.name} ajoute **une vraie boutique à votre site** : vos articles avec leur photo et leur prix, un panier, le paiement en ligne sécurisé et un e-mail à chaque commande. Sa création coûte ${eur(MAXI.price)} €, contre ${eur(STARTER.price)} € pour le ${STARTER.name}, qui n’a pas de boutique. Il comprend aussi ${MAXI.pagesGoogle} pages de visibilité Google, et la première année du forfait ${MINI} offerte.
 
 ## Pourquoi vendre en ligne
 
@@ -105,11 +107,11 @@ Dans votre espace, l’onglet « Ma boutique » vous donne six rubriques : **Mes
 
 ## L’ajouter à votre site
 
-1. **Vous commandez votre site ?** Cochez la case « E-commerce » au moment de la commande. La boutique est créée avec le reste.
-2. **Votre site est déjà en ligne ?** Ouvrez « Mon site », puis **« Ma boutique »**. Sans boutique, la rubrique s’affiche avec un cadenas, « Option verrouillée ».
-3. Touchez **« Débloquer ma boutique : demander le prix »**. Votre demande part, gratuite et sans engagement.
+1. **Vous commandez votre site ?** Choisissez le ${MAXI.name} au moment de la commande. La boutique est créée avec le reste.
+2. **Votre ${STARTER.name} est déjà en ligne ?** Ouvrez « Mon site », puis **« Ma boutique »**. Sans le ${MAXI.court}, la rubrique s’affiche avec un cadenas, « Option verrouillée ».
+3. Touchez **« Débloquer ma boutique : demander le prix »**. Votre demande pour passer au ${MAXI.court} part, gratuite et sans engagement.
 4. Nous vous répondons avec le prix pour votre site : vous le lisez dans l’historique de « Modifications ».
-5. Vous dites oui ? La boutique est mise en place, puis l’onglet s’ouvre pour vous.
+5. Vous dites oui ? Votre site passe au ${MAXI.court}, la boutique est mise en place, puis l’onglet s’ouvre pour vous.
 
 > Bon à savoir : rien n’est payé tant que vous n’avez pas accepté le prix. Et vous pouvez présenter un article sans le vendre, avec « Je ne mets pas de prix ».
 
@@ -219,7 +221,7 @@ Trois choses nous aident à vous répondre juste : un exemple d’un site que vo
     title: 'Quel extra choisir selon mon métier | Les Minis Monstres',
     description: 'Artisan, commerçant, créateur, gîte ou cabinet : l’extra qui vous rapporte le plus selon votre activité, et pourquoi. Aucun n’est obligatoire.',
     lead: 'Aucun extra n’est obligatoire : votre site marche très bien sans. Mais selon votre métier, l’un d’eux peut vraiment faire la différence.',
-    body: `Il existe quatre façons d’aller plus loin : **la page de visibilité Google** (${prixPage} € la page), **l’option e-commerce** (${eco} € une fois), **la traduction anglaise** et **la fonctionnalité spécifique** (toutes deux sur devis). Voici laquelle regarder en premier, selon ce que vous faites.
+    body: `Il existe quatre façons d’aller plus loin : **la page de visibilité Google** (${prixPage} € la page), **la boutique en ligne** (avec le ${MAXI.name}), **la traduction anglaise** et **la fonctionnalité spécifique** (toutes deux sur devis). Voici laquelle regarder en premier, selon ce que vous faites.
 
 ## Vous êtes artisan
 
@@ -227,7 +229,7 @@ Plombier, électricien, couvreur, menuisier : vos clients cherchent un service p
 
 ## Vous vendez des produits
 
-Créateur, producteur, commerçant, fleuriste : **l’option e-commerce** vous fait vendre même boutique fermée. Vos clients commandent le soir, vous préparez le matin.
+Créateur, producteur, commerçant, fleuriste : **le ${MAXI.name}** et sa boutique en ligne vous font vendre même quand votre magasin est fermé. Vos clients commandent le soir, vous préparez le matin.
 
 ## Vous accueillez des visiteurs
 

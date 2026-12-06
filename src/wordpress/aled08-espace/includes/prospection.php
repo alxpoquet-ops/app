@@ -176,7 +176,16 @@ function aled08e_px_remise() { return isset($GLOBALS['aled08e_px_remise_force'])
 /* Le test des remises (Alex, 29 novembre 2026 : « peut-être que le prix n'est pas bien optimisé… il faudrait tester plusieurs
  * réductions ») : chaque nouvelle entreprise reçoit au hasard une des remises de aled08_px_remises_test (70, 50 ou 30 %), gardée
  * sur sa fiche (méta « remise ») : son mail, sa relance, son code et sa commande utilisent toujours la sienne. */
-function aled08e_px_remises_test() { $l = array_values(array_filter(array_map('intval', (array) get_option('aled08_px_remises_test', [70, 50, 30])), function ($x) { return $x > 0 && $x <= 90; })); return $l; }
+function aled08e_px_remises_test() { $l = array_values(array_filter(array_map('intval', (array) get_option('aled08_px_remises_test', [20])), function ($x) { return $x > 0 && $x <= 90; })); return $l; }
+/* 6 décembre 2026 (Alex : « 20 pourcent pour toute offre de lancement. Site comme flyer comme mails ») : le site affiche aussi
+ * -20 % (code LANCEMENT20). Une remise de mail n'est donc « réservée à l'entreprise, pas proposée sur notre site » que si elle est
+ * plus forte que celle du site (les fiches d'avant, à -70, -50 ou -30 %, gardent leur promesse). */
+function aled08e_px_offre_exclusive($r) {
+    $E = (array) (aled08e_data()['evenement'] ?? []);
+    $site = empty($E['code']) ? 0 : (int) ($E['remise'] ?? 0);
+    if ($site && !empty($E['fin'])) { $fin = date_create($E['fin'] . ' 23:59:59', wp_timezone()); if ($fin && time() > $fin->getTimestamp()) $site = 0; }
+    return (int) $r > $site;
+}
 function aled08e_px_remise_de($id) { $r = $id ? (int) aled08e_px_meta($id, 'remise', 0) : 0; return $r > 0 ? $r : aled08e_px_offre()['remise']; }
 /* Le prix de création du Site Starter (data.json, type une-page : « dès 400 € »), et le prix avec la remise du mail */
 function aled08e_px_prix() {
@@ -797,12 +806,13 @@ function aled08e_px_mail($p, $m, $pour, $code, $fin) {
         // -70 % sur la création de son site avec son code personnel, valable un mois après le mail. Le prix payé est écrit en
         // grand ; jamais de prix barré ni de « au lieu de ».
         $dejaCode = $relance && empty($p['code_neuf']);
-        $codeH = $cadre . ($dejaCode ? '<b>Votre offre personnelle est toujours valable</b>' : '<b>Offre de lancement, rien que pour ' . esc_html($nom !== '' ? $nom : 'vous') . '</b>')
+        $exclu = aled08e_px_offre_exclusive($r);
+        $codeH = $cadre . ($dejaCode ? '<b>Votre offre personnelle est toujours valable</b>' : ($exclu ? '<b>Offre de lancement, rien que pour ' . esc_html($nom !== '' ? $nom : 'vous') . '</b>' : '<b>Notre offre de lancement, pour ' . esc_html($nom !== '' ? $nom : 'vous') . '</b>'))
             . '<br><span style="font-size:14px;color:#2e2a47;">Pour nous faire connaître : <b>-' . (int) $r . '&nbsp;%</b> sur la création ' . ($avecApercu ? 'du site présenté dans ce mail, fait avec vos textes, vos photos et vos couleurs' : 'de votre site') . '</span>'
             . '<br>' . $gros(aled08e_euro($prix['reduit']) . ' la création de votre site')
             . '<br><span style="font-size:14px;color:#2e2a47;">Votre code personnel : <b style="letter-spacing:.04em;">' . esc_html($code) . '</b> · possibilité de fractionner en <b>4 fois</b></span>'
-            . '<br><span style="font-size:13px;color:#6b5a1f;"><b>Valable ' . ($relance ? 'seulement ' : 'un mois seulement, ') . 'jusqu’au ' . esc_html($date) . '</b>' . '' . '. Cette offre est réservée à ' . esc_html($nom !== '' ? $nom : 'votre entreprise') . ' : elle n’est pas proposée sur notre site. À taper dans la case « Code promo » au moment de commander.</span></td></tr></table>';
-        $codeT = ($dejaCode ? 'Votre offre personnelle est toujours valable' : 'Offre de lancement, rien que pour ' . ($nom !== '' ? $nom : 'vous')) . " : pour nous faire connaître, -" . $r . ' % sur la création ' . ($avecApercu ? 'du site présenté dans ce mail (fait avec vos textes, vos photos et vos couleurs)' : 'de votre site') . ', soit ' . aled08e_euro_txt($prix['reduit']) . " (possibilité de fractionner en 4 fois).\nVotre code personnel : " . $code . "\nValable " . ($relance ? 'seulement ' : 'un mois seulement, ') . "jusqu’au " . $date . '. Cette offre est réservée à ' . ($nom !== '' ? $nom : 'votre entreprise') . ' : elle n’est pas proposée sur notre site. À taper dans la case « Code promo » au moment de commander.';
+            . '<br><span style="font-size:13px;color:#6b5a1f;"><b>Valable ' . ($relance ? 'seulement ' : 'un mois seulement, ') . 'jusqu’au ' . esc_html($date) . '</b>' . '' . ($exclu ? '. Cette offre est réservée à ' . esc_html($nom !== '' ? $nom : 'votre entreprise') . ' : elle n’est pas proposée sur notre site.' : '.') . ' À taper dans la case « Code promo » au moment de commander.</span></td></tr></table>';
+        $codeT = ($dejaCode ? 'Votre offre personnelle est toujours valable' : ($exclu ? 'Offre de lancement, rien que pour ' : 'Notre offre de lancement, pour ') . ($nom !== '' ? $nom : 'vous')) . " : pour nous faire connaître, -" . $r . ' % sur la création ' . ($avecApercu ? 'du site présenté dans ce mail (fait avec vos textes, vos photos et vos couleurs)' : 'de votre site') . ', soit ' . aled08e_euro_txt($prix['reduit']) . " (possibilité de fractionner en 4 fois).\nVotre code personnel : " . $code . "\nValable " . ($relance ? 'seulement ' : 'un mois seulement, ') . "jusqu’au " . $date . ($exclu ? '. Cette offre est réservée à ' . ($nom !== '' ? $nom : 'votre entreprise') . ' : elle n’est pas proposée sur notre site.' : '.') . ' À taper dans la case « Code promo » au moment de commander.';
     } elseif ($lanc) {
         // l'offre de lancement, la même que pour tout le monde. Alex, 26 novembre 2026 : on ne dit plus le prix d'après, et on
         // dit qu'on peut payer en 4 fois (« Possibilité de fractionner en 4 fois », sans parler de frais). Jamais « réduction » ni
@@ -921,7 +931,7 @@ function aled08e_px_mail($p, $m, $pour, $code, $fin) {
             $corps = '<h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;color:#2e2a47;">Bonjour&nbsp;! &#128075;</h1>'
                 . ($phraseH !== '' ? $P($phraseH) : '')
                 . $P('Nous, c’est <b>Les Minis Monstres</b>&nbsp;: une toute petite équipe des Ardennes. On a créé les Minis Monstres pour que tout le monde puisse être visible sur internet, de l’artisan du coin à la petite association. Pour nous, être trouvé quand quelqu’un vous cherche, c’est super important.')
-                . $P('On vient de se lancer et on a envie de se faire connaître&nbsp;: c’est pour ça qu’on fait de grosses réductions à nos premiers clients.')
+                . $P('On vient de se lancer et on a envie de se faire connaître&nbsp;: c’est pour ça qu’on fait une réduction de lancement à nos premiers clients.')
                 . $offreBox
                 . $P('<b>Et si on vous préparait une maquette&nbsp;?</b> Avec un visuel, c’est tellement plus facile de se projeter. Si vous voulez, on prend 24 à 48 heures pour vous préparer la maquette de la page d’accueil de votre site. C’est gratuit et sans engagement.')
                 . $boutonOui
@@ -989,7 +999,7 @@ function aled08e_px_mail($p, $m, $pour, $code, $fin) {
             . "Et si ce n’est pas le moment, aucun souci : on ne vous écrira plus.\n\nBonne journée,\nLa bande des Minis Monstres\n" . $hote . "\n\n--\n" . $piedT;
         else $texte = "Bonjour !\n\n" . ($m['phrase'] !== '' ? $m['phrase'] . "\n\n" : '')
             . "Nous, c’est Les Minis Monstres : une toute petite équipe des Ardennes. On a créé les Minis Monstres pour que tout le monde puisse être visible sur internet, de l’artisan du coin à la petite association. Pour nous, être trouvé quand quelqu’un vous cherche, c’est super important.\n\n"
-            . "On vient de se lancer et on a envie de se faire connaître : c’est pour ça qu’on fait de grosses réductions à nos premiers clients.\n"
+            . "On vient de se lancer et on a envie de se faire connaître : c’est pour ça qu’on fait une réduction de lancement à nos premiers clients.\n"
             . ($offreET !== '' ? $offreET . "\n\n" : "\n")
             . "Et si on vous préparait une maquette ? Avec un visuel, c’est tellement plus facile de se projeter. Si vous voulez, on prend 24 à 48 heures pour vous préparer la maquette de la page d’accueil de votre site. C’est gratuit et sans engagement.\n\n"
             . 'Oui, je veux ma maquette : ' . $ouiE . "\nOu répondez simplement « oui » à ce mail.\n\n"

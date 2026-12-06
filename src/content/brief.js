@@ -6,9 +6,10 @@
 // aide (facultatif), options (choix et multi), autre (true : champ libre « Autre »),
 // types (limite le champ à certains types de site), si (affiché seulement si un autre champ a cette valeur),
 // prerempli (valeur reprise de la commande), requis, max (images et listes), colonnes (listes).
-// 21 novembre 2026 : une seule offre. 'une-page' = le Site Essentiel, 'boutique' = le Site Essentiel + e-commerce, 'vitrine' = l'ancien
-// Site Visibilité (retiré, gardé pour les anciennes commandes). « Être trouvé sur Google » vaut pour tous les sites ; les parties du
-// site (les modules) valent pour le Site Essentiel, avec ou sans boutique ; la liste de pages ne reste que pour les anciens Sites Visibilité.
+// 6 décembre 2026 : deux offres. 'une-page' = le Site Starter, 'boutique' = le Site Maxi (le Starter avec la boutique en ligne),
+// 'vitrine' = l'ancien Site Visibilité (retiré, gardé pour les anciennes commandes). « Être trouvé sur Google » vaut pour tous les sites
+// (les réponses servent aussi aux pages de visibilité Google comprises) ; les parties du site (les modules) valent pour le Starter et
+// le Maxi ; la liste de pages ne reste que pour les anciens Sites Visibilité.
 const sections = [
   {
     id: 'site',
@@ -48,9 +49,9 @@ const sections = [
     titre: 'Être trouvé sur Google',
     icon: 'search-check',
     champs: [
-      { id: 'villes', label: 'Dans quelles villes ou quels secteurs voulez-vous être trouvé ?', kind: 'texte_long', requis: true, aide: 'Par exemple : Thionville, Hayange, Metz et alentours. Votre site les cite, pour que Google vous montre près de chez vous. Plus tard, une page de visibilité Google peut être faite pour chacun.' },
+      { id: 'villes', label: 'Dans quelles villes ou quels secteurs voulez-vous être trouvé ?', kind: 'texte_long', requis: true, aide: 'Par exemple : Thionville, Hayange, Metz et alentours. Votre site les cite, pour que Google vous montre près de chez vous. Vos pages de visibilité Google peuvent aussi en parler, une par secteur.' },
       { id: 'recherches', label: 'Que tapent vos clients sur Google pour vous trouver ?', kind: 'texte_long', requis: true, aide: 'Quelques recherches, comme vous les imaginez : « bougie personnalisée prénom », « cadeau naissance bougie ». Pas d’idée ? Notez vos produits et services principaux.' },
-      { id: 'conseils', label: 'Des sujets de conseils que vous aimeriez partager ? (facultatif)', kind: 'texte_long', aide: 'Par exemple : « comment bien entretenir une bougie ». Si vous prenez des pages de visibilité Google, ces sujets peuvent devenir des pages de conseils : vous les relisez avant la mise en ligne.' },
+      { id: 'conseils', label: 'Des sujets de conseils que vous aimeriez partager ? (facultatif)', kind: 'texte_long', aide: 'Par exemple : « comment bien entretenir une bougie ». Ces sujets peuvent devenir certaines de vos pages de visibilité Google, des pages de conseils : vous les relisez avant la mise en ligne.' },
       { id: 'fiche_google', label: 'Le lien de votre fiche Google, si vous en avez une (facultatif)', kind: 'texte', aide: 'La fiche de votre entreprise sur Google Maps. Elle nous sert à écrire votre nom, votre adresse et vos horaires exactement comme sur Google, et à mettre un lien vers vos avis. Pas de fiche ? Laissez vide : on vous dira comment la créer.' },
     ],
   },

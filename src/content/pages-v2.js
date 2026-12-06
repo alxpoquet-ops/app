@@ -2,9 +2,10 @@
 // Règles (scripts/check.js) : title de 65 caractères au plus, description de 120 à 160, aucun tiret long
 // ni demi-cadratin, aucun point-virgule, aucun prix écrit en dur (tout vient de src/config.js),
 // aucun chiffre sans source, et pas de phrase de 9 mots ou plus reprise d'une autre page.
-// Offre du 21 novembre 2026 : un seul site payé une fois, le Site Essentiel (config.offreSite), assemblé à partir de nos modules
-// (les « minis monstres » créés et optimisés par Alex), avec l'option e-commerce (+ 200 €). Le Site Visibilité est retiré :
-// les pages pour Google sont l'extra « page de visibilité Google ». Puis Autonomie (config.creationSeule, sans abonnement, export du site remis au client) ou Mini (config.forfaits[0], au mois,
+// Offre du 6 décembre 2026 : deux sites payés une fois (config.offreSite), assemblés à partir de nos modules (les « minis monstres »
+// créés et optimisés par l'équipe) : le Site Starter (avec des pages de visibilité Google comprises) et le Site Maxi (le Starter, la
+// boutique en ligne, plus de pages Google, et la première année du forfait Mini offerte). D'autres pages pour Google se prennent en
+// extra (« page de visibilité Google »). Puis Autonomie (config.creationSeule, sans abonnement, export du site remis au client) ou Mini (config.forfaits[0], au mois,
 // sans engagement, modifications incluses, une demande à la fois). L'abonnement est facultatif. Trois extras : la page de
 // visibilité Google (payée une fois, par carte, depuis l'espace client), la traduction anglaise et la fonctionnalité spécifique
 // (sur devis). Chaque mot technique est expliqué la première fois qu'il apparaît sur une page.
@@ -18,14 +19,13 @@ const { site, creation, types, forfaits, fractionne, paiement, marche, fidelite,
 const eur = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ','));
 const mille = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ' '); // 1500 → 1 500
 const minus = (t) => t.charAt(0).toLowerCase() + t.slice(1);
-// Le site (config.offreSite) : le Site Essentiel, le même avec l'option e-commerce, l'option seule, et son délai indicatif.
+// Les deux sites (config.offreSite) : ESS = le Site Starter, BOU = le Site Maxi (le Starter avec la boutique en ligne).
 const { offreSite } = require('../config');
-const ESS = offreSite.site, BOU = offreSite.avecBoutique, ECO = offreSite.option;
-const eco = ECO.name.toLowerCase(); // « e-commerce »
+const ESS = offreSite.starter, BOU = offreSite.maxi;
 
 const mini = forfaits.find((f) => f.id === 'base') || forfaits[0]; // Mini, le seul abonnement, facultatif
-const dom = mini.domaine || 2; // le nom de domaine fourni par nos soins : en plus, par mois
-const avecDom = mini.month + dom; // le forfait Mini avec le nom de domaine
+// Le nom de domaine est compris dans le forfait Mini. Le client qui garde le sien reçoit des mois de forfait offerts (config : domaineMien).
+const moisMien = (mini.domaineMien || 1) > 1 ? `${mini.domaineMien} mois` : 'un mois';
 const AUTO = creationSeule.name; // sans abonnement
 const { sourcesMd, INDEPENDANT_DES } = require('../lib/components');
 const pageGoogle = aLaDemande.find((x) => x.id === 'packseo' && !x.retire) || { name: 'Page de visibilité Google', prix: 0 };
@@ -82,7 +82,7 @@ const pages = [
       { icon: 'piggy-bank', t: 'Des charges réduites au maximum', d: 'Nous dépensons le moins possible pour faire tourner la maison, et c’est votre facture qui en profite.' },
       { icon: 'user-check', t: 'Tout vérifié, page par page', d: 'Chaque site est relu et testé sur téléphone avant sa mise en ligne.' },
       { icon: 'key-round', t: 'L’accès à tout', d: 'Votre espace client montre toutes vos pages. Vous modifiez vous-même, ou vous nous demandez.' },
-      { icon: 'badge-euro', t: 'Un prix affiché', d: `${eur(ESS.price)} € le site, ${eur(BOU.price)} € avec une boutique, les mêmes pour tous, sans devis à attendre.` },
+      { icon: 'badge-euro', t: 'Un prix affiché', d: `${eur(ESS.price)} € le ${ESS.name}, ${eur(BOU.price)} € le ${BOU.name} avec sa boutique, les mêmes pour tous, sans devis à attendre.` },
       { icon: 'shield-check', t: 'Rien de sacrifié', d: 'Qualité, sécurité, visibilité sur Google et une vraie personne qui vous répond.' },
     ],
     body: `## Être visible ne devrait pas être un luxe
@@ -129,7 +129,7 @@ Moins de charges pour nous, un prix plus doux pour vous : c’est la première r
 
 ## Le travail répétitif, automatisé
 
-D’un site à l’autre, beaucoup de tâches reviennent : préparer les pages, alléger les photos, vérifier les liens, régler l’affichage sur téléphone. Nous avons automatisé une grande partie de ce travail. Ce qui demandait des heures se fait en quelques minutes, et c’est la deuxième raison de nos prix.${ESS.delai ? ` Votre site est prêt en ${ESS.delai}, avec ou sans l’option ${eco}.` : ''}
+D’un site à l’autre, beaucoup de tâches reviennent : préparer les pages, alléger les photos, vérifier les liens, régler l’affichage sur téléphone. Nous avons automatisé une grande partie de ce travail. Ce qui demandait des heures se fait en quelques minutes, et c’est la deuxième raison de nos prix.${ESS.delai ? ` Votre site est prêt en ${ESS.delai}, ${ESS.court} comme ${BOU.court}.` : ''}
 
 ## Ce qui est fait pour chaque site
 
@@ -147,7 +147,7 @@ Aucun site ne part en ligne sans ce contrôle.
 
 Pas de devis à attendre. Tout se lit dans le même ordre.
 
-1. **D’abord la création du site** : ${eur(ESS.price)} € le ${ESS.name}, et ${eur(ECO.prix)} € de plus avec l’option ${eco} pour vendre sur internet.
+1. **D’abord la création du site** : ${eur(ESS.price)} € le ${ESS.name}, avec ${ESS.pagesGoogle} pages de visibilité Google. Pour vendre sur internet, le ${BOU.name} à ${eur(BOU.price)} € ajoute la boutique, ${BOU.pagesGoogle} pages Google et la première année du forfait ${mini.name}.
 2. **Ensuite, Forfait ${AUTO} ou Forfait ${mini.name}** : vous gérez le site vous-même sans rien payer chaque mois, ou nous nous en occupons pour ${eur(mini.month)} € par mois, sans engagement.
 3. **Enfin, les extras, si besoin** : une ${minus(pageGoogle.name)} à ${prixPage} €, une traduction anglaise ou une fonctionnalité spécifique sur devis.
 
@@ -157,7 +157,7 @@ Le site se règle à la commande, d’un coup ou ${EN_FOIS}, au choix sur la pag
 
 Face à un site vitrine de ${marche.pagesCompare} pages fait par un indépendant, notre ${ESS.name} à ${eur(ESS.price)} €, qui en reprend les mêmes parties, coûte ${marche.foisTexte} fois moins, d’après les fourchettes publiées.
 
-Côté entretien, les prestataires consultés demandent ${eur(marche.entretienMin)} à ${eur(marche.entretienMax)} € par mois, l’hébergement étant souvent en plus. Le forfait ${mini.name} coûte ${eur(mini.month)} € par mois, ou ${eur(avecDom)} € avec le nom de domaine, hébergement et modifications compris : bien moins cher.
+Côté entretien, les prestataires consultés demandent ${eur(marche.entretienMin)} à ${eur(marche.entretienMax)} € par mois, l’hébergement étant souvent en plus. Le forfait ${mini.name} coûte ${eur(mini.month)} € par mois, avec l’hébergement, le nom de domaine et les modifications : bien moins cher.
 
 > Ces fourchettes viennent de prestataires, et chacun fixe ses prix. Des indépendants proposent aussi un site dès ${eur(INDEPENDANT_DES)} €, et l’écart devient alors presque nul.
 
@@ -250,11 +250,11 @@ Les autres métiers sont réunis sur la page [votre métier](/metiers/).
 
 ## Par où commencer
 
-Chez nous, c’est simple : un seul site, puis ce dont vous avez besoin.
+Chez nous, c’est simple : deux sites au choix, puis ce dont vous avez besoin.
 
-- **${ESS.name}, ${eur(ESS.price)} €** : exister sur internet et être joignable.
-- **Option ${eco}, + ${eur(ECO.prix)} €** : vendre sur internet.
-- **Pages de visibilité Google, ${prixPage} € la page** : être trouvé sur plus de recherches, quand vous voulez.
+- **${ESS.name}, ${eur(ESS.price)} €** : exister sur internet, être joignable, avec ${ESS.pagesGoogle} pages de visibilité Google.
+- **${BOU.name}, ${eur(BOU.price)} €** : vendre sur internet, avec ${BOU.pagesGoogle} pages de visibilité Google et la première année du forfait ${mini.name} offerte.
+- **D’autres pages de visibilité Google, ${prixPage} € la page** : être trouvé sur plus de recherches, quand vous voulez.
 
 Ensuite, vous gérez votre site vous-même avec le forfait ${AUTO}, ou nous nous en occupons avec le forfait ${mini.name}, à ${eur(mini.month)} € par mois. Les prix sont détaillés sur la page [tarifs](/tarifs/).
 
@@ -263,7 +263,7 @@ Ensuite, vous gérez votre site vous-même avec le forfait ${AUTO}, ou nous nous
       { q: 'Ma page Facebook ne suffit pas ?', a: 'Elle suffit pour garder le contact avec vos abonnés. Pour être trouvé par quelqu’un qui ne vous connaît pas encore, un site internet fait mieux. Les deux vont très bien ensemble.' },
       { q: 'J’ai déjà une fiche Google, à quoi bon un site ?', a: 'La fiche indique votre adresse, vos horaires et vos avis. Le site raconte ce que vous faites, et pourquoi vous choisir. Une fiche reliée à un vrai site inspire aussi davantage confiance.' },
       { q: 'Un site, c’est compliqué à tenir à jour ?', a: `Pas si quelqu’un s’en charge pour vous. Avec le forfait ${mini.name}, vous envoyez vos changements depuis votre espace client, et ils sont faits pour vous.` },
-      { q: 'Par quoi commencer ?', a: `Par le ${ESS.name}. Vous vendez en ligne ? Cochez l’option ${eco}. Vous comptez sur Google pour trouver des clients ? Ajoutez des pages de visibilité Google une fois le site en ligne.` },
+      { q: 'Par quoi commencer ?', a: `Par le ${ESS.name}. Vous vendez en ligne ? Prenez plutôt le ${BOU.name}. Vous comptez beaucoup sur Google pour trouver des clients ? Ajoutez des pages de visibilité Google à celles déjà comprises, une fois le site en ligne.` },
     ],
     voir: ['/etre-visible-sur-google/', '/guides/site-une-page-ou-site-vitrine/', '/metiers/'],
     cta: { titre: 'Devenez visible, sans prise de tête', texte: 'Dites-nous ce que vous faites, on s’occupe du reste.' },
@@ -384,7 +384,7 @@ Vos questions avant la commande ne vous engagent à rien. Si notre offre ne corr
 
 ## Nos engagements
 
-- **Un prix affiché** : ${eur(ESS.price)} € le site, ${eur(BOU.price)} € avec l’option ${eco}, le même pour tout le monde.
+- **Un prix affiché** : ${eur(ESS.price)} € le ${ESS.court}, ${eur(BOU.price)} € le ${BOU.court} avec la boutique en ligne, le même pour tout le monde.
 - **Aucun abonnement imposé** : le forfait ${mini.name} est facultatif et sans engagement.
 - **Le nom de domaine à votre nom** : l’adresse de votre site vous appartient.
 - **Vous repartez avec votre site** : l’export reste possible à tout moment.
@@ -451,7 +451,9 @@ Votre site reste en ligne, protégé et à jour, donc visible, sans que vous aye
 - **Vos modifications**, incluses, une demande à la fois.
 - **Votre espace client**, où vous faites vos demandes et commandez vos extras.
 
-Et le nom de domaine, l’adresse de votre site ? Vous en avez déjà un : le forfait reste à ${eur(mini.month)} € par mois. Vous n’en avez pas : nous le réservons à votre nom, et le forfait passe à ${eur(avecDom)} € par mois (${eur(dom)} € de plus).
+Et le nom de domaine, l’adresse de votre site ? Il est compris dans le forfait : nous le réservons à votre nom, sans rien de plus à payer. Vous en avez déjà un ? Il reste le vôtre, et nous vous offrons ${moisMien} de forfait.
+
+Avec le ${BOU.name}, le forfait ${mini.name} est offert pendant ${BOU.moisOfferts} mois, à partir de la mise en ligne.
 
 ## Demander une modification
 
@@ -526,7 +528,7 @@ Artisans, commerçants, gîtes, associations : beaucoup d’activités d’ici f
 - **En rendez-vous**, à Charleville-Mézières, Sedan, Rethel, ${ville} ou dans un village autour : on regarde ensemble ce que vous faites, vos photos et vos idées.
 - **À distance** : vous nous écrivez ou on s’appelle, puis vous suivez tout depuis votre espace client.
 
-Dans les deux cas, le tarif ne change pas : le ${ESS.name} coûte ${eur(ESS.price)} €, et ${eur(BOU.price)} € quand on y ajoute l’option ${eco}. Ensuite, c’est le forfait ${AUTO}, sans abonnement, ou le forfait ${mini.name}, à ${eur(mini.month)} € par mois. Le détail est sur la page [tarifs](/tarifs/).
+Dans les deux cas, le tarif ne change pas : le ${ESS.name} coûte ${eur(ESS.price)} €, et le ${BOU.name}, avec sa boutique en ligne, ${eur(BOU.price)} €. Ensuite, c’est le forfait ${AUTO}, sans abonnement, ou le forfait ${mini.name}, à ${eur(mini.month)} € par mois. Le détail est sur la page [tarifs](/tarifs/).
 
 ## Être trouvé près de chez vous
 

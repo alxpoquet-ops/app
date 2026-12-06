@@ -215,6 +215,28 @@ function lancementNote(t, { tag = 'span', cls = '' } = {}) {
 }
 // La phrase, pour un texte courant (pages Tarifs, Créer mon site, accueil)
 const lancementPhrase = () => (enLancement() ? `${lancement.nom} : ${euro(ESSENTIEL.price)} la création pour toute commande passée jusqu’au ${lancement.jusquauTexte}, ${euro(ESSENTIEL.prixNormal)} ensuite.` : '');
+// 6 décembre 2026 (Alex : « 20 pourcent pour toute offre de lancement. Site comme flyer comme mails ») : un code, le même partout.
+const codeLancementOk = () => !!(evenement && evenement.code && evenement.remise && (!evenement.fin || new Date() <= new Date(evenement.fin + 'T23:59:59')));
+const codeLancement = ({ tag = 'p', cls = '' } = {}) => (codeLancementOk() ? `<${tag} class="code-lancement${cls ? ' ' + cls : ''}">${icon('ticket')}<span><strong>Offre de lancement : -${evenement.remise} %</strong> sur la création avec le code <b>${esc(evenement.code)}</b>, jusqu’au ${esc(evenement.finTexte || evenement.fin)}.</span></${tag}>` : '');
+// Ce que le Site Maxi ajoute au Starter (Alex, 6 décembre 2026 : « dire ce qui est ajouté, donc mode de paiement et tout ») : seulement du vrai
+// (boutique-gestion.php : Stripe, PayPal, virement, chèque, à la livraison, d'autres sur demande ; livraison et retrait ; articles illimités).
+const MOYENS_PAIEMENT = ['Carte bancaire', 'Apple Pay', 'Google Pay', 'PayPal', 'Virement', 'Chèque', 'Paiement à la livraison', 'Et d’autres sur demande'];
+function maxiAjoute() {
+  const an = MAXI.moisOfferts ? euro(MAXI.moisOfferts * forfaits[0].month) : '';
+  const bloc = (ic, titre, txt) => `<li class="ajout c-${MAXI.color}">${icon(ic)}<div><strong>${titre}</strong><span>${txt}</span></div></li>`;
+  return `<div class="maxi-ajoute">
+  <h3>Ce que le ${esc(MAXI.name)} ajoute au Starter</h3>
+  <ul class="ajouts">
+    ${bloc('shopping-bag', 'Une vraie boutique', 'Vos produits et vos services en nombre illimité, le panier, les e-mails de commande automatiques. Vous gérez tout depuis votre espace client, même sur votre téléphone.')}
+    ${bloc('credit-card', 'Beaucoup de moyens de paiement', 'Vos clients paient comme ils préfèrent, en toute sécurité, sans être obligés de créer un compte.')}
+    ${bloc('package', 'Livraison ou retrait', 'Vous choisissez vos frais de livraison, la livraison offerte dès un montant, ou le retrait sur place.')}
+    ${bloc('search-check', `${MAXI.pagesGoogle} pages pour Google`, `${ESSENTIEL.pagesGoogle} avec le Starter, ${MAXI.pagesGoogle} avec le Maxi : votre boutique est trouvée sur beaucoup plus de recherches.`)}
+    ${bloc('smartphone', 'Nos outils de gestion', `Votre espace client pour gérer la boutique, vos pages et vos modifications, même depuis votre téléphone, et Cerise pour répondre à vos questions.`)}
+    ${MAXI.moisOfferts ? bloc('gift', 'La première année offerte', `${MAXI.moisOfferts} mois de forfait ${esc(forfaits[0].name)} : hébergement, nom de domaine, sauvegardes, sécurité et modifications, soit ${an} que vous ne payez pas.`) : ''}
+  </ul>
+  <ul class="paiements" aria-label="Moyens de paiement possibles">${MOYENS_PAIEMENT.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>
+</div>`;
+}
 const INCLUS_SITE = ESSENTIEL.inclus;
 // « On s'occupe de tout » (Mini) et « Je gère tout moi-même » (Autonomie)
 const INCLUS_NOUS = forfaits[0].main;
@@ -271,15 +293,16 @@ ${dedans}
 ${monstre}
 </svg>`;
 }
-function siteOffreCarte(t, { compact = false, choose = true } = {}) {
+function siteOffreCarte(t, { compact = false, choose = true, sansPages = false } = {}) {
   return `<article class="site-carte c-${t.color}${t.vedette ? ' is-vedette' : ''} reveal"${compact ? '' : ` id="${ancreSite(t)}"`}>
     <span class="site-art" aria-hidden="true">${siteIcone(t)}</span>
     <p class="site-nom">${esc(t.name)}</p>
     <p class="site-but">${icon('arrow-right')}<span>${esc(t.but)}</span></p>
-    <p class="site-prix"><b>${euro(t.price)}</b><small>la création, une fois</small></p>
+    <p class="site-prix"><b>${euro(t.price)}</b><small>la création</small></p>
     ${lancementNote(t, { tag: 'p' })}
-    <p class="site-pages">${icon('search-check')}<span><strong>${t.pagesGoogle} pages</strong> de visibilité Google comprises</span></p>
+    ${sansPages ? '' : `<p class="site-pages">${icon('search-check')}<span><strong>${t.pagesGoogle} pages</strong> de visibilité Google comprises</span></p>`}
     ${t.moisOfferts ? `<p class="site-cadeau">${icon('gift')}<span><strong>La première année offerte</strong> : hébergement et nom de domaine</span></p>` : ''}
+    ${t.id === 'boutique' && marche.boutiqueMin ? `<p class="site-compare">Ailleurs, une boutique en ligne coûte souvent ${euro(marche.boutiqueMin)} à ${euro(marche.boutiqueMax)}.</p>` : ''}
     ${listePlus(t.inclus.filter((x) => !/pages de visibilité Google comprises|offerts la première année/.test(x)), { vis: 99 })}
     ${choose ? `<p class="site-go"><a class="btn ${t.vedette ? 'btn-primary' : 'btn-light'}" href="${creerUrl({ type: t.id })}">${icon(t.id === 'boutique' ? 'shopping-bag' : 'wand-sparkles')}<span>Choisir le ${esc(t.court || t.name)}</span></a></p>` : ''}
   </article>`;
@@ -310,10 +333,13 @@ function formuleCarte(f, { compact = false } = {}) {
 // compact : pour l'accueil (moins de lignes) ; choose : avec les boutons
 // Deux choses bien séparées : « Créer le site » (une seule fois) et « Le faire vivre » (Autonomie ou Mini).
 // 6 décembre 2026 : deux offres, le Site Starter et le Site Maxi, et les pages de visibilité Google en plus, à côté.
-function offre({ compact = false, choose = true } = {}) {
+// sansPages (accueil, Alex, 6 décembre 2026 : « parle de page de visibilité mais n'en parle pas sur la page d'accueil »)
+function offre({ compact = false, choose = true, sansPages = false } = {}) {
   return `<div class="offre offre-finale${compact ? ' is-compact' : ''}" id="offre">
   <p class="offre-k"><span>1</span>La création de votre site, ${DES}</p>
-  <div class="site-cartes">${siteOffreCarte(ESSENTIEL, { compact, choose })}${siteOffreCarte(MAXI, { compact, choose })}${pagesGoogleCarte({ compact })}</div>
+  ${compact ? "" : codeLancement()}
+  <div class="site-cartes${sansPages ? ' is-duo' : ''}">${siteOffreCarte(ESSENTIEL, { compact, choose, sansPages })}${siteOffreCarte(MAXI, { compact, choose, sansPages })}${sansPages ? '' : pagesGoogleCarte({ compact })}</div>
+  ${compact ? '' : maxiAjoute()}
   <p class="offre-sous">${icon('calendar-check')}<span>Réglé à la commande, en une fois ou en ${lissageTxt} fois avec ${ORGANISMES}, directement sur la page de paiement.</span></p>
   <p class="offre-k"><span>2</span>Ensuite, le forfait ${esc(creationSeule.name)} ou le forfait ${esc(ABO.name)}</p>
   <div class="formules is-duo">${[creationSeule, ...forfaits].map((f) => formuleCarte(f, { compact })).join('')}</div>
@@ -394,7 +420,7 @@ function economie() {
 const AVANTAGES = [
   { ico: 'heart-handshake', c: 'lilac', t: 'Une équipe, toujours là', d: 'Nous créons votre site et répondons à vos messages. Chaque page est vérifiée par l’équipe avant la mise en ligne.', court: true },
   { ico: 'chart-line', c: 'sky', t: 'Des Minis Monstres qui veillent', d: `Avec le forfait ${ABO.name}, ils sauvegardent votre site, le tiennent à jour et relèvent vos visites, que vous retrouvez dans votre espace client.`, court: true },
-  { ico: 'list-checks', c: 'peach', t: 'Toutes vos pages sous les yeux', d: 'Votre espace client liste chaque page de votre site, pages de visibilité Google comprises, avec un lien pour la voir et un autre pour la modifier.', court: true },
+  { ico: 'list-checks', c: 'peach', t: 'Toutes vos pages sous les yeux', d: 'Votre espace client liste chaque page de votre site, avec un lien pour la voir et un autre pour la modifier.', court: true },
   { ico: 'pencil', c: 'pink', t: 'Vous modifiez quand vous voulez', d: `Avec le forfait ${ABO.name}, un texte ou une photo se change en direct, depuis le bouton « Modifier mon site moi-même ».`, court: true },
   { ico: 'book-open', c: 'butter', t: 'Des tutos pour chaque bouton', d: 'De petits tutos gratuits expliquent chaque étape et chaque bouton de votre espace client, en quelques minutes.' },
   { ico: 'key-round', c: 'mint', t: 'Votre site reste à vous', d: `Le nom de domaine est à votre nom, le forfait ${ABO.name} est sans engagement, et votre site vous suit si vous partez.` },
@@ -552,7 +578,7 @@ function siteCarte({ name = 'b-type', court = false } = {}) {
         <span class="cf-art" aria-hidden="true">${petit(t.monstre, { humeur: 'ravi' })}</span>
         <span class="cf-corps">
           <strong class="cf-nom">${esc(t.name)}</strong>
-          <span class="cf-prix"><b>${euro(t.price)}</b><small>une fois</small></span>
+          <span class="cf-prix"><b>${euro(t.price)}</b><small>la création</small></span>
           ${lancementNote(t)}
           <span class="cf-but">${icon('search-check')}${t.pagesGoogle} pages de visibilité Google comprises</span>
           ${t.moisOfferts ? `<span class="cf-but cf-cadeau">${icon('gift')}Hébergement et nom de domaine offerts la première année</span>` : ''}
@@ -632,7 +658,7 @@ function optionChoices() { return ''; }
 // Le code événement (foire, marché, salon) : -20 % sur la création. Vérifié par le serveur à la commande.
 function codeEvenementBox({ name = '' } = {}) {
   return `<div class="b-code" data-code-box>
-  <label for="${name || 'b-code'}"><strong>${icon('ticket')}Code promo</strong><small>Vous avez un code promo ? Entrez-le ici.</small></label>
+  <label for="${name || 'b-code'}"><strong>${icon('ticket')}Code promo</strong><small>Vous avez un code promo ? Entrez-le ici.${codeLancementOk() ? ` Offre de lancement : ${esc(evenement.code)}, -${evenement.remise} % jusqu’au ${esc(evenement.finTexte || evenement.fin)}.` : ''}</small></label>
   <input id="${name || 'b-code'}" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="30" placeholder="Votre code (facultatif)"${name ? ` name="${name}"` : ''} data-code-evenement>
   <p class="b-code-etat" data-code-etat aria-live="polite"></p>
 </div>`;
@@ -978,5 +1004,6 @@ module.exports = {
   DES, MAXI, DOM_MIEN,
   siteOffreCarte, optionEcommerceCarte, pagesGoogleCarte, modulesSite, siteIcone, positionnement, demoBande, ESSENTIEL, BOUTIQUE_T, ECOMMERCE, revisionsNote, phrase, prixPageSeo, packsSeo,
   configurator, phoneEdit, phoneSocial, statsCard, comparatifTable, objections, avantagesNous, prixJuste,
+  codeLancement, codeLancementOk, maxiAjoute, MOYENS_PAIEMENT,
   CERISE, BRICOU, PEPITE, presente, imgMonstre, DOM, DOMAINE_REGLE, DOMAINE_PLUS, petit, bouille, deco, PETIT_SECTION, bandeGrid, alexPortrait, nomI,
 };

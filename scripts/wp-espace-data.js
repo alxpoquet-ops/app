@@ -86,7 +86,8 @@ process.stdout.write(
     // apercuNote 101 : l'aperçu personnalisé du site est éteint (Alex, 25 novembre 2026 : il ne donne pas envie ; le mail se
     // concentre sur trois arguments : moins cher, un suivi, tout vous appartient). 80 le rallumerait pour les meilleurs prospects.
     // telephone : le numéro d'Alex (donné le 26 novembre 2026), pour « Appelez-nous ou laissez-nous un SMS au … » dans le mail de prospection.
-    prospection: Object.assign({ remise: 70, jours: 30, relanceJours: 7, relanceClicJours: 3, apercuNote: 101, telephone: '06 02 46 12 58',
+    // 6 décembre 2026 : 20 % pour toute offre de lancement (site, flyer, mails), plus de test 70/50/30 pour les nouvelles entreprises
+    prospection: Object.assign({ remise: 20, jours: 30, relanceJours: 7, relanceClicJours: 3, apercuNote: 101, telephone: '06 02 46 12 58',
     }, cfg.prospection || {}),
     // le prix d'entrée d'un site fait par une agence (config.marche, sources citées sur la page Comparatif) : pour dire
     // « 4 à 5 fois moins cher qu'une agence » dans le mail de prospection, calculé et jamais écrit à la main

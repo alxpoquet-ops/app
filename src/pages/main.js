@@ -172,7 +172,7 @@ function vitrineSvg() {
 const COMPRIS = () => [
   ['layout-grid', 'mint', 'Un site complet, à votre image', `${esc(listeEt(MODULES_SITE.map((x, i) => (i ? x.toLowerCase() : x))))} : vos couleurs, vos photos, vos mots.`],
   ['gauge', 'sky', 'Rapide, sûr et bien vu de Google', 'Lisible sur téléphone, léger à charger, et préparé pour que Google comprenne ce que vous faites et où.'],
-  ['search-check', 'mint', 'Des pages pour être trouvé sur Google', `${ESS.pagesGoogle} pages de visibilité Google comprises avec le ${esc(ESS.court)}, ${MAXI.pagesGoogle} avec le ${esc(MAXI.court)}, écrites pour les recherches de vos clients. D’autres s’ajoutent quand vous voulez.`],
+  ['heart-handshake', 'mint', 'Une vraie équipe qui vous répond', `Une question, une modification : vous la demandez depuis votre espace client, et l’équipe s’en occupe avec le forfait ${esc(ABO.name)}.`],
   ['shield-check', 'sky', 'Hébergé, protégé, sauvegardé', `Avec le forfait ${esc(ABO.name)}, l’hébergement, la sécurité, les sauvegardes et la maintenance sont faits pour vous.`],
 ];
 function home() {
@@ -183,7 +183,8 @@ function home() {
       <p class="hero-sur">${icon('store')}Création de site internet professionnel</p>
       <h1>Votre activité mérite <mark>d’être vue</mark>.</h1>
       <p class="hero-lead">Sans site internet, c’est une belle vitrine, mais dans une rue où personne ne passe. On crée le vôtre, et on vous rend visible.</p>
-      <p class="hero-prix"><span>Votre site</span><strong>${DES}</strong><small>payé une fois, avec ${ESS.pagesGoogle} pages pour Google</small></p>
+      <p class="hero-prix"><span>Votre site</span><strong>${DES}</strong></p>
+      ${C.codeLancement({ cls: 'hero-code' })}
       <div class="hero-ctas">${C.btnCreer('btn-primary btn-lg')}<a class="hero-lien" href="#compris">Tout ce qui est compris${icon('arrow-right')}</a></div>
       <ul class="hero-points">
         <li>${icon('check')}Un site soigné, suivi par l’équipe</li>
@@ -212,8 +213,8 @@ function home() {
 
 <section class="section section-soft" id="tarifs-accueil"><div class="container">
   <h2 class="section-title">Votre site <mark>${DES}</mark></h2>
-  <p class="section-sub">Deux offres, des prix affichés et les mêmes pour tous. Vous payez votre site une fois, et il est à vous.</p>
-  ${commun(C.offre({ compact: true }))}
+  <p class="section-sub">Deux offres, des prix affichés et les mêmes pour tous. Votre site est à vous.</p>
+  ${commun(C.offre({ compact: true, sansPages: true }))}
 </div></section>
 
 <section class="section" id="compris"><div class="container">
@@ -284,7 +285,7 @@ ${C.ctaBand({ title: 'On ouvre votre vitrine ?', text: `Le ${esc(ESS.name)} à $
     path: '/',
     bodyClass: 'page-accueil',
     title: `Création de site internet professionnel dès ${ESS.price} € | Les Minis Monstres`,
-    description: `Votre site internet professionnel dès ${ESS.price} €, avec ${ESS.pagesGoogle} pages pour Google. Le ${MAXI.name} à ${MAXI.price} € : boutique, ${MAXI.pagesGoogle} pages, première année offerte.`,
+    description: `Votre site internet professionnel dès ${ESS.price} €, soigné et suivi par l’équipe. Le ${MAXI.name} à ${MAXI.price} € : la boutique en ligne et la première année offerte.`,
     crumbs: [HOME],
     body,
     priority: 1,
@@ -473,7 +474,7 @@ Vous êtes fleuriste à Reims. Une cliente tape « fleuriste Reims » sur Google
     <div class="feat reveal">${icon('zap')}<h3>Des bases solides</h3><p>Un site rapide, sécurisé, lisible sur téléphone, que Google sait lire.</p></div>
     <div class="feat reveal">${icon('map-pin')}<h3>Le référencement local</h3><p>Fiche Google, pages pour vos villes, avis clients : pour sortir quand on cherche près de chez vous.</p></div>
     <div class="feat reveal">${icon('pen-tool')}<h3>Des contenus utiles</h3><p>Des pages qui répondent aux vraies questions de vos clients, écrites avec soin et relues.</p></div>
-    <div class="feat reveal">${icon('chart-line')}<h3>Des pages en plus, payées une fois</h3><p>Une page de visibilité Google coûte ${euro(pack.price.once)}. Mirette prépare le sujet avec vous, et la page est vérifiée avant sa mise en ligne.</p></div>
+    <div class="feat reveal">${icon('chart-line')}<h3>Des pages en plus, sans abonnement</h3><p>Une page de visibilité Google coûte ${euro(pack.price.once)}. Mirette prépare le sujet avec vous, et la page est vérifiée avant sa mise en ligne.</p></div>
   </div>
 </div></section>
 

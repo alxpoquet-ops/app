@@ -2,8 +2,9 @@
 // Règles (scripts/check.js) : title de 65 caractères au plus, description de 120 à 160, aucun tiret long
 // ni demi-cadratin, aucun point-virgule, aucun prix écrit en dur (tout vient de config.js), aucun client,
 // avis ou chiffre inventé, et pas de phrase de 9 mots ou plus reprise d'une autre page.
-// Offre du 21 novembre 2026 : un seul site payé une fois, le Site Essentiel (config.offreSite), assemblé à partir de nos modules,
-// avec l'option e-commerce (+ 200 €). Le Site Visibilité est retiré : les pages pour Google sont l'extra packseo (10 € la page).
+// Offre du 6 décembre 2026 : deux sites payés une fois (config.offreSite), assemblés à partir de nos modules : le Site Starter
+// (avec des pages de visibilité Google comprises) et le Site Maxi (le Starter, la boutique en ligne, plus de pages Google et la
+// première année du forfait Mini offerte). D'autres pages pour Google se prennent avec l'extra packseo.
 // Puis Autonomie (config.creationSeule, sans abonnement, export du site remis au client) ou Mini (config.forfaits[0], au mois,
 // sans engagement, modifications incluses, une demande à la fois). L'abonnement est facultatif. Trois extras : la page de
 // visibilité Google (payée une fois, par carte), la traduction anglaise et la fonctionnalité spécifique (sur devis).
@@ -11,7 +12,7 @@
 // Ton (tour global du 19 novembre 2026) : « nous / on », Alex nommé quand c'est utile (jamais « je »), vouvoiement, « site internet »,
 // « modification ». Chaque page ouvre sur la visibilité (un site rend visible, c'est notre métier) et garde l'ordre de l'offre :
 // le site, puis Autonomie ou Mini, enfin les extras. Pages courtes, pensées pour le téléphone.
-// options : les conseils de la page (« Ce qu’on vous conseille »). Ids acceptés : 'boutique' (l'option e-commerce),
+// options : les conseils de la page (« Ce qu’on vous conseille »). Ids acceptés : 'boutique' (le Site Maxi, avec son prix),
 // 'base' (l'abonnement Mini), ou l'id d'un extra de config.aLaDemande encore proposé ('packseo', 'anglais', 'specifique').
 // Le prix affiché vient de config.js. Chaque « pourquoi » doit coller à ce qui est conseillé.
 // (Le code événement a été retiré le 17 novembre 2026 : un seul champ « Code promo » à la commande ; le parrainage est retiré.)
@@ -21,15 +22,17 @@ const eur = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', 
 const mille = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ' '); // 1500 → 1 500
 
 const { offreSite, aLaDemande } = require('../config');
-const ESS = offreSite.site, BOU = offreSite.avecBoutique, ECO = offreSite.option; // le site, le site avec l'option, l'option
-const eco = ECO.name.toLowerCase(); // « e-commerce »
+const ESS = offreSite.starter, BOU = offreSite.maxi; // le Site Starter, et le Site Maxi (le Starter avec la boutique en ligne)
 const prixPage = eur((aLaDemande.find((x) => x.id === 'packseo' && !x.retire) || { prix: 0 }).prix); // une page de visibilité Google
 const mini = forfaits.find((f) => f.id === 'base') || forfaits[0]; // Mini, le seul abonnement, facultatif
 const AUTO = creationSeule.name; // sans abonnement
 const delaiModif = `jusqu’à ${mini.delai.replace(/ heures?$/, ' h')}`; // une modification peut prendre jusqu'à 48 h
-const prix = eur(ESS.price); // le Site Essentiel
-const prixOption = eur(ECO.prix); // l'option e-commerce
-const prixBoutique = eur(BOU.price); // le Site Essentiel avec l'option e-commerce
+const prix = eur(ESS.price); // le Site Starter
+const prixBoutique = eur(BOU.price); // le Site Maxi, avec la boutique
+const pagesStarter = ESS.pagesGoogle; // les pages de visibilité Google comprises dans le Starter
+const pagesMaxi = BOU.pagesGoogle; // et dans le Maxi
+// Le nom de domaine est compris dans le forfait Mini. Le client qui garde le sien reçoit des mois de forfait offerts (domaineMien).
+const moisMien = (mini.domaineMien || 1) > 1 ? `${mini.domaineMien} mois` : 'un mois';
 const EN_FOIS = `en ${fractionne.fois} fois avec ${fractionne.organismes}`; // par un organisme externe, sur la page de paiement
 const marcheVitrine = `${mille(marche.vitrineMin)} et ${mille(marche.vitrineMax)} €`;
 const remise = `${evenement.remise} %`; // le code événement, sur la création du site
@@ -92,7 +95,7 @@ Prenez l’habitude de photographier avant et après, même au téléphone. Troi
 
 Vous proposez plusieurs prestations, par exemple plomberie, chauffage et salle de bain ? Chacune mérite sa page. Celui qui cherche « installation pompe à chaleur » tombe alors sur la page qui en parle, et pas sur un texte fourre-tout.
 
-C’est le rôle des pages de visibilité Google : ${prixPage} € la page, ajoutées une fois votre ${ESS.name} en ligne, et écrites pour des recherches comme « recherche de fuite » dans votre secteur. Pour un seul métier, simple à présenter, le ${ESS.name} seul peut suffire. Le guide [une page ou un site vitrine](/guides/site-une-page-ou-site-vitrine/) vous aide à trancher.
+C’est le rôle des pages de visibilité Google, écrites pour des recherches comme « recherche de fuite » dans votre secteur. Le ${ESS.name} en comprend ${pagesStarter}, et d’autres s’ajoutent une fois le site en ligne, à ${prixPage} € la page. Pour un seul métier, simple à présenter, celles du ${ESS.court} suffisent souvent. Le guide [une page ou un site vitrine](/guides/site-une-page-ou-site-vitrine/) vous aide à trancher.
 
 Le site fait équipe avec votre [fiche Google](/guides/fiche-google-entreprise/) : la fiche vous place sur la carte, le site achève de convaincre.
 
@@ -104,14 +107,14 @@ Un tarif change, une nouvelle photo arrive ? Avec le forfait ${mini.name}, envoy
 
 ## Combien ça coûte
 
-- **La création du site** : ${prix} € pour le ${ESS.name}, puis ${prixPage} € par page de visibilité Google, si vous en voulez.
+- **La création du site** : ${prix} € pour le ${ESS.name}, avec ${pagesStarter} pages de visibilité Google comprises, puis ${prixPage} € par page de plus, si vous en voulez.
 - **Ensuite** : le forfait ${AUTO}, sans abonnement, ou le forfait ${mini.name}, à ${eur(mini.month)} € par mois et sans engagement.
 
 Vous payez le site à la commande, d’un coup ou ${EN_FOIS}, au choix sur la page de paiement.
 
 Pour comparer, un site vitrine de ${marche.pagesCompare} pages confié à un indépendant se paie en général entre ${marcheVitrine}, d’après des fourchettes publiées par des prestataires (les [sources](/pourquoi-moins-cher/) sont citées). Tout est détaillé sur la page [tarifs](/tarifs/).`,
     faq: [
-      { q: 'Combien coûte un site internet pour un artisan ?', a: `${prix} € la création d’un ${ESS.name}, et ${prixPage} € par prestation que vous voulez mettre en avant sur Google. Ensuite, c’est le forfait ${AUTO}, sans rien payer chaque mois, ou le forfait ${mini.name}, à ${eur(mini.month)} € par mois.` },
+      { q: 'Combien coûte un site internet pour un artisan ?', a: `${prix} € la création d’un ${ESS.name}, qui met déjà ${pagesStarter} prestations en avant sur Google, puis ${prixPage} € par prestation de plus. Ensuite, c’est le forfait ${AUTO}, sans rien payer chaque mois, ou le forfait ${mini.name}, à ${eur(mini.month)} € par mois.` },
       { q: 'Je travaille sur une grande zone, comment être trouvé partout ?', a: 'Citez les principales communes où vous travaillez, sans en aligner des dizaines. Une liste honnête sur le site, et une zone bien réglée sur votre fiche Google, valent mieux qu’une page par village.' },
       { q: 'Je n’ai presque pas de photos de chantier, est-ce un problème ?', a: 'Non. On démarre avec ce que vous avez, même deux clichés pris au téléphone. Le site s’étoffe ensuite chantier après chantier.' },
       { q: 'J’ai déjà un vieux site, faut-il tout recommencer ?', a: 'Le nouveau site est fait à neuf, mais vos textes et vos photos servent de base. Si vous avez déjà un nom de domaine, vous le gardez, et nous le relions au nouveau site.' },
@@ -142,7 +145,7 @@ Pour comparer, un site vitrine de ${marche.pagesCompare} pages confié à un ind
       texte: 'Une page principale pour présenter la pratique et donner envie de prendre contact, puis des pages de conseils qui répondent chacune à une question précise que l’on tape sur Google. C’est un bon modèle pour un praticien qui veut rester simple.',
     },
     options: [
-      { id: 'packseo', pourquoi: 'Une page de plus sur une question que l’on se pose avant de consulter pour la première fois. Elle se commande après coup, dans votre espace client, et se paie une fois.' },
+      { id: 'packseo', pourquoi: 'Une page de plus sur une question que l’on se pose avant de consulter pour la première fois. Elle se commande après coup, dans votre espace client, sans abonnement.' },
     ],
     body: `## On vous cherche avant d’oser vous appeler
 
@@ -184,7 +187,7 @@ Chaque phrase est ensuite relue avant la mise en ligne, surtout les plus délica
 
 ## Le prix
 
-- **Le site** : le ${ESS.name}, à ${prix} €. Puis, pour donner sa page à chaque pratique, ${prixPage} € la page de visibilité Google.
+- **Le site** : le ${ESS.name}, à ${prix} €, avec ${pagesStarter} pages de visibilité Google pour donner sa page à chaque pratique. Au-delà, ${prixPage} € la page.
 - **Ensuite** : le forfait ${AUTO} si vous gérez tout seul, ou le forfait ${mini.name}, à ${eur(mini.month)} € par mois et sans engagement.
 
 Avec le forfait ${mini.name}, vos horaires ou vos tarifs bougent ? Vous le demandez, et c’est fait pour vous. Vous avez déjà un agenda en ligne ? Un bouton du site y mène, sans rien payer de plus. Les deux formules sont présentées sur la page [tarifs](/tarifs/).`,
@@ -220,7 +223,7 @@ Avec le forfait ${mini.name}, vos horaires ou vos tarifs bougent ? Vous le deman
       texte: 'Ici, tout est fait main, pièce par pièce. Le site laisse toute la place aux créations, et la boutique en ligne, qui ouvre très bientôt, permettra de les commander sans passer par l’atelier.',
     },
     options: [
-      { id: 'boutique', pourquoi: `Avec l’option ${eco}, vos pièces se choisissent, se paient en ligne et partent vers leur acheteur, même quand l’atelier est fermé.` },
+      { id: 'boutique', pourquoi: `Avec le ${BOU.name}, vos pièces se choisissent, se paient en ligne et partent vers leur acheteur, même quand l’atelier est fermé.` },
       { id: 'packseo', pourquoi: 'Une page de plus sur une technique ou une matière, là où les amateurs commencent leurs recherches. Vous la commandez une fois le site lancé, sans abonnement.' },
     ],
     body: `## Un atelier que l’on voit de partout
@@ -258,7 +261,7 @@ Vous nous envoyez vos photos et quelques notes sur chaque pièce. La petite band
 
 ## Le prix
 
-- **La création du site** : ${prix} € le ${ESS.name} pour la galerie, et ${prixOption} € de plus avec l’option ${eco} pour vendre en ligne.
+- **La création du site** : ${prix} € le ${ESS.name} pour la galerie, ou ${prixBoutique} € le ${BOU.name} pour vendre en ligne, avec ${pagesMaxi} pages de visibilité Google.
 - **Ensuite** : le forfait ${AUTO} ou le forfait ${mini.name}, à ${eur(mini.month)} € par mois, sans engagement.
 
 Le site se règle en commandant, d’un coup ou ${EN_FOIS}. Une nouvelle collection à présenter ? Avec le forfait ${mini.name}, c’est une modification incluse.`,
@@ -266,7 +269,7 @@ Le site se règle en commandant, d’un coup ou ${EN_FOIS}. Une nouvelle collect
       { q: 'Faut-il un statut pour vendre ses créations en ligne ?', a: 'Oui, dès que vous vendez de façon régulière. La micro-entreprise est la solution la plus courante pour démarrer. Les artistes auteurs ont un régime à part : renseignez-vous auprès de l’Urssaf avant d’ouvrir la boutique.' },
       { q: 'Mes photos sont-elles protégées une fois en ligne ?', a: 'Vos œuvres et vos photos restent à vous : le droit d’auteur s’applique sans aucune démarche. Nous publions des images assez grandes pour être belles à l’écran, sans mettre en ligne vos fichiers en pleine qualité.' },
       { q: 'Je vends déjà sur une place de marché, un site est-il utile ?', a: 'Oui, les deux se complètent. La place de marché amène du passage. Votre site, lui, porte votre nom, sans concurrent affiché à côté.' },
-      { q: 'Combien coûte un site avec boutique pour un créateur ?', a: `Le ${ESS.name} avec l’option ${eco} coûte ${prixBoutique} € pour la création. Il comprend le site, le panier, le paiement en ligne sécurisé et le suivi des commandes. Vous ajoutez vos pièces vous-même, autant que vous voulez.` },
+      { q: 'Combien coûte un site avec boutique pour un créateur ?', a: `Le ${BOU.name} coûte ${prixBoutique} € pour la création. Il comprend le site, le panier, le paiement en ligne sécurisé, le suivi des commandes et ${pagesMaxi} pages de visibilité Google. Vous ajoutez vos pièces vous-même, autant que vous voulez.` },
     ],
     voir: ['/guides/creer-boutique-en-ligne/', '/realisations/', '/tarifs/'],
   },
@@ -333,14 +336,14 @@ Publiez seulement de vrais commentaires de vos hôtes, avec leur accord, ou renv
 
 ## Le prix, et qui s’en occupe
 
-- **Le site** : ${prix} € pour le ${ESS.name}, qui présente votre hébergement, vos chambres et vos tarifs. Chaque page de visibilité Google ajoutée ensuite coûte ${prixPage} €.
+- **Le site** : ${prix} € pour le ${ESS.name}, qui présente votre hébergement, vos chambres et vos tarifs, avec ${pagesStarter} pages de visibilité Google. Chaque page ajoutée ensuite coûte ${prixPage} €.
 - **Ensuite** : avec le forfait ${AUTO}, vous faites vos changements vous-même. Avec le forfait ${mini.name}, au mois et sans engagement, ils sont faits pour vous.
 
 Un tarif d’été ou une date de fermeture ? Avec le forfait ${mini.name}, vous le demandez à ${B('constructeur').nom}, qui prépare votre demande pour l’équipe. Ce genre de modification est inclus.`,
     faq: [
       { q: 'Le site peut-il afficher mes disponibilités ?', a: 'Si vous tenez déjà un calendrier en ligne, le site peut y renvoyer. Sinon, la demande de séjour suffit souvent : vous gardez la main sur votre planning.' },
       { q: 'J’ai deux gîtes sur le même terrain, faut-il deux sites ?', a: 'Non. Un seul site présente les deux, chacun sur sa page, avec ses photos et ses tarifs. Vous n’avez qu’un site à faire vivre.' },
-      { q: 'Combien coûte un site pour un gîte ?', a: `${prix} € la création d’un ${ESS.name}, puis ${prixPage} € par page de visibilité Google si vous voulez être trouvé sur plus de recherches. Le site peut se régler ${EN_FOIS}. Le forfait ${mini.name}, à ${eur(mini.month)} € par mois, reste facultatif.` },
+      { q: 'Combien coûte un site pour un gîte ?', a: `${prix} € la création d’un ${ESS.name}, ${pagesStarter} pages de visibilité Google comprises, puis ${prixPage} € par page de plus si vous voulez être trouvé sur plus de recherches. Le site peut se régler ${EN_FOIS}. Le forfait ${mini.name}, à ${eur(mini.month)} € par mois, reste facultatif.` },
     ],
     voir: ['/guides/fiche-google-entreprise/', '/tarifs/', '/guides/choisir-nom-de-domaine/'],
   },
@@ -368,7 +371,7 @@ Un tarif d’été ou une date de fermeture ? Avec le forfait ${mini.name}, vous
       texte: 'Une petite entreprise de village qui ouvre sa boutique en ligne : bientôt, les commandes pourront arriver à toute heure, de clients qui habitent bien plus loin que la commune.',
     },
     options: [
-      { id: 'boutique', pourquoi: `Avec l’option ${eco}, vos clients commandent le soir ou le dimanche, paient en ligne et passent prendre leurs achats au comptoir.` },
+      { id: 'boutique', pourquoi: `Avec le ${BOU.name}, vos clients commandent le soir ou le dimanche, paient en ligne et passent prendre leurs achats au comptoir.` },
       { id: 'base', pourquoi: `Une fermeture imprévue ou une promotion à annoncer ? Vous l’écrivez dans votre espace client, et le site est mis à jour pour vous.` },
     ],
     body: `## Une deuxième vitrine, dans la rue où tout le monde passe
@@ -396,7 +399,7 @@ Le nom, l’adresse, le téléphone et les horaires doivent être identiques des
 
 Vendre en ligne n’est pas un passage imposé. Un site qui montre vos rayons et vos spécialités donne déjà une bonne raison de venir.
 
-Pour aller plus loin, l’option ${eco} permet à vos clients de commander à toute heure. Ils paient sur le site, puis choisissent la livraison ou le retrait au magasin. Pour un producteur, c’est aussi une façon simple de prendre les commandes de paniers.
+Pour aller plus loin, le ${BOU.name} permet à vos clients de commander à toute heure. Ils paient sur le site, puis choisissent la livraison ou le retrait au magasin. Pour un producteur, c’est aussi une façon simple de prendre les commandes de paniers.
 
 Commencez petit, avec vos produits les plus demandés. Vous complétez ensuite votre catalogue depuis votre espace client, et ${qui('organisateur')} de notre petite bande, garde le tout en ordre. Le guide pour [créer une boutique en ligne](/guides/creer-boutique-en-ligne/) explique le paiement, la livraison et les règles de vente.
 
@@ -408,7 +411,7 @@ Avec le forfait ${mini.name}, ces changements ne vous demandent qu’un message 
 
 ## Combien ça coûte
 
-- **La création du site** : ${prix} € le ${ESS.name}, sans boutique, ou ${prixBoutique} € avec l’option ${eco}.
+- **La création du site** : ${prix} € le ${ESS.name}, sans boutique, ou ${prixBoutique} € le ${BOU.name}, avec la boutique.
 - **Puis** : le forfait ${AUTO}, où vous gérez tout, ou le forfait ${mini.name}, pour ${eur(mini.month)} € par mois.
 
 Le paiement se fait à la commande : en une fois, ou ${EN_FOIS} si vous préférez étaler. Les extras possibles sont détaillés sur la page [tarifs](/tarifs/).`,
@@ -486,7 +489,7 @@ Avec le forfait ${mini.name}, le président, la secrétaire ou le trésorier env
 - **Le site** : ${prix} € pour un ${ESS.name}, payés à la commande, en une fois ou ${EN_FOIS}.
 - **Ensuite, au choix** : le forfait ${AUTO}, si un bénévole gère le site, ou le forfait ${mini.name}, à ${eur(mini.month)} € par mois, sans engagement.
 
-Pour la plupart des associations, le ${ESS.name} suffit, sans aucun extra. Avec plusieurs sections, comme le foot, la gym et la randonnée, chacune peut avoir sa page de visibilité Google, à ${prixPage} € la page.
+Pour la plupart des associations, le ${ESS.name} suffit, sans aucun extra. Avec plusieurs sections, comme le foot, la gym et la randonnée, chacune peut avoir sa page de visibilité Google : ${pagesStarter} sont comprises, et les suivantes coûtent ${prixPage} € la page.
 
 Une adresse de site au nom de l’association fait aussi sérieux sur un dossier de subvention. Le guide pour [choisir un nom de domaine](/guides/choisir-nom-de-domaine/) vous aide à la trouver.`,
     faq: [
@@ -521,8 +524,8 @@ Une adresse de site au nom de l’association fait aussi sérieux sur un dossier
       texte: 'Pas encore de boulangerie parmi nos réalisations. Nous imaginerions un accueil avec les horaires du jour, une page pour la gamme et les spécialités, une galerie de vitrines, puis un formulaire pour les gâteaux sur commande.',
     },
     options: [
-      { id: 'boutique', pourquoi: `Avec l’option ${eco}, vos clients réservent bûches et galettes en ligne, les paient d’avance, et passent les prendre au jour choisi.` },
-      { id: 'packseo', pourquoi: 'Une page de plus pour les fêtes que l’on prépare tôt, comme la bûche de Noël ou la galette des rois, ou pour une spécialité de la maison. Commandée depuis votre espace client, réglée une fois.' },
+      { id: 'boutique', pourquoi: `Avec le ${BOU.name}, vos clients réservent bûches et galettes en ligne, les paient d’avance, et passent les prendre au jour choisi.` },
+      { id: 'packseo', pourquoi: 'Une page de plus pour les fêtes que l’on prépare tôt, comme la bûche de Noël ou la galette des rois, ou pour une spécialité de la maison. Commandée depuis votre espace client, sans abonnement.' },
     ],
     body: `## Le premier réflexe, c’est le téléphone
 
@@ -543,7 +546,7 @@ Votre ${ESS.name}, nous le créons avec vos réponses et vos photos. Pour une bo
 
 Noël, l’Épiphanie, Pâques, les communions : ces semaines-là, le téléphone sonne pendant que vous servez. Un formulaire de commande recueille la date, le parfum, le nombre de parts. Vous confirmez quand le calme revient.
 
-Avec l’option ${eco}, la commande se paie en ligne. Fini la bûche réservée puis jamais retirée.
+Avec le ${BOU.name}, la commande se paie en ligne. Fini la bûche réservée puis jamais retirée.
 
 !> Les produits frais qui se gâtent vite ne sont pas soumis au droit de rétractation de 14 jours. Vos conditions de vente doivent le dire, avec vos règles d’annulation.
 
@@ -563,7 +566,7 @@ Vous commandez en ligne, puis vous remplissez un questionnaire précis : horaire
 
 ## Les tarifs
 
-- **Le site** : ${prix} € la création du ${ESS.name}, ou ${prixBoutique} € avec l’option ${eco} pour les précommandes payées.
+- **Le site** : ${prix} € la création du ${ESS.name}, ou ${prixBoutique} € le ${BOU.name} pour les précommandes payées.
 - **Après la mise en ligne** : le forfait ${AUTO}, sans mensualité, ou le forfait ${mini.name}, ${eur(mini.month)} € par mois, résiliable quand vous voulez.
 
 Avec le forfait ${mini.name}, vos horaires de Noël ou votre fermeture d’août sont changés pour vous, depuis l’onglet « Mes modifications » de votre espace client.`,
@@ -571,7 +574,7 @@ Avec le forfait ${mini.name}, vos horaires de Noël ou votre fermeture d’août
       { q: 'Puis-je changer moi-même les horaires de la semaine ?', a: `Oui, avec le forfait ${mini.name} : le bouton « Modifier mon site moi-même » de votre espace client vous laisse changer un horaire ou une photo en deux minutes. Pour le reste, vous envoyez une demande.` },
       { q: 'Le site peut-il prendre les commandes de pièces montées ?', a: 'Oui. Un formulaire demande la date, le nombre de convives et les parfums souhaités. Pour une pièce aussi particulière, vous rappelez le client avant de fixer le prix.' },
       { q: 'Je livre du pain dans les villages en tournée, ça se met sur le site ?', a: 'Bien sûr. Une page indique les communes, les jours et l’heure approximative du passage. Les habitants savent ainsi quand guetter le klaxon.' },
-      { q: 'Combien coûte un site internet pour une boulangerie ?', a: `Comptez ${prix} € pour créer le ${ESS.name}. Ajoutez ${prixOption} € pour l’option ${eco} si vous voulez des commandes payées en ligne. Le forfait ${mini.name}, à ${eur(mini.month)} € par mois, vient ensuite si vous le souhaitez.` },
+      { q: 'Combien coûte un site internet pour une boulangerie ?', a: `Comptez ${prix} € pour créer le ${ESS.name}, ou ${prixBoutique} € pour le ${BOU.name} si vous voulez des commandes payées en ligne. Le forfait ${mini.name}, à ${eur(mini.month)} € par mois, vient ensuite si vous le souhaitez.` },
     ],
     voir: ['/site-internet-commercant/', '/guides/fiche-google-entreprise/', '/guides/creer-boutique-en-ligne/'],
   },
@@ -599,7 +602,7 @@ Avec le forfait ${mini.name}, vos horaires de Noël ou votre fermeture d’août
       texte: 'Aucun photographe ne figure encore parmi nos réalisations. Nous proposerions une galerie par spécialité, une page de formules avec un prix de départ, une présentation avec votre portrait et une demande de date.',
     },
     options: [
-      { id: 'boutique', pourquoi: `Avec l’option ${eco}, vos bons cadeaux et vos tirages se commandent et se paient en ligne, sans rendez-vous.` },
+      { id: 'boutique', pourquoi: `Avec le ${BOU.name}, vos bons cadeaux et vos tirages se commandent et se paient en ligne, sans rendez-vous.` },
       { id: 'specifique', pourquoi: 'Une galerie privée, protégée par un mot de passe, où chaque client retrouve ses photos ? C’est une fonctionnalité à part. Décrivez votre besoin, le devis est gratuit.' },
       { id: 'packseo', pourquoi: 'Une page de plus pour « photographe de mariage » ou « séance nouveau-né » avec votre ville, ces recherches précises que tapent les futurs clients. À ajouter depuis votre espace client.' },
     ],
@@ -642,7 +645,7 @@ La commande se passe en ligne. Un questionnaire précis vous demande vos spécia
 
 ## Le budget
 
-- **Pour commencer** : le ${ESS.name}, à ${prix} €. Comptez ${prixOption} € de plus avec l’option ${eco} pour vendre bons cadeaux et tirages.
+- **Pour commencer** : le ${ESS.name}, à ${prix} €. Pour vendre bons cadeaux et tirages, le ${BOU.name} coûte ${prixBoutique} €.
 - **Ensuite** : le forfait ${AUTO}, si vous préférez tout gérer, ou le forfait ${mini.name}, à ${eur(mini.month)} € par mois et sans engagement.
 
 La création se paie à la commande, en une fois ou ${EN_FOIS}.`,
@@ -650,7 +653,7 @@ La création se paie à la commande, en une fois ou ${EN_FOIS}.`,
       { q: 'Mes photos risquent-elles d’être copiées ?', a: 'Le droit d’auteur vous protège sans démarche. Nous publions des images de taille raisonnable, et vous pouvez y apposer une signature discrète. Aucun site n’empêche une capture d’écran, mais un fichier léger ne permet pas un beau tirage.' },
       { q: 'Puis-je livrer les photos de mes clients par le site ?', a: 'Une galerie privée par client demande une fonctionnalité spécifique, sur devis gratuit. Si vous utilisez déjà un service de livraison de photos, le site peut simplement y renvoyer.' },
       { q: 'Je fais aussi de la vidéo, est-ce que ça se montre ?', a: 'Oui. Un court film peut s’afficher dans une page. Il est hébergé sur une plateforme vidéo, pour que votre site reste rapide.' },
-      { q: 'Combien coûte un site pour un photographe ?', a: `La création d’un ${ESS.name} coûte ${prix} €. Avec l’option ${eco}, pour vendre des bons cadeaux, comptez ${prixBoutique} €. Les pages de visibilité Google s’ajoutent ensuite, à ${prixPage} € pièce.` },
+      { q: 'Combien coûte un site pour un photographe ?', a: `La création d’un ${ESS.name} coûte ${prix} €. Pour vendre des bons cadeaux, comptez ${prixBoutique} € avec le ${BOU.name}. D’autres pages de visibilité Google s’ajoutent ensuite à celles comprises, à ${prixPage} € pièce.` },
     ],
     voir: ['/site-internet-createur-artiste/', '/realisations/', '/referencement-seo/'],
   },
@@ -679,7 +682,7 @@ La création se paie à la commande, en une fois ou ${EN_FOIS}.`,
     },
     options: [
       { id: 'packseo', pourquoi: 'Une page de plus pour une recherche précise, comme « coach sportif à domicile », « préparation au trail » ou « pilates » avec votre ville. Vous l’ajoutez après le lancement, depuis votre espace client.' },
-      { id: 'boutique', pourquoi: `Avec l’option ${eco}, vos carnets de séances et vos cartes cadeaux se paient en ligne avant le premier cours.` },
+      { id: 'boutique', pourquoi: `Avec le ${BOU.name}, vos carnets de séances et vos cartes cadeaux se paient en ligne avant le premier cours.` },
       { id: 'specifique', pourquoi: 'Des créneaux à réserver en ligne, avec confirmation automatique ? C’est une fonctionnalité sur mesure : décrivez votre façon de travailler, le devis ne coûte rien.' },
     ],
     body: `## On cherche un coach près de chez soi
@@ -715,7 +718,7 @@ Vous passez commande. Un questionnaire précis recueille vos formules, vos lieux
 
 ## Le prix
 
-- **La création** : ${prix} € pour le ${ESS.name}. Avec l’option ${eco}, pour vendre vos carnets en ligne, le total monte à ${prixBoutique} €.
+- **La création** : ${prix} € pour le ${ESS.name}. Pour vendre vos carnets en ligne, le ${BOU.name} est à ${prixBoutique} €.
 - **Le suivi** : le forfait ${AUTO}, sans frais mensuels, ou le forfait ${mini.name}, ${eur(mini.month)} € par mois, arrêtable à tout moment.
 
 Planning d’été, nouveau créneau de groupe : avec le forfait ${mini.name}, ${B('constructeur').nom} prend votre demande et l’équipe la met en ligne.`,
@@ -796,10 +799,10 @@ Commande en ligne, puis un questionnaire précis : votre tournée, votre carte, 
 - **Le site** : ${prix} € la création d’un ${ESS.name}.
 - **Puis** : le forfait ${AUTO}, si vous mettez à jour vous-même, ou le forfait ${mini.name}, à ${eur(mini.month)} € par mois, sans engagement, pour qu’on s’en charge.
 
-Pas encore de nom de domaine ? Avec le forfait ${mini.name}, on vous le fournit, à votre nom, pour ${eur(mini.domaine)} € de plus par mois.`,
+Pas encore de nom de domaine ? Avec le forfait ${mini.name}, il est compris, et réservé à votre nom. Vous en avez déjà un ? Vous le gardez, avec ${moisMien} de forfait offert.`,
     faq: [
       { q: 'Ma tournée change chaque semaine, le site peut-il suivre ?', a: `Oui. Avec le forfait ${mini.name}, vous corrigez le planning vous-même depuis votre espace client, ou vous nous envoyez la nouvelle tournée pour qu’elle soit mise en ligne.` },
-      { q: 'Puis-je prendre des commandes à l’avance par le site ?', a: `Pour commencer, un bouton d’appel suffit : le client commande et passe à l’heure convenue. Une commande payée en ligne est possible avec l’option ${eco}, si votre organisation le permet.` },
+      { q: 'Puis-je prendre des commandes à l’avance par le site ?', a: `Pour commencer, un bouton d’appel suffit : le client commande et passe à l’heure convenue. Une commande payée en ligne est possible avec le ${BOU.name}, si votre organisation le permet.` },
       { q: 'Je n’ai pas d’adresse fixe, puis-je quand même être sur Google ?', a: 'Oui. La fiche Google accepte une zone desservie sans adresse affichée. Le site complète avec la tournée et les communes où vous vous arrêtez.' },
       { q: 'Combien coûte un site pour un food truck ?', a: `La création du ${ESS.name} revient à ${prix} €, que vous pouvez régler ${EN_FOIS}. Ensuite, le forfait ${mini.name} et le forfait ${AUTO} restent au choix.` },
     ],
@@ -829,7 +832,7 @@ Pas encore de nom de domaine ? Avec le forfait ${mini.name}, on vous le fournit,
       texte: 'Pas encore de fleuriste parmi nos réalisations. Nous ferions un accueil avec vos horaires et votre zone, une galerie par occasion, une page dédiée au deuil et une commande avec date et message.',
     },
     options: [
-      { id: 'boutique', pourquoi: `Avec l’option ${eco}, un bouquet se choisit, se paie et se programme en ligne, même un dimanche soir, pour une livraison le jour dit.` },
+      { id: 'boutique', pourquoi: `Avec le ${BOU.name}, un bouquet se choisit, se paie et se programme en ligne, même un dimanche soir, pour une livraison le jour dit.` },
       { id: 'packseo', pourquoi: 'Une page de plus sur les fleurs de deuil, la décoration florale de mariage ou la Saint-Valentin, avec le nom de votre ville. Vous la commandez une fois le site ouvert.' },
       { id: 'base', pourquoi: 'Fête des mères, Toussaint, fermeture estivale : vous signalez le changement dans votre espace client, et la page d’accueil est mise à jour pour vous.' },
     ],
@@ -852,7 +855,7 @@ L’accueil annonce vos horaires et votre zone. La galerie présente vos composi
 
 Le ${ESS.name} suffit à recevoir les demandes : un formulaire recueille l’occasion, le budget, la date et le message. Vous rappelez pour confirmer.
 
-Avec l’option ${eco}, le client paie directement. Il indique le jour de livraison et le texte de la carte, et vous recevez la commande par e-mail.
+Avec le ${BOU.name}, le client paie directement. Il indique le jour de livraison et le texte de la carte, et vous recevez la commande par e-mail.
 
 !> Les fleurs coupées se fanent vite : elles échappent au droit de rétractation de 14 jours. Précisez-le dans vos conditions de vente, avec vos règles en cas d’absence du destinataire.
 
@@ -868,7 +871,7 @@ Vous commandez en ligne. Un questionnaire précis vous fait détailler vos occas
 
 ## Le prix
 
-- **Le site** : ${prix} € pour le ${ESS.name}. Pour vendre en ligne avec livraison programmée, choisissez l’option ${eco}, soit ${prixBoutique} € en tout.
+- **Le site** : ${prix} € pour le ${ESS.name}. Pour vendre en ligne avec livraison programmée, choisissez le ${BOU.name}, à ${prixBoutique} €.
 - **Ensuite** : le forfait ${AUTO}, où vous restez maître de tout, ou le forfait ${mini.name}, ${eur(mini.month)} € par mois, sans engagement.
 
 La création se règle à la commande, d’un coup ou ${EN_FOIS}.`,
@@ -876,7 +879,7 @@ La création se règle à la commande, d’un coup ou ${EN_FOIS}.`,
       { q: 'Puis-je vendre des bouquets qui changent selon les arrivages ?', a: 'Oui. Présentez un « bouquet du fleuriste » à prix fixe, composé selon la saison, avec une photo d’exemple. Le client sait qu’il recevra un bouquet du même esprit, pas une copie exacte.' },
       { q: 'Comment gérer les commandes pour un enterrement ?', a: 'Le formulaire demande le lieu et l’heure de la cérémonie, le texte du ruban et un contact. Vous savez où et quand livrer, sans déranger la famille.' },
       { q: 'Je travaille surtout les mariages, le site peut-il le montrer ?', a: 'Bien sûr. Une galerie dédiée présente vos décors, et un formulaire recueille la date, le lieu et le style recherché, pour préparer une première rencontre.' },
-      { q: 'Combien coûte un site pour un fleuriste avec commande en ligne ?', a: `${prixBoutique} € la création du ${ESS.name} avec l’option ${eco}, ou ${prix} € sans la boutique. Quant au forfait ${mini.name}, à ${eur(mini.month)} € par mois, vous le prenez seulement s’il vous rend service.` },
+      { q: 'Combien coûte un site pour un fleuriste avec commande en ligne ?', a: `${prixBoutique} € la création du ${BOU.name}, avec la boutique, ou ${prix} € le ${ESS.name}, sans la boutique. Quant au forfait ${mini.name}, à ${eur(mini.month)} € par mois, vous le prenez seulement s’il vous rend service.` },
     ],
     voir: ['/site-internet-commercant/', '/guides/creer-boutique-en-ligne/', '/guides/fiche-google-entreprise/'],
   },
@@ -950,7 +953,7 @@ Changement de taux horaire, fermeture pour congés : avec le forfait ${mini.name
       { q: 'Puis-je montrer les voitures d’occasion que je vends ?', a: 'Oui, dans une galerie avec une photo, le modèle, l’année, le kilométrage et le prix. Quand une voiture est vendue, une modification la retire.' },
       { q: 'Faut-il afficher les prix de toutes les réparations ?', a: 'Non. Affichez votre taux horaire et vos forfaits courants. Pour une réparation complexe, le site invite à demander un devis, qui reste la règle.' },
       { q: 'Je fais aussi du dépannage, comment le mettre en avant ?', a: 'Un bouton d’appel bien visible en haut de chaque page, avec vos horaires de dépannage et votre secteur. Sur le bord de la route, personne ne lit un long texte.' },
-      { q: 'Combien coûte un site internet pour un garage ?', a: `Le ${ESS.name} se crée pour ${prix} €, puis chaque page de visibilité Google coûte ${prixPage} € si vous voulez mettre une prestation en avant. Le forfait ${mini.name}, à ${eur(mini.month)} € par mois, est sans engagement.` },
+      { q: 'Combien coûte un site internet pour un garage ?', a: `Le ${ESS.name} se crée pour ${prix} €, avec ${pagesStarter} pages de visibilité Google pour vos grandes prestations. Chaque page de plus coûte ${prixPage} € si vous voulez en mettre une autre en avant. Le forfait ${mini.name}, à ${eur(mini.month)} € par mois, est sans engagement.` },
     ],
     voir: ['/site-internet-artisan/', '/guides/fiche-google-entreprise/', '/etre-visible-sur-google/'],
   },
@@ -978,7 +981,7 @@ Changement de taux horaire, fermeture pour congés : avec le forfait ${mini.name
       texte: 'Pas encore de ferme parmi nos réalisations. Nous ferions un accueil avec les jours de vente et le produit du moment, une page sur la ferme, la liste des produits avec leurs prix, et le chemin pour venir.',
     },
     options: [
-      { id: 'boutique', pourquoi: `Avec l’option ${eco}, vos clients réservent leur panier ou leur colis de viande en ligne, et le récupèrent à la ferme le jour prévu.` },
+      { id: 'boutique', pourquoi: `Avec le ${BOU.name}, vos clients réservent leur panier ou leur colis de viande en ligne, et le récupèrent à la ferme le jour prévu.` },
       { id: 'packseo', pourquoi: 'Une page de plus sur un produit que l’on cherche en direct, comme le miel, les œufs fermiers ou les colis de viande, avec votre secteur. Elle s’ajoute depuis votre espace client.' },
       { id: 'base', pourquoi: 'Une récolte en avance, un marché annulé, la fin des fraises : vous l’écrivez dans votre espace client, et le site suit vos saisons sans vous prendre vos soirées.' },
     ],
@@ -1005,7 +1008,7 @@ Certains mots, comme « fermier », ont aussi leurs règles selon les produits. 
 
 ## Les paniers et les colis, sans carnet de commandes
 
-Colis de viande, paniers de légumes, volailles pour les fêtes : ces ventes se préparent à l’avance. Le formulaire de contact peut déjà les recueillir. Avec l’option ${eco}, le client choisit, paie, et indique son jour de retrait. Vous préparez juste ce qui est commandé.
+Colis de viande, paniers de légumes, volailles pour les fêtes : ces ventes se préparent à l’avance. Le formulaire de contact peut déjà les recueillir. Avec le ${BOU.name}, le client choisit, paie, et indique son jour de retrait. Vous préparez juste ce qui est commandé.
 
 Le guide pour [créer une boutique en ligne](/guides/creer-boutique-en-ligne/) détaille le paiement et le retrait.
 
@@ -1019,7 +1022,7 @@ La commande se fait en ligne. Vous remplissez ensuite un questionnaire précis :
 
 ## Le budget
 
-- **Le site** : ${prix} € pour le ${ESS.name}, ou ${prixBoutique} € avec la boutique pour réserver paniers et colis.
+- **Le site** : ${prix} € pour le ${ESS.name}, ou ${prixBoutique} € pour le ${BOU.name}, avec la boutique pour réserver paniers et colis.
 - **Ensuite** : le forfait ${AUTO}, sans rien à payer chaque mois, ou le forfait ${mini.name}, ${eur(mini.month)} € par mois, résiliable à tout moment.
 
 Le règlement de la création se fait à la commande, en une fois ou ${EN_FOIS}.`,
@@ -1027,7 +1030,7 @@ Le règlement de la création se fait à la commande, en une fois ou ${EN_FOIS}.
       { q: 'Je n’ai pas de magasin, seulement les marchés, un site sert-il ?', a: 'Oui. Il indique vos marchés, jour par jour, et permet à vos clients de vous retrouver d’une semaine à l’autre. C’est aussi là qu’on prend une commande pour le samedi suivant.' },
       { q: 'Mes produits changent chaque semaine, comment tenir le site à jour ?', a: `Gardez une liste simple « en ce moment ». Avec le forfait ${mini.name}, vous la modifiez vous-même, ou vous nous envoyez la nouvelle liste.` },
       { q: 'Puis-je vendre de la viande ou du fromage en ligne ?', a: 'La boutique peut prendre la commande et le paiement, avec un retrait à la ferme. Expédier des produits frais demande une chaîne du froid et des règles sanitaires que vous connaissez mieux que nous. Le retrait reste le plus simple.' },
-      { q: 'Combien coûte un site pour vendre à la ferme ?', a: `La création du ${ESS.name} coûte ${prix} €. Pour des réservations payées en ligne, l’option ${eco} ajoute ${prixOption} €. Le forfait ${mini.name}, à ${eur(mini.month)} € par mois, n’est jamais obligatoire.` },
+      { q: 'Combien coûte un site pour vendre à la ferme ?', a: `La création du ${ESS.name} coûte ${prix} €. Pour des réservations payées en ligne, le ${BOU.name} est à ${prixBoutique} €. Le forfait ${mini.name}, à ${eur(mini.month)} € par mois, n’est jamais obligatoire.` },
     ],
     voir: ['/site-internet-commercant/', '/guides/creer-boutique-en-ligne/', '/creation-site-internet-ardennes/'],
   },
@@ -1057,7 +1060,7 @@ Le règlement de la création se fait à la commande, en une fois ou ${EN_FOIS}.
     options: [
       { id: 'packseo', pourquoi: 'Une page de plus pour « toilettage chat », « tonte de caniche » ou « toiletteur à domicile » avec votre ville, ces recherches que font les maîtres. À ajouter depuis votre espace client.' },
       { id: 'specifique', pourquoi: 'Des créneaux réservables en ligne, avec un rappel la veille ? C’est une fonctionnalité particulière : décrivez votre agenda, vous recevez un devis gratuit.' },
-      { id: 'boutique', pourquoi: `Avec l’option ${eco}, vos shampoings, brosses et bons cadeaux se vendent aussi en ligne, à retirer au salon.` },
+      { id: 'boutique', pourquoi: `Avec le ${BOU.name}, vos shampoings, brosses et bons cadeaux se vendent aussi en ligne, à retirer au salon.` },
     ],
     body: `## Un nouveau chien, une nouvelle recherche
 
@@ -1090,7 +1093,7 @@ Vous commandez, puis un questionnaire précis vous demande vos prestations, vos 
 
 ## Combien ça coûte
 
-- **La création** : ${prix} € le ${ESS.name}, ou ${prixBoutique} € si vous voulez vendre vos produits de soin en ligne.
+- **La création** : ${prix} € le ${ESS.name}, ou ${prixBoutique} € le ${BOU.name} si vous voulez vendre vos produits de soin en ligne.
 - **Ensuite** : le forfait ${AUTO}, à zéro euro par mois, ou le forfait ${mini.name}, ${eur(mini.month)} € par mois, sans engagement.
 
 Vos tarifs changent au premier janvier ? Avec le forfait ${mini.name}, c’est une modification incluse, demandée depuis l’onglet « Mes modifications ».`,
@@ -1169,7 +1172,7 @@ Avec le forfait ${mini.name}, vos demandes passent par ${B('constructeur').nom},
       { q: 'Je suis auto-entrepreneur, puis-je proposer le crédit d’impôt ?', a: 'Oui, si votre activité est déclarée comme service à la personne et remplit les conditions prévues. Les démarches sont expliquées sur service-public.fr. Le site n’en parle qu’une fois la déclaration faite.' },
       { q: 'Puis-je regrouper ménage et jardinage sur le même site ?', a: 'Oui. Chaque service a sa partie, avec ses tarifs et ses règles. Une seule adresse, plus simple à retenir pour vos clients.' },
       { q: 'Comment rassurer sans avis clients au départ ?', a: 'Montrez-vous, avec une vraie photo. Indiquez votre statut, votre assurance, votre expérience. Les avis viendront ensuite, sur votre fiche Google, et le site y renverra.' },
-      { q: 'Combien coûte un site pour une activité de ménage ou de jardinage ?', a: `Un ${ESS.name} coûte ${prix} € à créer. Le forfait ${mini.name}, à ${eur(mini.month)} € par mois, est facultatif, et une page de visibilité Google par service revient à ${prixPage} €.` },
+      { q: 'Combien coûte un site pour une activité de ménage ou de jardinage ?', a: `Un ${ESS.name} coûte ${prix} € à créer. Le forfait ${mini.name}, à ${eur(mini.month)} € par mois, est facultatif, et une page de visibilité Google par service revient à ${prixPage} €, au-delà des ${pagesStarter} comprises.` },
     ],
     voir: ['/site-internet-artisan/', '/guides/site-internet-auto-entrepreneur/', '/guides/fiche-google-entreprise/'],
   },
@@ -1197,7 +1200,7 @@ Avec le forfait ${mini.name}, vos demandes passent par ${B('constructeur').nom},
       texte: 'Pas encore de traiteur parmi nos réalisations. Nous construirions une page par type de réception, vos menus avec un prix de départ, une galerie de buffets dressés et un formulaire de devis détaillé.',
     },
     options: [
-      { id: 'boutique', pourquoi: `Avec l’option ${eco}, vos plateaux-repas et vos menus de fêtes se commandent et se paient en ligne, pour un retrait ou une livraison le jour choisi.` },
+      { id: 'boutique', pourquoi: `Avec le ${BOU.name}, vos plateaux-repas et vos menus de fêtes se commandent et se paient en ligne, pour un retrait ou une livraison le jour choisi.` },
       { id: 'packseo', pourquoi: 'Une page de plus pour « traiteur mariage », « buffet d’entreprise » ou un menu de fêtes avec votre région, ces recherches qui précèdent une grosse commande. Commandée depuis votre espace client.' },
     ],
     body: `## Un repas de fête se prépare en ligne
@@ -1224,7 +1227,7 @@ Le formulaire pose les bonnes questions dès le départ : la date, le lieu, le n
 
 ## Vendre plateaux et menus de fêtes en ligne
 
-Les repas de Noël, les plateaux du midi pour les bureaux, les buffets du dimanche : ces commandes plus simples peuvent se passer de devis. Avec l’option ${eco}, le client choisit, paie et indique le jour du retrait ou de la livraison. Vous voyez tout de suite combien de parts préparer.
+Les repas de Noël, les plateaux du midi pour les bureaux, les buffets du dimanche : ces commandes plus simples peuvent se passer de devis. Avec le ${BOU.name}, le client choisit, paie et indique le jour du retrait ou de la livraison. Vous voyez tout de suite combien de parts préparer.
 
 ## Être trouvé avant les grandes dates
 
@@ -1236,15 +1239,15 @@ Vous commandez sur notre site. Un questionnaire précis vous fait lister vos for
 
 ## Combien ça coûte
 
-- **Le site** : ${prix} € pour le ${ESS.name}. Pour la vente en ligne de plateaux et de menus, l’option ${eco} porte la création à ${prixBoutique} €.
+- **Le site** : ${prix} € pour le ${ESS.name}. Pour la vente en ligne de plateaux et de menus, le ${BOU.name} est à ${prixBoutique} €.
 - **Ensuite** : le forfait ${AUTO}, sans engagement ni mensualité, ou le forfait ${mini.name}, à ${eur(mini.month)} € par mois.
 
 Avec le forfait ${mini.name}, un nouveau menu à afficher se demande depuis votre espace client, et c’est une modification incluse.`,
     faq: [
       { q: 'Dois-je afficher mes prix, alors que chaque devis est différent ?', a: 'Un prix de départ par formule suffit. Il trie les demandes et écarte les budgets trop éloignés de votre cuisine. Le devis détaillé se fait ensuite au cas par cas.' },
       { q: 'Je suis traiteur et je cuisine aussi chez les particuliers, ça se présente comment ?', a: 'Deux parties sur le même site : les réceptions livrées, et le chef à domicile. Chacune avec ses formules et son formulaire.' },
-      { q: 'Un acompte peut-il se régler sur le site ?', a: `Oui, avec l’option ${eco} : un article « acompte » se paie en ligne, et le solde se règle selon vos conditions. Sans boutique, vous gardez vos habitudes de paiement.` },
-      { q: 'Combien coûte un site internet pour un traiteur ?', a: `Pour un traiteur, le ${ESS.name} coûte ${prix} €, ou ${prixBoutique} € avec la vente en ligne. Le forfait ${mini.name}, à ${eur(mini.month)} € par mois, reste au choix.` },
+      { q: 'Un acompte peut-il se régler sur le site ?', a: `Oui, avec le ${BOU.name} : un article « acompte » se paie en ligne, et le solde se règle selon vos conditions. Sans boutique, vous gardez vos habitudes de paiement.` },
+      { q: 'Combien coûte un site internet pour un traiteur ?', a: `Pour un traiteur, le ${ESS.name} coûte ${prix} €, ou ${prixBoutique} € le ${BOU.name}, avec la vente en ligne. Le forfait ${mini.name}, à ${eur(mini.month)} € par mois, reste au choix.` },
     ],
     voir: ['/guides/site-internet-restaurant/', '/guides/creer-boutique-en-ligne/', '/tarifs/'],
   },

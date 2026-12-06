@@ -17,11 +17,12 @@ const brandName = '<span class="brand-l1">Les Minis</span><span class="brand-l2"
 const { esc, typo } = require('./md');
 const C = require('./components');
 
-// L'offre (21 novembre 2026) : le Site Essentiel payé une fois, option e-commerce, puis Autonomie (0 € par mois) ou Mini (10 € par mois,
-// sans engagement). Le Site Visibilité (config.types, retire: true) n'apparaît plus nulle part.
+// L'offre (6 décembre 2026) : le Site Starter ou le Site Maxi (avec la boutique en ligne), payés une fois, puis Autonomie (0 € par mois)
+// ou Mini (au mois, sans engagement, nom de domaine compris, offert la première année avec le Maxi). Les prix viennent de config.js.
+// Le Site Visibilité (config.types, retire: true) n'apparaît plus nulle part.
 const ABO = forfaits[0];
 const AUTO = creationSeule;
-const PRIX_SITES = `${C.ESSENTIEL.name} ${C.euro(C.ESSENTIEL.price)}, ou ${C.euro(C.BOUTIQUE_T.price)} avec l’option ${C.ECOMMERCE.name}`;
+const PRIX_SITES = `${C.ESSENTIEL.name} ${C.euro(C.ESSENTIEL.price)}, ou ${C.MAXI.name} ${C.euro(C.MAXI.price)} avec la boutique en ligne`;
 
 const assetsVersion = { css: '1', js: '1' };
 function setAssetVersion(v) { Object.assign(assetsVersion, v); }
@@ -54,7 +55,7 @@ function businessSchema() {
     name: site.name,
     slogan: `Un site internet soigné pour être visible, ${marche.foisTexte} fois moins cher qu’un indépendant`,
     description:
-      `Un site internet rend votre activité visible : on crée le vôtre. Sites pour artisans, commerçants et associations, création : ${PRIX_SITES}. Ensuite, au choix : le forfait ${AUTO.name} à ${AUTO.month} € par mois, ou le forfait ${ABO.name} à ${ABO.month} € par mois sans engagement (hébergement, sauvegardes, sécurité, maintenance, modifications), ou ${ABO.month + (ABO.domaine || 0)} € par mois si on vous fournit le nom de domaine. Tout se fait en ligne, pour des clients partout en France.`,
+      `Un site internet rend votre activité visible : on crée le vôtre. Sites pour artisans, commerçants et associations, création : ${PRIX_SITES}. Ensuite, au choix : le forfait ${AUTO.name} à ${AUTO.month} € par mois, ou le forfait ${ABO.name} à ${ABO.month} € par mois sans engagement (hébergement, nom de domaine, sauvegardes, sécurité, maintenance, modifications), offert la première année avec le ${C.MAXI.name}. Tout se fait en ligne, pour des clients partout en France.`,
     url: site.url + '/',
     ...(site.email ? { email: site.email } : {}),
     image: site.url + '/assets/img/og-image.png',
@@ -206,7 +207,7 @@ function footer(p) {
     </div>
     ${col('Votre site', `<li><a href="${sections.creer.path}">Créer mon site</a></li>
         <li><a href="${C.creerUrl()}">${C.ESSENTIEL.name}</a></li>
-        <li><a href="${C.creerUrl({ type: C.BOUTIQUE_T.id })}">Option ${C.ECOMMERCE.name}</a></li>
+        <li><a href="${C.creerUrl({ type: C.MAXI.id })}">${C.MAXI.name}</a></li>
         <li><a href="${sections.forfaits.path}">Voir les tarifs</a></li>`)}
     ${col('Être visible', `<li><a href="/pourquoi-un-site-internet/">Pourquoi avoir un site internet ?</a></li>
         <li><a href="/etre-visible-sur-google/">Être visible sur Google</a></li>

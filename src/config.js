@@ -125,7 +125,7 @@ const sections = {
 // Pas de prix barré : 399 € et 400 € ont été pratiqués dans les 30 derniers jours, un « 749 € barré » ne serait pas un prix de
 // référence valable (règle du prix antérieur). On annonce donc un prix de lancement et le prix d'après, sans « au lieu de ».
 // 1er décembre 2026 : Alex retire l'offre de lancement du site (« on va retirer aussi la promo du site ») ; le site repasse à 749 €.
-// La promo passe par le flyer : code LANCEMENT50, -50 % sur la création, jusqu'au 31 janvier 2027 (evenement ci-dessous).
+// La promo passe par le flyer : code LANCEMENT15, -15 % sur la création, jusqu'au 31 janvier 2027 (evenement ci-dessous).
 const lancement = { actif: false, nom: 'Offre de lancement', prix: 400, jusquau: '2027-11-25', jusquauTexte: '25 novembre 2027' };
 // 6 décembre 2026 (Alex) : DEUX OFFRES. « Starter » : le site comme aujourd'hui, avec 5 pages de visibilité Google, 400 €.
 // « Maxi » : le site, l'e-commerce et 20 pages de visibilité Google, 800 €, avec l'hébergement et le nom de domaine offerts
@@ -142,7 +142,9 @@ const creation = { prix: lancement.actif ? lancement.prix : 400, prixNormal: 400
 // Le code promo des flyers (Alex, 1er décembre 2026) : LANCEMENT15, -15 % sur la création du site (749 € → 636,65 €), jusqu'au 31 janvier 2027 inclus
 // (d'abord LANCEMENT50 à -50 %, changé le même jour avant impression).
 // Les codes eux-mêmes sont dans l'option WordPress aled08_codes_evenement ; « fin » arrête tous les codes événement après cette date.
-const evenement = { remise: 15, fin: '2027-01-31', codes: ['LANCEMENT15'], lieux: ['une foire', 'un marché', 'un salon', 'un événement professionnel'] };
+// 6 décembre 2026 (Alex : « on fait juste 20 pourcent pour toute offre de lancement. Site comme flyer comme mails ») : -20 % partout,
+// code LANCEMENT20 affiché sur le site et sur le nouveau flyer ; LANCEMENT15 (flyers déjà imprimés) donne aussi 20 %. Un seul code par commande.
+const evenement = { remise: 20, fin: '2027-01-31', finTexte: '31 janvier 2027', code: 'LANCEMENT20', codes: ['LANCEMENT20', 'LANCEMENT15'], lieux: ['une foire', 'un marché', 'un salon', 'un événement professionnel'] };
 // Repères du marché pour la page Tarifs : prix publics relevés en France en novembre 2026 pour un site fait
 // par un indépendant (sources dans docs/prix-et-ia-2026.md). À relire une fois par an.
 // vitrine : site vitrine d'environ cinq pages. boutique : boutique en ligne simple. entretien : maintenance par mois.
@@ -193,7 +195,9 @@ const INCLUS_ESSENTIEL = ['Site internet personnalisé, créé par l’équipe p
 // La ligne de la liste qui a son petit « i » avec une capture (src/assets/img/options/modifier.webp)
 const INCLUS_INFO = { 'Modifiable par vous-même, à volonté, avec le forfait Mini': { id: 'modifier', nom: 'Modifier mon site moi-même', texte: 'Depuis votre espace client, le bouton « Modifier mon site moi-même » ouvre votre site en mode modification : vous touchez un texte ou une photo, vous le changez, c’est en ligne tout de suite. Une erreur ? « Annuler la dernière » revient en arrière.' } };
 // Ce que l'option e-commerce ajoute (ce qu'apportait le Site Boutique)
-const INCLUS_ECOMMERCE = ['Boutique en ligne complète', 'Vente de produits et services', 'Panier d’achat', 'Paiement en ligne sécurisé', 'E-mails de commande automatiques', 'Catalogue, prix et promotions gérés par vous', 'Livraison et moyens de paiement réglés par vous', 'Configuration complète de la boutique'];
+// 6 décembre 2026 (Alex : « plus de choses pour justifier le prix ») : seulement ce que la boutique fait vraiment
+// (boutique-gestion.php : Stripe, PayPal, virement, chèque, paiement à la livraison, d'autres branchés sur demande ; achat sans compte ; articles illimités).
+const INCLUS_ECOMMERCE = ['Boutique en ligne complète', 'Vente de produits et services, en nombre illimité', 'Panier d’achat', 'Paiement sécurisé par carte bancaire, Apple Pay et Google Pay (avec Stripe)', 'Aussi PayPal, virement, chèque ou paiement à la livraison, au choix', 'D’autres moyens branchés sur demande : Mollie, Payplug, SumUp, Alma…', 'Achat rapide, sans création de compte obligatoire pour vos clients', 'E-mails de commande automatiques', 'Catalogue, prix et promotions gérés par vous, même depuis votre téléphone', 'Livraison et retrait réglés par vous', 'Configuration complète de la boutique', 'Hébergement prêt pour la vente : connexion sécurisée (le cadenas) et sauvegardes automatiques', 'L’accès à nos outils de gestion : votre espace client et Cerise'];
 const types = [
   {
     id: 'une-page',
@@ -234,7 +238,7 @@ const types = [
     base: 'Site Starter',
     info: 'Une boutique complète sur votre site : vos produits et vos services, un panier et le paiement en ligne sécurisé. Vous recevez un e-mail à chaque commande, et vous gérez votre catalogue, vos prix, vos promotions, la livraison et vos paiements vous-même, depuis votre espace client.',
     delai: 'moins d’une semaine',
-    pitch: `Tout le Starter, avec la boutique en ligne, ${creation.pagesMaxi} pages de visibilité Google, et l’hébergement et le nom de domaine offerts la première année.`,
+    pitch: `Tout le Starter, avec une vraie boutique en ligne (carte bancaire, Apple Pay, Google Pay, PayPal et bien d’autres moyens de paiement), ${creation.pagesMaxi} pages de visibilité Google, et l’hébergement et le nom de domaine offerts la première année.`,
     qui: 'Pour vendre vos produits et vos services sur internet, et être trouvé sur beaucoup de recherches.',
     ideal: 'idéal pour vendre, avec le paiement en ligne',
     pourQui: 'Pour vous si vous voulez vendre vos produits ou vos services en ligne, même quand votre boutique est fermée, et être trouvé sur Google. Par exemple : créateur, commerçant, producteur.',

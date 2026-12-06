@@ -10,13 +10,14 @@ const contact = site.email ? `e-mail à ${site.email} ou le formulaire de contac
 const addr = `${(site.legal || {}).adresse ? site.legal.adresse + ', ' : site.address.street ? site.address.street + ', ' : ''}${site.address.postalCode} ${site.address.city}`;
 const UPDATED = '2026-11-26'; // mentions légales : 26 novembre 2026, soir : le médiateur CM2C, et l'activité inscrite au SIRET. 26 novembre 2026 : le SIRET du siège et son adresse (24 novembre : le SIREN)
 const UPDATED_CONF = '2026-11-25'; // 25 novembre 2026 : le jeu-concours de Ruban (l'adresse e-mail des participants). 24 novembre : politique de confidentialité : 24 novembre 2026, les outils au mois (comptes sans site, réseaux reliés, photos, avis et devis confiés aux outils). Avant : offre du 19 novembre 2026 (abonnement facultatif, paiement des extras par carte).
-const UPDATED_CGV = '2026-11-26'; // 26 novembre 2026, nuit : article 17, parrainage ramené à 3 mois chacun (6 avant). Article 14, le site du client sur la page « Nos réalisations » (refus possible). 26 novembre 2026, soir : article 19, le médiateur CM2C. 26 novembre 2026, soir : article 11, « Ce qui n’est pas remboursé » (pas de satisfait ou remboursé, pas de résultat garanti, frais déjà engagés, contestation abusive). article 9, le nom de domaine d'un client qui attend ses 14 jours n'est réservé qu'après (il peut être pris entre-temps). 26 novembre 2026 : l'identité du prestataire en tête (SIRET et adresse du siège). 25 novembre 2026, nuit : le parrainage revient (article 17, 6 mois offerts chacun). 25 novembre 2026, soir : la copie du site se télécharge depuis l'espace client (article 3, export). 25 novembre 2026 : plus d'appel avant la création (article 11), chaque site relu par un autre outil avant la livraison (article 15). 24 novembre 2026, tard : vérification par Alex (retirée le 25). Au soir : les outils mis de côté (article 20 gardé pour les abonnements en cours, avec une phrase en tête). Plus tôt le 24 novembre : article 20, les outils au mois (essai de 14 jours sans carte, abonnement outil par outil, limites, rétractation). 23 novembre 2026 : la bande fait et relit le travail (Alex pour les cas délicats), bouton de résiliation, rétractation des extras, formulaire type, garantie de conformité ; conditions générales : une seule offre, le Site Essentiel avec l'option e-commerce (21 novembre 2026)
+const UPDATED_CGV = '2026-12-06'; // 6 décembre 2026 : deux offres, le Site Starter (pages de visibilité Google comprises) et le Site Maxi (boutique, plus de pages, 12 mois de forfait Mini offerts si le client le prend, rien en échange avec Autonome) aux articles 2, 3, 5, 11, 16. Forfait Mini à 9 €, nom de domaine compris, un mois offert à qui garde le sien (articles 3, 5, 6, 10). Article 7 : les commandes passées avant gardent leurs conditions. Jeu-concours : le Site Starter offert, le Maxi en payant la différence. 26 novembre 2026, nuit : article 17, parrainage ramené à 3 mois chacun (6 avant). Article 14, le site du client sur la page « Nos réalisations » (refus possible). 26 novembre 2026, soir : article 19, le médiateur CM2C. 26 novembre 2026, soir : article 11, « Ce qui n’est pas remboursé » (pas de satisfait ou remboursé, pas de résultat garanti, frais déjà engagés, contestation abusive). article 9, le nom de domaine d'un client qui attend ses 14 jours n'est réservé qu'après (il peut être pris entre-temps). 26 novembre 2026 : l'identité du prestataire en tête (SIRET et adresse du siège). 25 novembre 2026, nuit : le parrainage revient (article 17, 6 mois offerts chacun). 25 novembre 2026, soir : la copie du site se télécharge depuis l'espace client (article 3, export). 25 novembre 2026 : plus d'appel avant la création (article 11), chaque site relu par un autre outil avant la livraison (article 15). 24 novembre 2026, tard : vérification par Alex (retirée le 25). Au soir : les outils mis de côté (article 20 gardé pour les abonnements en cours, avec une phrase en tête). Plus tôt le 24 novembre : article 20, les outils au mois (essai de 14 jours sans carte, abonnement outil par outil, limites, rétractation). 23 novembre 2026 : la bande fait et relit le travail (Alex pour les cas délicats), bouton de résiliation, rétractation des extras, formulaire type, garantie de conformité ; conditions générales : l'ancienne offre unique du 21 novembre 2026 (un site, avec ou sans boutique)
 // La petite bande (config.bande) : six Minis Monstres, présentés par leur prénom et leur rôle. Le parrainage est retiré (19 novembre 2026).
 // Une seule mention du système automatisé qui les fait fonctionner : l'article 15 des conditions générales
 // (règlement européen sur ces systèmes, obligation de transparence). La politique de confidentialité nomme le fournisseur.
 
-// L'offre du 21 novembre 2026 : un seul site payé une fois, le Site Essentiel (config.offreSite), avec l'option e-commerce (type
-// 'boutique'). Le Site Visibilité est retiré : les pages pour Google sont l'extra « page de visibilité Google ». Puis deux façons de faire vivre le site : Autonomie (config.creationSeule, sans abonnement, export du site remis au client)
+// L'offre du 6 décembre 2026 : deux sites payés une fois (config.offreSite), le Site Starter (type 'une-page', avec des pages de
+// visibilité Google comprises) et le Site Maxi (type 'boutique' : la boutique en ligne, plus de pages Google, et 12 mois de forfait
+// Mini offerts s'il le prend). D'autres pages pour Google se prennent avec l'extra « page de visibilité Google ». Puis deux façons de faire vivre le site : Autonomie (config.creationSeule, sans abonnement, export du site remis au client)
 // ou Mini (config.forfaits[0], au mois, sans engagement). L'abonnement est facultatif. Trois extras (config.aLaDemande non retirés) :
 // la page de visibilité Google, payée une fois par carte depuis l'espace client, la traduction anglaise et la fonctionnalité
 // spécifique, sur devis. Les délais des modifications sont des délais habituels, jamais garantis.
@@ -27,18 +28,19 @@ const liste = (l, mot = 'et') => (l.length > 1 ? `${l.slice(0, -1).join(', ')} $
 const EN_FOIS = `en ${fractionne.fois} fois avec ${fractionne.organismes}`; // par un organisme externe, sur la page de paiement
 const EN_FOIS_MAJ = EN_FOIS.charAt(0).toUpperCase() + EN_FOIS.slice(1);
 const TRF = cfg.types.find((t) => t.id === 'transfert') || { price: 49 }; // le transfert d'un site WordPress (30 novembre 2026)
-const ESS = cfg.offreSite.site, BOU = cfg.offreSite.avecBoutique, ECO = cfg.offreSite.option; // le site, le site avec l'option, l'option
-const mini = forfaits.find((f) => f.id === 'base') || forfaits[0];
-const dom = mini.domaine || 2; // le nom de domaine fourni par nos soins : en plus, par mois
-const avecDom = mini.month + dom; // le forfait Mini avec le nom de domaine // abonnement Mini, facultatif
+// ESS = le Site Starter, BOU = le Site Maxi, ECO = ce que le Maxi ajoute (la boutique en ligne, sa liste « inclus »)
+const ESS = cfg.offreSite.starter, BOU = cfg.offreSite.maxi, ECO = cfg.offreSite.option;
+const mini = forfaits.find((f) => f.id === 'base') || forfaits[0]; // abonnement Mini, facultatif, nom de domaine compris
+const moisMien = mini.domaineMien || 1; // mois de forfait offerts au client qui garde son propre nom de domaine
+const moisMienTxt = moisMien > 1 ? `${moisMien} mois` : 'un mois';
 const AUTO = creationSeule.name; // sans abonnement : Autonomie
 const DATE_OFFRE = '19 novembre 2026'; // nouvelle offre : clause de transition (article 7)
 const delaiModif = `jusqu’à ${mini.delai.replace(/ heures?$/, ' h')}`; // une modification peut prendre jusqu'à 48 h
-const listeDelais = `${ESS.delai}, avec ou sans l’option ${minus(ECO.name)}`;
-const DATE_OFFRE_SITE = '21 novembre 2026'; // un seul site : clause de transition pour les sites commandés avant (article 7)
+const listeDelais = `${ESS.delai}, pour le ${ESS.name} comme pour le ${BOU.name}`;
+const DATE_OFFRE_SITE = '6 décembre 2026'; // le Starter et le Maxi : clause de transition pour les sites commandés avant (article 7)
 const tvaMention = L.tva || 'non applicable, art. 293 B du CGI';
 // Ce que comprend chaque site : la liste vient de config.types (inclus), la première version et les modifications sont à l'article 11 et 12.
-const inclusDe = (t) => t.inclus.map((x) => `- ${x.replace(/\*$/, '').replace('à votre activité', 'à l’activité du client').replace('vos informations et vos photos', 'les informations et les photos du client').replace('par vous-même', 'par le client lui-même')}`).join('\n');
+const inclusDe = (t) => t.inclus.map((x) => `- ${x.replace(/\*$/, '').replace('à votre activité', 'à l’activité du client').replace('vos informations et vos photos', 'les informations et les photos du client').replace('par vous-même', 'par le client lui-même').replace('pour vous', 'pour le client')}`).join('\n');
 // Les extras encore proposés (config.aLaDemande, non retirés) : un prix à la page, ou un devis.
 const extras = aLaDemande.filter((x) => !x.retire);
 const pageGoogle = extras.find((x) => x.id === 'packseo') || { name: 'Page de visibilité Google', prix: 0 };
@@ -228,7 +230,7 @@ Cette prospection repose sur mon intérêt légitime à faire connaître mes ser
     path: '/conditions-generales/',
     name: 'Conditions générales',
     title: `Conditions générales de vente | Les Minis Monstres`,
-    description: `Conditions générales de vente des Minis Monstres : commande en ligne, site à prix fixe, option e-commerce, abonnement facultatif, extras, outils au mois.`,
+    description: `Conditions générales de vente des Minis Monstres : commande en ligne, Site Starter et Site Maxi à prix fixe, abonnement facultatif, extras, outils.`,
     lead: 'Les règles du jeu, écrites simplement. Elles s’appliquent à toutes les prestations, avec le récapitulatif de commande.',
     updated: UPDATED_CGV,
     body: `## 1. Objet
@@ -237,7 +239,7 @@ Ces conditions s’appliquent à toute commande passée auprès des Minis Monstr
 
 ## 2. Commande en ligne
 
-La commande se passe sur le site, en trois étapes : le choix du site, les coordonnées avec la création de l’espace client, puis le paiement sécurisé. Le client commande d’abord son site, avec ou sans l’option ${minus(ECO.name)} (article 3). Il choisit ensuite la façon de le faire vivre : le forfait ${AUTO}, sans abonnement, ou le forfait ${mini.name}, au mois. Avec le forfait ${mini.name}, il indique son nom de domaine s’il en a un, ou en choisit un, fourni en supplément (article 10). Le total s’affiche en dernier. Le prix du site se règle le jour même, en une fois ou en plusieurs fois (article 5). Avant de payer, le client voit un récapitulatif complet, avec le montant réglé le jour même et le prix du forfait qui suivra. S’il a un code promo (article 4), il le saisit dans la case « Code promo » avant de commander.
+La commande se passe sur le site, en trois étapes : le choix du site, les coordonnées avec la création de l’espace client, puis le paiement sécurisé. Le client commande d’abord son site : le ${ESS.name} ou le ${BOU.name} (article 3). Il choisit ensuite la façon de le faire vivre : le forfait ${AUTO}, sans abonnement, ou le forfait ${mini.name}, au mois. Avec le forfait ${mini.name}, il indique son nom de domaine s’il en a un, ou en choisit un, compris dans le forfait (article 10). Le total s’affiche en dernier. Le prix du site se règle le jour même, en une fois ou en plusieurs fois (article 5). Avant de payer, le client voit un récapitulatif complet, avec le montant réglé le jour même et le prix du forfait qui suivra. S’il a un code promo (article 4), il le saisit dans la case « Code promo » avant de commander.
 
 En cliquant sur « Commander et payer », le client accepte ces conditions et passe une commande ferme. Une fois le paiement fait, il reçoit un e-mail de confirmation avec le récapitulatif et la référence de commande, à rappeler dans les échanges.
 
@@ -249,23 +251,27 @@ Les prix sont en euros. La TVA n’est pas applicable (article 293 B du Code gé
 
 L’offre est la même pour tous les clients. Elle tient en deux parties : la création du site, réglée à la commande, puis la façon de le faire vivre. Le client choisit entre le forfait ${AUTO}, sans abonnement, et le forfait ${mini.name}. L’abonnement est facultatif.
 
-**Le site.** Un seul site est proposé : sa création se règle à la commande, sans abonnement. Il comprend notamment l’accueil, la présentation, les services et tarifs, la galerie, les questions fréquentes et le contact, et il est créé avec les informations et les photos fournies par le client.
+**Le site.** Deux sites sont proposés, le ${ESS.name} et le ${BOU.name} : leur création se règle à la commande, sans abonnement. Chacun comprend notamment l’accueil, la présentation, les services et tarifs, la galerie, les questions fréquentes et le contact, et il est créé avec les informations et les photos fournies par le client.
 
 **${ESS.name}, ${eur(ESS.price)} €.** Il comprend :
 
 ${inclusDe(ESS)}
 
-**Option ${minus(ECO.name)}, ${eur(ECO.prix)} € de plus**, soit ${eur(BOU.price)} € avec le site. Elle se choisit à la commande. Elle ajoute :
+**${BOU.name}, ${eur(BOU.price)} €.** Il reprend tout le contenu du ${ESS.name}. Il comprend ${BOU.pagesGoogle} pages de visibilité Google, et il ajoute la boutique en ligne :
 
 ${ECO.inclus.map((x) => `- ${x.replace(/par vous$/, 'par le client')}`).join('\n')}
 
+**Le forfait ${mini.name} offert la première année avec le ${BOU.name}.** Si le client qui commande le ${BOU.name} prend le forfait ${mini.name}, ses ${BOU.moisOfferts} premiers mois de forfait sont offerts, à partir de la mise en ligne du site : l’hébergement, le nom de domaine et tout ce que comprend le forfait (article 6), sans prélèvement. L’abonnement continue ensuite à son prix, sans engagement (article 8). S’il choisit le forfait ${AUTO}, ces mois offerts ne s’appliquent pas, et ne donnent lieu à aucune contrepartie : ni remise, ni remboursement, ni avoir.
+
+**Les pages de visibilité Google comprises.** Les pages comprises dans le site (${ESS.pagesGoogle} avec le ${ESS.name}, ${BOU.pagesGoogle} avec le ${BOU.name}) sont écrites par l’équipe avec le site, sur des sujets choisis pour l’activité du client. Chacune vise une recherche que ses clients font sur Google.
+
 **Première version et modifications.** Le site est livré en ligne dans une première version, faite avec les réponses et les photos du client. Avec le forfait ${mini.name}, le client modifie lui-même, sans limite, les textes et les photos de ses pages depuis son espace client, et demande les autres changements (article 12). Les modifications portent sur le site commandé : elles ne permettent pas de changer de site ni d’ajouter ce qui n’a pas été commandé.
 
-**Export du site.** Le site appartient au client. Dès qu’il est en ligne, le client en télécharge lui-même une copie complète, quand il veut, depuis son espace client (Mon site, « Télécharger »), avec ou sans l’option ${minus(ECO.name)}. Il choisit le format : les pages HTML et CSS avec leurs images, prêtes à poser chez n’importe quel hébergeur, ou le site WordPress complet avec sa base de données, pour le réinstaller tel quel. Le fichier zip se télécharge aussitôt. Il contient un mode d’emploi. Il ne contient aucun mot de passe du serveur. Le client reçoit aussi cette copie avec le forfait ${AUTO}, et à la fin de son abonnement s’il en a un (article 8).
+**Export du site.** Le site appartient au client. Dès qu’il est en ligne, le client en télécharge lui-même une copie complète, quand il veut, depuis son espace client (Mon site, « Télécharger »), quel que soit le site commandé. Il choisit le format : les pages HTML et CSS avec leurs images, prêtes à poser chez n’importe quel hébergeur, ou le site WordPress complet avec sa base de données, pour le réinstaller tel quel. Le fichier zip se télécharge aussitôt. Il contient un mode d’emploi. Il ne contient aucun mot de passe du serveur. Le client reçoit aussi cette copie avec le forfait ${AUTO}, et à la fin de son abonnement s’il en a un (article 8).
 
-**Visibilité Google.** La visibilité Google, aussi appelée référencement, désigne ce qui aide un site à être trouvé plus facilement sur Google. Le ${ESS.name} en pose les bases. Pour être trouvé sur plus de recherches, le client ajoute des pages de visibilité Google, une fois son site en ligne, avec l’extra prévu (voir ci-dessous). Aucune page n’est ajoutée sans sa demande.
+**Visibilité Google.** La visibilité Google, aussi appelée référencement, désigne ce qui aide un site à être trouvé plus facilement sur Google. Le site en pose les bases, avec ses pages de visibilité Google comprises. Pour être trouvé sur plus de recherches, le client ajoute d’autres pages de visibilité Google, une fois son site en ligne, avec l’extra prévu (voir ci-dessous). Aucune page en plus n’est ajoutée sans sa demande.
 
-**Gestion de la boutique en ligne.** Avec l’option ${minus(ECO.name)}, les Minis Monstres configurent la boutique. Le client gère ensuite son catalogue lui-même, depuis l’onglet « Ma boutique » de son espace client : ses produits et ses services, ses prix, ses promotions, la livraison et le suivi de ses commandes. Le nombre d’articles n’est pas limité. Le client installe lui-même ses moyens de paiement (Stripe, PayPal) depuis cet espace. Ses clés de paiement sont enregistrées sur son propre site, jamais chez les Minis Monstres. Les Minis Monstres ne promettent ni un volume de ventes ni un résultat.
+**Gestion de la boutique en ligne.** La boutique fait partie du ${BOU.name} seulement. Avec ce site, les Minis Monstres configurent la boutique. Le client gère ensuite son catalogue lui-même, depuis l’onglet « Ma boutique » de son espace client : ses produits et ses services, ses prix, ses promotions, la livraison et le suivi de ses commandes. Le nombre d’articles n’est pas limité. Le client installe lui-même ses moyens de paiement (Stripe, PayPal) depuis cet espace. Ses clés de paiement sont enregistrées sur son propre site, jamais chez les Minis Monstres. Les Minis Monstres ne promettent ni un volume de ventes ni un résultat.
 
 **Les extras.** Les extras sont des services à la carte. Aucun n’est imposé, et aucun n’est renouvelé sans que le client l’ait demandé. Il y en a trois :
 
@@ -275,7 +281,7 @@ La ${minus(pageGoogle.name)} se commande depuis l’espace client. Elle est pay�
 
 **Le forfait ${AUTO}, ${eur(creationSeule.month)} € par mois.** Le client paie seulement son site, sans abonnement. Il gère lui-même son hébergement, son nom de domaine, ses sauvegardes et ses mises à jour. Les Minis Monstres ne fournissent ni hébergement ni nom de domaine. Une fois le site validé, le client reçoit l’export de son site, avec une courte notice d’installation. Il fait l’installation lui-même, ou avec l’aide de son hébergeur. La maintenance, la sécurité et les modifications ne sont pas comprises. Le client peut prendre le forfait ${mini.name} plus tard.
 
-**Le forfait ${mini.name}, ${eur(mini.month)} € par mois.** Les Minis Monstres installent le site, le mettent en ligne et le font vivre (article 6). Si le client n’a pas de nom de domaine, les Minis Monstres le lui fournissent pour ${eur(dom)} € de plus par mois, soit ${eur(avecDom)} € par mois (article 10).
+**Le forfait ${mini.name}, ${eur(mini.month)} € par mois.** Les Minis Monstres installent le site, le mettent en ligne et le font vivre (article 6). Le nom de domaine est compris dans ce prix. Si le client garde son propre nom de domaine, ${moisMienTxt} de forfait lui est offert (article 10).
 
 **Devis.** Une refonte complète du site, une traduction ou une fonction nouvelle, comme une prise de rendez-vous, fait l’objet d’un devis. Le client l’accepte avant le début du travail.
 
@@ -287,7 +293,7 @@ Le client saisit le code au moment de commander. Le code est vérifié, et le r�
 
 ## 5. Paiement de la création
 
-**Le prix payé à la commande.** Le prix de création du site se paie en entier à la commande, sur la page de paiement sécurisée. Les options payées une fois, s’il y en a, se règlent en même temps. Aucune autre somme n’est due pour la création, ni pendant le travail ni à la livraison du site.
+**Le prix payé à la commande.** Le prix de création du site se paie en entier à la commande, sur la page de paiement sécurisée. Les options, s’il y en a, se règlent en même temps. Aucune autre somme n’est due pour la création, ni pendant le travail ni à la livraison du site.
 
 Sur la page de paiement, le client choisit sa façon de payer :
 
@@ -298,7 +304,7 @@ Ce choix est ouvert avec le forfait ${mini.name} comme avec le forfait ${AUTO} (
 
 **En cas de rétractation.** Si le client se rétracte dans les 14 jours, le prix payé lui est remboursé en entier (article 9). S’il a demandé que la création démarre tout de suite, les Minis Monstres retiennent le montant qui correspond au travail déjà fait à la date de la rétractation, au prorata du prix de création. Le reste lui est remboursé. Une fois le site entièrement livré à sa demande, il ne peut plus se rétracter. Le remboursement se fait par le moyen de paiement utilisé à la commande.
 
-Exemple pour un ${ESS.name} avec l’option ${minus(ECO.name)}, soit ${eur(BOU.price)} €, sans code promo : le client paie ${eur(BOU.price)} € à la commande, en une fois, ou choisit de les régler ${EN_FOIS}. S’il prend le forfait ${mini.name}, il paie ensuite ${eur(mini.month)} € par mois à partir de la mise en ligne, ou ${eur(avecDom)} € avec le nom de domaine fourni.
+Exemple pour un ${BOU.name}, soit ${eur(BOU.price)} €, sans code promo : le client paie ${eur(BOU.price)} € à la commande, en une fois, ou choisit de les régler ${EN_FOIS}. S’il prend le forfait ${mini.name}, ses ${BOU.moisOfferts} premiers mois sont offerts à partir de la mise en ligne, puis il paie ${eur(mini.month)} € par mois, nom de domaine compris. Pour un ${ESS.name}, le client paie ${eur(ESS.price)} € à la commande, puis ${eur(mini.month)} € par mois dès la mise en ligne s’il prend le forfait ${mini.name}.
 
 Les extras commandés plus tard ne suivent pas cette règle : la ${minus(pageGoogle.name)} est payée en entier, par carte, quand le client la commande (article 3).
 
@@ -312,13 +318,14 @@ Le forfait ${mini.name} est facultatif. Le client peut le prendre au moment de l
 - **Les sauvegardes automatiques** : des copies de sécurité du site, faites régulièrement.
 - **La sécurité** : le site est protégé contre les attaques.
 - **La maintenance technique** : des contrôles et des mises à jour faits régulièrement, pour que le site reste en état de marche.
+- **Le nom de domaine** : un nom standard, enregistré au nom du client (article 10).
 - **L’espace client**, avec la bulle d’aide (article 13).
 - **Les Minis Monstres au service du client** : une question posée reçoit une réponse.
 - **Les modifications**, incluses et demandées directement depuis l’espace client. Le client a une demande en cours à la fois (article 12).
 
 Le délai de traitement des modifications est un délai habituel, donné à titre indicatif. Il ne constitue pas une garantie.
 
-**Paiement.** L’abonnement est prélevé d’avance, chaque mois : ${eur(mini.month)} € par mois pour le forfait ${mini.name}, ou ${eur(avecDom)} € par mois quand les Minis Monstres fournissent le nom de domaine (article 10).
+**Paiement.** L’abonnement est prélevé d’avance, chaque mois : ${eur(mini.month)} € par mois pour le forfait ${mini.name}, nom de domaine compris (article 10). Rien n’est prélevé pendant les mois offerts : les ${BOU.moisOfferts} premiers mois avec le ${BOU.name} (article 3), le mois offert au client qui garde son nom de domaine (article 10) et les mois du parrainage (article 17).
 
 Les paiements sont confiés à Stripe, le prestataire de paiement en ligne, par carte bancaire ou par prélèvement SEPA, c’est-à-dire directement sur le compte bancaire. Les Minis Monstres ne voient pas et ne conservent pas les données bancaires. Chaque facture est envoyée par e-mail et reste disponible dans l’espace client.
 
@@ -328,7 +335,7 @@ En cas d’échec de paiement, le client est prévenu par e-mail. Si rien n’es
 
 Un client inscrit avant le ${DATE_OFFRE} garde l’abonnement, les options et les extras qu’il a déjà, aux mêmes conditions, tant qu’il ne les retire pas. Un abonnement déjà en cours continue à son prix actuel. Les anciens extras ne sont plus proposés à la vente.
 
-Un site commandé avant le ${DATE_OFFRE_SITE}, par exemple un Site Visibilité, est réalisé et livré comme prévu dans sa commande, à son prix.
+Un site commandé avant le ${DATE_OFFRE_SITE}, sous une offre précédente, est réalisé et livré comme prévu dans sa commande, à son prix.
 
 ## 8. Engagement, résiliation et fin de l’abonnement
 
@@ -359,7 +366,7 @@ Pour un outil au mois, les règles de rétractation sont précisées à l’arti
 
 Le nom de domaine est l’adresse du site sur internet. Le client en est le titulaire. Avec le forfait ${mini.name}, les Minis Monstres y figurent comme contact technique, pour pouvoir le gérer. Le nom est réservé après le premier paiement, s’il est encore disponible à ce moment-là.
 
-Le nom de domaine n’est pas compris dans le prix du forfait ${mini.name}. Si le client n’en possède pas, les Minis Monstres lui fournissent un nom de domaine standard en .fr, .com, .net ou .org, enregistré à son nom, pour ${eur(dom)} € de plus par mois, soit ${eur(avecDom)} € par mois au total. Ce supplément couvre le renouvellement annuel du nom tant que l’abonnement est actif. Si le client utilise son propre nom de domaine, le forfait reste à ${eur(mini.month)} € par mois. Les autres extensions et les noms dits « premium », vendus plus cher par les registres (les organismes qui gèrent chaque extension), font l’objet d’un devis.
+Le nom de domaine est compris dans le prix du forfait ${mini.name}. Tant que le forfait est actif, les Minis Monstres fournissent au client un nom de domaine standard en .fr, .com, .net ou .org, enregistré à son nom, sans supplément, et le renouvellent chaque année. Avec le ${BOU.name}, il est compris de la même façon pendant les ${BOU.moisOfferts} mois offerts (article 3). Si le client garde son propre nom de domaine, ${moisMienTxt} de forfait ${mini.name} lui est offert. Les autres extensions et les noms dits « premium », vendus plus cher par les registres (les organismes qui gèrent chaque extension), font l’objet d’un devis.
 
 Si le client possède déjà un nom de domaine, il peut le transférer vers les Minis Monstres ou le garder chez son prestataire et le faire pointer vers le site. Les Minis Monstres lui envoient les réglages à faire. Avec le forfait ${AUTO}, le client gère son nom de domaine sans les Minis Monstres (article 3).
 
@@ -429,7 +436,7 @@ Les petits monstres sont des outils automatisés, dont certains reposent sur un 
 
 ## 16. Visibilité Google (référencement)
 
-La visibilité Google, ou référencement, c’est le travail qui aide un site à être trouvé sur Google. Le ${ESS.name} est construit pour cela : pages rapides, titres et descriptions écrits pour Google. Les pages de visibilité Google commandées comme extras (article 3), payées une fois, ouvrent le site à plus de recherches. ${mirette}, la spécialiste visibilité de la petite bande, les prépare.
+La visibilité Google, ou référencement, c’est le travail qui aide un site à être trouvé sur Google. Chaque site est construit pour cela : pages rapides, titres et descriptions écrits pour Google. Il arrive avec ses pages de visibilité Google comprises (${ESS.pagesGoogle} pour le ${ESS.name}, ${BOU.pagesGoogle} pour le ${BOU.name}), écrites par l’équipe en même temps que le site, sur des sujets propres à l’activité du client. Les pages de visibilité Google commandées en plus comme extras (article 3), sans abonnement, ouvrent le site à d’autres recherches. ${mirette}, la spécialiste visibilité de la petite bande, les prépare.
 
 Dans tous les cas, la visibilité Google est une obligation de moyens : les Minis Monstres font de leur mieux et appliquent les bonnes pratiques, sans garantir une position donnée sur Google.
 
@@ -502,7 +509,7 @@ ${listeOutils}
     title: `Règlement du jeu-concours des Rubans | Les Minis Monstres`,
     description: `Chaque année, un site internet à gagner : trouvez les 10 Rubans cachés sur le site et participez au tirage au sort du 25 novembre. Gratuit, sans achat.`,
     lead: 'Dix petits monstres cadeaux se cachent sur le site. Trouvez-les tous et tentez de gagner un site internet offert, au tirage du 25 novembre.',
-    updated: '2026-11-26', // 26 novembre 2026 : une manche par an, tirage le 25 novembre (anniversaire des Minis Monstres), plus de compte à rebours
+    updated: '2026-12-06', // 6 décembre 2026 : le lot est le Site Starter (le Site Maxi en payant la différence). 26 novembre 2026 : une manche par an, tirage le 25 novembre (anniversaire des Minis Monstres), plus de compte à rebours
     body: `## 1. Organisateur
 
 Le jeu est organisé par Les Minis Monstres, ${exploitant}, ${addr}, ${SIRET_PRET ? `SIRET ${L.siret}` : `SIREN ${L.siren}`}.
@@ -544,12 +551,12 @@ Chaque manche dure un an : le tirage a lieu le 25 novembre à 18 h, heure de Par
 
 Le gagnant de chaque manche qui n’a pas encore de site chez les Minis Monstres reçoit :
 
-- **un ${ESS.name}, offert** (valeur : ${eur(ESS.prixNormal || ESS.price)} €), créé avec ses informations et ses photos, comme pour un client qui l’achète ;
-- **6 mois de forfait ${mini.name}, offerts** (valeur : ${eur(mini.month * 6)} €) : l’hébergement, les sauvegardes, la sécurité, les mises à jour et les modifications comprises dans le forfait. S’il n’a pas de nom de domaine, on le lui fournit aussi pendant ces 6 mois.
+- **un ${ESS.name}, offert** (valeur : ${eur(ESS.prixNormal || ESS.price)} €), créé avec ses informations et ses photos, comme pour un client qui l’achète, avec ses ${ESS.pagesGoogle} pages de visibilité Google ;
+- **6 mois de forfait ${mini.name}, offerts** (valeur : ${eur(mini.month * 6)} €) : l’hébergement, le nom de domaine, les sauvegardes, la sécurité, les mises à jour et les modifications comprises dans le forfait.
 
 **Le site est à lui : il le garde.** Au bout des 6 mois offerts, il choisit librement : continuer avec le forfait ${mini.name} à ${eur(mini.month)} € par mois, sans engagement, passer au forfait ${creationSeule ? creationSeule.name : 'Autonome'} à 0 € par mois, ou télécharger son site depuis son espace client pour l’héberger ailleurs.
 
-L’option ${ECO.name} n’est pas comprise : le gagnant peut l’ajouter au prix affiché sur le site.
+Le gagnant peut aussi choisir le ${BOU.name}, avec la boutique en ligne : il paie alors seulement la différence entre les deux sites, affichée à la commande.
 
 **Le gagnant qui a déjà un site ou une commande chez les Minis Monstres** reçoit **un an de forfait ${mini.name} offert** (12 mois, valeur : ${eur(mini.month * 12)} €). Il est ajouté automatiquement à son compte, sans démarche : si son abonnement est en cours, ses factures sont suspendues pendant 12 mois ; sinon, les 12 mois l’attendent pour le démarrage de son forfait. Ils s’affichent dans son espace client, avec ses autres mois offerts.
 
