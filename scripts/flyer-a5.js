@@ -6,7 +6,9 @@
 // avec renvoi au site), plus de visuel (un ordinateur et un téléphone qui montrent un site, une pastille, des petits monstres).
 // Sorties dans flyers/ : PDF pour l'imprimeur (format + 3 mm de fond perdu de chaque côté) et aperçus PNG de chaque face.
 // Usage : node scripts/flyer-a5.js        → A5 (148 × 210 mm)
-//         node scripts/flyer-a5.js a6     → A6 (105 × 148 mm, un A5 coupé en deux sur la hauteur), verso allégé
+//         node scripts/flyer-a5.js a6     → A6 (105 × 148 mm, en hauteur), verso allégé
+//         node scripts/flyer-a5.js demi   → un A5 coupé en deux sur la hauteur (148 × 105 mm, à l'horizontale), recto verso
+//                                           (Alex, 6 décembre 2026), plus une planche A5 avec deux flyers par face, à couper au milieu
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
@@ -17,9 +19,10 @@ const cfg = require('../src/config');
 const OUT = path.join(__dirname, '..', 'flyers');
 fs.mkdirSync(OUT, { recursive: true });
 const A6 = process.argv[2] === 'a6';
+const DEMI = process.argv[2] === 'demi';
 // on dessine au format A5, puis l'A6 est le même dessin réduit (ECH) avec un verso allégé
 const ECH = Number(process.env.ECH || 0.9);
-const F = A6 ? { w: 111, h: 154, nom: 'a6' } : { w: 154, h: 216, nom: 'a5' };
+const F = A6 ? { w: 111, h: 154, nom: 'a6' } : DEMI ? { w: 154, h: 111, nom: 'a5-demi' } : { w: 154, h: 216, nom: 'a5' };
 const font = 'data:font/woff2;base64,' + fs.readFileSync(path.join(__dirname, '..', 'src/assets/fonts/nunito-var.woff2')).toString('base64');
 
 const code = cfg.evenement.code || (cfg.evenement.codes || ['LANCEMENT20'])[0]; // 6 décembre 2026 : LANCEMENT20, -20 %
@@ -125,6 +128,47 @@ ${A6 ? `.in > * { flex-shrink: 0; } .recto h1 { font-size: 22pt !important; marg
 .bande svg { width: 13mm; height: 13mm; }
 .verso .pied .web { font-size: 14pt; }
 .legal { text-align: center; font-size: 6.8pt; font-weight: 700; color: #7a7795; margin-top: 1.2mm; line-height: 1.35; }
+${DEMI ? `
+/* DEMI-A5 à l'horizontale : 148 × 105 mm (+ 3 mm de fond perdu), marge de 5 mm dans le format */
+.in { left: 8mm; top: 7.5mm; width: 138mm; height: 96mm; }
+.in > * { flex-shrink: 0; }
+.marque { font-size: 10.5pt; gap: 2mm; } .marque svg { width: 9mm; height: 9mm; }
+.demi-r { flex-direction: row; gap: 6mm; }
+.demi-r .g { width: 66mm; display: flex; flex-direction: column; }
+.demi-r .d { flex: 1; display: flex; flex-direction: column; padding-top: 2mm; }
+.recto h1 { font-size: 18.5pt; margin: 3mm 0 1.5mm; }
+.recto .sous { font-size: 9.5pt; }
+.scene { height: 42mm; margin: auto 0 0; }
+.scene .ecrans { left: 4mm; top: 1mm; width: 62mm; height: 39.5mm; }
+.scene .m1 { left: -3mm; bottom: -2mm; width: 17mm; height: 17mm; }
+.scene .m2 { right: -3mm; bottom: -2mm; width: 14mm; height: 14mm; }
+.pastille { width: 21mm; height: 21mm; right: -4mm; top: -5mm; border-width: .8mm; box-shadow: 0 .9mm 0 #D9971F; }
+.pastille b { font-size: 14pt; } .pastille span { font-size: 6.5pt; }
+.offre { border-radius: 5mm; padding: 4mm; }
+.offre .ligne { flex-direction: column; align-items: flex-start; gap: 1.5mm; }
+.offre .quoi { font-size: 11pt; } .offre .quoi small { font-size: 8.3pt; }
+.offre .prix { font-size: 28pt; }
+.offre .code { flex-direction: column; align-items: stretch; gap: 1.2mm; border-radius: 4mm; padding: 2mm; text-align: center; }
+.offre .code span { font-size: 8.5pt; } .offre .code b { font-size: 13pt; padding: 1.4mm 3mm; }
+.offre .heb { font-size: 9.5pt; gap: 2mm; } .offre .heb svg { width: 9mm; height: 9mm; } .offre .heb em { font-size: 13pt; }
+.pied .web { font-size: 13pt; } .pied .mail { font-size: 9.5pt; }
+.astuce { font-size: 6.3pt; white-space: nowrap; }
+.demi-r .offre { margin-top: 1mm; }
+.demi-v .tete { display: flex; align-items: center; justify-content: space-between; gap: 4mm; }
+.verso h2 { font-size: 17pt; margin: 0; }
+.verso .lead { font-size: 8.6pt; margin: 1mm 0 2.8mm; }
+.cartes { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+.carte { border-radius: 4mm; padding: 3mm 3.2mm; margin: 0; }
+.carte h3 { font-size: 10.2pt; gap: 1.5mm; margin-bottom: 2mm; white-space: nowrap; } .carte h3 svg { width: 8mm; height: 8mm; flex: none; }
+.carte h3 .px { font-size: 9pt; padding: .7mm 2.4mm; white-space: nowrap; }
+.carte ul { gap: 1.3mm; } .carte li { font-size: 8.8pt; gap: 1.5mm; line-height: 1.25; } .carte li svg { width: 3.4mm; height: 3.4mm; margin-top: .2mm; }
+.ultra { margin-top: 3mm; background: #FFF1C2; border-radius: 99mm; padding: 1.6mm 4mm; font-size: 8.6pt; font-weight: 800; color: #5A4200; text-align: center; }
+.ultra b { font-weight: 1000; color: #2E2A47; }
+.demi-v .bande { margin: auto 0 1mm; } .demi-v .bande svg { width: 9mm; height: 9mm; }
+.demi-v .pied { margin-top: 0; display: flex; justify-content: center; align-items: baseline; gap: 5mm; }
+.demi-v .pied .web { font-size: 12pt; } .demi-v .pied .mail { font-size: 9.5pt; }
+.demi-v .legal { font-size: 5.9pt; margin-top: .8mm; }
+` : ''}
 `;
 
 const recto = `<section class="page recto">${deco}<div class="in">
@@ -166,7 +210,51 @@ const verso = `<section class="page verso">${deco}<div class="in">
   <div class="legal">${eur(prixCode)} : prix de la création du Site Starter avec le code ${code} (-${remise} %), ${eur(prixMaxiCode)} pour le Site Ultra avec la boutique, valable jusqu’au ${fin}. Nom de domaine : ${eur(domCrea)} de plus avec le Starter si vous n’en avez pas (achat et mise en place), offert avec l’Ultra. * ${eur(mini)} par mois, sans engagement, ${moisOff} mois offerts. Ne pas jeter sur la voie publique.</div>
 </div></section>`;
 
-const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Flyer Les Minis Monstres</title><style>${css}</style></head><body>${recto}${verso}</body></html>`;
+// le demi-A5 à l'horizontale : deux colonnes au recto, deux cartes côte à côte au verso
+const rectoDemi = `<section class="page recto">${deco}<div class="in demi-r">
+  <div class="g">
+    <div class="marque">${logoMark()}<span>Les Minis Monstres</span></div>
+    <h1>La même chance d’être <mark>visible</mark>, pour tous.</h1>
+    <p class="sous">Un site qui vous fait connaître… <b>et qui ne vous ruine pas.</b></p>
+    <div class="scene">${ecrans}<span class="m1">${m('bricou')}</span><span class="m2">${m('etoile')}</span><div class="pastille"><b>-${remise} %</b><span>lancement</span></div></div>
+  </div>
+  <div class="d">
+    <div class="offre">
+      <div class="ligne"><div class="quoi">Votre site professionnel<small>avec ${pagesS} pages pour Google, en moins d’une semaine</small></div><div class="prix">${eur(prixCode)}</div></div>
+      <div class="code"><span>avec le code (jusqu’au 31/01/2027)</span><b>${code}</b></div>
+      <div class="heb">${m('mochi')}<span>${moisOff} mois d’hébergement offerts, puis <em>${eur(mini)}*</em></span></div>
+    </div>
+    <div class="pied"><div class="web">${site}</div><div class="mail">${mail}</div></div>
+    <div class="astuce">* par mois, sans engagement. Tous les détails sur le site.</div>
+  </div>
+</div></section>`;
+const versoDemi = `<section class="page verso">${deco}<div class="in demi-v">
+  <div class="tete"><h2>Votre site, <mark>on s’en occupe.</mark></h2><div class="marque">${logoMark()}<span>Les Minis Monstres</span></div></div>
+  <p class="lead">Une petite équipe des Ardennes, pour les artisans, les commerçants et les associations.</p>
+  <div class="cartes">
+    <div class="carte c1"><h3>${m('bricou')}Site Starter<span class="px">${eur(prixCode)}</span></h3><ul>
+      ${li('Créé par l’équipe, à votre image')}
+      ${li('Rempli avec vos informations et vos photos')}
+      ${li('Parfait sur téléphone et ordinateur')}
+      ${li(`${pagesS} pages pour être trouvé sur Google`)}
+      ${li('En ligne en moins d’une semaine')}
+    </ul></div>
+    <div class="carte c2"><h3>${m('mochi')}Hébergement et suivi<span class="px">${eur(mini)}*</span></h3><ul>
+      ${li(`Les ${moisOff} premiers mois offerts`)}
+      ${li('Hébergement, nom de domaine, sauvegardes et sécurité')}
+      ${li('Vos modifications faites par l’équipe')}
+      ${li('Une vraie équipe qui vous répond')}
+      ${li('Sans engagement')}
+    </ul></div>
+  </div>
+  <div class="ultra"><b>Site Ultra ${eur(prixMaxiCode)}</b> : la boutique en ligne, ${pagesM} pages pour Google et le nom de domaine offert</div>
+  <div class="bande">${m('fantome')}${m('chaton')}${m('gelee')}${m('dino')}</div>
+  <div class="pied"><div class="web">${site}</div><div class="mail">${mail}</div></div>
+  <div class="legal">Prix de la création avec le code ${code} (-${remise} %), valable jusqu’au ${fin}. Nom de domaine : ${eur(domCrea)} de plus avec le Starter si vous n’en avez pas (achat et mise en place), offert avec l’Ultra. * ${eur(mini)} par mois, sans engagement, ${moisOff} mois offerts. Ne pas jeter sur la voie publique.</div>
+</div></section>`;
+const R = DEMI ? rectoDemi : recto, V = DEMI ? versoDemi : verso;
+
+const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Flyer Les Minis Monstres</title><style>${css}</style></head><body>${R}${V}</body></html>`;
 fs.writeFileSync(path.join(OUT, `flyer-${F.nom}-lancement.html`), html);
 
 (async () => {
@@ -177,9 +265,25 @@ fs.writeFileSync(path.join(OUT, `flyer-${F.nom}-lancement.html`), html);
   const pxw = Math.round(F.w / 25.4 * 96), pxh = Math.round(F.h / 25.4 * 96);
   const v = await b.newPage({ viewport: { width: pxw, height: pxh }, deviceScaleFactor: 2 });
   for (const [i, nom] of [[0, 'recto'], [1, 'verso']]) {
-    await v.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${css} body{width:${F.w}mm}</style></head><body>${i ? verso : recto}</body></html>`, { waitUntil: 'load' });
+    await v.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${css} body{width:${F.w}mm}</style></head><body>${i ? V : R}</body></html>`, { waitUntil: 'load' });
     await v.screenshot({ path: path.join(OUT, `flyer-${F.nom}-${nom}.png`), clip: { x: 0, y: 0, width: pxw, height: pxh } });
   }
+  if (DEMI) {
+    // la planche : une feuille A5 (148 × 210 mm) par face, deux flyers l'un sous l'autre, à imprimer recto verso (bord long)
+    // puis à couper au milieu, à 105 mm. Chaque flyer est montré au format fini (le fond perdu est rogné).
+    const cadre = (x) => `<div class="cadre">${x}</div>`;
+    const pl = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Planche A5</title><style>${css}
+@page { size: 148mm 210mm; margin: 0; }
+.feuille { width: 148mm; height: 210mm; position: relative; overflow: hidden; page-break-after: always; }
+.feuille:last-child { page-break-after: auto; }
+.cadre { width: 148mm; height: 105mm; position: relative; overflow: hidden; }
+.cadre > .page { position: absolute; left: -3mm; top: -3mm; }
+.trait { position: absolute; top: 105mm; width: 3mm; border-top: .2mm solid #9a96b5; }
+</style></head><body>${[R, V].map((x) => `<div class="feuille">${cadre(x)}${cadre(x)}<i class="trait" style="left:0"></i><i class="trait" style="right:0"></i></div>`).join('')}</body></html>`;
+    const pp = await b.newPage();
+    await pp.setContent(pl, { waitUntil: 'load' });
+    await pp.pdf({ path: path.join(OUT, `flyer-${F.nom}-planche-a5.pdf`), width: '148mm', height: '210mm', printBackground: true, preferCSSPageSize: true });
+  }
   await b.close();
-  console.log(`flyers/flyer-${F.nom}-lancement.pdf, flyer-${F.nom}-recto.png, flyer-${F.nom}-verso.png`);
+  console.log(`flyers/flyer-${F.nom}-lancement.pdf, flyer-${F.nom}-recto.png, flyer-${F.nom}-verso.png${DEMI ? `, flyer-${F.nom}-planche-a5.pdf` : ''}`);
 })();
