@@ -6,7 +6,8 @@
 // avec renvoi au site), plus de visuel (un ordinateur et un téléphone qui montrent un site, une pastille, des petits monstres).
 // Sorties dans flyers/ : PDF pour l'imprimeur (format + 3 mm de fond perdu de chaque côté) et aperçus PNG de chaque face.
 // Usage : node scripts/flyer-a5.js        → A5 (148 × 210 mm)
-//         node scripts/flyer-a5.js a6     → A6 (105 × 148 mm, en hauteur), verso allégé
+//         node scripts/flyer-a5.js a6     → A6 (105 × 148 mm, en hauteur), verso allégé, plus une planche A4 de quatre flyers
+//                                           par face (2 × 2), à couper en croix (Alex, 6 décembre 2026)
 //         node scripts/flyer-a5.js demi   → un A5 coupé en deux sur la hauteur (148 × 105 mm, à l'horizontale), recto verso
 //                                           (Alex, 6 décembre 2026), plus une planche A5 avec deux flyers par face, à couper au milieu
 const fs = require('fs');
@@ -268,22 +269,29 @@ fs.writeFileSync(path.join(OUT, `flyer-${F.nom}-lancement.html`), html);
     await v.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${css} body{width:${F.w}mm}</style></head><body>${i ? V : R}</body></html>`, { waitUntil: 'load' });
     await v.screenshot({ path: path.join(OUT, `flyer-${F.nom}-${nom}.png`), clip: { x: 0, y: 0, width: pxw, height: pxh } });
   }
-  if (DEMI) {
-    // la planche : une feuille A5 (148 × 210 mm) par face, deux flyers l'un sous l'autre, à imprimer recto verso (bord long)
-    // puis à couper au milieu, à 105 mm. Chaque flyer est montré au format fini (le fond perdu est rogné).
+  if (DEMI || A6) {
+    // la planche, imprimée recto verso (retournement bord long) puis coupée sur les traits des bords :
+    //  - demi : une feuille A5 (148 × 210 mm), deux flyers l'un sous l'autre, coupe à 105 mm ;
+    //  - a6 : une feuille A4 (210 × 297 mm), quatre flyers en hauteur (2 × 2), coupe en croix à 105 mm et à 148,5 mm.
+    // Chaque flyer est montré au format fini (le fond perdu est rogné) ; comme ils sont tous pareils, le verso tombe juste.
+    const P = A6 ? { w: 210, h: 297, cw: 105, ch: 148.5, n: 4, nom: 'planche-a4' } : { w: 148, h: 210, cw: 148, ch: 105, n: 2, nom: 'planche-a5' };
     const cadre = (x) => `<div class="cadre">${x}</div>`;
-    const pl = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Planche A5</title><style>${css}
-@page { size: 148mm 210mm; margin: 0; }
-.feuille { width: 148mm; height: 210mm; position: relative; overflow: hidden; page-break-after: always; }
+    const traits = (A6 ? [['left', 105, 'top'], ['left', 105, 'bottom']] : []).concat([['top', P.ch, 'left'], ['top', P.ch, 'right']])
+      .map(([pos, v, bord]) => `<i class="trait ${pos === 'left' ? 'v' : 'h'}" style="${pos}:${v}mm;${bord}:0"></i>`).join('');
+    const pl = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Planche</title><style>${css}
+@page { size: ${P.w}mm ${P.h}mm; margin: 0; }
+.feuille { width: ${P.w}mm; height: ${P.h}mm; position: relative; overflow: hidden; page-break-after: always; display: flex; flex-wrap: wrap; align-content: flex-start; }
 .feuille:last-child { page-break-after: auto; }
-.cadre { width: 148mm; height: 105mm; position: relative; overflow: hidden; }
+.cadre { width: ${P.cw}mm; height: ${P.ch}mm; position: relative; overflow: hidden; flex: none; }
 .cadre > .page { position: absolute; left: -3mm; top: -3mm; }
-.trait { position: absolute; top: 105mm; width: 3mm; border-top: .2mm solid #9a96b5; }
-</style></head><body>${[R, V].map((x) => `<div class="feuille">${cadre(x)}${cadre(x)}<i class="trait" style="left:0"></i><i class="trait" style="right:0"></i></div>`).join('')}</body></html>`;
+.trait { position: absolute; z-index: 2; }
+.trait.h { width: 3mm; border-top: .2mm solid #9a96b5; }
+.trait.v { height: 3mm; border-left: .2mm solid #9a96b5; }
+</style></head><body>${[R, V].map((x) => `<div class="feuille">${cadre(x).repeat(P.n)}${traits}</div>`).join('')}</body></html>`;
     const pp = await b.newPage();
     await pp.setContent(pl, { waitUntil: 'load' });
-    await pp.pdf({ path: path.join(OUT, `flyer-${F.nom}-planche-a5.pdf`), width: '148mm', height: '210mm', printBackground: true, preferCSSPageSize: true });
+    await pp.pdf({ path: path.join(OUT, `flyer-${F.nom}-${P.nom}.pdf`), width: `${P.w}mm`, height: `${P.h}mm`, printBackground: true, preferCSSPageSize: true });
   }
   await b.close();
-  console.log(`flyers/flyer-${F.nom}-lancement.pdf, flyer-${F.nom}-recto.png, flyer-${F.nom}-verso.png${DEMI ? `, flyer-${F.nom}-planche-a5.pdf` : ''}`);
+  console.log(`flyers/flyer-${F.nom}-lancement.pdf, flyer-${F.nom}-recto.png, flyer-${F.nom}-verso.png${DEMI ? `, flyer-${F.nom}-planche-a5.pdf` : A6 ? `, flyer-${F.nom}-planche-a4.pdf` : ''}`);
 })();
