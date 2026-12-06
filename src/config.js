@@ -82,7 +82,6 @@ const sections = {
   lexique: { path: '/lexique/', label: 'Lexique', color: 'mint', icon: 'book-open' },
   // Hors du menu principal
   comparatif: { path: '/comparatif/', label: 'Comparatif', color: 'butter', icon: 'scale' },
-  fidelite: { path: '/parrainage/', label: 'Parrainage', color: 'pink', icon: 'gift' }, // 25 novembre 2026 : la page Fidélité devient le Parrainage (/fidelite/ redirige ici)
   transfert: { path: '/transfert-de-site/', label: 'Transférer mon site', color: 'mint', icon: 'package' }, // 30 novembre 2026 : un beau site WordPress déjà fait vient chez nous (49 € + forfait Mini)
   methode: { path: '/pourquoi-moins-cher/', label: 'Pourquoi moins cher', color: 'lilac', icon: 'piggy-bank' },
   monespace: { path: '/mon-espace/', label: 'Mon espace', color: 'sky', icon: 'circle-user' },
@@ -540,9 +539,9 @@ const phrase = {
   titre: 'Avoir une activité sans site internet, c’est comme posséder une magnifique vitrine dans une rue où personne ne passe.',
   suite: 'Vos futurs clients ne peuvent pas découvrir ce que vous proposez si vous n’êtes pas visible.',
 };
-// Parrainage (25 novembre 2026, Alex) : 6 mois de forfait Mini offerts au filleul ET au parrain, à chaque filleul, sans limite
-// (extension : includes/parrainage.php ; conditions générales : article « Parrainage »).
-const fidelite = { parrainageMois: 3, remiseSecondSite: 10 }; // parrainage : 3 mois chacun (Alex, 26 novembre 2026 ; 6 mois avant)
+// Fidélité : la remise sur un deuxième site. Le parrainage est arrêté (Alex, 6 décembre 2026 : « Retire le parrainage entièrement
+// du site, on fait plus ») : plus de page, plus de code ; parrainageMois sert seulement aux parrainages déjà enregistrés avant.
+const fidelite = { parrainageMois: 3, remiseSecondSite: 10 };
 // 20 novembre 2026 : la création du site se paie en entier à la commande (acompte: 100, le nom de la clé est gardé : le PHP la lit).
 // Sur la page de paiement Stripe, le client choisit : en une fois, ou en 3 ou 4 fois avec Alma ou Klarna (l'organisme nous
 // verse tout de suite la somme entière). Plus de « reste à la réception ». Le forfait démarre à la mise en ligne du site.

@@ -268,14 +268,6 @@ function home() {
   ${C.objections()}
 </div></section>
 
-<section class="section"><div class="container">
-  <a class="pr-pub c-pink reveal" href="${sections.fidelite.path}">
-    <span class="pr-pub-ico" aria-hidden="true">${icon('gift')}</span>
-    <span class="pr-pub-txt"><strong>Parrainez vos proches : ${fidelite.parrainageMois} mois offerts pour vous, ${fidelite.parrainageMois} mois pour eux</strong><span>Chaque site créé avec votre code vous offre ${fidelite.parrainageMois} mois de forfait ${esc(forfaits[0].name)}, sans limite. Deux proches, ce sont ${2 * fidelite.parrainageMois} mois offerts.</span></span>
-    <span class="pr-pub-go">${icon('arrow-right')}</span>
-  </a>
-</div></section>
-
 <section class="section jr-section" data-jeu-rubans hidden><div class="container" data-jeu-rubans-in></div></section>
 
 <section class="section section-porte"><div class="container">
@@ -374,7 +366,6 @@ function forfaitsPage() {
   <h2 class="section-title">Deux offres, deux prix, tout compris</h2>
   <p class="section-sub">Le ${esc(ESS.name)} à ${euro(ESS.price)}, avec ${ESS.pagesGoogle} pages pour Google. Le ${esc(MAXI.name)} à ${euro(MAXI.price)} : la boutique en ligne, ${MAXI.pagesGoogle} pages pour Google et votre nom de domaine offert. Avec les deux, ${MOIS_OFF} mois d’hébergement offerts. Pour aller encore plus loin, des pages à ${euro(PRIX_PAGE)}.</p>
   ${commun(C.offre())}
-  <a class="pr-pub c-pink reveal" href="${sections.fidelite.path}"><span class="pr-pub-ico" aria-hidden="true">${icon('gift')}</span><span class="pr-pub-txt"><strong>Et avec le parrainage, votre forfait peut ne rien vous coûter</strong><span>Chaque proche qui crée son site avec votre code : ${fidelite.parrainageMois} mois de forfait ${esc(forfaits[0].name)} offerts pour vous, et autant pour lui.</span></span><span class="pr-pub-go">${icon('arrow-right')}</span></a>
 </div></section>
 
 ${C.modulesSite({ titre: 'Pourquoi ce prix : comment est fait votre site', id: 'comment' })}
@@ -933,63 +924,6 @@ function confirmationPage() {
     title: 'Commande confirmée | Les Minis Monstres',
     description: 'Merci pour votre commande. Votre espace client est prêt, avec le questionnaire de création : une fois envoyé, votre site est en ligne en moins d’une semaine.',
     body,
-  };
-}
-
-// ====================================================================== FIDÉLITÉ
-// Le parrainage (25 novembre 2026, Alex : « montrer la puissance du parrainage ») : 3 mois de forfait Mini offerts au filleul (6 avant le 26 novembre 2026)
-// ET au parrain, à chaque filleul, sans limite. Le code est dans l'espace client ; l'extension fait le reste (includes/parrainage.php).
-function fidelitePage() {
-  const crumbs = crumb('fidelite');
-  const M = fidelite.parrainageMois;
-  const mini = forfaits[0];
-  const val = M * mini.month;
-  const etapes = [
-    ['butter', 'key-round', '1. Votre code', 'Il vous attend dans votre espace client, avec votre lien à envoyer en un geste : WhatsApp, SMS ou e-mail.'],
-    ['mint', 'wand-sparkles', '2. Votre proche crée son site', `Il tape votre code dans « Code promo ou parrainage » en commandant son site.`],
-    ['pink', 'gift', `3. ${M} mois offerts, chacun`, `Un mois après la mise en ligne de son site : ${M} mois de forfait ${esc(mini.name)} offerts pour lui, et ${M} mois pour vous.`],
-  ];
-  const paliers = [1, 2, 4, 10];
-  const ligne = (n) => { const mo = n * M; const ans = mo % 12 === 0 ? ` (${mo / 12 === 1 ? 'un an' : mo / 12 + ' ans'})` : ''; return `<tr><td><b>${n}</b> filleul${n > 1 ? 's' : ''}</td><td><b>${mo} mois</b>${ans}</td><td><b>${euro(mo * mini.month)}</b></td></tr>`; };
-  const body = `${C.pageHero({
-    section: 'fidelite',
-    h1: `Parrainage : ${M} mois offerts pour vous, ${M} mois pour vos proches`,
-    lead: `Vous aimez votre site ? Faites-le connaître. Chaque proche qui crée son site avec votre code vous rapporte ${M} mois de forfait ${esc(mini.name)} offerts, et il en reçoit autant. Sans limite.`,
-    crumbs,
-  })}
-<section class="section"><div class="container">
-  <h2 class="section-title">Comment ça marche</h2>
-  <div class="perks perks-3">${etapes.map(([c, ic, t, d]) => `<article class="perk c-${c} reveal"><span class="perk-ico">${icon(ic)}</span><h3>${t}</h3><p>${d}</p></article>`).join('')}</div>
-</div></section>
-<section class="section section-soft" id="puissance"><div class="container container-narrow">
-  <h2 class="section-title">La puissance du parrainage</h2>
-  <p class="section-sub">Chaque filleul compte. Avec ${M} mois par filleul, ${['un proche suffit', 'deux proches suffisent', 'trois proches suffisent', 'quatre proches suffisent', 'cinq proches suffisent', 'six proches suffisent'][Math.ceil(12 / M) - 1] || Math.ceil(12 / M) + ' proches suffisent'} pour une année entière de forfait ${esc(mini.name)} offerte.</p>
-  <div class="pr-tableau reveal"><table><thead><tr><th>Vos filleuls</th><th>Vos mois offerts</th><th>Vous économisez</th></tr></thead><tbody>${paliers.map(ligne).join('')}</tbody></table></div>
-  <p class="center small muted">Sur la base du forfait ${esc(mini.name)} à ${euro(mini.month)} par mois. Et chacun de vos filleuls reçoit aussi ${M} mois offerts, soit ${euro(val)}.</p>
-</div></section>
-<section class="section"><div class="container container-narrow prose">${md(`## Les questions qu’on nous pose
-
-**Qui peut parrainer ?** Toute personne qui a un espace client des Minis Monstres. Votre code est dans votre espace, sur l’accueil et dans Mon compte, rubrique « Parrainage ».
-
-**Combien de proches puis-je parrainer ?** Autant que vous voulez. Chaque filleul vous rapporte ${M} mois de plus, qui s’ajoutent aux précédents.
-
-**Quand les mois offerts commencent-ils ?** Un mois après la mise en ligne du site de votre filleul. Vous êtes prévenu par e-mail le jour de sa mise en ligne, puis le jour où vos mois s’activent. Si votre forfait est déjà en cours, ses prochaines factures sont suspendues pendant ${M} mois. S’il n’a pas encore commencé, il démarrera avec ${M} mois sans rien payer.
-
-**Je n’ai pas encore de site, ça marche quand même ?** Oui : vos mois offerts vous attendent, et ils commenceront avec votre forfait ${esc(mini.name)}.
-
-**Et mon filleul ?** Il reçoit ${M} mois de forfait ${esc(mini.name)} offerts, un mois après la mise en ligne de son site, s’il a choisi ce forfait.
-
-Les conditions complètes sont dans les [conditions générales](${'/conditions-generales/'}), article 17.`)}</div></section>
-<section class="section"><div class="container center"><div class="hero-ctas centered">${C.btn(sections.monespace.path, 'btn-primary btn-lg', 'gift', 'Mon code de parrainage')}${C.btn(sections.creer.path, 'btn-light btn-lg', 'wand-sparkles', 'Créer mon site avec un code')}</div></div></section>
-${C.ctaBand()}`;
-  return {
-    path: sections.fidelite.path,
-    section: 'fidelite',
-    title: `Parrainage : ${M} mois de forfait offerts pour vous et vos proches | Les Minis Monstres`,
-    description: `Parrainez vos proches : chaque site créé avec votre code vous rapporte ${M} mois de forfait ${mini.name} offerts, et autant pour votre filleul. Sans limite.`,
-    crumbs,
-    body,
-    priority: 0.6,
   };
 }
 
@@ -2266,7 +2200,7 @@ function planDuSite() {
   const crumbs = [HOME, { name: 'Plan du site', path: '/plan-du-site/' }];
   // Les pages du parcours de commande (noindex) ne figurent pas dans le plan. Le hub des guides n'existe plus (/guides/ mène à Mini Tuto).
   // Outils et Documentation (noindex depuis la V2) restent dans le plan : les clients les cherchent.
-  const hidden = ['commander', 'confirmation', 'fidelite', 'guides', ...(OUTILS_PAGE ? [] : ['espace'])];
+  const hidden = ['commander', 'confirmation', 'guides', ...(OUTILS_PAGE ? [] : ['espace'])];
   const links = [
     ['/', 'Accueil'],
     [MAISON.path, `${MAISON.label} : le concept`],
@@ -2319,7 +2253,7 @@ function notFound() {
 
 function build() {
   return [
-    home(), creerPage(), commanderPage(), transfertPage(), confirmationPage(), forfaitsPage(), espacePage(), monEspacePage(), seoPage(), comparatifPage(), fidelitePage(), contactPage(), faqPage(),
+    home(), creerPage(), commanderPage(), transfertPage(), confirmationPage(), forfaitsPage(), espacePage(), monEspacePage(), seoPage(), comparatifPage(), contactPage(), faqPage(),
     confiancePage(),
     equipePage(),
     // V2 : pages métier, réassurance, guides de fond, page locale (remplacent /methode/ et /lia-et-alex/)

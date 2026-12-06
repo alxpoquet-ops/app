@@ -776,7 +776,7 @@ function aled08e_stripe_on_reception($s) {
             update_user_meta($c['user'], 'aled08_mois_offerts', max(0, (int) aled08e_meta($c['user'], 'mois_offerts') - $moisOff));
             update_user_meta($c['user'], 'aled08_mois_offerts_jusquau', strtotime('+' . $moisOff . ' months'));
         }
-        aled08e_cmd_journal($cid, 'Forfait démarré avec ' . aled08e_mois_txt($moisOff) . ' offerts (parrainage) : premier prélèvement dans ' . aled08e_mois_txt($moisOff) . '.');
+        aled08e_cmd_journal($cid, 'Forfait démarré avec ' . aled08e_mois_txt($moisOff) . ' offerts : premier prélèvement dans ' . aled08e_mois_txt($moisOff) . '.');
     }
     if (($s['payment_status'] ?? '') !== 'paid') {
         aled08e_cmd_journal($cid, 'Paiement de réception en cours de confirmation (prélèvement).');

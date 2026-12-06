@@ -3759,7 +3759,7 @@ button.app-logout { border: 0; background: none; font: inherit; cursor: pointer;
 .cc-chrono small { display: block; margin-top: 2px; }
 .cc-chrono { margin: -4px 0 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .cc-aide { color: var(--muted); font-size: .85rem; margin-top: -4px; }
-/* Le parrainage (25 novembre 2026) : l'encart de l'accueil et des tarifs, le tableau de la page /parrainage/ */
+/* Les encarts .pr-pub (ex-parrainage, arrêté le 6 décembre 2026 ; gardés pour d'autres encarts) */
 .pr-pub { display: flex; gap: 14px; align-items: center; margin-top: 18px; padding: 16px 18px; border-radius: 22px; background: var(--c, var(--pink)); color: var(--ink); text-decoration: none; border: 2px solid var(--c-d, var(--pink-d)); }
 .pr-pub:hover { transform: translateY(-2px); }
 .pr-pub-ico { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 16px; background: var(--card); color: var(--c-dd, var(--pink-dd)); }

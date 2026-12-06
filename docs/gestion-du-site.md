@@ -213,9 +213,9 @@ Offre du 19 novembre 2026 : les modifications sont incluses dans le forfait Mini
 8. Pages de visibilité Google : le client commande une page (10 €, payée par carte), Mirette en prépare le sujet (titre, recherche visée, plan), puis la page est écrite et intégrée au site. Il n'y a plus de page automatique chaque mois ou chaque semaine.
 9. La recherche de prospects a été retirée du tableau de gestion.
 
-## 10. Le parrainage (retiré du site public)
+## 10. Le parrainage (arrêté)
 
-Le parrainage est revenu le 25 novembre 2026 : voir la partie « Le parrainage : 3 mois offerts pour le parrain et pour le filleul », plus bas.
+Le parrainage, revenu le 25 novembre 2026, est arrêté depuis le 6 décembre 2026 : voir la partie « Le parrainage (arrêté le 6 décembre 2026) », plus bas.
 
 ## 11. Hébergement : OVH ou o2switch, et la migration
 
@@ -564,7 +564,10 @@ Pour un transfert, **ni questionnaire, ni constructeur, ni pose de WordPress** :
 - `{"essai": "<id>", "faire": "nettoyer"}` : retire la base et le sous-domaine de test (les fichiers restent, à effacer dans le gestionnaire de fichiers de la Lune).
 La copie d'essai a l'adresse du sous-domaine, reste fermée aux moteurs de recherche, n'envoie aucun e-mail et n'a pas de tâches planifiées. Son connecteur n'a pas de clé.
 
-## Le parrainage : 3 mois offerts pour le parrain et pour le filleul
+## Le parrainage (arrêté le 6 décembre 2026)
+
+**Arrêté par Alex le 6 décembre 2026** (« Retire le parrainage entièrement du site, on fait plus », extension 2.21.0) : la page `/parrainage/` redirige vers `/tarifs/`, les encarts de l'accueil et des Tarifs, le code et la rubrique « Parrainage » de l'espace client sont retirés, et un code de parrainage tapé à la commande est refusé comme un code inconnu. Ce qui reste : les mois déjà offerts, les parrainages déjà enregistrés dans une commande d'avant (honorés un mois après la mise en ligne), et le compteur des mois offerts sur l'Accueil de l'espace client. Ce qui suit décrit l'ancien fonctionnement.
+
 
 Alex, 26 novembre 2026 : « 6 mois c'est trop, on baisse à 3 mois chacun » (`fidelite.parrainageMois`).
 

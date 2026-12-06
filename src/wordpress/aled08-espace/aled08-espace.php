@@ -1,15 +1,15 @@
 <?php
 /**
  * Plugin Name: Les Minis Monstres Espace client
- * Description: L'espace client des Minis Monstres sur la page /mon-espace/ et la gestion du site : commandes passées sur /commander/, paiement Stripe, comptes clients automatiques, demandes de modification, parrainage, tableau de bord.
- * Version: 2.20.0
+ * Description: L'espace client des Minis Monstres sur la page /mon-espace/ et la gestion du site : commandes passées sur /commander/, paiement Stripe, comptes clients automatiques, demandes de modification, mois offerts, tableau de bord.
+ * Version: 2.21.0
  * Requires PHP: 7.4
  * Author: Les Minis Monstres
  * License: GPL-2.0-or-later
  */
 defined('ABSPATH') || exit;
 
-define('ALED08E_VERSION', '2.20.0');
+define('ALED08E_VERSION', '2.21.0');
 define('ALED08E_FILE', __FILE__);
 define('ALED08E_ROLE', 'aled08_client');
 define('ALED08E_CPT', 'aled08_demande');
@@ -211,7 +211,7 @@ require_once __DIR__ . '/includes/transfert.php'; // le transfert d'un site Word
 require_once __DIR__ . '/includes/ouverture.php';
 require_once __DIR__ . '/includes/atelier.php';
 require_once __DIR__ . '/includes/delai.php';
-require_once __DIR__ . '/includes/parrainage.php'; // le parrainage : 6 mois de forfait Mini offerts au filleul et au parrain
+require_once __DIR__ . '/includes/parrainage.php'; // les mois offerts (et les parrainages d'avant le 6 décembre 2026, date de son arrêt)
 require_once __DIR__ . '/includes/concours.php';
 require_once __DIR__ . '/includes/copie.php'; // « Télécharger mon site » : un zip HTML et CSS, ou WordPress complet // le jeu-concours de Ruban, le monstre cadeau (éteint par défaut) // le site livré 12 heures après les informations complètes (annoncé « en moins d’une semaine »)
 require_once __DIR__ . '/includes/mails.php';
@@ -338,7 +338,7 @@ add_filter('wp_new_user_notification_email', function ($email, $user) {
     $email['subject'] = 'Votre espace client des Minis Monstres';
     $email['message'] = 'Bonjour ' . aled08e_prenom($user) . ",\n\n"
         . ($ctx && !empty($ctx['ref'])
-            ? 'Votre commande ' . $ctx['ref'] . ' est bien enregistrée. Votre espace client des Minis Monstres est prêt : vous y suivez votre commande, puis vous y envoyez vos demandes de modification. Vous y retrouvez aussi votre parrainage et vos factures.' . "\n\n"
+            ? 'Votre commande ' . $ctx['ref'] . ' est bien enregistrée. Votre espace client des Minis Monstres est prêt : vous y suivez votre commande, puis vous y envoyez vos demandes de modification. Vous y retrouvez aussi vos factures.' . "\n\n"
             : (get_user_meta($user->ID, 'aled08_inscrit_seul', true) ? 'Votre compte des Minis Monstres est créé, merci ! Quand vous commanderez votre site, vous y suivrez tout : la commande, vos demandes de modification aux petits monstres ou à l’équipe et votre parrainage.' . "\n\n"
             : 'Votre espace client des Minis Monstres est prêt. Vous y envoyez vos demandes de modification, vous suivez leur avancement, et vous retrouvez vos factures.' . "\n\n"))
         . "Pour choisir votre mot de passe, ouvrez ce lien :\n" . $link . "\n\n"
@@ -1243,7 +1243,7 @@ function aled08e_dashboard() {
           <?php if ($abo === 'past_due') : ?><p class="esp-warn">Votre dernier paiement n’a pas abouti. <button type="button" class="link-btn" data-go="forfait">Mettre à jour mon moyen de paiement</button></p><?php endif; ?>
           <?php echo aled08e_ateliers_cartes_html($uid, $siteInfo); // phpcs:ignore ?>
           <?php echo aled08e_fil_html($uid, 3); // phpcs:ignore -- l'Accueil simplifié (25 novembre 2026) : les 3 dernières nouvelles seulement ?>
-          <?php echo aled08e_parrainage_html($uid, true); // phpcs:ignore -- le parrainage, mis en avant (6 mois offerts chacun) ?>
+          <?php echo aled08e_parrainage_html($uid, true); // phpcs:ignore -- le compteur des mois offerts (plus de parrainage depuis le 6 décembre 2026) ?>
           <?php echo aled08e_annonces_html(1); // phpcs:ignore ?>
         </div>
 
@@ -1417,7 +1417,7 @@ function aled08e_dashboard() {
           <p class="app-sub">Nom de domaine</p>
           <p class="app-domain"><?php echo aled08e_icon('globe'); // phpcs:ignore ?><span><strong><?php echo esc_html($host ?: aled08e_meta($uid, 'domaine_info')); ?></strong><small><?php echo esc_html(aled08e_meta($uid, 'domaine_info') ?: ($cmd && $cmd['domaine_mien'] ? 'Votre nom de domaine actuel' : 'À votre nom, renouvelé avec l’abonnement')); ?></small></span></p>
           <?php endif; ?>
-          <?php $smDom = ob_get_clean(); echo aled08e_sm_html(['infos' => ['circle-user', 'Mes infos', $smInfos], 'parrainage' => ['gift', 'Parrainage', aled08e_parrainage_html($uid)], 'forfait' => ['credit-card', 'Mon forfait', (function_exists('aled08e_mois_offerts_txt') && aled08e_mois_offerts_txt($uid) !== '' ? '<p class="esp-ok mo-offerts">' . aled08e_icon('gift') . '<span>' . esc_html(aled08e_mois_offerts_txt($uid)) . '</span></p>' : '') . $smForfait], 'factures' => ['receipt', 'Factures', $smFact], 'domaine' => ['globe', 'Nom de domaine', $smDom]], 'Rubriques de Mon compte'); // phpcs:ignore ?>
+          <?php $smDom = ob_get_clean(); echo aled08e_sm_html(['infos' => ['circle-user', 'Mes infos', $smInfos], 'forfait' => ['credit-card', 'Mon forfait', (function_exists('aled08e_mois_offerts_txt') && aled08e_mois_offerts_txt($uid) !== '' ? '<p class="esp-ok mo-offerts">' . aled08e_icon('gift') . '<span>' . esc_html(aled08e_mois_offerts_txt($uid)) . '</span></p>' : '') . $smForfait], 'factures' => ['receipt', 'Factures', $smFact], 'domaine' => ['globe', 'Nom de domaine', $smDom]], 'Rubriques de Mon compte'); // phpcs:ignore ?>
         </div>
 
         <div class="app-panel" role="tabpanel" id="t-vacances" aria-labelledby="tab-vacances" hidden>

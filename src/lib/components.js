@@ -308,7 +308,7 @@ function siteOffreCarte(t, { compact = false, choose = true, sansPages = false }
     ${t.domaineOffert ? `<p class="site-cadeau is-domaine">${icon('globe')}<span><strong>Nom de domaine offert</strong> : acheté à votre nom et mis en place par nous</span></p>` : DOM_CREA ? `<p class="site-domaine">${icon('globe')}<span>Nom de domaine acheté et mis en place par nous : ${euro(DOM_CREA)}, rien si vous avez déjà le vôtre</span></p>` : ''}
     ${t.id === 'boutique' && marche.boutiqueMin ? `<p class="site-compare">Ailleurs, une boutique en ligne coûte souvent ${euro(marche.boutiqueMin)} à ${euro(marche.boutiqueMax)}.</p>` : ''}
     ${listePlus(t.inclus.filter((x) => !/pages de visibilité Google comprises|mois d’hébergement offerts|^Nom de domaine offert/.test(x)), { vis: 99 })}
-    ${choose ? `<p class="site-go"><a class="btn ${t.vedette ? 'btn-primary' : 'btn-light'}" href="${creerUrl({ type: t.id })}">${icon(t.id === 'boutique' ? 'shopping-bag' : 'wand-sparkles')}<span>Choisir ${t.id === 'boutique' ? 'l’' : 'le '}${esc(t.court || t.name)}</span></a></p>` : ''}
+    ${choose ? `<p class="site-go"><a class="btn ${t.vedette ? 'btn-primary' : 'btn-light'}" href="${creerUrl({ type: t.id })}">${icon(t.id === 'boutique' ? 'shopping-bag' : 'wand-sparkles')}<span>Choisir ${esc((t.court || t.name).toUpperCase())}</span></a></p>` : ''}
   </article>`;
 }
 // Ancien nom : la carte du Site Ultra (ex-Maxi, qui remplace l'option e-commerce le 6 décembre 2026)

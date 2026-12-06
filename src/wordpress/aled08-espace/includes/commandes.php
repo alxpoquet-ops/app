@@ -143,13 +143,7 @@ function aled08e_code_evenement_ajax() {
     if (aled08e_code_evenement_ok($code)) wp_send_json_success(['type' => 'promo', 'remise' => aled08e_remise_evenement()]);
     // le code personnel d'un mail de prospection (MAIL10-7KQ2) : sa remise, sur la création seulement, pendant 30 jours après l'envoi
     if (function_exists('aled08e_px_code_ok') && ($pxid = aled08e_px_code_ok($code))) wp_send_json_success(['type' => 'mail', 'remise' => aled08e_px_remise_de($pxid), 'sur' => 'creation']); // la remise de son mail (test des remises)
-    // le parrainage est retiré (19 novembre 2026) : un ancien code de parrainage n'est plus reconnu
-    // le code de parrainage d'un client : 6 mois de forfait Mini offerts au filleul et au parrain (includes/parrainage.php)
-    $pp = aled08e_user_by_code(aled08e_clean_code($code));
-    if ($pp) {
-        if (is_user_logged_in() && (int) $pp->ID === get_current_user_id()) wp_send_json_error(['message' => 'C’est votre propre code de parrainage : donnez-le à vos proches !']);
-        wp_send_json_success(['type' => 'parrain', 'mois' => (int) (aled08e_data()['parrainageMois'] ?? 3)]);
-    }
+    // le parrainage est arrêté (Alex, 6 décembre 2026 : « on fait plus ») : un code de parrainage n'est plus reconnu
     wp_send_json_error(['message' => 'Code inconnu.']);
 }
 add_action('wp_ajax_aled08e_code_evenement', 'aled08e_code_evenement_ajax');
@@ -468,12 +462,9 @@ function aled08e_cmd_traiter_post() {
     if (sanitize_key($get('gestion', 10)) === 'moi') $cfg['forfait'] = 'sans';
     if (aled08e_est_seule($cfg['forfait'])) { $cfg['domaine_mien'] = true; $cfg['domaine'] = ''; $cfg['periode'] = 'mois'; }
     $err = function ($code) use ($cfg) { aled08e_cmd_redirect_erreur($code, $cfg); };
-    // la case « Code promo ou parrainage » : un code de parrainage tapé là devient le parrain de la commande
-    // (le parrainage revient le 25 novembre 2026 : 6 mois de forfait Mini offerts au filleul et au parrain, includes/parrainage.php)
-    if ($cfg['code_evenement'] !== '' && !$cfg['remise'] && aled08e_user_by_code($cfg['code_evenement'])) {
-        if ($cfg['parrain'] === '') $cfg['parrain'] = $cfg['code_evenement'];
-        $cfg['code_evenement'] = '';
-    }
+    // le parrainage est arrêté (Alex, 6 décembre 2026) : un code de parrainage tapé dans la case du code promo est refusé
+    // comme un code inconnu, et aucune nouvelle commande n'a de parrain. Les commandes d'avant gardent le leur (includes/parrainage.php).
+    $cfg['parrain'] = '';
     if ($cfg['code_evenement'] !== '' && !$cfg['remise']) $err('code');
 
     // anti-robot : champ piège rempli ; horodatage absent, envoi en moins de 3 secondes, horodatage dans le futur ou vieux de plus de 24 heures

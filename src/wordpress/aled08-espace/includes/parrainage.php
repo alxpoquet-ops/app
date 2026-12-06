@@ -14,6 +14,10 @@
  *  - forfait pas encore démarré : les mois sont gardés (méta aled08_mois_offerts) et deviennent une période d'essai au démarrage
  *    du forfait (includes/stripe.php, trial_end).
  * La durée vient de config.fidelite.parrainageMois (data.json : parrainageMois).
+ *
+ * ARRÊTÉ le 6 décembre 2026 (Alex : « Retire le parrainage entièrement du site, on fait plus ») : plus de page, plus de code dans
+ * l'espace client, un code de parrainage n'est plus accepté à la commande. Les parrainages déjà enregistrés dans une commande
+ * restent honorés (un mois après la mise en ligne), et les mois offerts gardent leur mécanique (offre, jeu-concours).
  */
 defined('ABSPATH') || exit;
 
@@ -124,40 +128,13 @@ function aled08e_mois_offerts_txt($uid) {
     return '';
 }
 
-/* Le bloc « Parrainage » de l'espace client : le code, le lien, le partage, les chiffres */
+/* Le parrainage est arrêté (Alex, 6 décembre 2026 : « Retire le parrainage entièrement du site, on fait plus ») : plus de code ni
+ * de lien dans l'espace client. Il ne reste que le compteur des mois offerts (offre, parrainages d'avant, jeu-concours), sur l'Accueil.
+ * Les parrainages enregistrés dans une commande d'avant le 6 décembre 2026 sont toujours honorés (aled08e_parrainage_programmer). */
 function aled08e_parrainage_html($uid, $compact = false) {
-    $mois = aled08e_parrainage_mois();
-    $code = aled08e_code($uid);
-    $lien = add_query_arg('code', $code, home_url('/creer-mon-site/'));
-    $f = aled08e_forfait('base');
-    $valeur = (float) ($f['month'] ?? 10) * $mois;
-    $fil = aled08e_filleuls($uid);
-    $msg = 'Je te recommande les Minis Monstres pour ton site internet. Avec mon code ' . $code . ', on a chacun ' . $mois . ' mois de forfait offerts : ' . $lien;
-    $wa = 'https://wa.me/?text=' . rawurlencode($msg);
-    $sms = 'sms:?&body=' . rawurlencode($msg);
-    $mail = 'mailto:?subject=' . rawurlencode('Un site internet avec les Minis Monstres') . '&body=' . rawurlencode($msg);
-    $id = 'parrain-lien-' . ($compact ? 'a' : 'b');
-    $h = '<div class="pr-bloc' . ($compact ? ' is-compact' : '') . '">';
-    $h .= '<div class="pr-tete"><span class="pr-art" aria-hidden="true">' . aled08e_monster('ruban') . '</span><div><p class="pr-sur">Parrainage</p>'
-        . '<h3 class="pr-titre">' . esc_html($mois) . ' mois offerts pour vous, ' . esc_html($mois) . ' mois pour votre filleul</h3>'
-        . '<p class="pr-txt">Un proche crée son site avec votre code : un mois après la mise en ligne de son site, vous recevez chacun ' . esc_html($mois) . ' mois de forfait Mini offerts (' . esc_html(aled08e_euro_txt($valeur)) . '). Sans limite : 2 filleuls, c’est un an offert.</p></div></div>';
-    $moTxt = aled08e_mois_offerts_txt($uid); // le compteur des mois offerts (parrainage, jeu-concours)
-    if ($compact && $moTxt !== '') $h .= '<p class="pr-mo">' . aled08e_icon('gift') . '<span>' . esc_html($moTxt) . '</span></p>';
-    $h .= '<div class="pr-code"><span>Votre code</span><b>' . esc_html($code) . '</b></div>';
-    $h .= '<div class="pr-lien"><input class="copy-in" id="' . esc_attr($id) . '" type="text" readonly value="' . esc_attr($lien) . '" aria-label="Votre lien de parrainage">'
-        . '<div class="pr-btns"><button type="button" class="btn btn-primary btn-sm" data-copy="' . esc_attr($id) . '" data-copy-msg="Lien de parrainage copié">' . aled08e_icon('link') . '<span>Copier le lien</span></button>'
-        . '<a class="btn btn-light btn-sm" href="' . esc_url($wa) . '" target="_blank" rel="noopener">' . aled08e_icon('message-circle') . '<span>WhatsApp</span></a>'
-        . '<a class="btn btn-light btn-sm" href="' . esc_url($sms, ['sms']) . '">' . aled08e_icon('smartphone') . '<span>SMS</span></a>'
-        . '<a class="btn btn-light btn-sm" href="' . esc_url($mail, ['mailto']) . '">' . aled08e_icon('mail') . '<span>E-mail</span></a></div></div>';
-    if (!$compact) {
-        $n = count($fil);
-        $h .= '<div class="pr-stats"><div><b>' . (int) $n . '</b><small>filleul' . ($n > 1 ? 's' : '') . ' en ligne</small></div><div><b>' . (int) ($n * $mois) . '</b><small>mois offerts gagnés</small></div><div><b>' . esc_html(aled08e_euro_txt($n * $valeur)) . '</b><small>économisés</small></div></div>';
-        $t = aled08e_mois_offerts_txt($uid);
-        if ($t !== '') $h .= '<p class="esp-ok">' . esc_html($t) . '</p>';
-        if ($fil) { $h .= '<ul class="reqs">'; foreach ($fil as $fl) $h .= '<li><span><strong>' . esc_html(aled08e_prenom($fl)) . '</strong><small>site en ligne</small></span><em class="st st-done">' . esc_html($mois) . ' mois offerts</em></li>'; $h .= '</ul>'; }
-        $h .= '<p class="pr-note">Tout est expliqué sur la <a href="' . esc_url(home_url('/parrainage/')) . '">page Parrainage</a> et dans les conditions générales (article 17).</p>';
-    }
-    return $h . '</div>';
+    $moTxt = aled08e_mois_offerts_txt($uid);
+    if (!$compact || $moTxt === '') return '';
+    return '<p class="pr-mo">' . aled08e_icon('gift') . '<span>' . esc_html($moTxt) . '</span></p>';
 }
 
 /* Une date en français, à l'heure de Paris, quelle que soit la langue réglée dans WordPress (« 5 mars 2027 à 18 h 16 ») */
