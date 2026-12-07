@@ -1148,6 +1148,115 @@
 )
 
 ;;; ---------------------------------------------------------------------------
+;;; Impression PDF de la présentation en cours, à la taille de son cadre
+;;; ---------------------------------------------------------------------------
+;;; Le cadre est cherché dans la présentation en cours :
+;;;   1. la plus grande polyligne fermée du calque Defpoints (le cadre de tracé des plans IBA) ;
+;;;   2. sinon le plus grand cadre du cartouche, agrandi de *IBA:PDF-MARGE* (le rectangle Defpoints
+;;;      est alors créé, pour la prochaine fois) ;
+;;;   3. sinon deux clics.
+;;; Format = taille du cadre arrondie au millimètre supérieur. Les réglages de la présentation sont
+;;; remplis (traceur PDF, fenêtre = cadre, 1:1, centré, table de styles, orientation Portrait : le
+;;; format a directement la largeur et la hauteur du cadre, sans rotation) puis la fenêtre
+;;; Tracer s'ouvre. AutoCAD ne permet pas à un Lisp de créer un format de papier : s'il manque, la
+;;; taille à saisir est affichée (Propriétés > Formats de papier personnalisés > Ajouter).
+(setq *IBA:PDF-TRACEUR* "DWG To PDF.pc3")
+(setq *IBA:PDF-STYLES*  "Autodesk-MONO.stb")
+(setq *IBA:PDF-CADRE*   "Defpoints")         ; calque du cadre de tracé
+(setq *IBA:PDF-CARTOUCHE* "*CARTOUCHE*")     ; calques du cadre du cartouche
+(setq *IBA:PDF-MARGE*   2.0)                 ; mm entre le cadre du cartouche et le cadre de tracé
+;; boîte (xmin ymin xmax ymax) des sommets d'une polyligne
+(defun iba:pdf-boite (ed / x bb)
+  (foreach x ed
+    (if (= (car x) 10)
+      (setq bb (if bb (list (min (car bb) (cadr x)) (min (cadr bb) (caddr x)) (max (caddr bb) (cadr x)) (max (cadddr bb) (caddr x)))
+                 (list (cadr x) (caddr x) (cadr x) (caddr x))))))
+  bb
+)
+(defun iba:pdf-aire (b) (* (- (caddr b) (car b)) (- (cadddr b) (cadr b))))
+;; plus grande boîte des polylignes de la présentation sur les calques cal ; fermees = T : fermées seulement
+(defun iba:pdf-plus-grand (cal fermees / ss i ed bb best)
+  (if (setq ss (ssget "_X" (list '(0 . "LWPOLYLINE") (cons 8 cal) (cons 410 (getvar "CTAB")))))
+    (progn
+      (setq i 0)
+      (while (< i (sslength ss))
+        (setq ed (entget (ssname ss i)) i (1+ i) bb nil)
+        (if (and (or (not fermees) (= 1 (logand 1 (cdr (assoc 70 ed)))))
+                 (setq bb (iba:pdf-boite ed))
+                 (or (null best) (> (iba:pdf-aire bb) (iba:pdf-aire best))))
+          (setq best bb)))))
+  (if (and best (> (iba:pdf-aire best) 1.0)) best)
+)
+;; entier supérieur (1707.43 -> 1708 ; 1708.004 -> 1708)
+(defun iba:pdf-haut (x) (if (> (- x (fix x)) 0.01) (1+ (fix x)) (fix x)))
+;; réglages de la présentation, enregistrés sans tracer. -TRACEUR (-PLOT), questions dans l'ordre :
+;; détaillé, présentation, traceur, format (Entrée = celui en cours), unités, orientation, à l'envers,
+;; zone, 2 coins, échelle, décalage, styles, table, épaisseurs, épaisseurs à l'échelle, espace papier
+;; d'abord, masquer, fichier (Entrée), enregistrer les changements, tracer.
+(defun iba:pdf-regler (bb / ce)
+  (setq ce (getvar "CMDECHO"))
+  (setvar "CMDECHO" 0)
+  (command "_.-PLOT" "_Y" "" *IBA:PDF-TRACEUR* "" "_M" "_P" "_N" "_W"
+           (list (car bb) (cadr bb)) (list (caddr bb) (cadddr bb))
+           "1:1" "_C" "_Y" *IBA:PDF-STYLES* "_Y" "_N" "_N" "_N" "" "_Y" "_N")
+  (while (> (getvar "CMDACTIVE") 0) (command "_N"))
+  (setvar "CMDECHO" ce)
+)
+;; format de papier enregistré dans la présentation : (traceur largeur hauteur), en mm
+(defun iba:pdf-format-actuel (/ d ed)
+  (if (and (setq d (dictsearch (namedobjdict) "ACAD_LAYOUT"))
+           (setq d (cdr (assoc -1 d)))
+           (setq ed (dictsearch d (getvar "CTAB"))))
+    (list (cdr (assoc 2 ed)) (cdr (assoc 44 ed)) (cdr (assoc 45 ed))))
+)
+(defun iba:outil-pdf (/ bb c p q w h f cree msg)
+  (iba:accueil-bilan
+    (cond
+      ((= (strcase (getvar "CTAB")) "MODEL")
+       "Impression PDF : placez-vous d'abord sur une présentation (onglet en bas), puis relancez.")
+      (T
+       (if (not (setq bb (iba:pdf-plus-grand *IBA:PDF-CADRE* T)))
+         (if (setq c (iba:pdf-plus-grand *IBA:PDF-CARTOUCHE* nil))
+           (progn
+             (setq bb (list (- (car c) *IBA:PDF-MARGE*) (- (cadr c) *IBA:PDF-MARGE*)
+                            (+ (caddr c) *IBA:PDF-MARGE*) (+ (cadddr c) *IBA:PDF-MARGE*)) cree T)
+             (if (not (tblsearch "LAYER" *IBA:PDF-CADRE*))
+               (entmake (list '(0 . "LAYER") '(100 . "AcDbSymbolTableRecord") '(100 . "AcDbLayerTableRecord")
+                              (cons 2 *IBA:PDF-CADRE*) '(70 . 0) '(62 . 7) '(6 . "Continuous") '(290 . 0))))
+             (entmake (list '(0 . "LWPOLYLINE") '(100 . "AcDbEntity") '(67 . 1) (cons 410 (getvar "CTAB"))
+                            (cons 8 *IBA:PDF-CADRE*) '(100 . "AcDbPolyline") '(90 . 4) '(70 . 1)
+                            (list 10 (car bb) (cadr bb)) (list 10 (caddr bb) (cadr bb))
+                            (list 10 (caddr bb) (cadddr bb)) (list 10 (car bb) (cadddr bb)))))
+           (if (and (setq p (getpoint "\nAucun cadre trouvé. Premier coin du cadre à imprimer : "))
+                    (setq q (getcorner p "\nCoin opposé : ")))
+             (setq bb (list (min (car p) (car q)) (min (cadr p) (cadr q)) (max (car p) (car q)) (max (cadr p) (cadr q)))))))
+       (if (null bb)
+         "Impression PDF : aucun cadre, rien n'a été réglé."
+         (progn
+           (setq w (iba:pdf-haut (- (caddr bb) (car bb))) h (iba:pdf-haut (- (cadddr bb) (cadr bb))))
+           (iba:pdf-regler bb)
+           (setq f (iba:pdf-format-actuel)
+                 msg (strcat "Format à utiliser : " (itoa w) " x " (itoa h) " mm (largeur x hauteur)."))
+           (if (and f (= (strcase (car f)) (strcase *IBA:PDF-TRACEUR*))
+                    (equal (list (min (cadr f) (caddr f)) (max (cadr f) (caddr f))) (list (min w h) (max w h)) 1.0))
+             (setq msg (strcat msg "\nCe format est déjà réglé : il reste à cliquer sur OK et choisir où enregistrer."))
+             (progn
+               (setq msg (strcat msg "\n\nDans la fenêtre Tracer :"
+                                 "\n  1. Propriétés... > Formats de papier personnalisés > Ajouter..."
+                                 "\n  2. Largeur " (itoa w) ", Hauteur " (itoa h) ", millimètres, marges à 0"
+                                 "\n  3. Choisissez ce format dans la liste, puis OK."))))
+           (alert (strcat "IBA - Impression PDF\n\n"
+                          (if cree "Cadre de tracé créé sur le calque Defpoints (cadre du cartouche + 2 mm).\n" "")
+                          msg
+                          "\n\nTout le reste est réglé : " *IBA:PDF-TRACEUR* ", fenêtre = cadre, échelle 1:1, centré, Portrait, " *IBA:PDF-STYLES* "."))
+           (initdia)
+           (command "_.PLOT")
+           (while (> (getvar "CMDACTIVE") 0) (command pause))
+           (strcat "Impression PDF : cadre " (itoa w) " x " (itoa h) " mm, réglages enregistrés dans la présentation « " (getvar "CTAB") " »."))))))
+)
+(defun c:IBAPDF () (iba:outil-pdf) (princ))
+
+;;; ---------------------------------------------------------------------------
 ;;; Habillage commun des fenêtres : bandeau, voyants d'étape, petits schémas
 ;;; ---------------------------------------------------------------------------
 ;; bandeau en haut de chaque fenêtre (dessiné par iba:bandeau)
@@ -1783,33 +1892,37 @@
 ;;; « Ouvrir » lance la fonction tout de suite. Elle renvoie le nom de la page suivante ("pose",
 ;;; "fin"...) ou nil pour revenir à l'accueil ; son bilan s'y affiche (voir iba:accueil-bilan).
 (setq *IBA:OUTILS*
-  '(("Légende et tableau"
-     "Ouvrir : compte tous les symboles, puis"
+  '(("Tracer un câble"
+     "Étiquette + dernier luminaire : câble principal."
+     iba:outil-tracer TRACER
+     "Puis les autres équipements s'y raccordent.")
+    ("Vérification du câblage"
+     "Tout le dessin : rouge = anomalie, orange = à voir."
+     iba:outil-cablage CABLAGE
+     ""
+     ARCS)
+    ("Légende et tableau"
+     "Compte les symboles, puis cliquez où la poser."
      iba:outil-legende LEGENDE
-     "cliquez où poser la légende. Ou bien :"
+     ""
      VIERGE)
+    ("Impression PDF"
+     "Présentation en cours : cadre et format trouvés,"
+     iba:outil-pdf PDF
+     "réglages remplis, fenêtre Tracer ouverte.")
+    ("Placement de luminaires"
+     "Répartit un luminaire dans une pièce :"
+     iba:page-luminaires LUMINAIRE
+     "colonnes, lignes, règle d'espacement.")
     ("Raccords multiples"
      "Arrondit les angles des polylignes choisies."
      iba:outil-raccords RACCORD
      ""
      RAYONS)
-    ("Placement de luminaires"
-     "Répartit un luminaire dans une pièce :"
-     iba:page-luminaires LUMINAIRE
-     "colonnes, lignes, règle d'espacement.")
-    ("Tracer un câble"
-     "Étiquette + dernier luminaire : câble"
-     iba:outil-tracer TRACER
-     "principal ; puis les autres s'y raccordent.")
-    ("Vérification du câblage"
-     "Vérifie tout le dessin. Point rouge :"
-     iba:outil-cablage CABLAGE
-     "anomalie. Point orange : à vérifier."
-     ARCS)
     ("Grand Frais"
-     "Rails lumière : pose sur un tracé,"
+     "Rails lumière : pose sur un tracé, ajout manuel,"
      iba:ouvrir-grand-frais RAIL
-     "ajout manuel, rails à commander.")))
+     "liste des rails à commander.")))
 (defun iba:ouvrir-grand-frais () "pose")
 
 ;;; TOUT ce qui est compté apparaît dans la légende : chaque symbole est coché
@@ -2918,24 +3031,22 @@
 (defun iba:dcl-carte (o k / genre)
   (setq genre (nth 5 o))
   (append
-    (list (strcat "      : boxed_row { label = \"" (itoa (1+ k)) ".  " (strcase (car o)) "\";")
-          (strcat "        : image_button { key = \"ico" (itoa k) "\"; width = 13; height = 3.6; color = 255; fixed_width = true; fixed_height = true; }")
-          "        : column {"
-          (strcat "          : text { label = \"" (cadr o) "\"; width = 44; }"))
+    (list (strcat "      : boxed_row { label = \"" (itoa (1+ k)) ".  " (strcase (car o)) "\"; width = 76; fixed_width = true;")
+          (strcat "        : image_button { key = \"ico" (itoa k) "\"; width = 12; height = 3.4; color = 255; fixed_width = true; fixed_height = true; }")
+          "        : column { width = 46; fixed_width = true;"
+          (strcat "          : text { label = \"" (cadr o) "\"; }"))
     (cond
       ((eq genre 'RAYONS)
-       (list "          : edit_box { key = \"rgrand\"; label = \"Rayon le plus grand (m) :\"; edit_width = 6; }"
-             "          : edit_box { key = \"rpetit\"; label = \"Rayon le plus petit (m) :\"; edit_width = 6; } }"))
+       (list "          : row { : edit_box { key = \"rgrand\"; label = \"Rayons (m) :  grand\"; edit_width = 5; }"
+             "                  : edit_box { key = \"rpetit\"; label = \"petit\"; edit_width = 5; } } }"))
       ((eq genre 'ARCS)
-       (list (strcat "          : text { label = \"" (cond ((nth 4 o)) (" ")) "\"; width = 44; }")
-             "          : toggle { key = \"arcs\"; label = \"Signaler les croisements de câbles sans arc\"; } }"))
+       (list "          : toggle { key = \"arcs\"; label = \"Signaler les croisements de câbles sans arc\"; } }"))
       ((eq genre 'VIERGE)
-       (list (strcat "          : text { label = \"" (cond ((nth 4 o)) (" ")) "\"; width = 44; }")
-             "          : row { : toggle { key = \"simple\"; label = \"Tableau simplifié (symboles regroupés)\"; }"
-             "                  : button { key = \"vierge20\"; label = \"  Tableau vierge 20 lignes  \"; fixed_width = true; } } }"))
+       (list "          : row { : toggle { key = \"simple\"; label = \"Tableau simplifié\"; }"
+             "                  : button { key = \"vierge20\"; label = \"Tableau vierge 20 lignes\"; fixed_width = true; } } }"))
       (T
-       (list (strcat "          : text { label = \"" (cond ((nth 4 o)) (" ")) "\"; width = 44; } }"))))
-    (list (strcat "        : button { key = \"outil" (itoa k) "\"; label = \" Ouvrir  > \"; fixed_width = true; height = 2; } }")))
+       (list (strcat "          : text { label = \"" (cond ((nth 4 o)) (" ")) "\"; } }"))))
+    (list (strcat "        : button { key = \"outil" (itoa k) "\"; label = \"Ouvrir\"; width = 10; fixed_width = true; alignment = centered; } }")))
 )
 (defun iba:dcl-outils (/ k l n)
   (setq k 0 n (length *IBA:OUTILS*))
@@ -2943,7 +3054,7 @@
     (setq l (append l (list "    : row {") (iba:dcl-carte (nth k *IBA:OUTILS*) k)))
     (if (< (1+ k) n)
       (setq l (append l (iba:dcl-carte (nth (1+ k) *IBA:OUTILS*) (1+ k))))
-      (setq l (append l (list "      : spacer { width = 60; }"))))
+      (setq l (append l (list "      : spacer { width = 76; }"))))
     (setq l (append l (list "    }")) k (+ k 2)))
   l
 )
@@ -3001,6 +3112,15 @@
       (setq y (/ (+ y0 y1) 2))
       (foreach k '(0 1) (vector_image (+ x0 6) (+ y k) (- x1 6) (+ y k) 5))
       (fill_image (- (/ (+ x0 x1) 2) 5) (- y 4) 11 9 1)))
+  (if (= type 'PDF)
+    (progn
+      ;; une page avec ses quatre coins repérés (orange) et « PDF »
+      (foreach k (list (list (+ x0 4) (+ y0 4) 1 1) (list (- x1 4) (+ y0 4) -1 1)
+                       (list (+ x0 4) (- y1 4) 1 -1) (list (- x1 4) (- y1 4) -1 -1))
+        (vector_image (car k) (cadr k) (+ (car k) (* 8 (caddr k))) (cadr k) *IBA:COULEUR-ACCENT*)
+        (vector_image (car k) (cadr k) (car k) (+ (cadr k) (* 5 (cadddr k))) *IBA:COULEUR-ACCENT*))
+      (setq k (/ (- y1 y0) 30.0))
+      (iba:ecrire (- (/ (+ x0 x1) 2) (fix (* k 8.5))) (- (/ (+ y0 y1) 2) (fix (* k 3.0))) k "PDF" 5 T)))
   (if (= type 'RAIL)
     (progn
       ;; un rail (bleu) avec deux connecteurs
@@ -3015,16 +3135,17 @@
   (append (list
     "iba_lisp : dialog { label = \"IBA - Outils LISP\";"
     *IBA:DCL-BANDEAU*
-    "  : text { label = \"Cliquez sur « Ouvrir » (ou sur l'image) : l'outil se lance tout de suite, puis vous revenez ici.\"; alignment = centered; }"
+    "  : text { label = \"Cliquez sur « Ouvrir » ou sur l'image : l'outil se lance, puis cette fenêtre revient avec son bilan.\"; alignment = centered; }"
     "  : column {")
     (iba:dcl-outils)
     (list
     "  }"
-    "  : boxed_column { label = \"Résultat du dernier outil lancé\";"
-    "    : text { key = \"info\"; width = 124; }"
-    "    : text { key = \"info2\"; width = 124; } }"
-    "  : text { label = \"Usage interne IBA. L'outil aide, il ne remplace pas votre contrôle du plan.\"; alignment = centered; }"
-    "  : button { key = \"cancel\"; label = \"   Fermer   \"; is_cancel = true; is_default = true; fixed_width = true; alignment = centered; }"
+    "  : boxed_column { label = \"DERNIER RÉSULTAT\";"
+    "    : text { key = \"info\"; width = 136; }"
+    "    : text { key = \"info2\"; width = 136; } }"
+    "  : row {"
+    "    : text { label = \"Usage interne IBA : l'outil aide, il ne remplace pas votre contrôle du plan.\"; }"
+    "    : button { key = \"cancel\"; label = \"Fermer\"; width = 12; is_cancel = true; is_default = true; fixed_width = true; } }"
     "}")))
 
 ;; ----- page : les outils -----
