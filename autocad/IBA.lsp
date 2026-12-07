@@ -1156,7 +1156,7 @@
 ;;;      est alors créé, pour la prochaine fois) ;
 ;;;   3. sinon deux clics.
 ;;; Format = taille du cadre arrondie au millimètre supérieur. Les réglages de la présentation sont
-;;; remplis (traceur PDF, fenêtre = cadre, 1:1, centré, table de styles, orientation Portrait : le
+;;; remplis (traceur PDF, fenêtre = cadre, 1:1, centré, table de styles, orientation Paysage : le
 ;;; format a directement la largeur et la hauteur du cadre, sans rotation) puis la fenêtre
 ;;; Tracer s'ouvre. AutoCAD ne permet pas à un Lisp de créer un format de papier : s'il manque, la
 ;;; taille à saisir est affichée (Propriétés > Formats de papier personnalisés > Ajouter).
@@ -1196,7 +1196,7 @@
 (defun iba:pdf-regler (bb dev papier / ce n)
   (setq ce (getvar "CMDECHO"))
   (setvar "CMDECHO" 0)
-  (command "_.-PLOT" "_Y" "" dev (cond (papier) ("")) "_M" "_P" "_N" "_W"
+  (command "_.-PLOT" "_Y" "" dev (cond (papier) ("")) "_M" "_L" "_N" "_W"
            (list (car bb) (cadr bb)) (list (caddr bb) (cadddr bb))
            "1:1" "_C" "_Y" *IBA:PDF-STYLES* "_Y" "_N" "_N" "_N" "" "_Y" "_N")
   (setq n 0)
@@ -1528,7 +1528,7 @@
            (alert (strcat "IBA - Impression PDF\n\n"
                           (if cree "Cadre de tracé créé sur le calque Defpoints (cadre du cartouche + 2 mm).\n" "")
                           msg
-                          "\n\nTout le reste est réglé : " *IBA:PDF-TRACEUR* ", fenêtre = cadre, échelle 1:1, centré, Portrait, " *IBA:PDF-STYLES* "."))
+                          "\n\nTout le reste est réglé : " *IBA:PDF-TRACEUR* ", fenêtre = cadre, échelle 1:1, centré, Paysage, " *IBA:PDF-STYLES* "."))
            (princ (strcat "\nTraceur " dev " : format " (itoa w) " x " (itoa h) " mm, tout est réglé. Cliquez sur OK et choisissez où enregistrer.")))
            (initdia)
            (command "_.PLOT")
