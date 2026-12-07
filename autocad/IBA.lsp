@@ -2275,6 +2275,14 @@
      (mapcar 'list pts (cdr pts)))
     ((and (= typ "INSERT") (< niv 4) (tblsearch "BLOCK" (cdr (assoc 2 ed))))
      (iba:segs-bloc (cdr (assoc 2 ed)) (iba:comp m (iba:m-insert ed)) (1+ niv)))
+    ;; hachure : son contour (les symboles faits de hachures pleines, comme les T, gardent leur
+    ;; forme) ; les contours des hachures pleines sont aussi notés pour être remplis à l'aperçu
+    ((= typ "HATCH")
+     (foreach c (iba:fond-boucles ed)
+       (setq pts (mapcar '(lambda (k) (iba:app m k)) c))
+       (if (= (strcase (cond ((cdr (assoc 2 ed))) (""))) "SOLID") (setq *iba-pleins* (cons pts *iba-pleins*)))
+       (setq r (append (mapcar 'list pts (append (cdr pts) (list (car pts)))) r)))
+     r)
     (T nil))
 )
 (defun iba:segs-bloc (nom m niv / e r)
@@ -2429,27 +2437,34 @@
 )
 ;; dessine le symbole de it dans l'image key, tourné comme dans le tableau ; hors du tableau :
 ;; fond gris clair et traits pâles ; choisi : cadre orange
-(defun iba:leg-dessin (key it inc sel / w h nom th bp m sg pts bb k cx cy s a b c)
+(defun iba:leg-dessin (key it inc sel / w h nom th bp m sg pl x pts bb k cx cy s a b c)
   (setq w (dimx_tile key) h (dimy_tile key) nom (nth 4 it))
   (start_image key)
   (fill_image 0 0 w h (if inc 255 254))
   (if (and nom (tblsearch "BLOCK" nom))
     (progn
       (setq th (iba:leg-th it nom))
-      (if (not (setq sg (cdr (assoc (list nom th (nth 5 it) (nth 6 it)) *iba-leg-segs*))))
+      (if (setq x (assoc (list nom th (nth 5 it) (nth 6 it)) *iba-leg-segs*))
+        (setq sg (cadr x) pl (caddr x))
         (progn
           (setq bp (cdr (assoc 10 (tblsearch "BLOCK" nom)))
                 m  (iba:comp (iba:rot th)
                              (iba:comp (list (nth 5 it) 0.0 0.0 0.0 (nth 6 it) 0.0)
                                        (list 1.0 0.0 (- (car bp)) 0.0 1.0 (- (cadr bp)))))
+                *iba-pleins* nil
                 sg (iba:segs-bloc nom m 0)
-                *iba-leg-segs* (cons (cons (list nom th (nth 5 it) (nth 6 it)) sg) *iba-leg-segs*))))
+                pl *iba-pleins*
+                *iba-leg-segs* (cons (list (list nom th (nth 5 it) (nth 6 it)) sg pl) *iba-leg-segs*))))
       (foreach s sg (setq pts (cons (car s) (cons (cadr s) pts))))
       (if (setq bb (iba:boite-pts pts))
         (progn
           (setq k (min (/ (- w 12.0) (max 1e-9 (- (caddr bb) (car bb)))) (/ (- h 12.0) (max 1e-9 (- (cadddr bb) (cadr bb)))))
                 cx (/ (+ (car bb) (caddr bb)) 2.0) cy (/ (+ (cadr bb) (cadddr bb)) 2.0)
                 c (if inc 250 252))
+          ;; hachures pleines remplies
+          (foreach s pl
+            (iba:leg-plein (mapcar '(lambda (a) (list (+ (/ w 2.0) (* k (- (car a) cx))) (- (/ h 2.0) (* k (- (cadr a) cy))))) s)
+                           c w h))
           (foreach s sg
             (setq a (car s) b (cadr s))
             (vector_image (fix (+ (/ w 2.0) (* k (- (car a) cx)))) (fix (- (/ h 2.0) (* k (- (cadr a) cy))))
@@ -2460,6 +2475,22 @@
       (vector_image k k k (- h 1 k) 30) (vector_image (- w 1 k) k (- w 1 k) (- h 1 k) 30)))
   (end_image)
 )
+;; remplit un polygone (coordonnées en pixels) ligne par ligne, dans l'image ouverte
+(defun iba:leg-plein (pts c w h / y y0 y1 xs p q a b)
+  (setq y0 (max 0 (fix (apply 'min (mapcar 'cadr pts)))) y1 (min (1- h) (fix (apply 'max (mapcar 'cadr pts)))) y y0)
+  (while (<= y y1)
+    (setq xs nil p (last pts) b (+ y 0.5))
+    (foreach q pts
+      (if (/= (<= (cadr p) b) (<= (cadr q) b))
+        (setq xs (iba:leg-ins (+ (car p) (/ (* (- b (cadr p)) (- (car q) (car p))) (- (cadr q) (cadr p)))) xs)))
+      (setq p q))
+    (while (cdr xs)
+      (setq a (max 0 (fix (car xs))) q (min (1- w) (fix (cadr xs))))
+      (if (<= a q) (vector_image a y q y c))
+      (setq xs (cddr xs)))
+    (setq y (1+ y)))
+)
+(defun iba:leg-ins (x l) (cond ((null l) (list x)) ((< x (car l)) (cons x l)) (T (cons (car l) (iba:leg-ins x (cdr l))))))
 ;; ----- grille des aperçus -----
 (defun iba:leg-ncase () (* (car *IBA:LEG-GRILLE*) (cadr *IBA:LEG-GRILLE*)))
 (defun iba:leg-npages () (max 1 (/ (+ (length *iba-leg-lig*) (iba:leg-ncase) -1) (iba:leg-ncase))))
@@ -2716,6 +2747,57 @@
             (T (iba:ligne-legende)))))
   (setvar "CMDECHO" oldecho)
   (princ)
+)
+;; ----- géométrie des hachures -----
+;; points d'un arc (centre, rayon, angles en DEGRÉS comme dans les hachures)
+(defun iba:fond-arc (c r a0 a1 ccw / l k n)
+  ;; arête tournant en sens horaire : angles stockés en négatif, on parcourt à l'envers
+  (if (= ccw 0) (setq k (- a1) a1 (- a0) a0 k))
+  (setq a0 (* pi (/ a0 180.0)) a1 (* pi (/ a1 180.0)))
+  (if (< a1 a0) (setq a1 (+ a1 (* 2.0 pi))))
+  (setq n 24 k 0)
+  (repeat (1+ n)
+    (setq l (cons (polar c (+ a0 (* k (/ (- a1 a0) n))) r) l) k (1+ k)))
+  (if (= ccw 0) l (reverse l))
+)
+;; contours d'une hachure : liste de listes de points (une par boucle)
+(defun iba:fond-boucles (ed / l g fl hb nv ne typ pts boucles c r a0 a1 ccw)
+  (setq l (cdr (member (assoc 91 ed) ed)))
+  (while (and l (= (caar l) 92))
+    (setq fl (cdar l) l (cdr l) pts nil)
+    (if (= 2 (logand 2 fl))
+      (progn                                  ; boucle polyligne
+        (setq hb (cdr (assoc 72 l)))
+        (while (and l (/= (caar l) 93)) (setq l (cdr l)))
+        (setq nv (cdar l) l (cdr l))
+        (repeat nv
+          (while (and l (/= (caar l) 10)) (setq l (cdr l)))
+          (setq pts (cons (cdar l) pts) l (cdr l))
+          (if (and l (= (caar l) 42)) (setq l (cdr l)))))
+      (progn                                  ; boucle d'arêtes
+        (setq ne (cdr (assoc 93 l)))
+        (while (and l (/= (caar l) 93)) (setq l (cdr l)))
+        (setq l (cdr l))
+        (repeat ne
+          (while (and l (/= (caar l) 72)) (setq l (cdr l)))
+          (setq typ (cdar l) l (cdr l))
+          (cond
+            ((= typ 1) (setq pts (cons (cdr (assoc 10 l)) pts)))
+            ((= typ 2)
+             (setq c (cdr (assoc 10 l)) r (cdr (assoc 40 l)) a0 (cdr (assoc 50 l)) a1 (cdr (assoc 51 l))
+                   ccw (cond ((cdr (assoc 73 l))) (1)))
+             (foreach g (iba:fond-arc c r a0 a1 ccw) (setq pts (cons g pts))))
+            ((= typ 3)
+             (setq c (cdr (assoc 10 l)) r (distance '(0.0 0.0) (cdr (assoc 11 l))))
+             (foreach g (iba:fond-arc c r (cdr (assoc 50 l)) (cdr (assoc 51 l)) 1) (setq pts (cons g pts))))
+            ((= typ 4)                        ; spline : ses points de contrôle
+             (while (and l (not (member (caar l) '(72 92 97 75))))
+               (if (= (caar l) 10) (setq pts (cons (cdar l) pts)))
+               (setq l (cdr l))))))))
+    (if (> (length pts) 2) (setq boucles (cons (reverse pts) boucles)))
+    ;; sources associées puis boucle suivante
+    (while (and l (not (member (caar l) '(92 75)))) (setq l (cdr l))))
+  boucles
 )
 (defun c:IBAMENU () (gf:lancer "lisp"))
 

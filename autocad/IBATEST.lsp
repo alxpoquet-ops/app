@@ -2889,6 +2889,14 @@
      (mapcar 'list pts (cdr pts)))
     ((and (= typ "INSERT") (< niv 4) (tblsearch "BLOCK" (cdr (assoc 2 ed))))
      (iba:segs-bloc (cdr (assoc 2 ed)) (iba:comp m (iba:m-insert ed)) (1+ niv)))
+    ;; hachure : son contour (les symboles faits de hachures pleines, comme les T, gardent leur
+    ;; forme) ; les contours des hachures pleines sont aussi notés pour être remplis à l'aperçu
+    ((= typ "HATCH")
+     (foreach c (iba:fond-boucles ed)
+       (setq pts (mapcar '(lambda (k) (iba:app m k)) c))
+       (if (= (strcase (cond ((cdr (assoc 2 ed))) (""))) "SOLID") (setq *iba-pleins* (cons pts *iba-pleins*)))
+       (setq r (append (mapcar 'list pts (append (cdr pts) (list (car pts)))) r)))
+     r)
     (T nil))
 )
 (defun iba:segs-bloc (nom m niv / e r)
