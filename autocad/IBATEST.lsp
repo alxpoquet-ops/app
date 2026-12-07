@@ -1842,9 +1842,9 @@
 ;;; Un symbole va dans le PREMIER type dont le nom ou le calque correspond.
 ;;; L'ordre de cette liste est l'ordre dans la légende.
 (setq *IBA:TYPES*
-  '(("ÉCLAIRAGE"
+  '(("ÉCLAIRAGES ET COMMANDES"
      "LUM*,ECL*,*SPOT*,LUXCAN*,96.18*,HOLH*,SUSPENSION*,*HUBLOT*,*R?GLETTE*,SA ETANCHE*,GAMELLE*,BAES*,*PROJECTEUR*" "")
-    ("ÉCLAIRAGE"
+    ("ÉCLAIRAGES ET COMMANDES"
      "*DETECT*,D?TECT*,BOUTON*,*POUSSOIR*,*INTER*,*SONNETTE*,*ARRET_URGENCE*,AU,*COUPURE*" "")
     ("RAILS"
      "RAIL *,ANGLE DE RAIL,T DE RAIL*,CONNECTEUR DE RAIL,BOUCHON DE RAIL,ALIMENTATION DE RAIL" "")
