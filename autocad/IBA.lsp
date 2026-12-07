@@ -1485,7 +1485,7 @@
   (if (and (setq d (dictsearch (namedobjdict) "ACAD_LAYOUT")) (setq d (cdr (assoc -1 d))))
     (dictsearch d (getvar "CTAB")))
 )
-(defun iba:outil-pdf (/ bb c p q w h f cree msg dev avant tr)
+(defun iba:outil-pdf (/ bb c p q w h f cree msg dev avant tr ce marque)
   (iba:accueil-bilan
     (cond
       ((= (strcase (getvar "CTAB")) "MODEL")
@@ -1513,6 +1513,12 @@
            (setq tr (iba:pdf-traceur w h) dev (car tr) avant (iba:pdf-presentation))
            ;; réglages posés le temps de pré-remplir la fenêtre Tracer ; la présentation est remise
            ;; comme avant ensuite
+           ;; repère d'annulation : après la fenêtre Tracer, on annule jusqu'ici, ce qui remet la mise
+           ;; en page de la présentation exactement comme avant (le PDF, lui, reste)
+           (setq ce (getvar "CMDECHO"))
+           (setvar "CMDECHO" 0)
+           (if (= (logand (getvar "UNDOCTL") 1) 1) (progn (command "_.UNDO" "_M") (setq marque T)))
+           (setvar "CMDECHO" ce)
            (iba:pdf-regler bb (cond (dev) (*IBA:PDF-TRACEUR*)) (cadr tr))
            (setq f (iba:pdf-format-actuel)
                  msg (strcat "Format à utiliser : " (itoa w) " x " (itoa h) " mm (largeur x hauteur)."))
@@ -1533,8 +1539,11 @@
            (initdia)
            (command "_.PLOT")
            (while (> (getvar "CMDACTIVE") 0) (command pause))
-           (if (and avant (not (entmod avant)))
-             (princ "\nLa mise en page de la présentation n'a pas pu être remise comme avant."))
+           (setvar "CMDECHO" 0)
+           (if marque
+             (command "_.UNDO" "_B")
+             (if avant (entmod avant)))
+           (setvar "CMDECHO" ce)
            (strcat "Impression PDF : cadre " (itoa w) " x " (itoa h) " mm. La mise en page de la présentation « " (getvar "CTAB") " » n'est pas modifiée."))))))
 )
 (defun c:IBAPDF () (iba:outil-pdf) (princ))
