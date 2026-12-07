@@ -33,8 +33,8 @@
      "JONCTION BOUCHERIE" "EMBOUT BOUCHERIE" "ALIM BOUCHERIE")
     ("Standard" 256 "rail 3m" "rail 2m" "NL2408 01 20"
      "NL2403 20" "NL2400 20" "ALIM BOUCHERIE")))
-(setq *GF:T* '("epicerie T1" "epicerie T2"))
-(setq *GF:DANGER* "Danger")
+(setq *GF:T* '("epicerie T1" "epicerie T2"))    ; T gauche, T droit (tous rayons)
+(setq *GF:DANGER* "Danger")                     ; picto "!" des rails coupés
 
 ;;; Particularités de certains blocs IBA : (nom  échelle  miroir  dx  dy)
 ;;; Sans ligne ici : échelle 1, pas de miroir, pas de décalage. Ces réglages
@@ -83,29 +83,29 @@
     ("*BOUCHERIE*"                                             . "Boucherie")))
 
 ;;; Calepinage
-(setq *GF:COUPE-MINI*      1.0)
-(setq *GF:RESTE-IGNORE*    0.01)
-(setq *GF:RETRAIT-ANGLE*   0.063)
-(setq *GF:RETRAIT-T*       0.06)
+(setq *GF:COUPE-MINI*      1.0)    ; pas de découpe plus courte (sauf côté trop court)
+(setq *GF:RESTE-IGNORE*    0.01)   ; reste plus petit = ignoré (1 cm)
+(setq *GF:RETRAIT-ANGLE*   0.063)  ; place de l'angle sur chaque branche
+(setq *GF:RETRAIT-T*       0.06)   ; place du T de chaque côté + sur la dérivation
 (setq *GF:RETRAIT-BOUCHON* 0.0)
 (setq *GF:RETRAIT-ALIM*    0.0)
-(setq *GF:RETRAIT-CONN*    0.0)
-(setq *GF:T-INVERSER*      nil)
+(setq *GF:RETRAIT-CONN*    0.0)    ; jeu d'un connecteur entre 2 rails
+(setq *GF:T-INVERSER*      nil)    ; T = inverse T gauche / T droit
 
 ;;; Dessin
-(setq *GF:ANGLE-LECTURE*   nil)
+(setq *GF:ANGLE-LECTURE*   nil)    ; nil = suit l'affichage (rotation de la vue en cours)
                                     ; ou un angle fixe en degrés (90 = fenêtres IBA à 270°)
-(setq *GF:LARGEUR-RAIL*    0.04)
-(setq *GF:HAUTEUR-TEXTE*   0.10)
-(setq *GF:COULEUR-FOND*    51)
-(setq *GF:ECHELLE-FOND*    1.1)
-(setq *GF:DECIMALES*       2)
-(setq *GF:TOL*             0.002)
+(setq *GF:LARGEUR-RAIL*    0.04)   ; largeur du rail coupé dessiné
+(setq *GF:HAUTEUR-TEXTE*   0.10)   ; texte "Rail de ..."
+(setq *GF:COULEUR-FOND*    51)     ; fond du texte : 51 = jaune pâle des plans IBA
+(setq *GF:ECHELLE-FOND*    1.1)    ; débord du fond autour du texte
+(setq *GF:DECIMALES*       2)      ; "Rail de 1,75m" : au centimètre
+(setq *GF:TOL*             0.002)  ; points plus proches = même point (2 mm)
 
 ;;; Mémoire des derniers choix
 (if (null *gf-tab-mode*)   (setq *gf-tab-mode* "Clic"))
 (if (null *gf-cotes*)      (setq *gf-cotes* '(("haut" . "1") ("bas" . "1") ("gauche" . "1") ("droite" . "1") ("milieu" . "0"))))
-(if (null *gf-man-alim*)   (setq *gf-man-alim* 0))
+(if (null *gf-man-alim*)   (setq *gf-man-alim* 0))   ; 0 gauche, 1 droite, 2 haut, 3 bas
 (if (null *gf-man-larg*)   (setq *gf-man-larg* "2"))
 (if (null *gf-man-long*)   (setq *gf-man-long* "14"))
 ;; *gf-gamme* = rayon choisi (nil = d'après le nom du calque, sinon le premier)
@@ -1117,9 +1117,9 @@
 ;;; ---------------------------------------------------------------------------
 ;; bandeau en haut de chaque fenêtre (dessiné par iba:bandeau)
 (setq *IBA:DCL-BANDEAU* "  : image { key = \"bandeau\"; width = 60; height = 2.8; fixed_height = true; color = 250; }")
-(setq *IBA:COULEUR-BANDEAU* 250)
-(setq *IBA:COULEUR-ACCENT*  30)
-(setq *IBA:COULEUR-FAIT*    94)
+(setq *IBA:COULEUR-BANDEAU* 250)    ; fond du bandeau (gris très foncé)
+(setq *IBA:COULEUR-ACCENT*  30)     ; pavé « IBA », filet, étape à faire (orange)
+(setq *IBA:COULEUR-FAIT*    94)     ; étape faite (vert)
 ;; voyant d'une étape : petite image, verte et cochée quand l'étape est faite
 (defun iba:dcl-voyant (k)
   (strcat ": image { key = \"" k "\"; width = 3.4; height = 1.5; fixed_width = true; fixed_height = true; color = -15; }")
@@ -1752,15 +1752,15 @@
 ;;; Les symboles sont dessinés à la MÊME TAILLE que sur le plan.
 ;;; Seule exception : un symbole démesuré (plus de 60 hauteurs de texte de large
 ;;; ou 30 de haut, par exemple un chemin de câble) est réduit pour tenir.
-(setq *IBA:LEGENDE-SYMBOLE-MAX* '(60.0 30.0))
+(setq *IBA:LEGENDE-SYMBOLE-MAX* '(60.0 30.0))  ; (largeur hauteur)
 ;;; Taille minimale (plus grand côté) : un symbole plus petit est agrandi pour
 ;;; rester lisible (connecteurs, bouchons...).
-(setq *IBA:LEGENDE-SYMBOLE-MIN* 0.0)
+(setq *IBA:LEGENDE-SYMBOLE-MIN* 0.0)   ; 0 = jamais agrandi : taille exacte du plan
 ;;; Largeur de la colonne Désignation quand elle est laissée vierge, et du
 ;;; tableau vierge (en nombre de hauteurs de texte).
 (setq *IBA:LEGENDE-LARGEUR-VIERGE* 38.6)
-(setq *IBA:LEGENDE-HAUTEUR* "0.10")
-(setq *IBA:LEGENDE-LIGNES*  30)
+(setq *IBA:LEGENDE-HAUTEUR* "0.10")   ; hauteur du texte (unités du dessin)
+(setq *IBA:LEGENDE-LIGNES*  30)       ; lignes par colonne de tableaux avant de passer à la suivante
 (setq *IBA:LEGENDE-APPID*   "IBA_LEGENDE")
 (setq *IBA:LEGENDE-POLICE*  "Century Gothic")
 ;;; Proportions des tableaux IBA, en hauteurs de texte : largeur des colonnes
@@ -1794,8 +1794,8 @@
 ;;; nombre est ESTIMÉ (clips par rail de 3 m, clips par rail de 2 m ; une plaque
 ;;; par connecteur droit) et écrit dans la couleur "à vérifier".
 ;;; nil à la place de la liste = pas de lignes clips / plaques.
-(setq *IBA:LEGENDE-CLIPS* nil)
-(setq *IBA:LEGENDE-COULEUR-A-VERIFIER* 30)
+(setq *IBA:LEGENDE-CLIPS* nil)   ; nil = pas de lignes estimées (clips, plaques) : la légende ne montre que ce qui est dessiné. Pour les remettre : '(2.5 2.0)
+(setq *IBA:LEGENDE-COULEUR-A-VERIFIER* 30)   ; orange
 ;;; Luminaires connus : (nom du bloc, référence, désignation). Jokers AutoCAD
 ;;; possibles dans le nom. Ne sert que si *IBA:LEGENDE-CATALOGUE* vaut T.
 (setq *IBA:CATALOGUE*
@@ -2664,7 +2664,7 @@
 ;;; ===========================================================================
 (if (null *lum-col*)   (setq *lum-col* "2"))
 (if (null *lum-lig*)   (setq *lum-lig* "2"))
-(if (null *lum-ang*)   (setq *lum-ang* 0.0))
+(if (null *lum-ang*)   (setq *lum-ang* 0.0))     ; degrés, par rapport à l'écran
 ;; règle d'espacement, non demandée dans la fenêtre : "A" = 1/4 - 1/2 - 1/4 (celle des plans),
 ;; "B" = 1/3 - 1/3 - 1/3 (espaces tous égaux, bords compris)
 (setq *lum-regle* "A")

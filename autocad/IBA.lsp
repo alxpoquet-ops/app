@@ -71,7 +71,7 @@
 (setq *GF:CALQUES-IGNORES* "*CARTOUCHE*,*L?GENDE*,0")
 
 ;;; Dessin
-(setq *GF:ANGLE-LECTURE*   nil)
+(setq *GF:ANGLE-LECTURE*   nil)    ; nil = suit l'affichage (rotation de la vue en cours)
 ;; *gf-gamme* = rayon choisi (nil = d'après le nom du calque, sinon le premier)
 
 ;;; ---------------------------------------------------------------------------
@@ -433,10 +433,10 @@
 ;;; taille à saisir est affichée (Propriétés > Formats de papier personnalisés > Ajouter).
 (setq *IBA:PDF-TRACEUR* "DWG To PDF.pc3")
 (setq *IBA:PDF-STYLES*  "Autodesk-MONO.stb")
-(setq *IBA:PDF-CADRE*   "Defpoints")
-(setq *IBA:PDF-CARTOUCHE* "*CARTOUCHE*")
-(setq *IBA:PDF-MARGE*   2.0)
-(setq *IBA:PDF-SECURITE* 1.0)
+(setq *IBA:PDF-CADRE*   "Defpoints")         ; calque du cadre de tracé
+(setq *IBA:PDF-CARTOUCHE* "*CARTOUCHE*")     ; calques du cadre du cartouche
+(setq *IBA:PDF-MARGE*   2.0)                 ; mm entre le cadre du cartouche et le cadre de tracé
+(setq *IBA:PDF-SECURITE* 0.5)                ; mm de sécurité tout autour de la zone imprimée (papier agrandi d'autant)
 ;; boîte (xmin ymin xmax ymax) des sommets d'une polyligne
 (defun iba:pdf-boite (ed / x bb)
   (foreach x ed
@@ -834,8 +834,8 @@
 ;;; ---------------------------------------------------------------------------
 ;; bandeau en haut de chaque fenêtre (dessiné par iba:bandeau)
 (setq *IBA:DCL-BANDEAU* "  : image { key = \"bandeau\"; width = 60; height = 2.8; fixed_height = true; color = 250; }")
-(setq *IBA:COULEUR-BANDEAU* 250)
-(setq *IBA:COULEUR-ACCENT*  30)
+(setq *IBA:COULEUR-BANDEAU* 250)    ; fond du bandeau (gris très foncé)
+(setq *IBA:COULEUR-ACCENT*  30)     ; pavé « IBA », filet, étape à faire (orange)
 ;; petite police en traits pour écrire dans les images : (code tracé tracé ...) ;
 ;; un tracé est une suite de points "xy" sur une grille de 4 x 6, y vers le bas
 (setq *IBA:POLICE*
@@ -1001,18 +1001,18 @@
 ;;; Les symboles sont dessinés à la MÊME TAILLE que sur le plan.
 ;;; Seule exception : un symbole démesuré (plus de 60 hauteurs de texte de large
 ;;; ou 30 de haut, par exemple un chemin de câble) est réduit pour tenir.
-(setq *IBA:LEGENDE-SYMBOLE-MAX* '(60.0 30.0))
+(setq *IBA:LEGENDE-SYMBOLE-MAX* '(60.0 30.0))  ; (largeur hauteur)
 ;;; Taille minimale (plus grand côté) : un symbole plus petit est agrandi pour
 ;;; rester lisible (connecteurs, bouchons...).
-(setq *IBA:LEGENDE-SYMBOLE-MIN* 0.0)
+(setq *IBA:LEGENDE-SYMBOLE-MIN* 0.0)   ; 0 = jamais agrandi : taille exacte du plan
 ;;; Largeur de la colonne Désignation quand elle est laissée vierge, et du
 ;;; tableau vierge (en nombre de hauteurs de texte).
 (setq *IBA:LEGENDE-LARGEUR-VIERGE* 38.6)
-(setq *IBA:LEGENDE-CALQUE*  "_IBA - Légende")
-(setq *IBA:LEGENDE-SIMPLE*  "1")
-(setq *IBA:LEGENDE-TITRE*   "")
-(setq *IBA:LEGENDE-HAUTEUR* "0.10")
-(setq *IBA:LEGENDE-LIGNES*  30)
+(setq *IBA:LEGENDE-CALQUE*  "_IBA - Légende")   ; calque de la légende et du tableau vierge (créé au besoin)
+(setq *IBA:LEGENDE-SIMPLE*  "1")      ; "1" (toujours, désormais) = tableau simplifié : symboles identiques regroupés, Symbole | Désignation | Qté
+(setq *IBA:LEGENDE-TITRE*   "")       ; titre au-dessus ("" = aucun, comme sur les plans IBA)
+(setq *IBA:LEGENDE-HAUTEUR* "0.10")   ; hauteur du texte (unités du dessin)
+(setq *IBA:LEGENDE-LIGNES*  30)       ; lignes par colonne de tableaux avant de passer à la suivante
 (setq *IBA:LEGENDE-APPID*   "IBA_LEGENDE")
 (setq *IBA:LEGENDE-POLICE*  "Century Gothic")
 ;;; Proportions des tableaux IBA, en hauteurs de texte : largeur des colonnes
@@ -1046,8 +1046,8 @@
 ;;; nombre est ESTIMÉ (clips par rail de 3 m, clips par rail de 2 m ; une plaque
 ;;; par connecteur droit) et écrit dans la couleur "à vérifier".
 ;;; nil à la place de la liste = pas de lignes clips / plaques.
-(setq *IBA:LEGENDE-CLIPS* nil)
-(setq *IBA:LEGENDE-COULEUR-A-VERIFIER* 30)
+(setq *IBA:LEGENDE-CLIPS* nil)   ; nil = pas de lignes estimées (clips, plaques) : la légende ne montre que ce qui est dessiné. Pour les remettre : '(2.5 2.0)
+(setq *IBA:LEGENDE-COULEUR-A-VERIFIER* 30)   ; orange
 ;;; Luminaires connus : (nom du bloc, référence, désignation). Jokers AutoCAD
 ;;; possibles dans le nom. Ne sert que si *IBA:LEGENDE-CATALOGUE* vaut T.
 (setq *IBA:CATALOGUE*
@@ -2322,7 +2322,7 @@
 ;;;  plus grand au plus petit, de 0.1 en 0.1 (0.5, puis 0.4, 0.3...), et on garde
 ;;;  le premier qui tient sur les deux côtés de l'angle.
 ;;; ===========================================================================
-(setq *IBA:RACCORD-RAYONS* "0.5 0.4 0.3 0.2 0.1")
+(setq *IBA:RACCORD-RAYONS* "0.5 0.4 0.3 0.2 0.1")   ; rayons essayés, dans l'ordre (recalculés à chaque lancement)
 ;; les deux rayons de la carte de l'accueil ; ce que l'on tape est gardé tant que le dessin reste ouvert
 (if (null *iba-rac-grand*) (setq *iba-rac-grand* "0.5"))
 (if (null *iba-rac-petit*) (setq *iba-rac-petit* "0.1"))
@@ -2515,26 +2515,26 @@
 ;;;   - calque du même nom sans "câblage"      : les équipements
 ;;; Chaque anomalie reçoit un point rouge sur le calque "Erreur" (non imprimé).
 ;;; ---------------------------------------------------------------------------
-(setq *IBA:CAB-CALQUE*      "*C?BLAGE*")
-(setq *IBA:CAB-REPERES*     "REPERE*,REP?RE*")
-(setq *IBA:CAB-CONNEX*      "CONNEX*")
+(setq *IBA:CAB-CALQUE*      "*C?BLAGE*")      ; calques de câblage (majuscules, ? = lettre accentuée)
+(setq *IBA:CAB-REPERES*     "REPERE*,REP?RE*") ; blocs étiquette / repère de câble
+(setq *IBA:CAB-CONNEX*      "CONNEX*")        ; blocs point de connexion
 (setq *IBA:CAB-EQUIP-CALQUES* "*PR?VISION*")
-(setq *IBA:CAB-CABLE-PROPRE* "")
-(setq *IBA:CAB-TOL*         "0.10")
-(setq *IBA:CAB-ANNOTATIONS* '("MTEXT" "TEXT" "MULTILEADER" "LEADER" "DIMENSION"))
-(setq *IBA:CAB-COUPURE*     1.0)
-(setq *IBA:CAB-ERREUR*      "Erreur")
-(setq *IBA:CAB-DIAMETRE*    1.0)
-(setq *IBA:CAB-PLEIN*       nil)
+(setq *IBA:CAB-CABLE-PROPRE* "")      ; luminaires qui ont toujours leur propre câble, même dessinés sur un rail (en plus de ceux « à filin » du catalogue)  ; calques sans calque câblage dont les équipements doivent quand même recevoir un câble (majuscules)
+(setq *IBA:CAB-TOL*         "0.10")           ; écart toléré entre un câble et ce qu'il touche (m)
+(setq *IBA:CAB-ANNOTATIONS* '("MTEXT" "TEXT" "MULTILEADER" "LEADER" "DIMENSION"))  ; tolérés sur un calque câblage
+(setq *IBA:CAB-COUPURE*     1.0)              ; longueur maxi d'une coupure de câble faite pour en laisser passer un autre (m)
+(setq *IBA:CAB-ERREUR*      "Erreur")         ; calque des points rouges (non imprimé)
+(setq *IBA:CAB-DIAMETRE*    1.0)              ; diamètre du point rouge (m)
+(setq *IBA:CAB-PLEIN*       nil)              ; T = disque plein, nil = anneau (on voit l'erreur au centre)
 ;; Section à vérifier : une étiquette d'éclairage est souvent en 3G1,5, une
 ;; étiquette de force rarement. Sur un calque de force, une étiquette 3G1,5
 ;; est entourée en ORANGE ("à vérifier") : ce n'est pas forcément une erreur.
-(setq *IBA:CAB-FORCE*         "*FORCE*")
-(setq *IBA:CAB-SECTION-ECL*   "3G1,5")
-(setq *IBA:CAB-COULEUR-VERIF* 30)
+(setq *IBA:CAB-FORCE*         "*FORCE*")   ; calques de câblage force (majuscules)
+(setq *IBA:CAB-SECTION-ECL*   "3G1,5")     ; section habituelle de l'éclairage ("" = pas de contrôle)
+(setq *IBA:CAB-COULEUR-VERIF* 30)          ; orange
 ;; Repères en double : entourés d'une autre couleur, pour retrouver d'un coup d'oeil
 ;; les deux étiquettes qui portent le même nom.
-(setq *IBA:CAB-COULEUR-DOUBLE* 4)
+(setq *IBA:CAB-COULEUR-DOUBLE* 4)          ; bleu clair (cyan)
 ;; équipements qui ne reçoivent pas de câble (pièces de rail, pictos...)
 (setq *IBA:CAB-IGNORES*
   "DANGER,RAIL*,GF RAIL*,GF T *,GF BOUCHON,*ANGLE*,*JONCTION*,*EMBOUT*,*CONNECTEUR*,CONN *,EPICERIE*,CREMERIE*,NL24*,SUSPENSION*,FERM *,A$C*")
@@ -2544,24 +2544,24 @@
   "RAIL*,GF RAIL*,GF T *,*ANGLE*,*JONCTION*,EPICERIE*,CREMERIE*,NL24*")
 ;; Cadre de rails fermé (un carré, un rectangle : aucun bout libre, donc pas d'alimentation
 ;; de rail) : il doit recevoir un câble dans un de ses angles. Sinon : point rouge au milieu.
-(setq *IBA:CAB-CADRE-TOL*     0.2)
-(setq *IBA:CAB-CADRE-LIAISON* 0.25)
-(setq *IBA:CAB-ANGLES*        "*ANGLE*")
-(setq *IBA:CAB-RAIL-MARGE* 0.35)
+(setq *IBA:CAB-CADRE-TOL*     0.2)    ; deux bouts de rail à moins de cette distance se touchent (m)
+(setq *IBA:CAB-CADRE-LIAISON* 0.25)   ; un câble arrive dans un angle s'il passe à moins de cette distance du coin (m)
+(setq *IBA:CAB-ANGLES*        "*ANGLE*")   ; pièces d'angle, en plus des blocs de rail connus (majuscules)
+(setq *IBA:CAB-RAIL-MARGE* 0.35)   ; un luminaire à moins de cette distance d'un rail est "sur le rail" (m)
 ;; Bouchons : chaque bout libre d'un rail (ni relié à un autre rail, ni à un angle, un T, un connecteur)
 ;; doit porter un bouchon ou une alimentation. Sinon : point rouge au bout du rail.
-(setq *IBA:CAB-BOUCHONS*      "*BOUCHON*,*EMBOUT*,FERM *")
-(setq *IBA:CAB-BOUCHON-DIST*  0.3)
-(setq *IBA:CAB-TRAIT-RAIL-MIN* 0.6)
+(setq *IBA:CAB-BOUCHONS*      "*BOUCHON*,*EMBOUT*,FERM *")  ; blocs bouchon, en plus des blocs de rail connus (majuscules)
+(setq *IBA:CAB-BOUCHON-DIST*  0.3)    ; un bouchon (ou une alimentation) à moins de cette distance du bout du rail le ferme (m)
+(setq *IBA:CAB-TRAIT-RAIL-MIN* 0.6)    ; rail à tailler dessiné en trait : contrôlé s'il fait au moins cette longueur (m)
 ;; Chemins de câbles : ils ne doivent pas passer sur un pilier du fond de plan. Pilier = petit
 ;; contour fermé (ou cercle) sur un calque de structure, ou bloc poteau ; lu aussi dans les xrefs.
-(setq *IBA:CAB-CHEMINS*       "*CHEMIN*C?BLE*,*CDC*")
-(setq *IBA:CAB-PILIERS*       "*POTEAU*,*PILIER*,*STRUC*,*COLONNE*,*S-COL*")
-(setq *IBA:CAB-PILIERS-SAUF*  "*REPERAGE*,*REP?RAGE*,*COTATION*,*TEXTE*")
-(setq *IBA:CAB-PILIER-MIN*    0.15)
-(setq *IBA:CAB-PILIER-MAX*    1.5)
+(setq *IBA:CAB-CHEMINS*       "*CHEMIN*C?BLE*,*CDC*")      ; calques des chemins de câbles (majuscules)
+(setq *IBA:CAB-PILIERS*       "*POTEAU*,*PILIER*,*STRUC*,*COLONNE*,*S-COL*")  ; calques et blocs des piliers (majuscules)
+(setq *IBA:CAB-PILIERS-SAUF*  "*REPERAGE*,*REP?RAGE*,*COTATION*,*TEXTE*")       ; ... sauf ceux-ci
+(setq *IBA:CAB-PILIER-MIN*    0.15)   ; taille d'un pilier : côté de 15 cm ...
+(setq *IBA:CAB-PILIER-MAX*    1.5)    ; ... à 1,50 m (m)
 ;; Croisements de câbles sans arc : signalés ou non (case de la carte « Vérification du câblage »)
-(setq *IBA:CAB-ARCS* "1")
+(setq *IBA:CAB-ARCS* "1")             ; "1" : signalés ; "0" : on ne regarde pas les croisements
 
 (defun iba:cab-calque-p (lay) (wcmatch (strcase lay) *IBA:CAB-CALQUE*))
 
@@ -2652,7 +2652,7 @@
 (defun iba:cab-milieu (bb) (list (/ (+ (car bb) (caddr bb)) 2.0) (/ (+ (cadr bb) (cadddr bb)) 2.0)))
 ;; réunit deux circuits (numéros dans *cab-comp*)
 ;; ----- index des câbles par bandes verticales : on ne compare que des voisins -----
-(setq *IBA:CAB-BANDE* 5.0)
+(setq *IBA:CAB-BANDE* 5.0)   ; largeur d'une bande (m)
 ;; renvoie ((bande (j . câble) ...) ...) : dans chaque bande, les câbles dont la boîte la
 ;; touche, j croissant. "L" = câbles très étendus (dans toutes les recherches), "T" = tous.
 (defun iba:cab-bandes (cables / j cj k k1 c r tous larges)
