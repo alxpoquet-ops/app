@@ -4397,24 +4397,28 @@
     (while (and l (not (member (caar l) '(92 75)))) (setq l (cdr l))))
   boucles
 )
-;; le contour de la hachure est-il dessiné ? On regarde le milieu de ses côtés (40 au plus) :
-;; il faut un trait (ligne, polyligne, arc...) tout près pour au moins 80 % d'entre eux
-(defun iba:fond-contour-ok (boucles tol / segs pas k n ok p q m)
+;; le contour de la hachure est-il dessiné ? On regarde le milieu de ses côtés (12 au plus) :
+;; il faut un trait (ligne, polyligne, arc...) tout près pour au moins 80 % d'entre eux.
+;; On s'arrête dès que la réponse est sûre (une sélection coûte cher sur un gros plan).
+(defun iba:fond-contour-ok (boucles tol / segs pas k n ok ko need mil p q m)
   (foreach b boucles
     (setq p (last b))
     (foreach q b
       (if (> (distance (list (car p) (cadr p)) (list (car q) (cadr q))) (* 2.0 tol)) (setq segs (cons (list p q) segs)))
       (setq p q)))
-  (setq pas (max 1 (/ (length segs) 40)) k 0 n 0 ok 0)
+  (setq pas (max 1 (/ (length segs) 12)) k 0)
   (foreach s segs
     (if (= (rem k pas) 0)
-      (progn
-        (setq m (list (/ (+ (car (car s)) (car (cadr s))) 2.0) (/ (+ (cadr (car s)) (cadr (cadr s))) 2.0)) n (1+ n))
-        (if (ssget "_C" (list (- (car m) tol) (- (cadr m) tol)) (list (+ (car m) tol) (+ (cadr m) tol))
-                   '((0 . "LINE,LWPOLYLINE,POLYLINE,ARC,CIRCLE,SPLINE,ELLIPSE")))
-          (setq ok (1+ ok)))))
+      (setq mil (cons (list (/ (+ (car (car s)) (car (cadr s))) 2.0) (/ (+ (cadr (car s)) (cadr (cadr s))) 2.0)) mil)))
     (setq k (1+ k)))
-  (or (= n 0) (>= ok (* 0.8 n)))
+  (setq n (length mil) need (fix (+ 0.999 (* 0.8 n))) ok 0 ko 0)
+  (while (and mil (< ok need) (<= ko (- n need)))
+    (setq m (car mil) mil (cdr mil))
+    (if (ssget "_C" (list (- (car m) tol) (- (cadr m) tol)) (list (+ (car m) tol) (+ (cadr m) tol))
+               '((0 . "LINE,LWPOLYLINE,POLYLINE,ARC,CIRCLE,SPLINE,ELLIPSE")))
+      (setq ok (1+ ok))
+      (setq ko (1+ ko))))
+  (>= ok need)
 )
 ;; trace le contour d'une hachure (une polyligne fermée par boucle), sur son calque
 (defun iba:fond-tracer (ed boucles / b)
@@ -4453,6 +4457,8 @@
 ;; avancement affiché dans la barre d'état (et une ligne par étape dans la ligne de commande)
 (defun iba:fond-etape (txt) (princ (strcat "\nFond de plan : " txt "...")) (grtext -1 (strcat "Fond de plan : " txt "...")))
 (defun iba:fond-avance (txt i n)
+  (if (and (> n 50) (/= (fix (/ (* 10.0 i) n)) (fix (/ (* 10.0 (1- i)) n))))
+    (princ (strcat " " (itoa (* 10 (fix (/ (* 10.0 i) n)))) "%")))
   (if (or (= i n) (= 0 (rem i 10)))
     (grtext -1 (strcat "Fond de plan : " txt " " (itoa i) " / " (itoa n)
                        "  (" (itoa (fix (/ (* 100.0 i) (max n 1)))) " %)")))
