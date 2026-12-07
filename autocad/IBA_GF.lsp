@@ -1,14 +1,15 @@
 ;;; ===========================================================================
-;;;  IBA  -  Éclairage  -  AutoCAD LT 2024 et plus  -  dessin en MÈTRES
+;;;  IBA  -  GF (Grand Frais)  -  AutoCAD LT 2024 et plus  -  dessin en MÈTRES
 ;;;
-;;;  Chargement : APPLOAD -> IBA_ECLAIRAGE.lsp (ou glisser le fichier dans le dessin).
-;;;  Commande IBAECLAIRAGE : une fenêtre à onglets
+;;;  Chargement : APPLOAD -> IBA_GF.lsp (ou glisser le fichier dans le dessin).
+;;;  Commande IBAGF : une fenêtre à onglets
 ;;;     - Pose sur un tracé  : transforme des rectangles / lignes / polylignes
 ;;;                            tracés dans l'axe des rails en installation ;
 ;;;     - Ajout manuel       : on coche les côtés d'un rectangle et on tape les longueurs ;
 ;;;     - Rails à commander  : 3 m, 2 m, à tailler, angles, T, connecteurs, bouchons, alimentations ;
-;;;     - Placement de luminaires : répartit un luminaire dans une pièce.
-;;;  Peut être chargé avec IBA.lsp (outils LISP) : les fonctions communes sont identiques.
+;;;     - Placement de luminaires : répartit un luminaire dans une pièce ;
+;;;     - Vérification du câblage : anomalies en rouge, à voir en orange.
+;;;  Peut être chargé avec IBA.lsp (commande IBAMENU) : les fonctions communes sont identiques.
 ;;;
 ;;;  Tout suit le sens de l'affichage en cours (rotation de la vue).
 ;;;  Uniquement de l'AutoLISP "pur" (pas d'ActiveX) : compatible AutoCAD LT.
@@ -1111,6 +1112,14 @@
   (princ "\nFaites une fenêtre autour des rails, des pièces et des textes \"Rail de ...\" à compter, puis Entrée :")
   (ssget '((0 . "INSERT,TEXT,MTEXT")))
 )
+;; position (à partir de 1) de a dans s, ou nil
+(defun iba:chercher (s a / i n la r)
+  (setq i 1 n (strlen s) la (strlen a))
+  (while (and (not r) (<= (+ i la -1) n))
+    (if (= (substr s i la) a) (setq r i))
+    (setq i (1+ i)))
+  r
+)
 
 ;;; ---------------------------------------------------------------------------
 ;;; Habillage commun des fenêtres : bandeau, voyants d'étape, petits schémas
@@ -1219,7 +1228,8 @@
     "    : button { key = \"ong_pose\";   label = \"  Pose sur un tracé  \"; }"
     "    : button { key = \"ong_manuel\"; label = \"  Ajout manuel  \"; }"
     "    : button { key = \"ong_metre\";  label = \"  Rails à commander  \"; }"
-    "    : button { key = \"ong_lisp\";   label = \"  Placement de luminaires  \"; } }"
+    "    : button { key = \"ong_lisp\";   label = \"  Placement de luminaires  \"; }"
+    "    : button { key = \"ong_verif\";  label = \"  Vérification du câblage  \"; } }"
     "  : spacer { height = 0.5; }"))
 
 (setq *GF:DCL-CALQUES*
@@ -1235,7 +1245,7 @@
     "      : popup_list { key = \"calpicto\"; label = \"Calque :\"; width = 60; } } }"))
 
 (defun ecl:dcl (/ f fic l)
-  (setq fic (strcat (getvar "TEMPPREFIX") "LispIBAEclairage.dcl"))
+  (setq fic (strcat (getvar "TEMPPREFIX") "LispIBAGF.dcl"))
   (if (setq f (open fic "w"))
     (progn
       (foreach l
@@ -1333,7 +1343,7 @@
             "  : toggle { key = \"suppr\"; label = \"Supprimer le tracé d'origine (décochez pour le garder)\"; }"
             "  : button { key = \"accept\"; label = \"   Terminer   \"; is_default = true; is_cancel = true; fixed_width = true; alignment = centered; }"
             "}")
-          *IBA:DCL-NOUVEAUX*)
+          *IBA:DCL-NOUVEAUX* *ECL:DCL-VERIF*)
         ;; une barre foncée au-dessus de chaque cadre d'étape (les bordures des
         ;; cadres eux-mêmes ne sont pas réglables dans les fenêtres AutoCAD)
         (if (wcmatch l "  : boxed_*")
@@ -1353,9 +1363,10 @@
   (action_tile "ong_pose"   "(gf:lire-tiles) (done_dialog 10)")
   (action_tile "ong_manuel" "(gf:lire-tiles) (done_dialog 11)")
   (action_tile "ong_metre"  "(gf:lire-tiles) (done_dialog 12)")
+  (action_tile "ong_verif"  "(gf:lire-tiles) (done_dialog 13)")
 )
 (defun gf:onglet-code (res)
-  (cond ((= res 10) "pose") ((= res 11) "manuel") ((= res 12) "metre") ((= res 21) "lisp") (T nil))
+  (cond ((= res 10) "pose") ((= res 11) "manuel") ((= res 12) "metre") ((= res 13) "verif") ((= res 21) "lisp") (T nil))
 )
 ;; listes de calques
 (defun gf:init-calques ()
@@ -1759,7 +1770,7 @@
 ;;; Largeur de la colonne Désignation quand elle est laissée vierge, et du
 ;;; tableau vierge (en nombre de hauteurs de texte).
 (setq *IBA:LEGENDE-LARGEUR-VIERGE* 38.6)
-(setq *IBA:LEGENDE-HAUTEUR* "0.10")   ; hauteur du texte (unités du dessin)
+(setq *IBA:LEGENDE-HAUTEUR* "2.5")    ; hauteur du texte en mm SUR LA FEUILLE (modifiable à chaque légende) ; dans l'objet, convertie avec l'échelle de la fenêtre de présentation
 (setq *IBA:LEGENDE-LIGNES*  30)       ; lignes par colonne de tableaux avant de passer à la suivante
 (setq *IBA:LEGENDE-APPID*   "IBA_LEGENDE")
 (setq *IBA:LEGENDE-POLICE*  "Century Gothic")
@@ -2162,9 +2173,11 @@
     ;; pièces de rail d'un même rayon : réunies par rôle ; sinon on regroupe d'après le
     ;; DESSIN : deux blocs au dessin identique vont sur la même ligne. Dans tous les cas
     ;; la ligne porte le nom des blocs.
-    (if role
-      (setq emp (strcase (cdr (assoc role *IBA:NOMS-COMMUNS*))))
-      (setq emp (iba:empreinte nom ech)))
+    (cond
+      ;; tableau simplifié : une ligne par nom de bloc, comme la commande QUANTITÉ
+      ((= *iba-groupe* "2") (setq emp (strcat "@" (strcase eff))))
+      (role (setq emp (strcase (cdr (assoc role *IBA:NOMS-COMMUNS*)))))
+      (T (setq emp (iba:empreinte nom ech))))
     (setq cle (strcat fam "|" emp))
     (if (setq x (assoc cle cpt))
       ;; même dessin : on ajoute 1, et le nom s'il est nouveau ("NOM1 / NOM2")
@@ -2232,14 +2245,14 @@
            (setq ty (iba:type (if (nth 10 it) (cdr (assoc (nth 10 it) *IBA:NOMS-COMMUNS*)) (car it)) (nth 3 it))
                  fam (cadr ty) famk (iba:2c (car ty))))
           ((= mode "2")
-           (setq fam "" famk ""))
+           (setq fam "" famk (strcat "@" (strcase (car it)))))
           ((nth 8 it)
            (setq k (cond ((gf:position (nth 8 it) (gf:noms-gammes))) (99))
                  famk (strcat "#" (iba:2c k))
                  fam (cond ((cdr (assoc (nth 8 it) *IBA:RAYONS-TITRES*))) ((strcase (nth 8 it))))))
           (T
            (setq fam (iba:famille (nth 3 it)) famk (strcase (nth 3 it)))))
-    (setq cle (strcat famk "|" (nth 7 it)))
+    (setq cle (if (= mode "2") famk (strcat famk "|" (nth 7 it))))
     (if (setq x (assoc cle r))
       (progn
         ;; même dessin : quantités additionnées, noms différents mis côte à côte
@@ -2344,7 +2357,7 @@
         (T *IBA:LEGENDE-A-AJOUTER*))
 )
 (defun iba:designation-couleur (it)
-  (if (not (iba:designation-trouvee it)) *IBA:LEGENDE-COULEUR-A-VERIFIER*)
+  (if (not (or (iba:designation-trouvee it) (assoc (iba:leg-cle it) *iba-leg-desc*))) *IBA:LEGENDE-COULEUR-A-VERIFIER*)
 )
 ;; nombre de lignes d'un texte (\\P = à la ligne) et longueur de la plus longue
 (defun iba:nb-lignes (s / n i)
@@ -2446,7 +2459,7 @@
     (iba:taille-bloc it h))
 )
 (defun iba:taille-bloc (it h / nom th bp m m2 bb b2 w hh f)
-  (setq nom (nth 4 it) th (iba:orientation nom)
+  (setq nom (nth 4 it) th (iba:leg-th it nom)
         bp  (cdr (assoc 10 (tblsearch "BLOCK" nom)))
         m2  (iba:comp (list (nth 5 it) 0.0 0.0 0.0 (nth 6 it) 0.0)
                       (list 1.0 0.0 (- (car bp)) 0.0 1.0 (- (cadr bp))))
@@ -2464,6 +2477,8 @@
                        (/ (* h (cadr *IBA:LEGENDE-SYMBOLE-MAX*)) (max hh 1e-6))))
       (if (< (max w hh) (* h *IBA:LEGENDE-SYMBOLE-MIN*))
         (setq f (/ (* h *IBA:LEGENDE-SYMBOLE-MIN*) (max w hh 1e-6))))
+      ;; légende posée dans une présentation : symboles à l'échelle de la fenêtre (même taille que le plan vu sur la feuille)
+      (setq f (* f (cond (*iba-leg-ks*) (1.0))))
       (list (* f w) (* f hh)
             (* f (/ (+ (car bb) (caddr bb)) 2.0)) (* f (/ (+ (cadr bb) (cadddr bb)) 2.0))
             f th))
@@ -2512,7 +2527,7 @@
 (defun iba:legende-dessiner (items p / h F wf wq ws wr wd wn wt rh he esp tailles cols col tb premier
                                    x0 y y0 ya yb it tl hl li titre besoin haut ht k avf avn xs lignes rail dx)
   (if (not (tblsearch "APPID" *IBA:LEGENDE-APPID*)) (regapp *IBA:LEGENDE-APPID*))
-  (setq h (atof *IBA:LEGENDE-HAUTEUR*))
+  (setq h (iba:leg-h))
   (if (<= h 0.0) (setq h 0.1))
   (setq *iba-lec* (gf:lecture) F *IBA:LEGENDE-FORMAT*
         wf (* h (nth 0 F)) wq (* h (nth 1 F)) ws (* h (nth 2 F)) wr (* h (nth 3 F))
@@ -2603,6 +2618,34 @@
     (setq x0 (+ x0 wt (* 2.0 esp))))
 )
 
+;; ----- page : les outils -----
+;; « Ouvrir » (ou l'image) lance l'outil tout de suite : la fenêtre se ferme, l'outil travaille dans
+;; le plan, puis on revient ici avec son bilan dans le cadre « Résultat ». Aucune fenêtre de réglages.
+
+;; bilan de l'outil qui vient de finir : écrit sur la ligne de commande et gardé dans *iba-info*
+;; pour l'accueil (nil = rien à dire)
+(defun iba:accueil-bilan (phrase)
+  (if (setq *iba-info* phrase) (princ (strcat "\n" phrase)))
+  nil
+)
+;; coupe un texte en lignes de n caractères au plus, entre deux mots
+(defun iba:accueil-lignes (s n / l k)
+  (while (> (strlen s) n)
+    (setq k n)
+    (while (and (> k 1) (/= (substr s k 1) " ")) (setq k (1- k)))
+    (if (= k 1) (setq k n))
+    (setq l (cons (substr s 1 k) l) s (substr s (1+ k))))
+  (reverse (cons s l))
+)
+;; cadre « Résultat » : deux lignes au plus ; la suite d'un bilan plus long se lit sur la ligne de commande
+(defun iba:accueil-afficher (s / l)
+  (setq l (iba:accueil-lignes s 100))
+  (set_tile "info" (car l))
+  (set_tile "info2" (cond ((null (cdr l)) "")
+                          ((cddr l) (strcat (substr (cadr l) 1 80) "...  (suite sur la ligne de commande : F2)"))
+                          (T (cadr l))))
+)
+
 ;; fenêtre masquée le temps de se déplacer dans le plan (zoom et panoramique à la molette)
 (defun iba:voir-plan ()
   (getpoint "\nDéplacez-vous dans le plan (molette : zoom, clic molette maintenu : déplacement).\nEntrée, Espace ou un clic pour rouvrir la fenêtre : ")
@@ -2652,6 +2695,54 @@
     (progn (setq x (iba:segs-bloc nom *iba-id* 0)
                  *iba-apercus* (cons (cons nom x) *iba-apercus*))
            x))
+)
+;; ----- légende : hauteur du texte et échelle selon l'espace où elle est posée -----
+;; échelle (mm de feuille par unité du plan) de la plus grande fenêtre de la présentation lay
+;; (lay nil : de toutes les présentations), ou nil
+(defun iba:vp-echelle (lay / ss i ed a best s)
+  (if (setq ss (ssget "_X" (if lay (list '(0 . "VIEWPORT") (cons 410 lay)) '((0 . "VIEWPORT")))))
+    (progn
+      (setq i 0)
+      (while (< i (sslength ss))
+        (setq ed (entget (ssname ss i)) i (1+ i))
+        (if (and (/= (cdr (assoc 69 ed)) 1) (> (cdr (assoc 45 ed)) 1e-9) (> (cdr (assoc 41 ed)) 1e-9))
+          (progn
+            (setq s (/ (cdr (assoc 41 ed)) (cdr (assoc 45 ed))) a (* (cdr (assoc 40 ed)) (cdr (assoc 41 ed))))
+            ;; une fenêtre à 1:1 est la feuille elle-même, pas une vue du plan
+            (if (and (> (abs (- s 1.0)) 1e-6) (or (null best) (> a (car best)))) (setq best (list a s))))))))
+  (if best (cadr best))
+)
+;; échelle du plan sur les feuilles : celle de la plus grande fenêtre des présentations ; 1:100 sinon
+(defun iba:echelle-plan ()
+  (cond ((iba:vp-echelle nil)) (10.0))
+)
+;; T si on dessine dans l'espace papier d'une présentation
+(defun iba:espace-papier-p ()
+  (and (/= (strcase (getvar "CTAB")) "MODEL") (= (getvar "CVPORT") 1))
+)
+;; hauteur du texte dans les unités de l'espace courant ; règle aussi *iba-leg-ks*, l'échelle des symboles
+(defun iba:leg-h (/ hp)
+  (setq hp (atof *IBA:LEGENDE-HAUTEUR*))
+  (if (<= hp 0.0) (setq hp 2.5))
+  (if (iba:espace-papier-p)
+    (progn (setq *iba-leg-ks* (cond ((iba:vp-echelle (getvar "CTAB"))) ((iba:echelle-plan)))) hp)
+    (progn (setq *iba-leg-ks* 1.0) (/ hp (iba:echelle-plan))))
+)
+;; une ligne du tableau = un nom de bloc ; corrections faites dans le sous-menu (gardées pendant la
+;; session) : *iba-leg-desc* ((NOM . désignation) ...) et *iba-leg-sens* ((NOM . degrés) ...)
+(defun iba:leg-cle (it) (strcase (car it)))
+;; sens du symbole dans le tableau (radians) : celui choisi dans le sous-menu (0, 90, 180 ou 270° par
+;; rapport au bloc tel qu'il est dessiné), sinon le sens automatique (symbole couché)
+(defun iba:leg-th (it nom / d)
+  (setq d (cdr (assoc (iba:leg-cle it) *iba-leg-sens*)))
+  (if d (* d (/ pi 180.0)) (iba:orientation nom))
+)
+
+;; angle ramené entre -pi et pi
+(defun iba:angle-norm (a)
+  (while (> a pi) (setq a (- a (* 2.0 pi))))
+  (while (<= a (- pi)) (setq a (+ a (* 2.0 pi))))
+  a
 )
 
 ;;; ===========================================================================
@@ -2834,6 +2925,7 @@
     (action_tile "ong_pose"   "(iba:lum-lire) (done_dialog 10)")
     (action_tile "ong_manuel" "(iba:lum-lire) (done_dialog 11)")
     (action_tile "ong_metre"  "(iba:lum-lire) (done_dialog 12)")
+    (action_tile "ong_verif"  "(iba:lum-lire) (done_dialog 13)")
     (set_tile "col" *lum-col*) (set_tile "lig" *lum-lig*)
     (iba:lum-afficher)
     (if info (set_tile "info" info))
@@ -2856,7 +2948,7 @@
        (setq info (if (setq n (iba:lum-placer))
                     (strcat (itoa n) " luminaires posés. Vous pouvez dessiner une autre zone.")
                     "Placement annulé.")))
-      ((member res '(10 11 12)) (setq fin (gf:onglet-code res)))
+      ((member res '(10 11 12 13)) (setq fin (gf:onglet-code res)))
       (T (setq fin "fin"))))
   fin
 )
@@ -2869,6 +2961,910 @@
       (if (setq v (getint (strcat "\nNombre de lignes <" *lum-lig* "> : "))) (setq *lum-lig* (itoa (max 1 v))))
       (if (setq n (iba:lum-placer)) (princ (strcat "\n" (itoa n) " luminaires posés."))))
     (princ "\nAucun luminaire choisi : rien n'est posé."))
+)
+
+;;; ---------------------------------------------------------------------------
+;;; Fenêtres des deux outils
+;;; ---------------------------------------------------------------------------
+;;; ---------------------------------------------------------------------------
+;;; Vérification du câblage
+;;;   - calques dont le nom contient "câblage" : les câbles et leurs repères
+;;;   - calque du même nom sans "câblage"      : les équipements
+;;; Chaque anomalie reçoit un point rouge sur le calque "Erreur" (non imprimé).
+;;; ---------------------------------------------------------------------------
+(setq *IBA:CAB-CALQUE*      "*C?BLAGE*")      ; calques de câblage (majuscules, ? = lettre accentuée)
+(setq *IBA:CAB-REPERES*     "REPERE*,REP?RE*") ; blocs étiquette / repère de câble
+(setq *IBA:CAB-CONNEX*      "CONNEX*")        ; blocs point de connexion
+(setq *IBA:CAB-EQUIP-CALQUES* "*PR?VISION*")
+(setq *IBA:CAB-CABLE-PROPRE* "")      ; luminaires qui ont toujours leur propre câble, même dessinés sur un rail (en plus de ceux « à filin » du catalogue)  ; calques sans calque câblage dont les équipements doivent quand même recevoir un câble (majuscules)
+(setq *IBA:CAB-TOL*         "0.10")           ; écart toléré entre un câble et ce qu'il touche (m)
+(setq *IBA:CAB-ANNOTATIONS* '("MTEXT" "TEXT" "MULTILEADER" "LEADER" "DIMENSION"))  ; tolérés sur un calque câblage
+(setq *IBA:CAB-COUPURE*     1.0)              ; longueur maxi d'une coupure de câble faite pour en laisser passer un autre (m)
+(setq *IBA:CAB-ERREUR*      "Erreur")         ; calque des points rouges (non imprimé)
+(setq *IBA:CAB-DIAMETRE*    1.0)              ; diamètre du point rouge (m)
+(setq *IBA:CAB-PLEIN*       nil)              ; T = disque plein, nil = anneau (on voit l'erreur au centre)
+;; Section à vérifier : une étiquette d'éclairage est souvent en 3G1,5, une
+;; étiquette de force rarement. Sur un calque de force, une étiquette 3G1,5
+;; est entourée en ORANGE ("à vérifier") : ce n'est pas forcément une erreur.
+(setq *IBA:CAB-FORCE*         "*FORCE*")   ; calques de câblage force (majuscules)
+(setq *IBA:CAB-SECTION-ECL*   "3G1,5")     ; section habituelle de l'éclairage ("" = pas de contrôle)
+(setq *IBA:CAB-COULEUR-VERIF* 30)          ; orange
+;; Repères en double : entourés d'une autre couleur, pour retrouver d'un coup d'oeil
+;; les deux étiquettes qui portent le même nom.
+(setq *IBA:CAB-COULEUR-DOUBLE* 4)          ; bleu clair (cyan)
+;; équipements qui ne reçoivent pas de câble (pièces de rail, pictos...)
+(setq *IBA:CAB-IGNORES*
+  "DANGER,RAIL*,GF RAIL*,GF T *,GF BOUCHON,*ANGLE*,*JONCTION*,*EMBOUT*,*CONNECTEUR*,CONN *,EPICERIE*,CREMERIE*,NL24*,SUSPENSION*,FERM *,A$C*")
+;; pièces de rail : un luminaire posé dessus est alimenté par le rail, il n'a pas de câble à lui
+;; (les alimentations de rail, elles, doivent toujours recevoir un câble)
+(setq *IBA:CAB-RAILS*
+  "RAIL*,GF RAIL*,GF T *,*ANGLE*,*JONCTION*,EPICERIE*,CREMERIE*,NL24*")
+;; Cadre de rails fermé (un carré, un rectangle : aucun bout libre, donc pas d'alimentation
+;; de rail) : il doit recevoir un câble dans un de ses angles. Sinon : point rouge au milieu.
+(setq *IBA:CAB-CADRE-TOL*     0.2)    ; deux bouts de rail à moins de cette distance se touchent (m)
+(setq *IBA:CAB-CADRE-LIAISON* 0.25)   ; un câble arrive dans un angle s'il passe à moins de cette distance du coin (m)
+(setq *IBA:CAB-ANGLES*        "*ANGLE*")   ; pièces d'angle, en plus des blocs de rail connus (majuscules)
+(setq *IBA:CAB-RAIL-MARGE* 0.35)   ; un luminaire à moins de cette distance d'un rail est "sur le rail" (m)
+;; Bouchons : chaque bout libre d'un rail (ni relié à un autre rail, ni à un angle, un T, un connecteur)
+;; doit porter un bouchon ou une alimentation. Sinon : point rouge au bout du rail.
+(setq *IBA:CAB-BOUCHONS*      "*BOUCHON*,*EMBOUT*,FERM *")  ; blocs bouchon, en plus des blocs de rail connus (majuscules)
+(setq *IBA:CAB-BOUCHON-DIST*  0.3)    ; un bouchon (ou une alimentation) à moins de cette distance du bout du rail le ferme (m)
+(setq *IBA:CAB-TRAIT-RAIL-MIN* 0.6)    ; rail à tailler dessiné en trait : contrôlé s'il fait au moins cette longueur (m)
+;; Chemins de câbles : ils ne doivent pas passer sur un pilier du fond de plan. Pilier = petit
+;; contour fermé (ou cercle) sur un calque de structure, ou bloc poteau ; lu aussi dans les xrefs.
+(setq *IBA:CAB-CHEMINS*       "*CHEMIN*C?BLE*,*CDC*")      ; calques des chemins de câbles (majuscules)
+(setq *IBA:CAB-PILIERS*       "*POTEAU*,*PILIER*,*STRUC*,*COLONNE*,*S-COL*")  ; calques et blocs des piliers (majuscules)
+(setq *IBA:CAB-PILIERS-SAUF*  "*REPERAGE*,*REP?RAGE*,*COTATION*,*TEXTE*")       ; ... sauf ceux-ci
+(setq *IBA:CAB-PILIER-MIN*    0.15)   ; taille d'un pilier : côté de 15 cm ...
+(setq *IBA:CAB-PILIER-MAX*    1.5)    ; ... à 1,50 m (m)
+;; Croisements de câbles sans arc : signalés ou non (case de la carte « Vérification du câblage »)
+(setq *IBA:CAB-ARCS* "1")             ; "1" : signalés ; "0" : on ne regarde pas les croisements
+
+(defun iba:cab-calque-p (lay) (wcmatch (strcase lay) *IBA:CAB-CALQUE*))
+
+;; tronçons (pa pb bombement) d'un câble : polyligne, ligne ou arc
+(defun iba:cab-segs (ed / typ pts segs x c r)
+  (setq typ (cdr (assoc 0 ed)))
+  (cond
+    ((= typ "LINE")
+     (list (list (gf:2d (cdr (assoc 10 ed))) (gf:2d (cdr (assoc 11 ed))) 0.0)))
+    ((= typ "ARC")
+     (setq c (gf:2d (cdr (assoc 10 ed))) r (cdr (assoc 40 ed)))
+     (list (list (polar c (cdr (assoc 50 ed)) r) (polar c (cdr (assoc 51 ed)) r) 1.0)))
+    ((= typ "LWPOLYLINE")
+     (foreach x ed
+       (cond ((= (car x) 10) (setq pts (cons (list (gf:2d (cdr x)) 0.0) pts)))
+             ((and (= (car x) 42) pts) (setq pts (cons (list (car (car pts)) (cdr x)) (cdr pts))))))
+     (setq pts (reverse pts))
+     (if (and (= 1 (logand 1 (cond ((cdr (assoc 70 ed))) (0)))) (> (length pts) 2))
+       (setq pts (append pts (list (car pts)))))
+     (while (cdr pts)
+       (if (> (distance (car (car pts)) (car (cadr pts))) 1e-6)
+         (setq segs (cons (list (car (car pts)) (car (cadr pts)) (cadr (car pts))) segs)))
+       (setq pts (cdr pts)))
+     (reverse segs)))
+)
+
+;; encombrement (x0 y0 x1 y1) d'une liste de tronçons
+(defun iba:cab-boite-segs (segs / x0 y0 x1 y1 p)
+  (foreach s segs
+    (foreach p (list (car s) (cadr s))
+      (if x0
+        (setq x0 (min x0 (car p)) x1 (max x1 (car p)) y0 (min y0 (cadr p)) y1 (max y1 (cadr p)))
+        (setq x0 (car p) x1 x0 y0 (cadr p) y1 y0))))
+  (list x0 y0 x1 y1)
+)
+(defun iba:cab-dans (p bb tol)
+  (and (>= (car p) (- (car bb) tol)) (<= (car p) (+ (caddr bb) tol))
+       (>= (cadr p) (- (cadr bb) tol)) (<= (cadr p) (+ (cadddr bb) tol)))
+)
+(defun iba:cab-recouvre (a b tol)
+  (and (<= (car a) (+ (caddr b) tol)) (>= (caddr a) (- (car b) tol))
+       (<= (cadr a) (+ (cadddr b) tol)) (>= (cadddr a) (- (cadr b) tol)))
+)
+;; distance d'un point à un tronçon (la corde, pour un arc)
+(defun iba:cab-dist (p a b / dx dy l2 u)
+  (setq dx (- (car b) (car a)) dy (- (cadr b) (cadr a)) l2 (+ (* dx dx) (* dy dy)))
+  (if (< l2 1e-12)
+    (distance p a)
+    (progn
+      (setq u (/ (+ (* (- (car p) (car a)) dx) (* (- (cadr p) (cadr a)) dy)) l2))
+      (setq u (max 0.0 (min 1.0 u)))
+      (distance p (list (+ (car a) (* u dx)) (+ (cadr a) (* u dy))))))
+)
+;; encombrement dans le plan d'un bloc inséré ; nil si le bloc est vide
+(defun iba:cab-boite-insert (ed / bb m x0 y0 x1 y1 q)
+  (if (setq bb (iba:boite-bloc (cdr (assoc 2 ed))))
+    (progn
+      (setq m (iba:m-insert ed))
+      (foreach p (list (list (car bb) (cadr bb)) (list (caddr bb) (cadr bb))
+                       (list (caddr bb) (cadddr bb)) (list (car bb) (cadddr bb)))
+        (setq q (iba:app m p))
+        (if x0
+          (setq x0 (min x0 (car q)) x1 (max x1 (car q)) y0 (min y0 (cadr q)) y1 (max y1 (cadr q)))
+          (setq x0 (car q) x1 x0 y0 (cadr q) y1 y0)))
+      (list x0 y0 x1 y1)))
+)
+;; nom réel d'un bloc (blocs dynamiques compris), gardé en mémoire
+(defun iba:cab-nom (nom / x r)
+  (if (setq x (assoc nom *cab-noms*))
+    (cdr x)
+    (progn (setq r (strcase (iba:nom-effectif nom)) *cab-noms* (cons (cons nom r) *cab-noms*)) r))
+)
+;; contenu d'une étiquette : toutes ses valeurs d'attribut, mises bout à bout
+(defun iba:cab-contenu (e / ed r n)
+  (setq r "" n 0)
+  (if (= 1 (cond ((cdr (assoc 66 (entget e)))) (0)))
+    (progn
+      (setq e (entnext e))
+      (while (and e (< n 50) (= "ATTRIB" (cdr (assoc 0 (setq ed (entget e))))))
+        (setq r (strcat r (if (= r "") "" " | ") (gf:trim (cdr (assoc 1 ed)))) n (1+ n) e (entnext e)))))
+  r
+)
+(defun gf:trim (s)
+  (while (and (> (strlen s) 0) (= " " (substr s 1 1))) (setq s (substr s 2)))
+  (while (and (> (strlen s) 0) (= " " (substr s (strlen s) 1))) (setq s (substr s 1 (1- (strlen s)))))
+  s
+)
+(defun iba:cab-milieu (bb) (list (/ (+ (car bb) (caddr bb)) 2.0) (/ (+ (cadr bb) (cadddr bb)) 2.0)))
+;; réunit deux circuits (numéros dans *cab-comp*)
+;; ----- index des câbles par bandes verticales : on ne compare que des voisins -----
+(setq *IBA:CAB-BANDE* 5.0)   ; largeur d'une bande (m)
+;; renvoie ((bande (j . câble) ...) ...) : dans chaque bande, les câbles dont la boîte la
+;; touche, j croissant. "L" = câbles très étendus (dans toutes les recherches), "T" = tous.
+(defun iba:cab-bandes (cables / j cj k k1 c r tous larges)
+  (setq j (length cables))
+  (foreach cj (reverse cables)
+    (setq j (1- j) tous (cons (cons j cj) tous)
+          k  (fix (/ (car (cadddr cj)) *IBA:CAB-BANDE*))
+          k1 (fix (/ (caddr (cadddr cj)) *IBA:CAB-BANDE*)))
+    (if (> (- k1 k) 400)
+      (setq larges (cons (cons j cj) larges))
+      (while (<= k k1)
+        (if (setq c (assoc k r))
+          (setq r (subst (cons k (cons (cons j cj) (cdr c))) c r))
+          (setq r (cons (list k (cons j cj)) r)))
+        (setq k (1+ k)))))
+  (cons (cons "T" tous) (cons (cons "L" larges) r))
+)
+;; fusion de deux listes ((j . câble) ...) triées par j, sans doublon
+(defun iba:cab-fusion (a b / r)
+  (while (and a b)
+    (cond ((< (car (car a)) (car (car b))) (setq r (cons (car a) r) a (cdr a)))
+          ((> (car (car a)) (car (car b))) (setq r (cons (car b) r) b (cdr b)))
+          (T (setq r (cons (car a) r) a (cdr a) b (cdr b)))))
+  (append (reverse r) a b)
+)
+;; câbles dont la boîte peut toucher l'intervalle x0..x1, dans l'ordre de la liste des câbles
+(defun iba:cab-voisins (bandes x0 x1 / k k1 r)
+  (setq k (fix (/ x0 *IBA:CAB-BANDE*)) k1 (fix (/ x1 *IBA:CAB-BANDE*)))
+  (if (> (- k1 k) 400)
+    (cdr (assoc "T" bandes))
+    (progn
+      (setq r (cdr (assoc "L" bandes)))
+      (while (<= k k1)
+        (setq r (iba:cab-fusion r (cdr (assoc k bandes))) k (1+ k)))
+      r))
+)
+(defun iba:cab-unir (i j / a b)
+  (setq a (nth i *cab-comp*) b (nth j *cab-comp*))
+  (if (/= a b) (setq *cab-comp* (mapcar '(lambda (c) (if (= c b) a c)) *cab-comp*)))
+)
+(defun iba:cab-erreur (pt cat txt) (setq *cab-err* (cons (list pt cat txt) *cab-err*)))
+
+;; ----- cadres de rails fermés -----
+;; Pièce de rail rencontrée pendant le tri : son axe (rails), son centre (angles, T,
+;; connecteurs, alimentations) sont mis de côté pour iba:cab-cadres.
+(defun iba:cab-piece-rail (ed nom lay / x role bb m cx cy a b c d ctr L ep)
+  (setq x (assoc nom *cab-cat*) role (if x (cadr x)))
+  (if (and (or role (wcmatch nom *IBA:CAB-RAILS*) (wcmatch nom *IBA:CAB-ANGLES*) (wcmatch nom "*ALIM*")
+               (wcmatch nom *IBA:CAB-BOUCHONS*))
+           (setq bb (iba:boite-bloc (cdr (assoc 2 ed)))))
+    (progn
+      (setq m (iba:m-insert ed)
+            cx (/ (+ (car bb) (caddr bb)) 2.0) cy (/ (+ (cadr bb) (cadddr bb)) 2.0)
+            a (iba:app m (list (car bb) cy)) b (iba:app m (list (caddr bb) cy))
+            c (iba:app m (list cx (cadr bb))) d (iba:app m (list cx (cadddr bb)))
+            ctr (iba:app m (list cx cy)))
+      ;; a-b = grand axe
+      (if (< (distance a b) (distance c d)) (setq x a a c c x x b b d d x))
+      (setq L (distance a b) ep (distance c d))
+      (cond
+        ((or (= role 'BOU) (and (null role) (wcmatch nom *IBA:CAB-BOUCHONS*)))
+         (setq *cab-rbou* (cons ctr *cab-rbou*)))
+        ((or (= role 'ANG) (and (null role) (wcmatch nom *IBA:CAB-ANGLES*)))
+         (setq *cab-rang* (cons ctr *cab-rang*))
+         (if (not (member (strcase lay) *cab-rlays*)) (setq *cab-rlays* (cons (strcase lay) *cab-rlays*))))
+        ((or (= role 'ALIM)
+             (and (null role) (wcmatch nom "*ALIM*") (not (wcmatch nom "CONN*,*EMBOUT*,*CONNECTEUR*"))))
+         (setq *cab-ralim* (cons ctr *cab-ralim*)))
+        ((member role '(T1 T2)) (setq *cab-rte* (cons ctr *cab-rte*)))
+        ((= role 'CONN) (setq *cab-rconn* (cons ctr *cab-rconn*)))
+        ((or (and (member role '(R3 R2 DEC)) (>= L 0.2) (>= L (* 2.0 ep)))
+             (and (null role) (wcmatch nom *IBA:CAB-RAILS*) (>= L 0.5) (>= L (* 6.0 ep))))
+         (setq *cab-rtr* (cons (list a b) *cab-rtr*))
+         ;; rails à contrôler pour les bouchons : pas ceux de la légende (calque 0, cartouche)
+         (if (not (wcmatch (strcase lay) *GF:CALQUES-IGNORES*)) (setq *cab-rtr-b* (cons (list a b) *cab-rtr-b*)))
+         (if (not (member (strcase lay) *cab-rlays*)) (setq *cab-rlays* (cons (strcase lay) *cab-rlays*)))))))
+)
+;; trait droit hors calque câblage : peut-être un rail à tailler (trait de 3 m au plus)
+(defun iba:cab-trait-rail (ed typ lay / pts g d)
+  (cond ((= typ "LINE") (setq pts (list (gf:2d (cdr (assoc 10 ed))) (gf:2d (cdr (assoc 11 ed))))))
+        ((and (= typ "LWPOLYLINE") (= (cdr (assoc 90 ed)) 2))
+         (foreach g ed (if (= (car g) 10) (setq pts (cons (gf:2d (cdr g)) pts))))))
+  (if (and (= (length pts) 2) (> (setq d (distance (car pts) (cadr pts))) 0.05) (<= d 3.05))
+    (setq *cab-rtraits* (cons (list (car pts) (cadr pts) (strcase lay)) *cab-rtraits*)))
+)
+;; |sinus| de l'angle entre deux tronçons : 0 = alignés, 1 = d'équerre
+(defun iba:cab-equerre (s1 s2)
+  (abs (sin (- (angle (car s1) (cadr s1)) (angle (car s2) (cadr s2)))))
+)
+;; Cherche les cadres de rails fermés et signale ceux qui n'ont ni alimentation de rail
+;; ni câble arrivant dans un angle.
+;; Les bouts de rail proches sont réunis en « nœuds » ; un réseau de rails qui a autant
+;; (ou plus) de liens rail-nœud que de rails et de nœuds contient une boucle : il est fermé.
+(defun iba:cab-cadres (cables bandes / tol dl segs n pts items bp lab j pile x q v k c c0 c1 key vus
+                              liens a b adjs adjc faits ks cs ne e na nt cang cte)
+  (setq tol *IBA:CAB-CADRE-TOL* dl *IBA:CAB-CADRE-LIAISON* segs *cab-rtr*)
+  (foreach x *cab-rtraits*
+    (if (member (caddr x) *cab-rlays*) (setq segs (cons (list (car x) (cadr x)) segs))))
+  (if (>= (length segs) 4)
+    (progn
+      (setq n (length segs) na (length *cab-rang*) nt (length *cab-rte*))
+      ;; points : les deux bouts de chaque tronçon, puis les angles, les T, les connecteurs
+      (foreach x segs (setq pts (cons (cadr x) (cons (car x) pts))))
+      (setq pts (append (reverse pts) *cab-rang* *cab-rte* *cab-rconn*)
+            items (mapcar '(lambda (q) (list nil nil nil (list (car q) (cadr q) (car q) (cadr q)) q)) pts)
+            bp (iba:cab-bandes items)
+            j 0)
+      ;; nœuds : points à moins de tol les uns des autres, de proche en proche
+      (foreach x pts
+        (if (not (assoc j lab))
+          (progn
+            (setq lab (cons (cons j j) lab) pile (list x))
+            (while pile
+              (setq q (car pile) pile (cdr pile))
+              (foreach v (iba:cab-voisins bp (- (car q) tol) (+ (car q) tol))
+                (setq c (nth 4 (cdr v)))
+                (if (and (<= (abs (- (car c) (car q))) tol) (<= (abs (- (cadr c) (cadr q))) tol)
+                         (not (assoc (car v) lab)) (<= (distance c q) tol))
+                  (setq lab (cons (cons (car v) j) lab) pile (cons c pile)))))))
+        (setq j (1+ j)))
+      ;; nœuds qui portent une pièce d'angle, une pièce en T
+      (setq j (* 2 n))
+      (repeat na (setq cang (cons (cdr (assoc j lab)) cang) j (1+ j)))
+      (repeat nt (setq cte (cons (cdr (assoc j lab)) cte) j (1+ j)))
+      ;; liens tronçon - nœud : ses deux bouts, et les nœuds posés sur son milieu
+      ;; (un T, un angle, le bout d'un rail d'équerre)
+      (setq k 0)
+      (foreach x segs
+        (setq c0 (cdr (assoc (* 2 k) lab)) c1 (cdr (assoc (1+ (* 2 k)) lab)))
+        (if (and (/= c0 c1) (not (member (setq key (cons (min c0 c1) (max c0 c1))) vus)))
+          (progn
+            (setq vus (cons key vus) liens (list c0 c1) a (car x) b (cadr x))
+            (foreach v (iba:cab-voisins bp (- (min (car a) (car b)) tol) (+ (max (car a) (car b)) tol))
+              (setq q (nth 4 (cdr v)) j (car v))
+              (if (and (>= (cadr q) (- (min (cadr a) (cadr b)) tol)) (<= (cadr q) (+ (max (cadr a) (cadr b)) tol))
+                       (> (distance q a) (* 1.5 tol)) (> (distance q b) (* 1.5 tol))
+                       (<= (iba:cab-dist q a b) (* 0.5 tol))
+                       (if (< j (* 2 n))
+                         (> (iba:cab-equerre x (nth (/ j 2) segs)) 0.5)
+                         (< j (+ (* 2 n) na nt)))
+                       (not (member (setq c (cdr (assoc j lab))) liens)))
+                (setq liens (cons c liens))))
+            (setq adjs (cons (cons k liens) adjs))
+            (foreach c liens
+              (if (setq e (assoc c adjc))
+                (setq adjc (subst (cons c (cons k (cdr e))) e adjc))
+                (setq adjc (cons (list c k) adjc))))))
+        (setq k (1+ k)))
+      ;; réseaux de rails, un par un
+      (foreach e adjs
+        (if (not (member (car e) faits))
+          (progn
+            (setq ks nil cs nil pile (list (car e)) faits (cons (car e) faits) ne 0)
+            (while pile
+              (setq k (car pile) pile (cdr pile) ks (cons k ks)
+                    liens (cdr (assoc k adjs)) ne (+ ne (length liens)))
+              (foreach c liens
+                (if (not (member c cs))
+                  (progn
+                    (setq cs (cons c cs))
+                    (foreach v (cdr (assoc c adjc))
+                      (if (not (member v faits)) (setq faits (cons v faits) pile (cons v pile))))))))
+            (if (>= ne (+ (length ks) (length cs)))
+              (iba:cab-cadre ks cs segs lab adjc cang cte cables bandes dl)))))))
+)
+;; un réseau fermé : (ks = ses tronçons, cs = ses nœuds). Signalé s'il a au moins 4 angles,
+;; pas d'alimentation de rail, et aucun câble dans un angle.
+(defun iba:cab-cadre (ks cs segs lab adjc cang cte cables bandes dl / k s c x0 y0 x1 y1 p bouts coins nco
+                           alim lie v cj ok d1 d2)
+  (foreach k ks
+    (setq s (nth k segs))
+    (foreach p (list (car s) (cadr s))
+      (if x0
+        (setq x0 (min x0 (car p)) x1 (max x1 (car p)) y0 (min y0 (cadr p)) y1 (max y1 (cadr p)))
+        (setq x0 (car p) x1 x0 y0 (cadr p) y1 y0))))
+  ;; angles : nœud qui porte une pièce d'angle, ou bien où deux rails se rejoignent d'équerre
+  (setq nco 0)
+  (foreach c cs
+    (setq bouts nil)
+    (foreach k (cdr (assoc c adjc))
+      (if (member k ks)
+        (progn
+          (setq s (nth k segs))
+          (if (= (cdr (assoc (* 2 k) lab)) c) (setq bouts (cons (list (car s) s) bouts)))
+          (if (= (cdr (assoc (1+ (* 2 k)) lab)) c) (setq bouts (cons (list (cadr s) s) bouts))))))
+    (if (and bouts
+             (or (member c cang)
+                 (and (not (member c cte)) (= (length bouts) 2)
+                      (> (iba:cab-equerre (cadr (car bouts)) (cadr (cadr bouts))) 0.5))))
+      (setq nco (1+ nco) coins (append (mapcar 'car bouts) coins))))
+  ;; une alimentation de rail sur le cadre ?
+  (foreach p *cab-ralim*
+    (if (and (not alim) (>= (car p) (- x0 0.5)) (<= (car p) (+ x1 0.5)) (>= (cadr p) (- y0 0.5)) (<= (cadr p) (+ y1 0.5)))
+      (foreach k ks
+        (setq s (nth k segs))
+        (if (<= (iba:cab-dist p (car s) (cadr s)) 0.35) (setq alim T)))))
+  ;; un câble dans un angle ?
+  (if (not alim)
+    (foreach p coins
+      (if (not lie)
+        (foreach v (iba:cab-voisins bandes (- (car p) dl) (+ (car p) dl))
+          (setq cj (cdr v))
+          (if (and (not lie) (iba:cab-dans p (cadddr cj) dl))
+            (foreach s (caddr cj)
+              (if (or (<= (distance p (car s)) dl) (<= (distance p (cadr s)) dl)) (setq lie T))))))))
+  (if (and (>= nco 4) (not alim) (not lie))
+    (iba:cab-erreur (list (/ (+ x0 x1) 2.0) (/ (+ y0 y1) 2.0))
+                    "Cadre de rails fermé sans liaison dans un angle"
+                    (strcat "cadre de " (rtos (- x1 x0) 2 1) " x " (rtos (- y1 y0) 2 1) " m, "
+                            (itoa nco) " angles : aucun câble n'arrive dans un angle")))
+)
+;; l'étiquette porte-t-elle la section "3G1,5" ? (écrite 3G1,5 / 3G1.5 / 3 G 1,5 ;
+;; 3G1,5 dans 13G1,5 ou dans 3G1,50 ne compte pas)
+(defun iba:cab-section-p (txt sec / s i c n ok av ap)
+  (setq s "" i 1 txt (strcase txt) sec (strcase sec))
+  (while (<= i (strlen txt))
+    (setq c (substr txt i 1) i (1+ i))
+    (if (/= c " ") (setq s (strcat s (if (= c ".") "," c)))))
+  (setq i 1 n (strlen sec))
+  (while (and (not ok) (> n 0) (<= (+ i n -1) (strlen s)))
+    (if (= (substr s i n) sec)
+      (progn
+        (setq av (if (> i 1) (substr s (1- i) 1) "")
+              ap (if (<= (+ i n) (strlen s)) (substr s (+ i n) 1) ""))
+        (if (not (or (member av '("0" "1" "2" "3" "4" "5" "6" "7" "8" "9"))
+                     (member ap '("0" "1" "2" "3" "4" "5" "6" "7" "8" "9"))))
+          (setq ok T))))
+    (setq i (1+ i)))
+  ok
+)
+;; une ligne "à vérifier" (orange) et non une anomalie (rouge) ?
+(defun iba:cab-verif-p (cat) (= (substr cat 1 10) "À vérifier"))
+(defun iba:cab-double-p (cat) (= cat "Repère en double"))
+;; couleur du point posé sur une anomalie, et son nom dans la liste
+(defun iba:cab-couleur (cat)
+  (cond ((iba:cab-verif-p cat) *IBA:CAB-COULEUR-VERIF*) ((iba:cab-double-p cat) *IBA:CAB-COULEUR-DOUBLE*) (T 256))
+)
+
+;; luminaire suspendu par son câble (désignation du catalogue avec « filin », ou *IBA:CAB-CABLE-PROPRE*) :
+;; jamais alimenté par un rail, même s'il est dessiné au-dessus
+(defun iba:cab-cable-propre-p (nom / r x)
+  (if (and (/= *IBA:CAB-CABLE-PROPRE* "") (wcmatch nom (strcase *IBA:CAB-CABLE-PROPRE*)))
+    (setq r T))
+  (foreach x *IBA:CATALOGUE*
+    (if (and (not r) (wcmatch nom (strcase (car x))) (iba:chercher (strcase (caddr x)) "FILIN")) (setq r T)))
+  r
+)
+;; ----- bouchons : chaque bout libre d'un rail porte un bouchon ou une alimentation -----
+;; Rails contrôlés : les pièces de rail (blocs) et les rails à tailler dessinés en simple trait sur un
+;; calque de rails. Un bout est raccordé s'il touche le bout d'un autre rail, s'il arrive en T sur un
+;; rail (d'équerre, ou dans son prolongement : un rail parallèle à côté ne compte pas), ou s'il porte
+;; un angle, un T ou un connecteur. Un bout libre doit avoir un bouchon ou une alimentation.
+;; Rail seul (libre des deux côtés) : contrôlé s'il a un bouchon ou une alimentation à un bout ; sans
+;; rien aux deux bouts, c'est un échantillon (tableau de légende, catalogue) : pas contrôlé.
+;; un point de la liste l à moins de d de p ?
+(defun iba:cab-proche-de (p l d / ok)
+  (foreach q l (if (and (not ok) (<= (distance p q) d)) (setq ok T)))
+  ok
+)
+;; bout garni : un bouchon ou une alimentation (bloc) ; ou une alimentation explosée : petits traits
+;; hors câblage collés au bout ET un câble qui arrive à ce bout (bouts = extrémités des câbles)
+(defun iba:cab-bout-garni (e bouts / s ok)
+  (foreach s (append *cab-ralim* *cab-rbou*)
+    (if (and (not ok) (<= (distance e s) *IBA:CAB-BOUCHON-DIST*)) (setq ok T)))
+  (if (and (not ok) (iba:cab-proche-de e bouts *IBA:CAB-BOUCHON-DIST*))
+    (foreach s *cab-rtraits*
+      (if (and (not ok) (< (distance (car s) (cadr s)) *IBA:CAB-TRAIT-RAIL-MIN*)
+               (or (<= (distance e (car s)) 0.15) (<= (distance e (cadr s)) 0.15)))
+        (setq ok T))))
+  ok
+)
+(defun iba:cab-bouchons (cables / tol segs x e libre s n ls tous g vus bouts)
+  (setq tol *IBA:CAB-CADRE-TOL* segs *cab-rtr* n 0 tous *cab-rtr-b*)
+  ;; bouts des câbles (une alimentation explosée reçoit un câble)
+  (foreach x cables (foreach s (caddr x) (setq bouts (cons (car s) (cons (cadr s) bouts)))))
+  (foreach x *cab-rtraits*
+    (if (member (caddr x) *cab-rlays*)
+      (progn
+        (setq segs (cons (list (car x) (cadr x)) segs))
+        ;; un rail à tailler fait au moins *IBA:CAB-TRAIT-RAIL-MIN* (les petites flèches d'orientation
+        ;; des projecteurs, sur le même calque, sont plus courtes)
+        (if (and (not (wcmatch (caddr x) *GF:CALQUES-IGNORES*)) (>= (distance (car x) (cadr x)) *IBA:CAB-TRAIT-RAIL-MIN*))
+          (setq tous (cons (list (car x) (cadr x)) tous))))))
+  (foreach x tous
+    (setq ls nil)
+    (foreach e (list (car x) (cadr x))
+      (setq libre T)
+      (foreach s segs
+        (if (and libre (not (equal s x 1e-9))
+                 (or (<= (distance e (car s)) tol) (<= (distance e (cadr s)) tol)
+                     (and (<= (iba:cab-dist e (car s) (cadr s)) tol)
+                          (or (> (iba:cab-equerre x s) 0.5) (<= (iba:cab-dist e (car s) (cadr s)) 0.05)))))
+          (setq libre nil)))
+      (foreach s (append *cab-rang* *cab-rte* *cab-rconn*)
+        (if (and libre (<= (distance e s) (* 1.5 tol))) (setq libre nil)))
+      (setq ls (cons (list e libre (and libre (iba:cab-bout-garni e bouts))) ls)))
+    (cond
+      ;; rail seul sans rien aux deux bouts : échantillon (tableau, catalogue), pas contrôlé
+      ((and (cadr (car ls)) (cadr (cadr ls)) (not (caddr (car ls))) (not (caddr (cadr ls))))
+       nil)
+      (T
+       (foreach g ls
+         (if (and (cadr g) (not (caddr g))
+                  (not (iba:cab-proche-de (car g) vus 0.1)))
+           (progn
+             (setq n (1+ n) vus (cons (car g) vus))
+             (iba:cab-erreur (car g) "Bout de rail sans bouchon" "ni bouchon, ni alimentation à ce bout du rail")))))))
+  n
+)
+;; ----- chemins de câbles et piliers -----
+;; contour (liste de points) d'un bloc inséré : les 4 coins de sa boîte, tournés avec lui
+(defun iba:cab-contour-insert (ed m / bb mm)
+  (if (setq bb (iba:boite-bloc (cdr (assoc 2 ed))))
+    (progn
+      (setq mm (if m (iba:comp m (iba:m-insert ed)) (iba:m-insert ed)))
+      (mapcar '(lambda (p) (iba:app mm p))
+              (list (list (car bb) (cadr bb)) (list (caddr bb) (cadr bb)) (list (caddr bb) (cadddr bb)) (list (car bb) (cadddr bb))))))
+)
+;; contour d'une polyligne fermée ou d'un cercle (8 côtés) ; m = matrice du bloc qui le contient (ou nil)
+(defun iba:cab-contour-objet (d m / typ pts c r k)
+  (setq typ (cdr (assoc 0 d)))
+  (cond
+    ((and (= typ "LWPOLYLINE") (= 1 (logand 1 (cond ((cdr (assoc 70 d))) (0)))))
+     (foreach g d (if (= (car g) 10) (setq pts (cons (list (cadr g) (caddr g)) pts))))
+     (setq pts (reverse pts)))
+    ((= typ "CIRCLE")
+     (setq c (cdr (assoc 10 d)) r (cdr (assoc 40 d)) k 0)
+     (repeat 8 (setq pts (cons (polar (list (car c) (cadr c)) (* k (/ pi 4.0)) r) pts) k (1+ k)))))
+  (if (and pts m) (mapcar '(lambda (p) (iba:app m p)) pts) pts)
+)
+;; boîte (x0 y0 x1 y1) d'une liste de points
+(defun iba:cab-boite-l (pts / x0 y0 x1 y1 p)
+  (foreach p pts
+    (if x0 (setq x0 (min x0 (car p)) y0 (min y0 (cadr p)) x1 (max x1 (car p)) y1 (max y1 (cadr p)))
+           (setq x0 (car p) y0 (cadr p) x1 x0 y1 y0)))
+  (list x0 y0 x1 y1)
+)
+;; le contour pts est-il un pilier ? (taille entre *IBA:CAB-PILIER-MIN* et MAX, pas trop allongé)
+(defun iba:cab-pilier-p (pts / b w h)
+  (if (cddr pts)
+    (progn
+      (setq b (iba:cab-boite-l pts) w (- (caddr b) (car b)) h (- (cadddr b) (cadr b)))
+      (and (>= (min w h) *IBA:CAB-PILIER-MIN*) (<= (max w h) *IBA:CAB-PILIER-MAX*) (<= (max w h) (* 3.0 (min w h))))))
+)
+(defun iba:cab-pilier-nom-p (s)
+  (and (wcmatch (strcase s) *IBA:CAB-PILIERS*) (not (wcmatch (strcase s) *IBA:CAB-PILIERS-SAUF*)))
+)
+;; range l'objet d (hors calques de câblage) parmi les chemins de câbles (*cab-chemins* : (points fermé))
+;; ou les piliers (*cab-piliers* : points). m = matrice du bloc (xref) qui le contient, ou nil.
+;; Une xref est lue, avec les blocs qu'elle contient (un niveau).
+(defun iba:cab-chemin-pilier (d typ lay m / nom pts e x fl mm)
+  (cond
+    ;; chemin de câbles : bloc (son contour) ou polyligne (fermée ou non)
+    ((wcmatch (strcase lay) *IBA:CAB-CHEMINS*)
+     (cond
+       ((= typ "INSERT") (if (setq pts (iba:cab-contour-insert d m)) (setq *cab-chemins* (cons (list pts T) *cab-chemins*))))
+       ((= typ "LWPOLYLINE")
+        (setq fl (= 1 (logand 1 (cond ((cdr (assoc 70 d))) (0)))) pts nil)
+        (foreach x d (if (= (car x) 10) (setq pts (cons (list (cadr x) (caddr x)) pts))))
+        (setq pts (reverse pts))
+        (if m (setq pts (mapcar '(lambda (p) (iba:app m p)) pts)))
+        (if (cdr pts) (setq *cab-chemins* (cons (list pts fl) *cab-chemins*))))
+       ((= typ "LINE")
+        (setq pts (list (gf:2d (cdr (assoc 10 d))) (gf:2d (cdr (assoc 11 d)))))
+        (if m (setq pts (mapcar '(lambda (p) (iba:app m p)) pts)))
+        (setq *cab-chemins* (cons (list pts nil) *cab-chemins*)))))
+    ((= typ "INSERT")
+     (setq nom (cdr (assoc 2 d)) fl (cond ((cdr (assoc 70 (tblsearch "BLOCK" nom)))) (0)))
+     (cond
+       ;; une xref (fond de plan) : on la parcourt
+       ((and (null m) (/= 0 (logand 4 fl)))
+        (setq mm (iba:m-insert d) e (tblobjname "BLOCK" nom))
+        (while (and e (setq e (entnext e)) (setq x (entget e)) (/= (cdr (assoc 0 x)) "ENDBLK"))
+          (iba:cab-chemin-pilier x (cdr (assoc 0 x)) (cdr (assoc 8 x)) mm)))
+       ;; un bloc poteau
+       ((or (iba:cab-pilier-nom-p (iba:cab-nom nom)) (iba:cab-pilier-nom-p lay))
+        (if (and (setq pts (iba:cab-contour-insert d m)) (iba:cab-pilier-p pts))
+          (setq *cab-piliers* (cons pts *cab-piliers*))))
+       ;; un bloc dans la xref : un niveau de plus
+       ((and m (= 0 (logand 4 fl)) (setq e (tblobjname "BLOCK" nom)))
+        (setq mm (iba:comp m (iba:m-insert d)))
+        (while (and e (setq e (entnext e)) (setq x (entget e)) (/= (cdr (assoc 0 x)) "ENDBLK"))
+          (if (and (member (cdr (assoc 0 x)) '("LWPOLYLINE" "CIRCLE"))
+                   (or (iba:cab-pilier-nom-p (cdr (assoc 8 x))) (iba:cab-pilier-nom-p lay)))
+            (if (iba:cab-pilier-p (setq pts (iba:cab-contour-objet x mm)))
+              (setq *cab-piliers* (cons pts *cab-piliers*))))))))
+    ((and (member typ '("LWPOLYLINE" "CIRCLE")) (iba:cab-pilier-nom-p lay))
+     (if (iba:cab-pilier-p (setq pts (iba:cab-contour-objet d m)))
+       (setq *cab-piliers* (cons pts *cab-piliers*)))))
+)
+;; le point p est-il dans le contour fermé pts ?
+(defun iba:cab-dans-contour (p pts / n a b r)
+  (setq a (last pts))
+  (foreach b pts
+    (if (and (/= (> (cadr a) (cadr p)) (> (cadr b) (cadr p)))
+             (< (car p) (+ (car a) (/ (* (- (cadr p) (cadr a)) (- (car b) (car a))) (- (cadr b) (cadr a))))))
+      (setq r (not r)))
+    (setq a b))
+  r
+)
+;; côtés d'un contour (fermé ou non)
+(defun iba:cab-cotes (pts ferme / r)
+  (if ferme (setq r (list (list (last pts) (car pts)))))
+  (while (cdr pts) (setq r (cons (list (car pts) (cadr pts)) r) pts (cdr pts)))
+  r
+)
+;; le pilier (contour pil, réduit de 2 cm pour ne pas compter un simple contact) touche-t-il le chemin ch ?
+(defun iba:cab-chemin-sur-pilier (ch pil / c pts fl r s1 s2 k)
+  (setq c (iba:cab-boite-l pil) c (list (/ (+ (car c) (caddr c)) 2.0) (/ (+ (cadr c) (cadddr c)) 2.0))
+        pil (mapcar '(lambda (p / d) (setq d (distance c p)) (if (> d 0.04) (polar c (angle c p) (- d 0.02)) p)) pil)
+        pts (car ch) fl (cadr ch))
+  (if (and fl (iba:cab-dans-contour c pts)) (setq r T))
+  (if (and (not r) fl) (foreach k pil (if (and (not r) (iba:cab-dans-contour k pts)) (setq r T))))
+  (if (not r) (foreach k pts (if (and (not r) (iba:cab-dans-contour k pil)) (setq r T))))
+  (if (not r)
+    (foreach s1 (iba:cab-cotes pts fl)
+      (foreach s2 (iba:cab-cotes pil T)
+        (if (and (not r) (inters (car s1) (cadr s1) (car s2) (cadr s2) T)) (setq r T)))))
+  r
+)
+;; signale chaque pilier touché par un chemin de câbles (un seul point par pilier)
+(defun iba:cab-chemins-piliers (/ ch pil bc bp vu c n)
+  (setq n 0)
+  (foreach pil *cab-piliers*
+    (setq bp (iba:cab-boite-l pil) vu nil)
+    (foreach ch *cab-chemins*
+      (setq bc (iba:cab-boite-l (car ch)))
+      (if (and (not vu) (iba:cab-recouvre bc bp 0.0) (iba:cab-chemin-sur-pilier ch pil))
+        (setq vu T)))
+    (if vu
+      (progn
+        (setq n (1+ n) c (list (/ (+ (car bp) (caddr bp)) 2.0) (/ (+ (cadr bp) (cadddr bp)) 2.0)))
+        (iba:cab-erreur c "Chemin de câbles sur un pilier"
+                        (strcat "pilier de " (rtos (- (caddr bp) (car bp)) 2 2) " x " (rtos (- (cadddr bp) (cadr bp)) 2 2) " m")))))
+  n
+)
+;; ----- la vérification : renvoie la liste des anomalies (point catégorie texte) -----
+(defun iba:cab-verifier (ss tol ignores / i e ed typ lay nom cables reperes connex equip calcab x n k j c d
+                            bb segs p q m pts touche memes autres cle vus ok a1 a2 dev ci cj si sj ni nj
+                            s1 s2 fin libelle sansrep y rails ponts tolc bandes pj mg)
+  (setq *cab-err* nil *cab-noms* nil i 0 tolc (min tol 0.05)
+        *cab-cat* (gf:catalogue) *cab-rtr* nil *cab-rtraits* nil *cab-rang* nil *cab-rte* nil
+        *cab-rconn* nil *cab-ralim* nil *cab-rlays* nil *cab-rbou* nil *cab-rtr-b* nil *cab-chemins* nil *cab-piliers* nil)
+  ;; calques de câblage existants (pour reconnaître les calques d'équipements associés)
+  (foreach x (gf:calques) (if (iba:cab-calque-p x) (setq calcab (cons (strcase x) calcab))))
+  ;; 1. tri des objets
+  (while (< i (sslength ss))
+    (setq e (ssname ss i) ed (entget e) typ (cdr (assoc 0 ed)) lay (cdr (assoc 8 ed)) i (1+ i))
+    (if (iba:cab-calque-p lay)
+      (cond
+        ((= typ "INSERT")
+         (setq nom (iba:cab-nom (cdr (assoc 2 ed))))
+         (cond
+           ((wcmatch nom *IBA:CAB-REPERES*)
+            (if (setq bb (iba:cab-boite-insert ed))
+              (setq reperes (cons (list e lay bb (iba:cab-contenu e)) reperes))))
+           ((wcmatch nom *IBA:CAB-CONNEX*)
+            (setq connex (cons (gf:2d (cdr (assoc 10 ed))) connex)))
+           ((or (wcmatch nom "*ALIM*") (and (/= ignores "") (wcmatch nom (strcase ignores)))))   ; pièces de rail : rien à signaler
+           (T (iba:cab-erreur (gf:2d (cdr (assoc 10 ed))) "Équipement sur un calque câblage"
+                              (strcat nom " (calque " lay ")")))))
+        ((member typ '("LWPOLYLINE" "LINE" "ARC"))
+         (if (setq segs (iba:cab-segs ed))
+           (setq cables (cons (list e lay segs (iba:cab-boite-segs segs)) cables))))
+        ((member typ *IBA:CAB-ANNOTATIONS*))
+        ((member typ '("ATTRIB" "SEQEND" "VIEWPORT")))
+        (T (iba:cab-erreur (gf:2d (cond ((cdr (assoc 10 ed))) ('(0.0 0.0)))) "Objet étranger sur un calque câblage"
+                           (strcat typ " (calque " lay ")"))))
+      (progn
+       (iba:cab-chemin-pilier ed typ lay nil)
+       (if (/= typ "INSERT")
+        (if (member typ '("LINE" "LWPOLYLINE")) (iba:cab-trait-rail ed typ lay))
+        (progn
+          (setq nom (iba:cab-nom (cdr (assoc 2 ed))))
+          (iba:cab-piece-rail ed nom lay)
+          (cond
+            ((or (wcmatch nom *IBA:CAB-REPERES*) (wcmatch nom *IBA:CAB-CONNEX*))
+             (iba:cab-erreur (gf:2d (cdr (assoc 10 ed))) "Repère ou connexion hors calque câblage"
+                             (strcat nom " (calque " lay ")")))
+            ((and (/= ignores "") (wcmatch nom (strcase ignores)))
+             (if (and (wcmatch nom *IBA:CAB-RAILS*) (setq bb (iba:cab-boite-insert ed)))
+               (setq rails (cons bb rails))))
+            ((/= 0 (logand 4 (cond ((cdr (assoc 70 (tblsearch "BLOCK" (cdr (assoc 2 ed)))))) (0)))))
+            (T
+             ;; équipement : seulement si son calque a un calque "câblage" associé
+             (setq ok nil n (strlen lay))
+             (foreach x calcab (if (and (> (strlen x) n) (= (substr x 1 n) (strcase lay))) (setq ok T)))
+             ;; ou sur un calque d'éclairage sans calque câblage à lui (prévision Luxiona...)
+             (if (and (not ok) (wcmatch (strcase lay) *IBA:CAB-EQUIP-CALQUES*)) (setq ok T))
+             (if (setq bb (iba:cab-boite-insert ed))
+               (progn
+                 ;; tout bloc de taille raisonnable peut relier deux câbles (luminaires en chaîne...)
+                 (if (and (< (- (caddr bb) (car bb)) 15.0) (< (- (cadddr bb) (cadr bb)) 15.0))
+                   (setq ponts (cons bb ponts)))
+                 (if ok (setq equip (cons (list e lay bb nom) equip))))))))))))
+  ;; luminaires posés sur un rail : pas de câble attendu. Un modèle de luminaire
+  ;; dont au moins la moitié des exemplaires est sur un rail est un luminaire de
+  ;; rail : aucun de ses exemplaires n'est contrôlé.
+  (if rails
+    (progn
+      (setq m nil vus nil)
+      (foreach x equip
+        (setq ok nil)
+        (if (not (or (wcmatch (cadddr x) "*ALIM*") (iba:cab-cable-propre-p (cadddr x))))
+          (foreach bb rails (if (and (not ok) (iba:cab-recouvre (caddr x) bb *IBA:CAB-RAIL-MARGE*)) (setq ok T))))
+        (setq m (cons ok m))
+        (if (setq c (assoc (cadddr x) vus))
+          (setq vus (subst (list (cadddr x) (+ (cadr c) (if ok 1 0)) (1+ (caddr c))) c vus))
+          (setq vus (cons (list (cadddr x) (if ok 1 0) 1) vus))))
+      (setq m (reverse m) y nil)
+      (foreach x equip
+        (setq c (assoc (cadddr x) vus))
+        (if (not (or (car m) (and (> (cadr c) 0) (>= (* 2 (cadr c)) (caddr c)))))
+          (setq y (cons x y)))
+        (setq m (cdr m)))
+      (setq equip (reverse y) vus nil m nil)))
+  (setq n (length cables) *cab-comp* nil k 0)
+  (repeat n (setq *cab-comp* (cons k *cab-comp*) k (1+ k)))
+  (setq *cab-comp* (reverse *cab-comp*)
+        bandes (iba:cab-bandes cables)
+        mg (+ (max tol *IBA:CAB-COUPURE*) 0.01))
+  (princ (strcat "\nVérification : " (itoa n) " câbles, " (itoa (length reperes)) " repères, "
+                 (itoa (length equip)) " équipements..."))
+  ;; 3. câbles entre eux (même calque) : liaisons et croisements
+  (setq i 0)
+  (foreach ci cables
+    (setq si (caddr ci) j 0)
+    (foreach k '(0 1)
+      (setq p (if (= k 0) (car (car si)) (cadr (last si))))
+      (foreach pj (iba:cab-voisins bandes (- (car p) mg) (+ (car p) mg))
+        (setq j (car pj) cj (cdr pj))
+        ;; une extrémité posée sur un autre câble est une liaison, même d'un calque à l'autre
+        (if (and (/= i j) (iba:cab-dans p (cadddr cj) tol))
+          (progn
+            (setq ok nil)
+            (foreach s (caddr cj) (if (and (not ok) (<= (iba:cab-dist p (car s) (cadr s)) tol)) (setq ok T)))
+            (if ok
+              (iba:cab-unir i j))))
+        ;; câble interrompu pour laisser passer un autre câble : l'extrémité d'en face,
+        ;; sur le même calque et dans le prolongement, est la suite du même câble
+        (if (and (/= i j) (= (cadr ci) (cadr cj)) (iba:cab-dans p (cadddr cj) *IBA:CAB-COUPURE*))
+          (progn
+            (setq s1 (if (= k 0) (car si) (last si))
+                  a1 (if (= k 0) (angle (cadr s1) (car s1)) (angle (car s1) (cadr s1)))
+                  sj (caddr cj))
+            (foreach n '(0 1)
+              (setq s2 (if (= n 0) (car sj) (last sj))
+                    q  (if (= n 0) (car s2) (cadr s2))
+                    a2 (if (= n 0) (angle (cadr s2) (car s2)) (angle (car s2) (cadr s2)))
+                    d  (distance p q))
+              (if (and (> d tol) (<= d *IBA:CAB-COUPURE*)
+                       (< (abs (iba:angle-norm (- (angle p q) a1))) 0.2)
+                       (> (abs (iba:angle-norm (- a2 a1))) (- pi 0.3)))
+                (iba:cab-unir i j)))))))
+    ;; croisements droits (sans arc) avec les câbles suivants du même calque, et avec lui-même
+    (foreach pj (iba:cab-voisins bandes (- (car (cadddr ci)) 0.01) (+ (caddr (cadddr ci)) 0.01))
+      (setq j (car pj) cj (cdr pj))
+      (if (and (>= j i) (= (cadr ci) (cadr cj)) (iba:cab-recouvre (cadddr ci) (cadddr cj) 0.0))
+        (progn
+          (setq ni 0)
+          (foreach s1 si
+            (if (equal (caddr s1) 0.0 1e-9)
+              (progn
+                (setq nj 0)
+                (foreach s2 (caddr cj)
+                  (if (and (equal (caddr s2) 0.0 1e-9) (or (/= i j) (> nj (1+ ni)))
+                           (setq q (inters (car s1) (cadr s1) (car s2) (cadr s2) T))
+                           (> (distance q (car s1)) tolc) (> (distance q (cadr s1)) tolc)
+                           (> (distance q (car s2)) tolc) (> (distance q (cadr s2)) tolc))
+                    (progn
+                      ;; un point de connexion sur le croisement : c'est une jonction, pas un croisement
+                      (setq ok nil)
+                      (foreach x connex (if (<= (distance q x) (max tol 0.1)) (setq ok T)))
+                      (cond
+                        (ok (iba:cab-unir i j))
+                        ((/= *IBA:CAB-ARCS* "0")
+                         (iba:cab-erreur (gf:2d q) "Croisement sans arc" (strcat "calque " (cadr ci)))))))
+                  (setq nj (1+ nj)))))
+            (setq ni (1+ ni))))))
+    (setq i (1+ i)))
+  ;; 4. équipements : chacun doit toucher un câble, ou être collé à un équipement
+  ;;    qui en touche un (prises côte à côte, potelet...). Un équipement, ou un
+  ;;    groupe d'équipements collés, relie entre eux les câbles qui le touchent.
+  (setq *cab-grp* nil k 0)
+  (repeat (length equip) (setq *cab-grp* (cons k *cab-grp*) k (1+ k)))
+  (setq *cab-grp* (reverse *cab-grp*) i 0)
+  (foreach x equip
+    (setq bb (caddr x) j 0)
+    (foreach y equip
+      (if (and (> j i) (= (cadr x) (cadr y)) (iba:cab-recouvre bb (caddr y) tol)
+               (/= (setq a1 (nth i *cab-grp*)) (setq a2 (nth j *cab-grp*))))
+        (setq *cab-grp* (mapcar '(lambda (c) (if (= c a2) a1 c)) *cab-grp*)))
+      (setq j (1+ j)))
+    (setq i (1+ i)))
+  (setq i 0 m nil)
+  (foreach x equip
+    (setq bb (caddr x) touche nil)
+    (foreach pj (iba:cab-voisins bandes (- (car bb) tol 0.01) (+ (caddr bb) tol 0.01))
+      (setq j (car pj) cj (cdr pj))
+      (if (iba:cab-recouvre bb (cadddr cj) tol)
+        (progn
+          (setq ok nil)
+          (foreach s (caddr cj)
+            (if (and (not ok) (or (iba:cab-dans (car s) bb tol) (iba:cab-dans (cadr s) bb tol))) (setq ok T)))
+          (if ok (setq touche (cons j touche))))))
+    (setq k (nth i *cab-grp*))
+    (if touche
+      (if (setq c (assoc k m))
+        (setq m (subst (cons k (append touche (cdr c))) c m))
+        (setq m (cons (cons k touche) m))))
+    (setq i (1+ i)))
+  (foreach c m (foreach j (cddr c) (iba:cab-unir (cadr c) j)))
+  (setq i 0)
+  (foreach x equip
+    (if (null (assoc (nth i *cab-grp*) m))
+      (iba:cab-erreur (iba:cab-milieu (caddr x)) "Équipement sans câble" (strcat (cadddr x) " (calque " (cadr x) ")")))
+    (setq i (1+ i)))
+  ;; les autres blocs traversés par des câbles les relient aussi entre eux
+  (foreach bb ponts
+    (setq touche nil)
+    (foreach pj (iba:cab-voisins bandes (- (car bb) tol 0.01) (+ (caddr bb) tol 0.01))
+      (setq j (car pj) cj (cdr pj))
+      (if (iba:cab-recouvre bb (cadddr cj) tol)
+        (progn
+          (setq ok nil)
+          (foreach s (caddr cj)
+            (if (and (not ok) (or (iba:cab-dans (car s) bb tol) (iba:cab-dans (cadr s) bb tol))) (setq ok T)))
+          (if ok (setq touche (cons j touche))))))
+    (foreach j (cdr touche) (iba:cab-unir (car touche) j)))
+  ;; 5. repères : reliés à un câble de leur calque, tous différents
+  (foreach x reperes
+    (setq bb (caddr x) memes nil autres nil)
+    (foreach pj (iba:cab-voisins bandes (- (car bb) tol 0.01) (+ (caddr bb) tol 0.01))
+      (setq j (car pj) cj (cdr pj) sj (caddr cj))
+      (if (or (iba:cab-dans (car (car sj)) bb tol) (iba:cab-dans (cadr (last sj)) bb tol))
+        (if (= (cadr cj) (cadr x)) (setq memes (cons j memes)) (setq autres (cons j autres)))))
+    (cond
+      ((and (null memes) (null autres))
+       (iba:cab-erreur (iba:cab-milieu bb) "Repère relié à aucun câble" (strcat (cadddr x) " (calque " (cadr x) ")")))
+      ((null memes)
+       (iba:cab-erreur (iba:cab-milieu bb) "Repère pas sur le calque de son câble"
+                       (strcat (cadddr x) " : repère sur " (cadr x) ", câble sur " (cadr (nth (car autres) cables))))))
+    (foreach j (append memes autres) (setq vus (cons (nth j *cab-comp*) vus)))
+    ;; section d'éclairage sur un circuit force : à vérifier (orange)
+    (if (and (/= *IBA:CAB-SECTION-ECL* "") (wcmatch (strcase (cadr x)) *IBA:CAB-FORCE*)
+             (iba:cab-section-p (cadddr x) *IBA:CAB-SECTION-ECL*))
+      (iba:cab-erreur (iba:cab-milieu bb) (strcat "À vérifier : " *IBA:CAB-SECTION-ECL* " sur un circuit force")
+                      (strcat (cadddr x) " (calque " (cadr x) ")")))
+    ;; doublons
+    (setq cle (strcase (cadddr x)))
+    (if (/= cle "")
+      (if (setq c (assoc cle libelle))
+        (setq libelle (subst (cons cle (cons x (cdr c))) c libelle))
+        (setq libelle (cons (list cle x) libelle)))))
+  (foreach c libelle
+    (if (> (length (cdr c)) 1)
+      (foreach x (cdr c)
+        (iba:cab-erreur (iba:cab-milieu (caddr x)) "Repère en double"
+                        (strcat (cadddr x) " (" (itoa (length (cdr c))) " fois)")))))
+  ;; 6. circuits (câbles reliés entre eux ou par un équipement) sans aucun repère
+  (setq j 0)
+  (foreach cj cables
+    (setq k (nth j *cab-comp*))
+    (if (not (member k vus))
+      (if (setq c (assoc k sansrep))
+        (setq sansrep (subst (list k (cadr c) (1+ (caddr c))) c sansrep))
+        (setq sansrep (cons (list k cj 1) sansrep))))
+    (setq j (1+ j)))
+  (foreach c sansrep
+    (setq s1 (car (caddr (cadr c))))
+    (iba:cab-erreur (list (/ (+ (car (car s1)) (car (cadr s1))) 2.0) (/ (+ (cadr (car s1)) (cadr (cadr s1))) 2.0))
+                    "Câble sans repère"
+                    (strcat (itoa (caddr c)) " tronçon(s), calque " (cadr (cadr c)))))
+  ;; 7. cadres de rails fermés : un câble doit arriver dans un angle
+  (iba:cab-cadres cables bandes)
+  ;; 8. bouts de rail libres : un bouchon (ou une alimentation)
+  (iba:cab-bouchons cables)
+  ;; 9. chemins de câbles posés sur un pilier
+  (iba:cab-chemins-piliers)
+  (reverse *cab-err*)
+)
+
+;; ----- points rouges -----
+(defun iba:cab-calque-erreur ()
+  (if (not (tblsearch "LAYER" *IBA:CAB-ERREUR*))
+    (entmake (list '(0 . "LAYER") '(100 . "AcDbSymbolTableRecord") '(100 . "AcDbLayerTableRecord")
+                   (cons 2 *IBA:CAB-ERREUR*) '(70 . 0) '(62 . 1) '(6 . "Continuous") '(290 . 0))))
+)
+(defun iba:cab-effacer (/ ss i)
+  (if (setq ss (ssget "_X" (list (cons 8 *IBA:CAB-ERREUR*))))
+    (progn (setq i 0) (repeat (sslength ss) (entdel (ssname ss i)) (setq i (1+ i)))))
+)
+(defun iba:cab-marquer (errs / r w p coul x)
+  (iba:cab-calque-erreur)
+  (setq w (if *IBA:CAB-PLEIN* (/ *IBA:CAB-DIAMETRE* 2.0) (/ *IBA:CAB-DIAMETRE* 5.0))
+        r (- (/ *IBA:CAB-DIAMETRE* 2.0) (/ w 2.0)))
+  (foreach x errs
+    (setq p (car x) coul (iba:cab-couleur (cadr x)))
+    (entmake (list '(0 . "LWPOLYLINE") '(100 . "AcDbEntity") (cons 8 *IBA:CAB-ERREUR*) (cons 62 coul)
+                   '(100 . "AcDbPolyline") '(90 . 2) '(70 . 1) (cons 43 w)
+                   (list 10 (- (car p) r) (cadr p)) '(42 . 1.0)
+                   (list 10 (+ (car p) r) (cadr p)) '(42 . 1.0)))
+    (entmake (list '(0 . "TEXT") (cons 8 *IBA:CAB-ERREUR*) (cons 62 coul)
+                   (list 10 (+ (car p) (* 0.6 *IBA:CAB-DIAMETRE*)) (- (cadr p) 0.08) 0.0)
+                   '(40 . 0.16) (cons 1 (cadr x)))))
+)
+;; bilan : une ligne par type d'anomalie
+(defun iba:cab-bilan (errs / l c x na nv nd)
+  (setq na 0 nv 0 nd 0)
+  (foreach x errs
+    (cond ((iba:cab-verif-p (cadr x)) (setq nv (1+ nv)))
+          ((iba:cab-double-p (cadr x)) (setq nd (1+ nd)))
+          (T (setq na (1+ na))))
+    (if (setq c (assoc (cadr x) l))
+      (setq l (subst (cons (cadr x) (1+ (cdr c))) c l))
+      (setq l (append l (list (cons (cadr x) 1))))))
+  (if l
+    (cons (strcat (if (> na 0)
+                    (strcat (itoa na) " anomalie(s) : un point rouge sur chacune")
+                    "Aucune anomalie")
+                  (if (> nd 0) (strcat " ; " (itoa nd) " repère(s) en double entouré(s) en bleu") "")
+                  (if (> nv 0) (strcat " ; " (itoa nv) " point(s) orange à vérifier") "")
+                  ", calque \"" *IBA:CAB-ERREUR* "\" (non imprimé).")
+          (mapcar '(lambda (c) (strcat "   " (itoa (cdr c)) "  x  " (car c))) l))
+    (list "Aucune anomalie trouvée."))
+)
+(defun iba:cab-lancer (ss / tol)
+  ;; un câble qui s'arrête jusqu'à *IBA:CAB-TOL* (10 cm) avant ce qu'il doit toucher est relié
+  (setq tol (+ (atof *IBA:CAB-TOL*) 0.005))
+  (if (<= tol 0.0) (setq tol 0.1))
+  (command "_.UNDO" "_BEGIN")
+  (iba:cab-effacer)
+  (setq *cab-liste* (if ss (iba:cab-verifier ss tol *IBA:CAB-IGNORES*)))
+  (iba:cab-marquer *cab-liste*)
+  (command "_.UNDO" "_END")
+  (iba:cab-bilan *cab-liste*)
+)
+
+;; ----- lancement : plus de fenêtre -----
+;; lancé par « Ouvrir » sur l'accueil : tout le dessin est vérifié avec les réglages du début de
+;; cette section, les points sont posés (ceux de la vérification précédente sont remplacés), la
+;; liste des anomalies s'écrit sur la ligne de commande (F2 pour la relire) et le bilan revient
+;; sur l'accueil
+(defun iba:outil-cablage (/ l x)
+  (setq l (iba:cab-lancer (ssget "_X" '((410 . "Model")))))
+  (foreach x (cdr l) (princ (strcat "\n" x)))
+  (foreach x *cab-liste* (princ (strcat "\n   " (cadr x) " - " (caddr x))))
+  (iba:accueil-bilan (strcat "Vérification du câblage : " (car l)
+                             (if *cab-liste* " Liste sur la ligne de commande (F2)." "")))
+  nil
+)
+;; la même chose en ligne de commande (si les fenêtres ne sont pas disponibles)
+(defun iba:ligne-cablage ()
+  (iba:outil-cablage)
+  (princ)
 )
 
 (setq *IBA:DCL-NOUVEAUX*
@@ -2917,6 +3913,7 @@
       (cond ((= *gf-onglet* "pose")   (gf:onglet-pose))
             ((= *gf-onglet* "manuel") (gf:onglet-manuel))
             ((= *gf-onglet* "metre")  (gf:onglet-metre))
+            ((= *gf-onglet* "verif")  (ecl:page-verif))
             (T                        (cond ((iba:page-luminaires)) ("fin"))))))
   (unload_dialog *gf-dcl*)
 )
@@ -2933,15 +3930,54 @@
   (if (ecl:dcl)
     (ecl:interface onglet)
     (progn
-      (initget "Pose Manuel Commander Luminaires")
-      (setq onglet (getkword "\nQue voulez-vous faire ? [Pose de rails sur un tracé/Manuel (ajout de rails)/Commander (rails à commander)/Luminaires (placement)] <Pose> : "))
+      (initget "Pose Manuel Commander Luminaires Verification")
+      (setq onglet (getkword "\nQue voulez-vous faire ? [Pose de rails sur un tracé/Manuel (ajout de rails)/Commander (rails à commander)/Luminaires (placement)/Verification du câblage] <Pose> : "))
       (cond ((= onglet "Manuel")     (gf:ligne-manuel))
             ((= onglet "Commander")  (gf:ligne-metre))
             ((= onglet "Luminaires") (iba:ligne-luminaires))
+            ((= onglet "Verification") (iba:ligne-cablage))
             (T                       (gf:ligne-pose)))))
   (setvar "CMDECHO" oldecho)
   (princ)
 )
-(defun c:IBAECLAIRAGE () (ecl:lancer "pose"))
-(princ "\nIBA Éclairage chargé : tapez IBAECLAIRAGE (rails Grand Frais, placement de luminaires).")
+(defun ecl:page-verif (/ res fin x)
+  (while (not fin)
+    (new_dialog "gf_verif" *gf-dcl*)
+    (iba:bandeau "VERIFICATION DU CABLAGE")
+    (gf:init-onglets "verif")
+    (foreach x '(("ong_pose" . 10) ("ong_manuel" . 11) ("ong_metre" . 12) ("ong_lisp" . 21))
+      (action_tile (car x) (strcat "(ecl:verif-lire) (done_dialog " (itoa (cdr x)) ")")))
+    (set_tile "arcs" (if (= *IBA:CAB-ARCS* "0") "0" "1"))
+    (iba:accueil-afficher (cond (*iba-info*) ("Pas encore lancée : cliquez sur « Lancer la vérification ».")))
+    (action_tile "lancer" "(ecl:verif-lire) (done_dialog 1)")
+    (action_tile "voir"   "(ecl:verif-lire) (done_dialog 9)")
+    (action_tile "cancel" "(done_dialog 0)")
+    (setq res (start_dialog))
+    (cond
+      ((= res 1) (setq *iba-info* nil) (iba:outil-cablage))
+      ((= res 9) (iba:voir-plan))
+      ((member res '(10 11 12 21)) (setq fin (gf:onglet-code res)))
+      (T (setq fin "fin"))))
+  fin
+)
+(defun ecl:verif-lire (/ v)
+  (if (member (setq v (get_tile "arcs")) '("0" "1")) (setq *IBA:CAB-ARCS* v))
+)
+(setq *ECL:DCL-VERIF*
+  (append
+    (list "gf_verif : dialog { label = \"IBA - GF - Vérification du câblage\";")
+    *GF:DCL-ONGLETS*
+    (list
+      "  : boxed_column { label = \"Tout le dessin est vérifié\";"
+      "    : text { label = \"Point rouge = anomalie, orange = à voir. La liste s'écrit aussi sur la ligne de commande (F2).\"; }"
+      "    : toggle { key = \"arcs\"; label = \"Signaler les croisements de câbles sans arc\"; } }"
+      "  : boxed_column { label = \"Dernier résultat\";"
+      "    : text { key = \"info\"; width = 104; }"
+      "    : text { key = \"info2\"; width = 104; } }"
+      "  : row { : button { key = \"lancer\"; label = \"   Lancer la vérification   \"; is_default = true; fixed_width = true; }"
+      "          : button { key = \"voir\"; label = \"Voir le plan  <\"; fixed_width = true; }"
+      "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
+      "}")))
+(defun c:IBAGF () (ecl:lancer "pose"))
+(princ "\nIBA GF chargé : tapez IBAGF (rails Grand Frais, luminaires, vérification du câblage).")
 (princ)
