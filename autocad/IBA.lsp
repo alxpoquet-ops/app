@@ -839,9 +839,9 @@
 ;;; Habillage commun des fenêtres : bandeau, voyants d'étape, petits schémas
 ;;; ---------------------------------------------------------------------------
 ;; bandeau en haut de chaque fenêtre (dessiné par iba:bandeau)
-(setq *IBA:DCL-BANDEAU* "  : image { key = \"bandeau\"; width = 60; height = 2.8; fixed_height = true; color = 255; }")
+(setq *IBA:DCL-BANDEAU* "  : image { key = \"bandeau\"; width = 60; height = 2.8; fixed_height = true; color = -15; }")
 ;;; Couleurs des fenêtres, au style IBA : fond blanc, logo et filet bleu marine (#000081)
-(setq *IBA:COULEUR-BANDEAU* 255)    ; fond du bandeau (blanc)
+(setq *IBA:COULEUR-BANDEAU* -15)    ; fond du bandeau (celui de la fenêtre)
 (setq *IBA:COULEUR-ACCENT*  176)    ; logo IBA, titre, filet, étape à faire (bleu marine IBA)
 (setq *IBA:BLEU-IBA* 129)           ; même bleu en couleur vraie (0,0,129) pour le dessin
 ;;; Logo IBA (lettres rayées) : une bande = (y-haut x1 x2 y-bas x3 x4), hauteur du logo = 1,
@@ -1044,11 +1044,11 @@
 (setq *IBA:TYPES*
   '(("ÉCLAIRAGE"
      "LUM*,ECL*,*SPOT*,LUXCAN*,96.18*,HOLH*,SUSPENSION*,*HUBLOT*,*R?GLETTE*,SA ETANCHE*,GAMELLE*,BAES*,*PROJECTEUR*" "")
+    ("ÉCLAIRAGE"
+     "*DETECT*,D?TECT*,BOUTON*,*POUSSOIR*,*INTER*,*SONNETTE*,*ARRET_URGENCE*,AU,*COUPURE*" "")
     ("RAILS"
      "RAIL *,ANGLE DE RAIL,T DE RAIL*,CONNECTEUR DE RAIL,BOUCHON DE RAIL,ALIMENTATION DE RAIL" "")
-    ("COMMANDES"
-     "*DETECT*,D?TECT*,BOUTON*,*POUSSOIR*,*INTER*,*SONNETTE*,*ARRET_URGENCE*,AU,*COUPURE*" "")
-    ("PRISES"
+    ("FORCE"
      "*PC*,PRISE*,ALIM*,*CONVECTEUR*,*BDERIV*" "")
     ("ARMOIRES"
      "TABLEAU*,ARMOIRE*,COFFRET*,*TGBT*" "*ARMOIRE*")
@@ -2069,7 +2069,7 @@
   (setq genre (nth 5 o))
   (append
     (list "      : row { fixed_width = true; width = 104;"
-          (strcat "        : image_button { key = \"ico" (itoa k) "\"; width = 12; height = 3.6; color = 255; fixed_width = true; fixed_height = true; }")
+          (strcat "        : image_button { key = \"ico" (itoa k) "\"; width = 12; height = 3.6; color = -15; fixed_width = true; fixed_height = true; }")
           "        : column { width = 76; fixed_width = true;"
           (strcat "          : text { label = \"" (strcase (car o)) "\"; }")
           (strcat "          : text { label = \"" (cadr o) "\"; }"))
@@ -2099,7 +2099,7 @@
   (setq w (dimx_tile key) h (dimy_tile key)
         x0 6 y0 5 x1 (- w 7) y1 (- h 6) xc (+ x0 (/ (- x1 x0) 3)) dy (/ (- y1 y0) 3))
   (start_image key)
-  (fill_image 0 0 w h 255)
+  (fill_image 0 0 w h -15)
   ;; cadre + 3 lignes + séparation de colonne (tableau)
   (foreach k '(0 1)
     (vector_image (+ x0 k) (+ y0 k) (- x1 k) (+ y0 k) 250) (vector_image (+ x0 k) (- y1 k) (- x1 k) (- y1 k) 250)
@@ -2461,7 +2461,7 @@
 ;; ----- classement du tableau : *iba-leg-classe* "0" = sans titre, "1" = par type (l'éclairage
 ;; ensemble, les prises ensemble...), "2" = par calque (un même symbole sur deux calques = deux lignes)
 (if (null *iba-leg-classe*) (setq *iba-leg-classe* "1"))
-(setq *IBA:LEG-CLASSES* '("Sans titre" "Par type : éclairage, prises... ensemble" "Par calque : compté à part, un titre par calque"))
+(setq *IBA:LEG-CLASSES* '("Sans titre" "Par type : éclairage et commandes, force, armoires..." "Par calque : compté à part, un titre par calque"))
 ;; clé d'une ligne de la liste (en classement par calque, le calque en fait partie)
 (defun iba:leg-lcle (it)
   (if (= *iba-leg-classe* "2") (strcat (strcase (nth 3 it)) "|" (iba:leg-cle it)) (iba:leg-cle it))
@@ -2624,7 +2624,7 @@
 (defun iba:leg-dessin (key it inc sel / w h nom th bp m sg pl x pts bb k cx cy s a b c)
   (setq w (dimx_tile key) h (dimy_tile key) nom (nth 4 it))
   (start_image key)
-  (fill_image 0 0 w h (if inc 255 254))
+  (fill_image 0 0 w h -15)
   (if (and nom (tblsearch "BLOCK" nom))
     (progn
       (setq th (iba:leg-th it nom))
@@ -2649,16 +2649,17 @@
           ;; hachures pleines dans leur couleur (comme dans le dessin), trous respectés ;
           ;; bloc hors du tableau : tout en gris clair
           (foreach s pl
+            (if (not (member (car s) '(nil 0 7 250 251 252 253 254 255 256)))
             (iba:leg-plein (mapcar '(lambda (b) (mapcar '(lambda (a) (list (+ (/ w 2.0) (* k (- (car a) cx))) (- (/ h 2.0) (* k (- (cadr a) cy))))) b)) (cdr s))
-                           (if inc (iba:coul-ecran (car s)) 253) w h))
+                           (if inc (iba:coul-ecran (car s)) 253) w h)))
           (foreach s sg
             (setq a (car s) b (cadr s) c (if inc (iba:coul-ecran (caddr s)) 252))
             (vector_image (fix (+ (/ w 2.0) (* k (- (car a) cx)))) (fix (- (/ h 2.0) (* k (- (cadr a) cy))))
                           (fix (+ (/ w 2.0) (* k (- (car b) cx)))) (fix (- (/ h 2.0) (* k (- (cadr b) cy)))) c))))))
   (if sel
     (foreach k '(0 1 2)
-      (vector_image k k (- w 1 k) k 30) (vector_image k (- h 1 k) (- w 1 k) (- h 1 k) 30)
-      (vector_image k k k (- h 1 k) 30) (vector_image (- w 1 k) k (- w 1 k) (- h 1 k) 30)))
+      (vector_image k k (- w 1 k) k 176) (vector_image k (- h 1 k) (- w 1 k) (- h 1 k) 176)
+      (vector_image k k k (- h 1 k) 176) (vector_image (- w 1 k) k (- w 1 k) (- h 1 k) 176)))
   (end_image)
 )
 ;; remplit un polygone (coordonnées en pixels) ligne par ligne, dans l'image ouverte
@@ -2818,7 +2819,7 @@
     (setq l (append l (list "      : row { fixed_width = true;")) c 0)
     (repeat (car *IBA:LEG-GRILLE*)
       (setq l (append l (list (strcat "        : column { : image_button { key = \"g" (itoa k)
-                                      "\"; width = 16; height = 5; color = 255; fixed_width = true; fixed_height = true; }"
+                                      "\"; width = 16; height = 5; color = -15; fixed_width = true; fixed_height = true; }"
                                       " : text { key = \"gt" (itoa k) "\"; width = 16; fixed_width = true; } }")))
             k (1+ k) c (1+ c)))
     (setq l (append l (list "      }")) r (1+ r)))

@@ -1127,9 +1127,9 @@
 ;;; Habillage commun des fenêtres : bandeau, voyants d'étape, petits schémas
 ;;; ---------------------------------------------------------------------------
 ;; bandeau en haut de chaque fenêtre (dessiné par iba:bandeau)
-(setq *IBA:DCL-BANDEAU* "  : image { key = \"bandeau\"; width = 60; height = 2.8; fixed_height = true; color = 255; }")
+(setq *IBA:DCL-BANDEAU* "  : image { key = \"bandeau\"; width = 60; height = 2.8; fixed_height = true; color = -15; }")
 ;;; Couleurs des fenêtres, au style IBA : fond blanc, logo et filet bleu marine (#000081)
-(setq *IBA:COULEUR-BANDEAU* 255)    ; fond du bandeau (blanc)
+(setq *IBA:COULEUR-BANDEAU* -15)    ; fond du bandeau (celui de la fenêtre)
 (setq *IBA:COULEUR-ACCENT*  176)    ; logo IBA, titre, filet, étape à faire (bleu marine IBA)
 (setq *IBA:BLEU-IBA* 129)           ; même bleu en couleur vraie (0,0,129) pour le dessin
 ;;; Logo IBA (lettres rayées) : une bande = (y-haut x1 x2 y-bas x3 x4), hauteur du logo = 1,
@@ -1844,11 +1844,11 @@
 (setq *IBA:TYPES*
   '(("ÉCLAIRAGE"
      "LUM*,ECL*,*SPOT*,LUXCAN*,96.18*,HOLH*,SUSPENSION*,*HUBLOT*,*R?GLETTE*,SA ETANCHE*,GAMELLE*,BAES*,*PROJECTEUR*" "")
+    ("ÉCLAIRAGE"
+     "*DETECT*,D?TECT*,BOUTON*,*POUSSOIR*,*INTER*,*SONNETTE*,*ARRET_URGENCE*,AU,*COUPURE*" "")
     ("RAILS"
      "RAIL *,ANGLE DE RAIL,T DE RAIL*,CONNECTEUR DE RAIL,BOUCHON DE RAIL,ALIMENTATION DE RAIL" "")
-    ("COMMANDES"
-     "*DETECT*,D?TECT*,BOUTON*,*POUSSOIR*,*INTER*,*SONNETTE*,*ARRET_URGENCE*,AU,*COUPURE*" "")
-    ("PRISES"
+    ("FORCE"
      "*PC*,PRISE*,ALIM*,*CONVECTEUR*,*BDERIV*" "")
     ("ARMOIRES"
      "TABLEAU*,ARMOIRE*,COFFRET*,*TGBT*" "*ARMOIRE*")
@@ -2797,7 +2797,7 @@
   (setq genre (nth 5 o))
   (append
     (list "      : row { fixed_width = true; width = 104;"
-          (strcat "        : image_button { key = \"ico" (itoa k) "\"; width = 12; height = 3.6; color = 255; fixed_width = true; fixed_height = true; }")
+          (strcat "        : image_button { key = \"ico" (itoa k) "\"; width = 12; height = 3.6; color = -15; fixed_width = true; fixed_height = true; }")
           "        : column { width = 76; fixed_width = true;"
           (strcat "          : text { label = \"" (strcase (car o)) "\"; }")
           (strcat "          : text { label = \"" (cadr o) "\"; }"))
@@ -2827,7 +2827,7 @@
   (setq w (dimx_tile key) h (dimy_tile key)
         x0 6 y0 5 x1 (- w 7) y1 (- h 6) xc (+ x0 (/ (- x1 x0) 3)) dy (/ (- y1 y0) 3))
   (start_image key)
-  (fill_image 0 0 w h 255)
+  (fill_image 0 0 w h -15)
   ;; cadre + 3 lignes + séparation de colonne (tableau)
   (foreach k '(0 1)
     (vector_image (+ x0 k) (+ y0 k) (- x1 k) (+ y0 k) 250) (vector_image (+ x0 k) (- y1 k) (- x1 k) (- y1 k) 250)
@@ -3424,7 +3424,7 @@
   (if (> (abs (sin (gf:rad *lum-ang*))) 0.7)
     (setq lh (max 3 (min 18 (/ (- y1 y0) (* 2 nl)) (/ (* 3 (- x1 x0)) (* 2 nc)))) lw (max 2 (/ lh 3))))
   (start_image "grille")
-  (fill_image 0 0 w h 255)
+  (fill_image 0 0 w h -15)
   ;; repères d'espacement (gris clair), puis les murs
   (setq i 0)
   (repeat nc
