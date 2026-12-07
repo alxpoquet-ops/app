@@ -2862,12 +2862,22 @@
 
 ;; ----- légende : géométrie des symboles -----
 ;; segments d'un bloc : liste de ((x1 y1) (x2 y2)), gardée en mémoire
-(defun iba:segs-ent (e m niv / ed typ pts c r a0 a1 k n)
+;; couleur d'un objet pour l'aperçu (ACI) : DuBloc et calque 0 prennent la couleur du bloc parent
+(defun iba:ent-coul (ed / c l)
+  (setq c (cdr (assoc 62 ed)) l (cdr (assoc 8 ed)))
+  (cond ((= c 0) (cond (*iba-coul-par*) (7)))
+        ((and c (/= c 256)) (abs c))
+        ((= l "0") (cond (*iba-coul-par*) (7)))
+        ((setq c (cdr (assoc 62 (tblsearch "LAYER" l)))) (abs c))
+        (T 7))
+)
+(defun iba:segs-ent (e m niv / ed typ pts c r a0 a1 k n col res sv)
   (setq ed (entget e) typ (cdr (assoc 0 ed)))
+  (if *iba-coul* (setq col (iba:ent-coul ed)))
   ;; états cachés d'un bloc dynamique, calque Defpoints : pas dessinés
   (if (or (= (cdr (assoc 60 ed)) 1) (= (strcase (cdr (assoc 8 ed))) "DEFPOINTS"))
     (setq typ "INVISIBLE"))
-  (cond
+  (setq res (cond
     ((= typ "LINE") (list (list (iba:app m (cdr (assoc 10 ed))) (iba:app m (cdr (assoc 11 ed))))))
     ((= typ "LWPOLYLINE")
      (foreach g ed (if (= (car g) 10) (setq pts (cons (iba:app m (cdr g)) pts))))
@@ -2888,7 +2898,11 @@
      (setq pts (mapcar '(lambda (k) (iba:app m (cdr (assoc k ed)))) '(10 11 13 12 10)))
      (mapcar 'list pts (cdr pts)))
     ((and (= typ "INSERT") (< niv 4) (tblsearch "BLOCK" (cdr (assoc 2 ed))))
-     (iba:segs-bloc (cdr (assoc 2 ed)) (iba:comp m (iba:m-insert ed)) (1+ niv)))
+     (setq sv *iba-coul-par*)
+     (if col (setq *iba-coul-par* col))
+     (setq r (iba:segs-bloc (cdr (assoc 2 ed)) (iba:comp m (iba:m-insert ed)) (1+ niv)))
+     (setq *iba-coul-par* sv)
+     r)
     ;; hachure : son contour (les symboles faits de hachures pleines, comme les T, gardent leur
     ;; forme) ; les contours des hachures pleines sont aussi notés pour être remplis à l'aperçu
     ((= typ "HATCH")
@@ -2896,9 +2910,11 @@
        (setq pts (mapcar '(lambda (k) (iba:app m k)) c) a0 (cons pts a0))
        (setq r (append (mapcar 'list pts (append (cdr pts) (list (car pts)))) r)))
      ;; toutes les boucles ensemble : les trous (îlots) restent vides au remplissage
-     (if (and a0 (= (strcase (cond ((cdr (assoc 2 ed))) (""))) "SOLID")) (setq *iba-pleins* (cons a0 *iba-pleins*)))
+     (if (and a0 (= (strcase (cond ((cdr (assoc 2 ed))) (""))) "SOLID")) (setq *iba-pleins* (cons (cons col a0) *iba-pleins*)))
      r)
-    (T nil))
+    (T nil)))
+  ;; aperçu en couleurs : chaque segment porte sa couleur (les blocs imbriqués ont déjà la leur)
+  (if (and col (/= typ "INSERT")) (mapcar '(lambda (x) (list (car x) (cadr x) col)) res) res)
 )
 (defun iba:segs-bloc (nom m niv / e r)
   (setq e (entnext (tblobjname "BLOCK" nom)))

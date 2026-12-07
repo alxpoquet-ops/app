@@ -2248,12 +2248,26 @@
 
 ;; ----- légende : géométrie des symboles -----
 ;; segments d'un bloc : liste de ((x1 y1) (x2 y2)), gardée en mémoire
-(defun iba:segs-ent (e m niv / ed typ pts c r a0 a1 k n)
+;; couleur d'un objet pour l'aperçu (ACI) : DuBloc et calque 0 prennent la couleur du bloc parent
+(defun iba:ent-coul (ed / c l)
+  (setq c (cdr (assoc 62 ed)) l (cdr (assoc 8 ed)))
+  (cond ((= c 0) (cond (*iba-coul-par*) (7)))
+        ((and c (/= c 256)) (abs c))
+        ((= l "0") (cond (*iba-coul-par*) (7)))
+        ((setq c (cdr (assoc 62 (tblsearch "LAYER" l)))) (abs c))
+        (T 7))
+)
+;; couleur à l'écran sur fond blanc : le blanc/noir en noir, le jaune un peu foncé pour rester visible
+(defun iba:coul-ecran (c)
+  (cond ((member c '(nil 0 7 255 256)) 250) ((= c 2) 40) ((member c '(51 50 52)) 42) (T c))
+)
+(defun iba:segs-ent (e m niv / ed typ pts c r a0 a1 k n col res sv)
   (setq ed (entget e) typ (cdr (assoc 0 ed)))
+  (if *iba-coul* (setq col (iba:ent-coul ed)))
   ;; états cachés d'un bloc dynamique, calque Defpoints : pas dessinés
   (if (or (= (cdr (assoc 60 ed)) 1) (= (strcase (cdr (assoc 8 ed))) "DEFPOINTS"))
     (setq typ "INVISIBLE"))
-  (cond
+  (setq res (cond
     ((= typ "LINE") (list (list (iba:app m (cdr (assoc 10 ed))) (iba:app m (cdr (assoc 11 ed))))))
     ((= typ "LWPOLYLINE")
      (foreach g ed (if (= (car g) 10) (setq pts (cons (iba:app m (cdr g)) pts))))
@@ -2274,7 +2288,11 @@
      (setq pts (mapcar '(lambda (k) (iba:app m (cdr (assoc k ed)))) '(10 11 13 12 10)))
      (mapcar 'list pts (cdr pts)))
     ((and (= typ "INSERT") (< niv 4) (tblsearch "BLOCK" (cdr (assoc 2 ed))))
-     (iba:segs-bloc (cdr (assoc 2 ed)) (iba:comp m (iba:m-insert ed)) (1+ niv)))
+     (setq sv *iba-coul-par*)
+     (if col (setq *iba-coul-par* col))
+     (setq r (iba:segs-bloc (cdr (assoc 2 ed)) (iba:comp m (iba:m-insert ed)) (1+ niv)))
+     (setq *iba-coul-par* sv)
+     r)
     ;; hachure : son contour (les symboles faits de hachures pleines, comme les T, gardent leur
     ;; forme) ; les contours des hachures pleines sont aussi notés pour être remplis à l'aperçu
     ((= typ "HATCH")
@@ -2282,9 +2300,11 @@
        (setq pts (mapcar '(lambda (k) (iba:app m k)) c) a0 (cons pts a0))
        (setq r (append (mapcar 'list pts (append (cdr pts) (list (car pts)))) r)))
      ;; toutes les boucles ensemble : les trous (îlots) restent vides au remplissage
-     (if (and a0 (= (strcase (cond ((cdr (assoc 2 ed))) (""))) "SOLID")) (setq *iba-pleins* (cons a0 *iba-pleins*)))
+     (if (and a0 (= (strcase (cond ((cdr (assoc 2 ed))) (""))) "SOLID")) (setq *iba-pleins* (cons (cons col a0) *iba-pleins*)))
      r)
-    (T nil))
+    (T nil)))
+  ;; aperçu en couleurs : chaque segment porte sa couleur (les blocs imbriqués ont déjà la leur)
+  (if (and col (/= typ "INSERT")) (mapcar '(lambda (x) (list (car x) (cadr x) col)) res) res)
 )
 (defun iba:segs-bloc (nom m niv / e r)
   (setq e (entnext (tblobjname "BLOCK" nom)))
@@ -2452,23 +2472,24 @@
                 m  (iba:comp (iba:rot th)
                              (iba:comp (list (nth 5 it) 0.0 0.0 0.0 (nth 6 it) 0.0)
                                        (list 1.0 0.0 (- (car bp)) 0.0 1.0 (- (cadr bp)))))
-                *iba-pleins* nil
+                *iba-pleins* nil *iba-coul* T
+                *iba-coul-par* (if (and (nth 3 it) (setq x (tblsearch "LAYER" (nth 3 it)))) (abs (cdr (assoc 62 x))))
                 sg (iba:segs-bloc nom m 0)
+                *iba-coul* nil
                 pl *iba-pleins*
                 *iba-leg-segs* (cons (list (list nom th (nth 5 it) (nth 6 it)) sg pl) *iba-leg-segs*))))
       (foreach s sg (setq pts (cons (car s) (cons (cadr s) pts))))
       (if (setq bb (iba:boite-pts pts))
         (progn
           (setq k (min (/ (- w 12.0) (max 1e-9 (- (caddr bb) (car bb)))) (/ (- h 12.0) (max 1e-9 (- (cadddr bb) (cadr bb)))))
-                cx (/ (+ (car bb) (caddr bb)) 2.0) cy (/ (+ (cadr bb) (cadddr bb)) 2.0)
-                c (if inc 250 252))
-          ;; hachures pleines remplies
-          ;; hachures pleines : en gris (les traits restent lisibles par-dessus), trous respectés
+                cx (/ (+ (car bb) (caddr bb)) 2.0) cy (/ (+ (cadr bb) (cadddr bb)) 2.0))
+          ;; hachures pleines dans leur couleur (comme dans le dessin), trous respectés ;
+          ;; bloc hors du tableau : tout en gris clair
           (foreach s pl
-            (iba:leg-plein (mapcar '(lambda (b) (mapcar '(lambda (a) (list (+ (/ w 2.0) (* k (- (car a) cx))) (- (/ h 2.0) (* k (- (cadr a) cy))))) b)) s)
-                           (if inc 9 254) w h))
+            (iba:leg-plein (mapcar '(lambda (b) (mapcar '(lambda (a) (list (+ (/ w 2.0) (* k (- (car a) cx))) (- (/ h 2.0) (* k (- (cadr a) cy))))) b)) (cdr s))
+                           (if inc (iba:coul-ecran (car s)) 253) w h))
           (foreach s sg
-            (setq a (car s) b (cadr s))
+            (setq a (car s) b (cadr s) c (if inc (iba:coul-ecran (caddr s)) 252))
             (vector_image (fix (+ (/ w 2.0) (* k (- (car a) cx)))) (fix (- (/ h 2.0) (* k (- (cadr a) cy))))
                           (fix (+ (/ w 2.0) (* k (- (car b) cx)))) (fix (- (/ h 2.0) (* k (- (cadr b) cy)))) c))))))
   (if sel
@@ -2661,6 +2682,7 @@
 ;; l'outil est remplacée. Seule question : le coin haut-gauche de la légende.
 ;; Renvoie le bilan (un texte), ou nil si le placement est annulé.
 (defun iba:legende-auto (/ ss n nc na it)
+  (setq *iba-leg-segs* nil)
   (setq *iba-cal-leg* (iba:calque-legende) *iba-desc-mode* "0" *iba-groupe* (if (= *IBA:LEGENDE-SIMPLE* "1") "2" "0")
         *iba-titre* *IBA:LEGENDE-TITRE* *iba-rempl* "1")
   (if (setq ss (iba:tous-les-blocs))
