@@ -1127,9 +1127,63 @@
 ;;; Habillage commun des fenêtres : bandeau, voyants d'étape, petits schémas
 ;;; ---------------------------------------------------------------------------
 ;; bandeau en haut de chaque fenêtre (dessiné par iba:bandeau)
-(setq *IBA:DCL-BANDEAU* "  : image { key = \"bandeau\"; width = 60; height = 2.8; fixed_height = true; color = 250; }")
-(setq *IBA:COULEUR-BANDEAU* 250)    ; fond du bandeau (gris très foncé)
-(setq *IBA:COULEUR-ACCENT*  30)     ; pavé « IBA », filet, étape à faire (orange)
+(setq *IBA:DCL-BANDEAU* "  : image { key = \"bandeau\"; width = 60; height = 2.8; fixed_height = true; color = 255; }")
+;;; Couleurs des fenêtres, au style IBA : fond blanc, logo et filet bleu marine (#000081)
+(setq *IBA:COULEUR-BANDEAU* 255)    ; fond du bandeau (blanc)
+(setq *IBA:COULEUR-ACCENT*  176)    ; logo IBA, titre, filet, étape à faire (bleu marine IBA)
+(setq *IBA:BLEU-IBA* 129)           ; même bleu en couleur vraie (0,0,129) pour le dessin
+;;; Logo IBA (lettres rayées) : une bande = (y-haut x1 x2 y-bas x3 x4), hauteur du logo = 1,
+;;; y vers le bas ; x1 x2 = bords de la bande en haut, x3 x4 = en bas. Largeur 2.165.
+(setq *IBA:LOGO*
+  '((0.000 0.000 0.418 0.048 0.000 0.418)
+    (0.000 0.516 1.029 0.048 0.520 1.117)
+    (0.000 1.568 1.879 0.048 1.557 1.886)
+    (0.081 0.004 0.421 0.125 0.004 0.418)
+    (0.081 0.520 1.172 0.125 0.516 1.205)
+    (0.081 1.549 1.905 0.125 1.542 1.912)
+    (0.161 0.004 0.418 0.201 0.004 0.421)
+    (0.161 0.516 1.220 0.201 0.516 1.231)
+    (0.161 1.531 1.912 0.201 1.527 1.927)
+    (0.242 0.106 0.322 0.282 0.103 0.319)
+    (0.242 0.623 0.817 0.282 0.623 0.821)
+    (0.242 1.015 1.242 0.282 1.015 1.245)
+    (0.242 1.516 1.934 0.282 1.513 1.941)
+    (0.322 0.106 0.315 0.363 0.103 0.322)
+    (0.322 0.619 0.813 0.363 0.619 0.817)
+    (0.322 1.018 1.231 0.363 1.015 1.223)
+    (0.322 1.502 1.692 0.363 1.498 1.696)
+    (0.322 1.747 1.941 0.363 1.762 1.952)
+    (0.399 0.103 0.322 0.443 0.106 0.319)
+    (0.399 0.619 1.198 0.443 0.619 1.179)
+    (0.399 1.484 1.689 0.443 1.484 1.678)
+    (0.399 1.769 1.967 0.443 1.773 1.971)
+    (0.480 0.106 0.319 0.524 0.103 0.322)
+    (0.480 0.619 1.128 0.524 0.619 1.161)
+    (0.480 1.469 1.659 0.524 1.462 1.663)
+    (0.480 1.788 1.985 0.524 1.788 1.993)
+    (0.560 0.103 0.322 0.601 0.106 0.322)
+    (0.560 0.619 1.216 0.601 0.619 1.220)
+    (0.560 1.451 2.000 0.601 1.451 2.000)
+    (0.641 0.103 0.319 0.681 0.106 0.322)
+    (0.641 0.619 0.817 0.681 0.619 0.817)
+    (0.641 1.015 1.245 0.681 1.015 1.253)
+    (0.641 1.440 2.015 0.681 1.432 2.015)
+    (0.718 0.106 0.319 0.762 0.103 0.322)
+    (0.718 0.619 0.817 0.762 0.619 0.813)
+    (0.718 1.015 1.264 0.762 1.015 1.264)
+    (0.718 1.425 2.033 0.762 1.410 2.040)
+    (0.799 0.007 0.418 0.842 0.004 0.425)
+    (0.799 0.516 1.256 0.842 0.516 1.245)
+    (0.799 1.300 1.601 0.842 1.304 1.597)
+    (0.799 1.853 2.158 0.842 1.853 2.165)
+    (0.875 0.000 0.407 0.923 0.000 0.418)
+    (0.875 0.520 1.216 0.923 0.516 1.198)
+    (0.875 1.308 1.579 0.923 1.304 1.575)
+    (0.875 1.868 2.158 0.923 1.868 2.165)
+    (0.956 0.004 0.418 1.000 0.004 0.421)
+    (0.956 0.524 1.139 1.000 0.516 1.092)
+    (0.956 1.308 1.564 1.000 1.304 1.568)
+    (0.956 1.886 2.158 1.000 1.890 2.158)))
 (setq *IBA:COULEUR-FAIT*    94)     ; étape faite (vert)
 ;; voyant d'une étape : petite image, verte et cochée quand l'étape est faite
 (defun iba:dcl-voyant (k)
@@ -1171,18 +1225,30 @@
   x
 )
 ;; bandeau : pavé « IBA », puis le nom de la page (MAJUSCULES sans accent)
-(defun iba:bandeau (titre / w h s st y)
+(defun iba:bandeau (titre / w h s st y L x)
   (setq w (dimx_tile "bandeau") h (dimy_tile "bandeau")
-        s (/ (* 0.38 h) 6.0)
-        st (min s (/ (- w (* 33.0 s) 10.0) (* 5.8 (max 1 (strlen titre)))))
-        y (fix (* 0.29 h)))
+        L (fix (* 0.66 h)) x (+ (fix (* 0.3 h)) (fix (* 2.165 L)) (fix (* 0.45 h)))
+        s (/ (* 0.34 h) 6.0)
+        st (min s (/ (- w x 10.0) (* 5.8 (max 1 (strlen titre)))))
+        y (fix (* 0.33 h)))
   (start_image "bandeau")
   (fill_image 0 0 w h *IBA:COULEUR-BANDEAU*)
-  (fill_image 0 0 (fix (* s 27)) h *IBA:COULEUR-ACCENT*)
-  (fill_image 0 (- h 2) w 3 *IBA:COULEUR-ACCENT*)
-  (iba:ecrire (fix (* s 5)) y s "IBA" *IBA:COULEUR-BANDEAU* T)
-  (iba:ecrire (fix (* s 33)) (+ y (fix (* 3.0 (- s st)))) st titre 255 T)
+  (iba:logo-image (fix (* 0.3 h)) (fix (* 0.13 h)) L *IBA:COULEUR-ACCENT*)
+  (fill_image (- x (fix (* 0.22 h))) (fix (* 0.2 h)) 2 (fix (* 0.52 h)) *IBA:COULEUR-ACCENT*)
+  (fill_image 0 (- h 3) w 3 *IBA:COULEUR-ACCENT*)
+  (iba:ecrire x (+ y (fix (* 3.0 (- s st)))) st titre *IBA:COULEUR-ACCENT* T)
   (end_image)
+)
+;; logo IBA dans l'image ouverte : coin haut-gauche x0 y0, hauteur L pixels
+(defun iba:logo-image (x0 y0 L c / q ya yb yy t1 xa xb)
+  (foreach q *IBA:LOGO*
+    (setq ya (+ y0 (fix (+ 0.5 (* L (car q))))) yb (+ y0 (fix (+ 0.5 (* L (nth 3 q))))) yy ya)
+    (while (< yy yb)
+      (setq t1 (/ (- yy ya -0.5) (max 1.0 (float (- yb ya))))
+            xa (+ x0 (fix (+ 0.5 (* L (+ (nth 1 q) (* t1 (- (nth 4 q) (nth 1 q))))))))
+            xb (+ x0 (fix (+ 0.5 (* L (+ (nth 2 q) (* t1 (- (nth 5 q) (nth 2 q))))))) -1))
+      (if (>= xb xa) (vector_image xa yy xb yy c))
+      (setq yy (1+ yy))))
 )
 ;; disque plein dans l'image ouverte
 (defun iba:disque (cx cy r c / dy dx)
@@ -1350,7 +1416,7 @@
         ;; une barre foncée au-dessus de chaque cadre d'étape (les bordures des
         ;; cadres eux-mêmes ne sont pas réglables dans les fenêtres AutoCAD)
         (if (wcmatch l "  : boxed_*")
-          (write-line "  : image { height = 0.25; fixed_height = true; color = 250; }" f))
+          (write-line "  : image { height = 0.25; fixed_height = true; color = 176; }" f))
         (write-line l f))
       (close f)
       (if (and load_dialog (>= (setq *gf-dcl* (load_dialog fic)) 0)) *gf-dcl*)))
@@ -1776,15 +1842,15 @@
 ;;; Un symbole va dans le PREMIER type dont le nom ou le calque correspond.
 ;;; L'ordre de cette liste est l'ordre dans la légende.
 (setq *IBA:TYPES*
-  '(("LUMINAIRES"
+  '(("ÉCLAIRAGE"
      "LUM*,ECL*,*SPOT*,LUXCAN*,96.18*,HOLH*,SUSPENSION*,*HUBLOT*,*R?GLETTE*,SA ETANCHE*,GAMELLE*,BAES*,*PROJECTEUR*" "")
-    ("RAILS ET ACCESSOIRES"
+    ("RAILS"
      "RAIL *,ANGLE DE RAIL,T DE RAIL*,CONNECTEUR DE RAIL,BOUCHON DE RAIL,ALIMENTATION DE RAIL" "")
-    ("COMMANDES ET DÉTECTION"
+    ("COMMANDES"
      "*DETECT*,D?TECT*,BOUTON*,*POUSSOIR*,*INTER*,*SONNETTE*,*ARRET_URGENCE*,AU,*COUPURE*" "")
-    ("PRISES ET ALIMENTATIONS"
+    ("PRISES"
      "*PC*,PRISE*,ALIM*,*CONVECTEUR*,*BDERIV*" "")
-    ("TABLEAUX ET ARMOIRES"
+    ("ARMOIRES"
      "TABLEAU*,ARMOIRE*,COFFRET*,*TGBT*" "*ARMOIRE*")
     ("FROID"
      "" "*EVAPORATEUR*,*?VAPORATEUR*,*FROID*,*FRIGO*")
@@ -1804,6 +1870,7 @@
 ;;; tableau vierge (en nombre de hauteurs de texte).
 (setq *IBA:LEGENDE-LARGEUR-VIERGE* 38.6)
 (setq *IBA:LEGENDE-CALQUE*  "_IBA - Légende")   ; calque de la légende et du tableau vierge (créé au besoin)
+(setq *IBA:LEGENDE-LOGO*    "1")      ; "1" = logo IBA et « LÉGENDE » au-dessus du tableau ; "0" = rien
 (setq *IBA:LEGENDE-TITRE*   "")       ; titre au-dessus ("" = aucun, comme sur les plans IBA)
 (setq *IBA:LEGENDE-HAUTEUR* "2.5")    ; hauteur du texte en mm SUR LA FEUILLE (modifiable à chaque légende) ; dans l'objet, convertie avec l'échelle de la fenêtre de présentation
 (setq *IBA:LEGENDE-LIGNES*  30)       ; lignes par colonne de tableaux avant de passer à la suivante
@@ -2281,13 +2348,15 @@
                  fam (cadr ty) famk (iba:2c (car ty))))
           ((= mode "2")
            (setq fam "" famk (strcat "@" (strcase (car it)))))
+          ((= mode "3")
+           (setq fam (iba:famille (nth 3 it)) famk (strcat "@" (strcase (nth 3 it)) "|" (strcase (car it)))))
           ((nth 8 it)
            (setq k (cond ((gf:position (nth 8 it) (gf:noms-gammes))) (99))
                  famk (strcat "#" (iba:2c k))
                  fam (cond ((cdr (assoc (nth 8 it) *IBA:RAYONS-TITRES*))) ((strcase (nth 8 it))))))
           (T
            (setq fam (iba:famille (nth 3 it)) famk (strcase (nth 3 it)))))
-    (setq cle (if (= mode "2") famk (strcat famk "|" (nth 7 it))))
+    (setq cle (if (member mode '("2" "3")) famk (strcat famk "|" (nth 7 it))))
     (if (setq x (assoc cle r))
       (progn
         ;; même dessin : quantités additionnées, noms différents mis côte à côte
@@ -2387,12 +2456,14 @@
 ;; « Description à ajouter », à écrire en orange (iba:designation-couleur).
 (defun iba:description (it / c)
   (cond ((= *iba-desc-mode* "1") "")
+        ((= *iba-groupe* "2") (iba:nom-tableau it))
         ((setq c (iba:catalogue it)) (cadr c))
         ((/= (iba:noms-lisibles it) "") (iba:noms-lisibles it))
         (T *IBA:LEGENDE-A-AJOUTER*))
 )
 (defun iba:designation-couleur (it)
-  (if (not (or (iba:designation-trouvee it) (assoc (iba:leg-cle it) *iba-leg-desc*))) *IBA:LEGENDE-COULEUR-A-VERIFIER*)
+  (if (not (or (= *iba-leg-texte-def* "1") (iba:designation-trouvee it) (iba:desc-bloc it) (assoc (iba:leg-cle it) *iba-leg-desc*)))
+    *IBA:LEGENDE-COULEUR-A-VERIFIER*)
 )
 ;; nombre de lignes d'un texte (\\P = à la ligne) et longueur de la plus longue
 (defun iba:nb-lignes (s / n i)
@@ -2428,6 +2499,17 @@
 ;; "2" = tableau des rails à commander (gardé)
 (defun iba:xd () (list -3 (list *IBA:LEGENDE-APPID* (cons 1000 (cond (*iba-marque*) ("1"))))))
 
+;; logo IBA dans la légende : remplissages (SOLID) bleu marine, coin haut-gauche (u v), hauteur L
+(defun iba:leg-logo (u v L / q)
+  (foreach q *IBA:LOGO*
+    (entmake (list '(0 . "SOLID") '(100 . "AcDbEntity") (cons 8 *iba-cal-leg*)
+                   (cons 62 *IBA:COULEUR-ACCENT*) (cons 420 *IBA:BLEU-IBA*) '(100 . "AcDbTrace")
+                   (cons 10 (gf:3d (iba:uv (+ u (* L (nth 1 q))) (- v (* L (car q))))))
+                   (cons 11 (gf:3d (iba:uv (+ u (* L (nth 2 q))) (- v (* L (car q))))))
+                   (cons 12 (gf:3d (iba:uv (+ u (* L (nth 4 q))) (- v (* L (nth 3 q))))))
+                   (cons 13 (gf:3d (iba:uv (+ u (* L (nth 5 q))) (- v (* L (nth 3 q))))))
+                   (iba:xd))))
+)
 (defun iba:leg-ligne (a b)
   (entmake (list '(0 . "LINE") (cons 8 *iba-cal-leg*) (cons 10 (gf:3d a)) (cons 11 (gf:3d b)) (iba:xd)))
 )
@@ -2589,9 +2671,15 @@
   (setq xs (append (list 0.0 wt) xs))
   (defun iba:uv (u v) (polar (polar p *iba-lec* u) (+ *iba-lec* (* 0.5 pi)) v))
   (setq x0 0.0 haut 0.0 premier T)
-  (if (/= *iba-titre* "")
-    (progn (setq haut (* 1.2 he))
-           (iba:leg-mtexte (iba:uv (/ wt 2.0) (- (/ haut 2.0))) *iba-titre* (* 1.5 h) 5 0.0 T nil)))
+  ;; en tête : logo IBA et « LÉGENDE » (ou le titre choisi)
+  (if (= *IBA:LEGENDE-LOGO* "1")
+    (progn
+      (iba:leg-logo 0.0 0.0 (* 2.6 h))
+      (iba:leg-mtexte (iba:uv (* 7.0 h) (* -1.3 h)) (if (/= *iba-titre* "") *iba-titre* "LÉGENDE") (* 1.6 h) 4 0.0 T *IBA:COULEUR-ACCENT*)
+      (setq haut (* 3.6 h)))
+    (if (/= *iba-titre* "")
+      (progn (setq haut (* 1.2 he))
+             (iba:leg-mtexte (iba:uv (/ wt 2.0) (- (/ haut 2.0))) *iba-titre* (* 1.5 h) 5 0.0 T nil))))
   (foreach col cols
     (setq y (- haut))
     (foreach tb col
@@ -2966,6 +3054,33 @@
 (defun iba:leg-cle (it / n)
   (setq n (strcase (car it)))
   (cond ((cdr (assoc n *iba-leg-sigcle*))) (T n))
+)
+;; désignation du tableau simplifié : celle tapée dans le sous-menu, sinon le nom du bloc (comme QUANTITÉ)
+(defun iba:nom-tableau (it)
+  (cond ((cdr (assoc (iba:leg-cle it) *iba-leg-desc*)))
+        (T (iba:nom-tableau-auto it)))
+)
+;; désignation par défaut (*iba-leg-texte-def*) : "0" = description du bloc (propriété Description
+;; de la définition), sinon son nom ; "1" = le mot DESCRIPTION, à remplacer ensuite
+(if (null *iba-leg-texte-def*) (setq *iba-leg-texte-def* "0"))
+(defun iba:nom-tableau-auto (it / n)
+  (cond ((= *iba-leg-texte-def* "1") "DESCRIPTION")
+        ((setq n (iba:desc-bloc it)) n)
+        ((and (setq n (cdr (assoc (iba:leg-cle it) *iba-leg-rep*))) (/= n "")) n)
+        ((/= (iba:noms-lisibles it) "") (iba:noms-lisibles it))
+        (T *IBA:LEGENDE-A-AJOUTER*))
+)
+;; description enregistrée dans la définition du bloc (nil si vide)
+(defun iba:desc-bloc (it / r n b)
+  (foreach n (cons (nth 4 it) (iba:decouper (car it)))
+    (if (and (null r) n (setq b (tblsearch "BLOCK" n)) (setq b (cdr (assoc 4 b))) (/= (iba:sans-blancs b) ""))
+      (setq r (iba:sans-blancs b))))
+  r
+)
+(defun iba:sans-blancs (s)
+  (while (and (> (strlen s) 0) (member (substr s 1 1) '(" " "\t"))) (setq s (substr s 2)))
+  (while (and (> (strlen s) 0) (member (substr s (strlen s)) '(" " "\t"))) (setq s (substr s 1 (1- (strlen s)))))
+  s
 )
 ;; sens du symbole dans le tableau (radians) : celui choisi dans le sous-menu (0, 90, 180 ou 270° par
 ;; rapport au bloc tel qu'il est dessiné), sinon le sens automatique (symbole couché)
