@@ -4957,6 +4957,7 @@
 (setq *IBA:AUTO-LOIN*    1.0)                ; liaison automatique : le câble principal va au plus loin ; s'arrêter 1 m plus près doit économiser autant de câble (m)
 (setq *IBA:AUTO-DROIT*   0.85)               ; liaison automatique : un raccordement plus court que ça est un simple trait droit, sans crochet (m)
 (setq *IBA:AUTO-CROCHET* 2.0)                ; liaison automatique : un crochet compte comme autant de câble en plus qu'un trait droit (m)
+(setq *IBA:AUTO-REGROUPER* nil)             ; liaison automatique : nil = chaque équipement a son propre raccord sur le câble principal (regroupé seulement s'il est collé à un autre raccord) ; T = lignes secondaires le long des rangées
 (setq *IBA:AUTO-BUS*     1.0)                ; liaison automatique : une ligne secondaire le long d'une rangée doit économiser au moins ça (m)
 (setq *IBA:AUTO-MILIEU*  0.1)                ; liaison automatique : le câble principal file tout droit si l'équipement est en face du milieu de l'étiquette, à ça près (m)
 (setq *IBA:AUTO-PRES*    0.2)                ; liaison automatique : une ligne secondaire peut aussi passer au ras d'une rangée, à cette distance des équipements (m)
@@ -8272,7 +8273,7 @@
 ;; proche du câble au plus éloigné : piquage en crochet, ligne secondaire le long de ceux qui sont
 ;; trop loin, ou prolongement après un angle ; renvoie le nombre de raccordements tracés
 (defun iba:auto-piquer (dep lab lay tronc reste / tr best co bb bus x chercher fait)
-  (setq fait 0 chercher T)
+  (setq fait 0 chercher (and *IBA:AUTO-REGROUPER* lab))
   ;; les autres, du plus proche du câble au plus éloigné
   (while reste
     (setq tr (mapcar '(lambda (s) (list (iba:ecran (car s)) (iba:ecran (cadr s)))) *trace-tronc*) best nil)
@@ -8292,7 +8293,7 @@
       (progn
         (if (>= (car best) (+ *IBA:AUTO-CROCHET* 0.5)) (setq chercher nil))
         (setq bb (cadr best) reste (iba:auto-sans reste bb))
-        (if (if (and *IBA:AUTO-PROLONGE* (setq x (iba:auto-prolonge bb tronc))
+        (if (if (and *IBA:AUTO-REGROUPER* tronc *IBA:AUTO-PROLONGE* (setq x (iba:auto-prolonge bb tronc))
                      (<= (+ (car x) 0.2 *IBA:AUTO-PROLONGE*) (+ (car best) 1e-6)))
               ;; prolongement après un angle du câble, avec un coude au bout
               (progn
@@ -8306,7 +8307,7 @@
                 (if (and x co) (iba:trace-connex co lay (iba:trace-aspect-voulu (cadddr dep))))
                 x)
               (iba:trace-deriver dep (iba:plan (iba:cab-milieu bb))))
-          (setq fait (1+ fait) *trace-tronc* (append *trace-tronc* (iba:trace-troncons *trace-dernier*)))
+          (setq fait (1+ fait) *trace-tronc* (if *IBA:AUTO-REGROUPER* (append *trace-tronc* (iba:trace-troncons *trace-dernier*)) *trace-tronc*))
           (setq *auto-nb-rate* (1+ (cond (*auto-nb-rate*) (0))))))))
   fait
 )
@@ -8379,13 +8380,53 @@
         (princ "\nPas de trajet trouvé pour le câble principal : tracez celui-ci à la main."))))
   ok
 )
+;; ajoute des équipements sur un câble déjà tracé (entité e d'un calque câblage) : chacun son
+;; raccord, regroupé seulement s'il est collé à un raccord existant. T si au moins un est tracé.
+(defun iba:auto-ajouter (e eds / *GF:ANGLE-LECTURE* *trace-repere* ed lay dep tr s best lg ang rails cat
+                                 x b nom ls cms fait bouts ss i sg)
+  (setq ed (entget e) lay (cdr (assoc 8 ed)) tr (iba:trace-troncons-objet e))
+  (if (null tr)
+    (progn (princ "\nCe câble n'a pas de tronçon droit : impossible d'y raccorder.") nil)
+    (progn
+      ;; repère : celui du plus long tronçon du câble
+      (foreach s tr (if (or (null lg) (> (distance (car s) (cadr s)) lg)) (setq lg (distance (car s) (cadr s)) best s)))
+      (setq ang (iba:lia-quart (angle (car best) (cadr best)) (gf:lecture)))
+      (if (< ang 0.0) (setq ang (+ ang (* 2.0 pi))))
+      (setq *trace-repere* ang *GF:ANGLE-LECTURE* (* ang (/ 180.0 pi)))
+      (if (or (null *lia-ang*) (> (abs (- ang *lia-ang*)) 0.002)) (setq *trace-obst* nil *trace-rails* nil *lia-ang* ang))
+      (setq dep (list lay nil (car (car tr)) (iba:trace-aspect ed) e) rails (iba:trace-rails) cat (gf:catalogue)
+            *trace-tronc* tr)
+      ;; bouts des câbles du calque : un équipement qui en a déjà un est raccordé
+      (if (setq ss (ssget "_X" (list '(0 . "LWPOLYLINE,LINE") (cons 8 lay))))
+        (progn
+          (setq i 0)
+          (while (< i (sslength ss))
+            (if (setq sg (iba:cab-segs (entget (ssname ss i))))
+              (setq bouts (cons (iba:ecran (car (car sg))) (cons (iba:ecran (cadr (last sg))) bouts))))
+            (setq i (1+ i)))))
+      (princ (strcat "\nCalque du câble : " lay))
+      (foreach x eds
+        (setq b (iba:lia-boite-ed x) nom (iba:cab-nom (cdr (assoc 2 x))))
+        (cond
+          ((and (not (iba:auto-piece-rail-p nom cat)) (iba:auto-dans-une (iba:cab-milieu b) rails))
+           (setq *auto-nb-surrail* (1+ (cond (*auto-nb-surrail*) (0)))))
+          ((iba:auto-dans-un b bouts) (setq *auto-nb-deja* (1+ (cond (*auto-nb-deja*) (0)))))
+          ((= (car (iba:lia-fiche x)) "C") (setq cms (cons b cms)))
+          (T (setq ls (cons b ls)))))
+      (setq *trace-auto* T fait (iba:auto-piquer dep nil lay nil ls))
+      (iba:auto-commandes dep cms)
+      (setq *trace-auto* nil *trace-nb-deriv* (+ *trace-nb-deriv* fait) *lia-nb-piquages* (+ *lia-nb-piquages* fait))
+      (if (or (> fait 0) cms) T)))
+)
 ;; relie l'étiquette de la sélection ss à tous les équipements de la sélection. T si c'est tracé.
 ;; Laissés de côté : les luminaires posés sur un rail (alimentés par le rail ; les alimentations de
 ;; rail, elles, sont raccordées) et les équipements déjà reliés à cette étiquette par un câble.
-(defun iba:auto-relier (ss / i ed nom lay labs eds)
+(defun iba:auto-relier (ss / i ed nom lay labs eds cabs)
   (setq i 0 *lia-lecture* (gf:lecture) *lia-rayon-dessin* *IBA:TRACE-RAYON*)
   (while (< i (sslength ss))
     (setq ed (entget (ssname ss i)) i (1+ i))
+    (if (and (member (cdr (assoc 0 ed)) '("LWPOLYLINE" "LINE")) (iba:cab-calque-p (cdr (assoc 8 ed))))
+      (setq cabs (cons (ssname ss (1- i)) cabs)))
     (if (= (cdr (assoc 0 ed)) "INSERT")
       (progn
         (setq nom (iba:cab-nom (cdr (assoc 2 ed))) lay (cdr (assoc 8 ed)))
@@ -8395,6 +8436,9 @@
           ((iba:trace-equip-p ed) (setq eds (cons ed eds)))
           ((iba:auto-piece-ed-p ed) (setq eds (cons ed eds)))))))
   (cond
+    ;; un câble déjà tracé (sans étiquette) : on y ajoute les équipements sélectionnés
+    ((and (null labs) cabs eds) (iba:auto-ajouter (car cabs) eds))
+    ((and (null labs) cabs) (princ "\nCâble sélectionné, mais aucun équipement : sélectionnez aussi les luminaires à y ajouter.") nil)
     ((null labs) (princ "\nPas d'étiquette dans la sélection : sélectionnez l'étiquette du câble en même temps que ses équipements.") nil)
     ((cdr labs) (princ "\nPlusieurs étiquettes dans la sélection : une seule étiquette à la fois, avec ses équipements.") nil)
     ((null eds) (princ "\nAucun équipement dans la sélection : sélectionnez l'étiquette ET les équipements à relier dessus.") nil)
@@ -8410,8 +8454,8 @@
         *trace-rails* nil *trace-nb-rail* 0 *trace-nb-boite* 0 *auto-nb-surrail* 0 *auto-nb-deja* 0 *auto-nb-rate* 0
         *lia-ang* nil *lia-nb-boites* 0 *lia-nb-cables* 0 *lia-nb-cmd* 0 *lia-nb-piquages* 0 *lia-murs* nil)
   (while (progn
-           (princ "\nCÂBLE PRINCIPAL : sélectionnez l'étiquette et le dernier luminaire, puis Entrée <terminer> : ")
-           (setq ss (ssget '((0 . "INSERT")))))
+           (princ "\nCÂBLE PRINCIPAL : sélectionnez l'étiquette et le dernier luminaire (ou un câble déjà tracé et les luminaires à y ajouter), puis Entrée <terminer> : ")
+           (setq ss (ssget '((0 . "INSERT,LWPOLYLINE,LINE")))))
     (if (iba:auto-relier ss) (setq n (1+ n))))
   (setq *trace-obst* nil *trace-rails* nil *lia-ang* nil)
   n
