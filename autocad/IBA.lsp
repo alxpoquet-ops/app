@@ -1643,6 +1643,21 @@
       (setq n (1+ n) i (1+ i))))
   (max m n)
 )
+;; largeur d'un texte, en hauteurs de texte, pour la police des légendes (estimation large :
+;; majuscules et chiffres 0,8, minuscules 0,62, espace 0,35) ; la plus longue ligne si \P
+(defun iba:larg-texte (s / i c m n)
+  (setq i 1 m 0.0 n 0.0)
+  (while (<= i (strlen s))
+    (setq c (substr s i 1))
+    (cond ((= (substr s i 2) "\\P") (setq m (max m n) n 0.0 i (1+ i)))
+          ((= c " ") (setq n (+ n 0.35)))
+          ((wcmatch c "[A-Z0-9#@%&]") (setq n (+ n 0.8)))
+          ((wcmatch c "[mwMW]") (setq n (+ n 0.9)))
+          ((wcmatch c "[iljtf.,:;'!|()]") (setq n (+ n 0.35)))
+          (T (setq n (+ n 0.62))))
+    (setq i (1+ i)))
+  (max m n)
+)
 ;; titre trop long pour sa case : coupé en deux lignes à l'espace du milieu
 (defun iba:deux-lignes (s / i best m)
   (setq i 1 m (/ (strlen s) 2.0))
@@ -1926,10 +1941,16 @@
         *IBA:LEGENDE-SYMBOLE-MAX* smax
         ws (* 6.0 h) wd (* 20.0 h) wq (* 5.0 h) hb (* 2.8 h) he (* 1.8 h) gris 8 ep (* 0.08 h) total 0)
   (foreach tl tailles (setq ws (max ws (+ (car tl) (* 2.0 h)))))
+  ;; largeurs d'après la police (Century Gothic : majuscules larges), pour que rien ne dépasse des cases
   (foreach it items
-    (setq wd (max wd (* h (+ 2.0 (* 0.62 (iba:long-ligne (iba:nom-tableau it))))))
+    (setq wd (max wd (* h (+ 2.5 (iba:larg-texte (iba:nom-tableau it)))))
+          wq (max wq (* h (+ 2.5 (* 1.1 (iba:larg-texte (itoa (cadr it)))))))
           total (+ total (cadr it))))
   (setq wt (+ ws wd wq))
+  ;; le bandeau (titre + nombre d'équipements) doit tenir aussi
+  (setq wt (max wt (* h (+ 4.0 (* 1.4 1.1 (iba:larg-texte (if (/= *iba-titre* "") *iba-titre* "LÉGENDE (suite)")))
+                           (* 0.8 (iba:larg-texte (strcat (itoa total) " équipement(s), " (itoa (length items)) " symbole(s)"))))))
+        wd (- wt ws wq))
   (defun iba:uv (u v) (polar (polar p *iba-lec* u) (+ *iba-lec* (* 0.5 pi)) v))
   ;; colonnes de *IBA:LEGENDE-LIGNES* lignes au plus
   (setq k 0 n 0)
