@@ -4227,6 +4227,7 @@
 (setq *IBA:TRACE-EVITE* 0.15)                ; distance gardée en contournant un équipement (m)
 (setq *IBA:TRACE-RAIL*   0.15)               ; un câble qui longe un rail reste au moins à cette distance de son axe (m)
 (setq *IBA:AUTO-COULOIR* 0.8)                ; liaison automatique : écart entre la ligne principale et un équipement qu'elle longe (m)
+(setq *IBA:AUTO-ETIQ-TOL* 0.25)              ; un câble dont le bout est à moins de 25 cm d'une étiquette part de cette étiquette (m)
 (setq *IBA:AUTO-DEPART*  0.6)                ; liaison automatique : quand le câble tourne dès la sortie de l'étiquette, à cette distance (m)
 (setq *IBA:AUTO-ANGLE*   5.0)                ; liaison automatique : un angle de plus sur le câble principal doit économiser autant de câble (m)
 (setq *IBA:AUTO-LOIN*    1.0)                ; liaison automatique : le câble principal va au plus loin ; s'arrêter 1 m plus près doit économiser autant de câble (m)
@@ -5438,21 +5439,27 @@
 )
 ;; bouts (écran) des câbles du calque déjà reliés à l'étiquette (labp = sa boîte, plan), de proche
 ;; en proche : un câble en touche un autre quand un de ses bouts est posé dessus
-(defun iba:auto-reseau (labp lay / ss i ed sg p q xs ys s cabs c d pris reste encore r touche bouts)
-  (if (setq ss (ssget "_X" (list '(0 . "LWPOLYLINE,LINE") (cons 8 lay))))
+(defun iba:auto-reseau (labp lay / ss i ed sg p q xs ys s cabs c d pris reste encore r touche bouts l lays)
+  ;; les câbles de tous les calques « câblage » : sur les plans, le câble d'une étiquette est parfois
+  ;; sur un autre calque de câblage que l'étiquette elle-même
+  (if (setq ss (ssget "_X" (list '(0 . "LWPOLYLINE,LINE"))))
     (progn
       (setq i 0)
       (while (< i (sslength ss))
-        (setq ed (entget (ssname ss i)) i (1+ i) sg (iba:cab-segs ed))
-        (if sg
+        (setq ed (entget (ssname ss i)) i (1+ i) l (strcase (cdr (assoc 8 ed))))
+        (if (and (or (= l (strcase lay)) (iba:cab-calque-p l)) (setq sg (iba:cab-segs ed)))
           (progn
             (setq p (car (car sg)) q (cadr (last sg)) xs nil ys nil)
             (foreach s sg (setq xs (cons (car (car s)) (cons (car (cadr s)) xs)) ys (cons (cadr (car s)) (cons (cadr (cadr s)) ys))))
-            (setq c (list p q sg (list (- (apply 'min xs) 0.15) (- (apply 'min ys) 0.15) (+ (apply 'max xs) 0.15) (+ (apply 'max ys) 0.15))))
-            (if (or (iba:cab-dans p labp 0.12) (iba:cab-dans q labp 0.12))
-              (setq pris (cons c pris))
+            (setq c (list p q sg (list (- (apply 'min xs) 0.15) (- (apply 'min ys) 0.15) (+ (apply 'max xs) 0.15) (+ (apply 'max ys) 0.15)) l))
+            ;; un câble qui s'arrête un peu avant l'étiquette lui appartient aussi
+            (if (or (iba:cab-dans p labp *IBA:AUTO-ETIQ-TOL*) (iba:cab-dans q labp *IBA:AUTO-ETIQ-TOL*))
+              (setq pris (cons c pris) lays (cons l lays))
               (setq reste (cons c reste))))))))
-  (setq encore pris)
+  ;; on ne suit ensuite que les calques des câbles qui partent de l'étiquette
+  (setq r nil)
+  (foreach c reste (if (member (nth 4 c) lays) (setq r (cons c r))))
+  (setq reste r encore pris)
   (while encore
     (setq encore nil r nil)
     (foreach c reste
