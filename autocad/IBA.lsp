@@ -1893,36 +1893,39 @@
 ;;; "fin"...) ou nil pour revenir à l'accueil ; son bilan s'y affiche (voir iba:accueil-bilan).
 (setq *IBA:OUTILS*
   '(("Tracer un câble"
-     "Étiquette + dernier luminaire : câble principal."
+     "Étiquette + dernier luminaire, Entrée : câble principal."
      iba:outil-tracer TRACER
-     "Puis les autres équipements s'y raccordent.")
+     "Puis sélectionnez les autres équipements : ils s'y raccordent.")
     ("Vérification du câblage"
-     "Tout le dessin : rouge = anomalie, orange = à voir."
+     "Contrôle tout le dessin : point rouge = anomalie, orange = à voir."
      iba:outil-cablage CABLAGE
      ""
      ARCS)
     ("Légende et tableau"
-     "Compte les symboles, puis cliquez où la poser."
+     "Compte les symboles du plan, puis cliquez où poser la légende."
      iba:outil-legende LEGENDE
      ""
      VIERGE)
     ("Impression PDF"
-     "Présentation en cours : cadre et format trouvés,"
+     "Sur une présentation : cadre trouvé, format calculé, réglages remplis."
      iba:outil-pdf PDF
-     "réglages remplis, fenêtre Tracer ouverte.")
+     "La fenêtre Tracer s'ouvre : OK, puis choisissez où enregistrer.")
     ("Placement de luminaires"
-     "Répartit un luminaire dans une pièce :"
+     "Répartit un luminaire dans une pièce : colonnes, lignes, espacement."
      iba:page-luminaires LUMINAIRE
-     "colonnes, lignes, règle d'espacement.")
+     "")
     ("Raccords multiples"
      "Arrondit les angles des polylignes choisies."
      iba:outil-raccords RACCORD
      ""
      RAYONS)
     ("Grand Frais"
-     "Rails lumière : pose sur un tracé, ajout manuel,"
+     "Rails lumière : pose sur un tracé, ajout manuel, rails à commander."
      iba:ouvrir-grand-frais RAIL
-     "liste des rails à commander.")))
+     "")))
+;; rubriques de l'accueil : (titre  numéros des outils de *IBA:OUTILS*)
+(setq *IBA:RUBRIQUES*
+  '(("CÂBLAGE" 0 1) ("LÉGENDE ET IMPRESSION" 2 3) ("IMPLANTATION" 4 5 6)))
 (defun iba:ouvrir-grand-frais () "pose")
 
 ;;; TOUT ce qui est compté apparaît dans la légende : chaque symbole est coché
@@ -3031,31 +3034,30 @@
 (defun iba:dcl-carte (o k / genre)
   (setq genre (nth 5 o))
   (append
-    (list (strcat "      : boxed_row { label = \"" (itoa (1+ k)) ".  " (strcase (car o)) "\"; width = 76; fixed_width = true;")
-          (strcat "        : image_button { key = \"ico" (itoa k) "\"; width = 12; height = 3.4; color = 255; fixed_width = true; fixed_height = true; }")
-          "        : column { width = 46; fixed_width = true;"
+    (list "      : row { fixed_width = true; width = 104;"
+          (strcat "        : image_button { key = \"ico" (itoa k) "\"; width = 12; height = 3.6; color = 255; fixed_width = true; fixed_height = true; }")
+          "        : column { width = 76; fixed_width = true;"
+          (strcat "          : text { label = \"" (strcase (car o)) "\"; }")
           (strcat "          : text { label = \"" (cadr o) "\"; }"))
     (cond
       ((eq genre 'RAYONS)
-       (list "          : row { : edit_box { key = \"rgrand\"; label = \"Rayons (m) :  grand\"; edit_width = 5; }"
-             "                  : edit_box { key = \"rpetit\"; label = \"petit\"; edit_width = 5; } } }"))
+       (list "          : row { : edit_box { key = \"rgrand\"; label = \"Rayons en m :   grand\"; edit_width = 5; fixed_width = true; }"
+             "                  : edit_box { key = \"rpetit\"; label = \"petit\"; edit_width = 5; fixed_width = true; } } }"))
       ((eq genre 'ARCS)
        (list "          : toggle { key = \"arcs\"; label = \"Signaler les croisements de câbles sans arc\"; } }"))
       ((eq genre 'VIERGE)
-       (list "          : row { : toggle { key = \"simple\"; label = \"Tableau simplifié\"; }"
+       (list "          : row { : toggle { key = \"simple\"; label = \"Tableau simplifié (symboles regroupés)\"; }"
              "                  : button { key = \"vierge20\"; label = \"Tableau vierge 20 lignes\"; fixed_width = true; } } }"))
       (T
        (list (strcat "          : text { label = \"" (cond ((nth 4 o)) (" ")) "\"; } }"))))
-    (list (strcat "        : button { key = \"outil" (itoa k) "\"; label = \"Ouvrir\"; width = 10; fixed_width = true; alignment = centered; } }")))
+    (list (strcat "        : button { key = \"outil" (itoa k) "\"; label = \"Ouvrir\"; width = 12; fixed_width = true; alignment = centered; } }")))
 )
-(defun iba:dcl-outils (/ k l n)
-  (setq k 0 n (length *IBA:OUTILS*))
-  (while (< k n)
-    (setq l (append l (list "    : row {") (iba:dcl-carte (nth k *IBA:OUTILS*) k)))
-    (if (< (1+ k) n)
-      (setq l (append l (iba:dcl-carte (nth (1+ k) *IBA:OUTILS*) (1+ k))))
-      (setq l (append l (list "      : spacer { width = 76; }"))))
-    (setq l (append l (list "    }")) k (+ k 2)))
+;; une rubrique = un cadre titré ; dedans, une ligne par outil
+(defun iba:dcl-outils (/ r l k)
+  (foreach r *IBA:RUBRIQUES*
+    (setq l (append l (list (strcat "  : boxed_column { label = \"" (car r) "\";"))))
+    (foreach k (cdr r) (setq l (append l (iba:dcl-carte (nth k *IBA:OUTILS*) k))))
+    (setq l (append l (list "  }"))))
   l
 )
 ;; icône d'un outil, dessinée dans une image de la fenêtre
@@ -3135,14 +3137,12 @@
   (append (list
     "iba_lisp : dialog { label = \"IBA - Outils LISP\";"
     *IBA:DCL-BANDEAU*
-    "  : text { label = \"Cliquez sur « Ouvrir » ou sur l'image : l'outil se lance, puis cette fenêtre revient avec son bilan.\"; alignment = centered; }"
-    "  : column {")
+    "  : text { label = \"Cliquez sur « Ouvrir » ou sur l'image : l'outil se lance, puis cette fenêtre revient avec son bilan.\"; }")
     (iba:dcl-outils)
     (list
-    "  }"
     "  : boxed_column { label = \"DERNIER RÉSULTAT\";"
-    "    : text { key = \"info\"; width = 136; }"
-    "    : text { key = \"info2\"; width = 136; } }"
+    "    : text { key = \"info\"; width = 104; }"
+    "    : text { key = \"info2\"; width = 104; } }"
     "  : row {"
     "    : text { label = \"Usage interne IBA : l'outil aide, il ne remplace pas votre contrôle du plan.\"; }"
     "    : button { key = \"cancel\"; label = \"Fermer\"; width = 12; is_cancel = true; is_default = true; fixed_width = true; } }"
@@ -3169,7 +3169,7 @@
 )
 ;; cadre « Résultat » : deux lignes au plus ; la suite d'un bilan plus long se lit sur la ligne de commande
 (defun iba:accueil-afficher (s / l)
-  (setq l (iba:accueil-lignes s 120))
+  (setq l (iba:accueil-lignes s 100))
   (set_tile "info" (car l))
   (set_tile "info2" (cond ((null (cdr l)) "")
                           ((cddr l) (strcat (substr (cadr l) 1 80) "...  (suite sur la ligne de commande : F2)"))
@@ -4596,7 +4596,8 @@
     (list "Aucune anomalie trouvée."))
 )
 (defun iba:cab-lancer (ss / tol)
-  (setq tol (atof *IBA:CAB-TOL*))
+  ;; un câble qui s'arrête jusqu'à *IBA:CAB-TOL* (10 cm) avant ce qu'il doit toucher est relié
+  (setq tol (+ (atof *IBA:CAB-TOL*) 0.005))
   (if (<= tol 0.0) (setq tol 0.1))
   (command "_.UNDO" "_BEGIN")
   (iba:cab-effacer)
@@ -5901,11 +5902,11 @@
         (if (and (not touche) (iba:cab-recouvre (cadddr c) (cadddr d) 0.0))
           (progn
             (foreach s (caddr d)
-              (if (or (<= (iba:cab-dist (car c) (car s) (cadr s)) 0.12) (<= (iba:cab-dist (cadr c) (car s) (cadr s)) 0.12))
+              (if (or (<= (iba:cab-dist (car c) (car s) (cadr s)) 0.125) (<= (iba:cab-dist (cadr c) (car s) (cadr s)) 0.125))
                 (setq touche T)))
             (if (not touche)
               (foreach s (caddr c)
-                (if (or (<= (iba:cab-dist (car d) (car s) (cadr s)) 0.12) (<= (iba:cab-dist (cadr d) (car s) (cadr s)) 0.12))
+                (if (or (<= (iba:cab-dist (car d) (car s) (cadr s)) 0.125) (<= (iba:cab-dist (cadr d) (car s) (cadr s)) 0.125))
                   (setq touche T)))))))
       (if touche (setq pris (cons c pris) encore T) (setq r (cons c r))))
     (setq reste r))
@@ -5914,7 +5915,7 @@
 )
 ;; T si un des points est dans la boîte bb
 (defun iba:auto-dans-un (bb pts / r p)
-  (foreach p pts (if (iba:cab-dans p bb 0.02) (setq r T)))
+  (foreach p pts (if (iba:cab-dans p bb (+ (atof *IBA:CAB-TOL*) 0.005)) (setq r T)))
   r
 )
 (defun iba:auto-dans-une (p boites / r bb)
@@ -8079,7 +8080,7 @@
           ;; équipements sélectionnés, autant de fois que l'on veut ; Entrée seule termine ce câble
           (if suite
             (while (progn
-                     (princ "\nSélectionnez les équipements à raccorder sur ce câble principal (fenêtre ou clics), puis Entrée <câble terminé> : ")
+                     (princ "\nRACCORDEMENTS : sélectionnez les autres équipements à relier sur ce câble, puis Entrée <câble terminé> : ")
                      (setq ss (ssget '((0 . "INSERT")))))
               (setq x (iba:auto-a-raccorder ss bb lay rails cat)
                     fait (+ fait (iba:auto-piquer dep lab lay tronc (car x))))
@@ -8107,12 +8108,10 @@
     ((null labs) (princ "\nPas d'étiquette dans la sélection : sélectionnez l'étiquette du câble en même temps que ses équipements.") nil)
     ((cdr labs) (princ "\nPlusieurs étiquettes dans la sélection : une seule étiquette à la fois, avec ses équipements.") nil)
     ((null eds) (princ "\nAucun équipement dans la sélection : sélectionnez l'étiquette ET les équipements à relier dessus.") nil)
-    ;; l'étiquette et un seul luminaire (le dernier) : câble principal jusqu'à lui, puis on
-    ;; sélectionne les autres équipements, qui viennent se raccorder dessus
-    ((and (null (cdr eds)) (/= (car (iba:lia-fiche (car eds))) "C"))
-     (iba:auto-tronc (car labs) eds (iba:lia-repere eds (car labs)) T))
-    ((iba:lia-compacts-p eds) (iba:auto-tronc (car labs) eds (iba:lia-repere eds (car labs)) nil))
-    (T (iba:lia-tracer (car labs) eds (iba:lia-repere eds (car labs)))))
+    ;; l'étiquette et le dernier luminaire : câble principal jusqu'à lui (s'il y a plusieurs
+    ;; équipements, jusqu'au plus éloigné, les autres s'y raccordent), puis on sélectionne les autres
+    ;; équipements, qui viennent se raccorder dessus. Toujours en trait plein : ni boîte, ni pointillés.
+    (T (iba:auto-tronc (car labs) eds (iba:lia-repere eds (car labs)) T)))
 )
 ;; liaisons automatiques à la suite ; renvoie le nombre de liaisons tracées
 (defun iba:auto-boucle (/ n ss)
@@ -8121,7 +8120,7 @@
         *trace-rails* nil *trace-nb-rail* 0 *trace-nb-boite* 0 *auto-nb-surrail* 0 *auto-nb-deja* 0 *auto-nb-rate* 0
         *lia-ang* nil *lia-nb-boites* 0 *lia-nb-cables* 0 *lia-nb-cmd* 0 *lia-nb-piquages* 0 *lia-murs* nil)
   (while (progn
-           (princ "\nSélectionnez l'étiquette et le dernier luminaire (câble principal, puis les autres dessus), ou l'étiquette et tous ses équipements (liaison automatique), puis Entrée <terminer> : ")
+           (princ "\nCÂBLE PRINCIPAL : sélectionnez l'étiquette et le dernier luminaire, puis Entrée <terminer> : ")
            (setq ss (ssget '((0 . "INSERT")))))
     (if (iba:auto-relier ss) (setq n (1+ n))))
   (setq *trace-obst* nil *trace-rails* nil *lia-ang* nil)
