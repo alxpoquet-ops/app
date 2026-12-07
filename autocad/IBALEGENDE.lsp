@@ -745,15 +745,14 @@
 ;; objet LAYOUT de la présentation courante (liste DXF), pour le remettre tel quel après l'impression
 ;; remet la mise en page de la présentation telle qu'elle était (liste lue par iba:pdf-presentation
 ;; avant les réglages) : tous les champs de tracé recopiés, puis affichage régénéré
-;; le traceur de la mise en page peut-il être remis sans alerte ? Aucun, ou un fichier .pc3 présent
-;; dans le dossier des traceurs de ce poste. Une imprimante Windows ne peut pas être vérifiée en
-;; AutoLISP : elle n'est pas remise (la présentation reste réglée sur le PDF).
+;; traceur de la mise en page utilisable sur ce poste ? Un fichier .pc3 absent du dossier des traceurs
+;; ne l'est pas : la présentation passe sur le PDF le temps du réglage (puis tout est remis comme
+;; avant). Une imprimante Windows ne peut pas être vérifiée en AutoLISP.
 (defun iba:pdf-traceur-ok (nom / cfg)
-  (cond ((or (null nom) (= nom "") (wcmatch (strcase nom) "NONE,AUCUN")) T)
-        ((wcmatch (strcase nom) "*.PC3")
-         (and (setq cfg (iba:premier-dossier (getenv "PrinterConfigDir")))
-              (findfile (strcat cfg "\\" nom))))
-        (T nil))
+  (if (and nom (wcmatch (strcase nom) "*.PC3"))
+    (and (setq cfg (iba:premier-dossier (getenv "PrinterConfigDir")))
+         (findfile (strcat cfg "\\" nom)))
+    T)
 )
 ;; présentation remise sur le traceur PDF (format A3) sans passer par la commande TRACEUR
 (defun iba:pdf-sur-pdf (avant / ed)
@@ -763,16 +762,16 @@
       (if (assoc 4 ed) (setq ed (subst (cons 4 "ISO_full_bleed_A3_(420.00_x_297.00_MM)") (assoc 4 ed) ed)))
       (entmod ed)))
 )
-(defun iba:pdf-remettre (avant / ed)
+(defun iba:pdf-remettre (avant)
+  (setq *iba-pdf-avant* nil)
+  (if (iba:pdf-remettre-ed avant) (command "_.REGEN"))
+)
+;; recopie la mise en page d'avant (sans commande : sert aussi après Échap) ; T si fait
+(defun iba:pdf-remettre-ed (avant / ed)
   ;; présentation déjà réglée sur « IBA PDF » (anciennes versions) : son ancien format n'existe plus
   ;; dans le pilote réécrit, on la laisse sur le format qui vient d'être réglé (sinon « introuvable »)
   (if (and avant (wcmatch (strcase (cond ((cdr (assoc 2 avant))) (""))) "IBA PDF*"))
     (setq avant nil))
-  ;; ancien traceur absent de ce poste (ex. « HP DesignJet T1600 » d'un autre bureau) : le remettre
-  ;; ferait afficher « Impossible d'utiliser cette configuration de traceur » ; on garde le PDF
-  (if (and avant (not (iba:pdf-traceur-ok (cdr (assoc 2 avant)))))
-    (setq *iba-pdf-absent* (cdr (assoc 2 avant)) avant nil)
-    (setq *iba-pdf-absent* nil))
   (if (and avant (setq ed (entget (cdr (assoc -1 avant)))))
     (progn
       (foreach g avant
@@ -780,7 +779,7 @@
                  (assoc (car g) ed))
           (setq ed (subst g (assoc (car g) ed) ed))))
       (entmod ed)
-      (command "_.REGEN")))
+      T))
 )
 (defun iba:pdf-presentation (/ d)
   (if (and (setq d (dictsearch (namedobjdict) "ACAD_LAYOUT")) (setq d (cdr (assoc -1 d))))
@@ -820,7 +819,7 @@
            ;; comme avant ensuite
            ;; PAS d'ANNULER (c'est lui qui rendait l'ancien traceur « introuvable ») : la mise en page
            ;; d'origine (avant) est recopiée telle quelle dans la présentation après la fenêtre Tracer
-           (setq ce (getvar "CMDECHO"))
+           (setq ce (getvar "CMDECHO") *iba-pdf-avant* avant)
            ;; traceur de la présentation absent de ce poste : passé d'abord sur le PDF, pour que
            ;; le réglage ne commence pas par l'alerte « Impossible d'utiliser cette configuration »
            (if (and avant (not (iba:pdf-traceur-ok (cdr (assoc 2 avant)))))
@@ -849,9 +848,7 @@
            (iba:pdf-remettre avant)
            (setvar "CMDECHO" ce)
            (strcat "Impression PDF : cadre " (itoa w) " x " (itoa h) " mm. "
-                   (if *iba-pdf-absent*
-                     (strcat "Le traceur de la présentation (« " *iba-pdf-absent* " ») n'est pas installé sur ce poste : la présentation reste réglée sur le PDF.")
-                     (strcat "La mise en page de la présentation « " (getvar "CTAB") " » n'est pas modifiée.")))))))))
+                   "La mise en page de la présentation « " (getvar "CTAB") " » est remise comme avant.")))))))
 )
 
 ;; enlève les \ en fin de chemin (sans fonctions vl-)
@@ -2808,11 +2805,14 @@
       (princ (strcat "\nErreur : " msg)))
     (if *gf-dcl* (unload_dialog *gf-dcl*))
     (setq *gf-dcl* nil)
+    ;; impression annulée (Échap) : la mise en page d'avant est remise quand même
+    (if *iba-pdf-avant* (progn (iba:pdf-remettre-ed *iba-pdf-avant*) (setq *iba-pdf-avant* nil)
+                               (princ "\nImpression PDF annulée : la mise en page d'avant est remise.")))
     (if oldecho (setvar "CMDECHO" oldecho))
     (princ))
   (setq oldecho (getvar "CMDECHO"))
   (setvar "CMDECHO" 0)
-  (setq *iba-leg* nil *iba-brut* nil *gf-dcl* nil)
+  (setq *iba-leg* nil *iba-brut* nil *gf-dcl* nil *iba-pdf-avant* nil)
   (if dcl (gf:dcl))
   (apply fn nil)
   (if *gf-dcl* (unload_dialog *gf-dcl*))
