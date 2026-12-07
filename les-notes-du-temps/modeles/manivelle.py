@@ -12,8 +12,10 @@ prix et motifs graves ignores). Ce qu'on y lit :
     laterales (qui montent jusqu'a son dessus) ;
   * fond a tenons traversants : petites mortaises rectangulaires au bas des
     parois, ou affleurent les bouts brules des tenons ;
-  * manivelle sur la paroi droite, pres du haut et vers l'arriere : tige d'acier
-    coudee en baionnette, poignee cylindrique chromee avec une rondelle sombre.
+  * manivelle sur la paroi droite, pres du haut et vers l'arriere : fil d'acier
+    coude en S doux pres de la paroi, partie droite, puis manchon-poignee
+    cylindrique chrome (~ 6 mm x 9 mm, bout plat) enfile sur le fil avec une
+    rondelle sombre a sa base ; saillie totale ~ 2,4 cm.
 
 Lancement :
     PY=/tmp/claude-0/s/036622984608/scratchpad/rendu-venv/bin/python
@@ -21,6 +23,10 @@ Lancement :
     $PY manivelle.py brouillon trois-quarts,profil sombre,clair
     $PY manivelle.py final profil clair              # PNG + assets/rendus/manivelle-profil-clair.webp
     $PY manivelle.py gros-plan                       # controle des assemblages (brouillon)
+    $PY manivelle.py brouillon gros-plan-manivelle clair   # controle de la manivelle
+    # essais : cle=valeur remplace un parametre de rendre(), angle= l'angle du bras,
+    # nom= le nom de sortie (ne jamais lancer un essai en mode final sans nom=)
+    $PY manivelle.py brouillon profil sombre nom=essai azimut=45 elevation=8 angle=-30
 """
 import math
 import os
@@ -50,17 +56,30 @@ TENONS_AV = (-2.5, -1.25, 0.0, 1.25, 2.5)   # centres en X, parois avant/arriere
 TENONS_COTE = (-1.5, 0.0, 1.5)              # centres en Y, parois laterales
 L_TENON = 0.60
 
-# manivelle (paroi droite +X)
+# manivelle (paroi droite +X). Proportions relevees sur les quatre manivelles
+# nettes de l'annonce (boite ouverte au centre, boite noire en bas a droite,
+# boites de gauche et du haut) a l'echelle de la boite (6,4 cm de large) :
+#   * fil d'acier d'environ 1,8 a 2 mm qui sort de la paroi sans bague, coude
+#     en S doux tout pres de la paroi (deport ~ 0,4 a 0,5 cm) ;
+#   * puis une partie droite aussi longue que la poignee (~ 0,7 a 0,9 cm) ;
+#   * poignee : manchon chrome satine ~ 0,6 cm de diametre sur ~ 0,9 cm, bout
+#     plat a arete arrondie, enfile sur le fil avec une rondelle sombre a sa
+#     base (anneau noir bien visible sur la boite noire) ;
+#   * saillie totale ~ 2,3 a 2,4 cm, axe de la poignee parallele a l'arbre.
 Y_ARBRE = 0.75      # vers l'arriere
 Z_ARBRE = 3.05      # pres du haut
-R_TIGE = 0.10
+R_TIGE = 0.095
 R_TROU = 0.13
 SORTIE = 0.30       # longueur droite hors paroi avant le coude
-DEPORT = 0.62       # entraxe arbre / poignee (bras)
-AVANCE_COUDE = 0.32  # le bras est oblique : il avance aussi vers l'exterieur
+DEPORT = 0.46       # entraxe arbre / poignee (bras du coude en S)
+AVANCE_COUDE = 0.30  # le coude est oblique : il avance aussi vers l'exterieur
+L_DROIT = 0.72      # partie droite entre le coude et la rondelle
+RAYON_COUDE = 0.17
 ANGLE_BRAS = 18.0   # 0 = poignee sous l'arbre ; >0 = bras incline vers l'avant (-Y)
-L_POIGNEE = 1.00
-R_POIGNEE = 0.235
+R_RONDELLE = 0.215
+EP_RONDELLE = 0.05
+L_POIGNEE = 0.88
+R_POIGNEE = 0.29
 
 # Teintes : faces releves sur les boites naturelles de l'annonce ~ (213, 201, 152)
 # sous eclairage chaud -> creme legerement jaune ; chants : plis ~ (160, 140, 110)
@@ -323,6 +342,54 @@ def tige(nom, points, rayon, mat):
     return obj
 
 
+def manivelle(hx, angle_bras=ANGLE_BRAS):
+    """Manivelle de la paroi droite (x = hx) : fil d'acier coude en S, rondelle
+    sombre, manchon-poignee chrome satine enfile sur le bout du fil."""
+    acier = studio.mat_metal('acier_poli')
+    chrome = studio.mat_metal('Chrome poignee', couleur=(0.64, 0.65, 0.66), rugosite=0.16)
+    rondelle_m = studio.mat_plastique('#2b2a29', rugosite=0.42, nom='Rondelle sombre')
+    a = math.radians(angle_bras)
+    bras = Vector((0.0, -math.sin(a), -math.cos(a)))       # direction du deport
+    p0 = Vector((hx - EP - 0.35, Y_ARBRE, Z_ARBRE))         # l'arbre traverse la paroi
+    p1 = Vector((hx + SORTIE, Y_ARBRE, Z_ARBRE))
+    p2 = p1 + Vector((AVANCE_COUDE, 0, 0)) + bras * DEPORT
+    x_rondelle = p2.x + L_DROIT
+    x0 = x_rondelle + EP_RONDELLE + 0.004                   # base de la poignee
+    p3 = Vector((x0 + L_POIGNEE - 0.08, p2.y, p2.z))        # le fil finit dans la poignee
+    chemin = _arrondir_3d([p0, p1, p2, p3], RAYON_COUDE, 10)
+    objets = [tige('Manivelle.Tige', chemin, R_TIGE, acier)]
+    cy, cz = p2.y, p2.z
+    objets.append(studio.cylindre('Manivelle.Rondelle', R_RONDELLE, EP_RONDELLE, axe='X',
+                                  chanfrein=0.014, segments=48,
+                                  position=(x_rondelle + EP_RONDELLE / 2.0, cy, cz), mat=rondelle_m))
+    # profil explicite : leger chanfrein a la base, bout plat a arete arrondie
+    # (r = 0,06) comme sur l'annonce. Une face plane renvoie un reflet uniforme et
+    # se lit comme un embout (un dome dessinait une encoche trompeuse).
+    R, L, ra, cb = R_POIGNEE, L_POIGNEE, 0.06, 0.035
+    profil = [(0.0, 0.0), (R - cb, 0.0)]
+    for k in range(1, 5):
+        phi = math.radians(90.0 * k / 4)
+        profil.append((R - cb + cb * math.sin(phi), cb - cb * math.cos(phi)))
+    profil.append((R, L - ra))
+    for k in range(1, 9):
+        phi = math.radians(90.0 * k / 8)
+        profil.append((R - ra + ra * math.cos(phi), L - ra + ra * math.sin(phi)))
+    profil.append((0.0, L))
+    poignee = studio.revolution('Manivelle.Poignee', profil, segments=64, axe='X', mat=chrome)
+    # face d'embout dressee au tour : stries concentriques (anisotropie radiale
+    # autour de l'axe X local) ; un chrome miroir y refleterait le noir du studio
+    # et se lirait comme un tube creux
+    poignee.data.materials.append(studio.mat_metal('Embout', couleur=(0.62, 0.63, 0.64), rugosite=0.26,
+                                                   anisotropie=0.85, axe='X'))
+    for poly in poignee.data.polygons:
+        if poly.normal.x > 0.97:
+            poly.material_index = 1
+    # revolution axe X : le z du profil devient x ; placer la base en x0
+    studio.placer(poignee, position=(x0, cy, cz))
+    objets.append(poignee)
+    return objets
+
+
 def construire(angle_bras=ANGLE_BRAS):
     objets = []
     hx, hy = LARG / 2.0, PROF / 2.0
@@ -361,43 +428,7 @@ def construire(angle_bras=ANGLE_BRAS):
                           mat_face('Face couvercle', 6.0, axe='X'), mat_chant('Chant couvercle', 6.0)))
 
     # manivelle
-    acier = studio.mat_metal('acier_poli')
-    chrome = studio.mat_metal('Chrome poignee', couleur=(0.64, 0.65, 0.66), rugosite=0.12)
-    rondelle_m = studio.mat_metal('Rondelle', couleur=(0.42, 0.42, 0.43), rugosite=0.32)
-    a = math.radians(angle_bras)
-    bras = Vector((0.0, -math.sin(a), -math.cos(a)))       # direction du deport
-    p0 = Vector((hx - EP - 0.35, Y_ARBRE, Z_ARBRE))
-    p1 = Vector((hx + SORTIE, Y_ARBRE, Z_ARBRE))
-    p2 = p1 + Vector((AVANCE_COUDE, 0, 0)) + bras * DEPORT
-    x_poignee = p2.x + 0.18
-    p3 = Vector((x_poignee + L_POIGNEE - 0.05, p2.y, p2.z))
-    chemin = _arrondir_3d([p0, p1, p2, p3], 0.16, 10)
-    objets.append(tige('Manivelle.Tige', chemin, R_TIGE, acier))
-    # rondelle puis poignee (revolution le long de +X)
-    cy, cz = p2.y, p2.z
-    objets.append(studio.cylindre('Manivelle.Rondelle', 0.19, 0.05, axe='X', chanfrein=0.012,
-                                  position=(x_poignee + 0.025, cy, cz), mat=rondelle_m))
-    x0 = x_poignee + 0.07
-    # profil explicite (pas de conges automatiques) : chanfrein a la base, bout
-    # plat a arete arrondie (r = 0,05) comme sur l'annonce : une face plane
-    # renvoie un reflet uniforme et se lit comme un embout (un dome dessinait
-    # une encoche trompeuse dans les reflets)
-    R, L, ra = R_POIGNEE, L_POIGNEE, 0.05
-    profil = [(0.0, 0.0), (R - 0.025, 0.0), (R, 0.025), (R, L - ra)]
-    for k in range(1, 9):
-        phi = math.radians(90.0 * k / 8)
-        profil.append((R - ra + ra * math.cos(phi), L - ra + ra * math.sin(phi)))
-    profil.append((0.0, L))
-    poignee = studio.revolution('Manivelle.Poignee', profil, segments=64, axe='X', mat=chrome)
-    # face d'embout dressee (satinee) : un chrome miroir y refleterait le noir du
-    # studio et se lirait comme un tube creux
-    poignee.data.materials.append(studio.mat_metal('Embout', couleur=(0.60, 0.61, 0.62), rugosite=0.36))
-    for poly in poignee.data.polygons:
-        if poly.normal.x > 0.97:
-            poly.material_index = 1
-    # revolution axe X : le z du profil devient x ; placer la base en x0
-    studio.placer(poignee, position=(x0, cy, cz))
-    objets.append(poignee)
+    objets += manivelle(hx, angle_bras)
     return studio.regrouper(objets, 'Manivelle')
 
 
@@ -407,28 +438,52 @@ def construire(angle_bras=ANGLE_BRAS):
 VUES = {
     # trois-quarts depuis l'avant droit : la manivelle (paroi droite) est visible
     'trois-quarts': dict(vue='trois-quarts', azimut=35.0, marge=1.3, decalage=(-0.02, 0.0)),
-    # profil droit legerement de face : la manivelle se detache sur le fond
-    'profil': dict(vue='profil', azimut=62.0, elevation=12.0, marge=1.48, decalage=(-0.04, 0.0)),
+    # profil droit, appareil bas : la paroi de la manivelle domine et la poignee
+    # sort de la silhouette de la boite (fil coude et manchon lisibles sur le fond)
+    'profil': dict(vue='profil', azimut=50.0, elevation=11.0, marge=1.45, decalage=(-0.04, 0.0)),
     'gros-plan': dict(vue='trois-quarts', azimut=35.0, focale=135, marge=0.6),
     'gros-plan-manivelle': dict(vue='trois-quarts', azimut=35.0, focale=135, marge=1.6,
                                 cadrer_sur=('Manivelle.Tige', 'Manivelle.Poignee')),
 }
+#: angle du bras de la manivelle propre a une vue (la manivelle tourne librement)
+ANGLES_VUE = {'profil': -30.0, 'gros-plan-manivelle': -30.0}
+
+
+def _valeur(v):
+    try:
+        return float(v)
+    except ValueError:
+        if ',' in v:
+            return tuple(float(x) for x in v.split(','))
+        return v
 
 
 def main(argv):
+    """argv : mode vues fonds [cle=valeur ...] ; les cles remplacent les
+    parametres de rendre() (azimut=50 elevation=10 marge=1.4 decalage=-0.03,0),
+    angle=.. fixe l'angle du bras, nom=.. renomme la sortie (essais)."""
     mode = argv[0] if argv else 'brouillon'
     if mode == 'gros-plan':
         mode, argv = 'brouillon', ['brouillon', 'gros-plan'] + argv[1:]
     vues = argv[1].split(',') if len(argv) > 1 else ['trois-quarts', 'profil']
     fonds = argv[2].split(',') if len(argv) > 2 else ['sombre']
-    studio.reinitialiser()
-    construire()
+    extra = dict(x.split('=', 1) for x in argv[3:])
+    nom = extra.pop('nom', None)
+    angle_force = extra.pop('angle', None)
+    extra = {k: _valeur(v) for k, v in extra.items()}
+    angle_courant = None
     for v in vues:
+        angle = float(angle_force) if angle_force is not None else ANGLES_VUE.get(v, ANGLE_BRAS)
+        if angle != angle_courant:
+            studio.reinitialiser()
+            construire(angle)
+            angle_courant = angle
         for f in fonds:
             p = dict(VUES[v])
+            p.update(extra)
             if 'cadrer_sur' in p:
                 p['cadrer_sur'] = [bpy.data.objects[n] for n in p['cadrer_sur']]
-            r = studio.rendre('manivelle-' + v, f, brouillon=(mode != 'final'), **p)
+            r = studio.rendre(nom or ('manivelle-' + v), f, brouillon=(mode != 'final'), **p)
             print('RESULTAT', r['png'], r['webp'], r['avertissements'],
                   {k: r['statistiques'].get(k) for k in ('ecart_bord_png', 'ecart_bord_webp')},
                   '%.0f s' % r['duree'])

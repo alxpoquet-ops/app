@@ -41,9 +41,11 @@ SIGNATURE
       phase          rotation du cylindre (degres) : decale tous les picots.
       pincer         True (et phase = 0) : le cylindre est tourne pour qu'un picot
                      soit en prise sous la pointe de sa lame et la souleve
-                     (~0,04 cm, detail visible en macro).
-      note_en_prise  rang (0..35) de la note de la melodie dont le picot est en
-                     prise (0 = premiere note, mi aigu sur la lame 16 ; 2 = lame 17).
+                     (~0,05 cm, detail visible en macro). phase != 0 desactive
+                     pincer.
+      note_en_prise  rang (0..34, 35 notes) de la note de la melodie dont le picot
+                     est en prise (0 = premiere note, mi aigu sur la lame 16 ;
+                     2 = lame 17 ; 8 = la, lame 6, utilise par la vue macro).
       prefixe        prefixe des noms d'objets et de materiaux.
 
     Retour : dict
@@ -51,7 +53,9 @@ SIGNATURE
       'dimensions'  (lx, ly, lz) boite englobante du mouvement sans la cle
       'objets'      liste de tous les objets crees
       'pieces'      dict nom -> objet ('platine', 'cylindre', 'picots', 'peigne',
-                    'barillet', 'carter', 'pont', 'ailette', 'roue', 'vis', 'cle'...)
+                    'barillet' (= 'carter', capot + bras plastique), 'pont',
+                    'ailette', 'roue', 'flasque', 'vis' (liste de 2), 'cle' si cle)
+      'materiaux'   dict des materiaux crees (noms prefixes)
       'reperes'     points utiles, dans le repere de la racine (cm) :
                     'axe_cle' (x, y) ; 'axe_cylindre' (y, z) et 'x_cylindre' (x0, x1) ;
                     'pointes_peigne' (y, z dessus) ; 'x_lames' (18 abscisses) ;
@@ -60,10 +64,13 @@ SIGNATURE
                     'note_pincee' (lame, x, y, z de la pointe, nom de la note,
                     levee en cm) ; si cle=True : 'encombrement_cle' (z mini
                     atteint par la cle, negatif).
-    Valeurs (finition indifferente) : dimensions = (4.92, 4.35, 2.215) ;
-    axe_cle = (-1.35, 1.185) ; axe_cylindre = (y 1.06, z 1.45), cylindre de
-    x 0.08 a 1.815, rayon 0.625 ; pointes_peigne = (y 0.488, z 1.195) ;
+    Valeurs (finition indifferente, verifiees) : dimensions = (4.92, 4.35, 2.215) ;
+    boite = (-2.46, -2.175, 0) .. (2.46, 2.175, 2.215) ; axe_cle = (-1.35, 1.185) ;
+    axe_cylindre = (y 1.06, z 1.45), cylindre de x 0.08 a 1.815, rayon 0.625
+    (picots : saillie 0.062, diametre 0.04) ; pointes_peigne = (y 0.488, z 1.195) ;
     lames de x 0.365 (grave) a 1.7335 (aigue), pas 0.0805 ; semelle 0.28.
+    Avec cle=True (defauts) : la cle descend a z = -0.81 et, palette selon X,
+    deborde a x = -2.60 (boite englobante totale x -2.60..2.46).
 
 ORIENTATION (repere de la racine, avant = -Y, comme sur le plan coté fournisseur)
     * Peigne devant a droite (+X, -Y) : 18 lames dirigees vers +Y, pointes sous
@@ -72,8 +79,9 @@ ORIENTATION (repere de la racine, avant = -Y, comme sur le plan coté fournisseu
     * Cylindre a picots derriere a droite : axe parallele a X ; roue dentee blanche
       a son extremite -X, flasque blanc et ressort de poussee a l'extremite +X
       (le bout d'axe depasse a droite, c'est le point le plus a droite).
-    * Barillet (capot rond gris-beige, le point le plus haut) derriere a gauche
-      (-X, +Y) ; la cle se visse sous la platine sur son axe.
+    * Barillet (capot carre tres arrondi gris-beige, 2.06 x 1.98, dessus a
+      z 2.12 + goupille) derriere a gauche (-X, +Y) ; la cle se visse sous la
+      platine sur son axe. Point le plus haut : la roue dentee (z 2.215).
     * Regulateur devant a gauche (-X, -Y) : pont metallique rond dont la patte
       descend vers l'avant, ailette noire dessous ; carter plastique (bras du
       capot du barillet) entre le barillet et le peigne.
@@ -110,8 +118,10 @@ LIGNE DE COMMANDE (vues propres du mouvement seul, finition argentee, sans cle)
         assets/rendus (un rendu final ~3 min sur 4 coeurs).
     python mecanisme.py dore [fonds]         # brouillon PNG de la finition doree
     Fonctions : rendre_ensemble(fond, brouillon, finition, nom, **options studio)
-    et rendre_macro(fond, brouillon, nom, **options MACRO) ; reglages des vues
-    dans VUE_ENSEMBLE et MACRO.
+    et rendre_macro(fond, brouillon, nom, echantillons, dossier, **options MACRO) ;
+    reglages des vues dans VUE_ENSEMBLE et MACRO. La macro remplit l'image :
+    l'avertissement « le produit entre dans la zone de fondu » y est normal.
+    Un rendu final macro dure 6 a 9 min : le lancer en arriere-plan.
 """
 
 import math
@@ -137,7 +147,7 @@ Z_PLATINE = 0.28            # dessus de la semelle de la platine
 YC, ZC = 1.055, 1.45        # axe du cylindre
 R_CYL = 0.625               # rayon du cylindre
 X_CYL = (0.12, 1.855)       # corps du cylindre
-PICOT_R = 0.0165            # rayon d'un picot
+PICOT_R = 0.020             # rayon d'un picot (fil d'acier de 0,4 mm)
 PICOT_L = 0.062             # saillie d'un picot
 JEU_POINTE = 0.035          # jeu entre le cylindre et le dessous des pointes
 ANGLE_POINTE = 30.0         # pointes sous l'avant du cylindre (degres sous l'horizontale)
@@ -153,7 +163,7 @@ Y_PEIGNE_AVANT = -2.05
 RACINES = (-0.92, -0.36)    # fond des fentes : lame grave, lame aigue
 
 BARILLET = (-1.31, 1.18)    # axe du barillet (et de la cle)
-BARILLET_TAILLE = (2.06, 1.98, 0.93)   # lx, ly, rayon des coins
+BARILLET_TAILLE = (2.06, 1.98, 0.74)   # lx, ly, rayon des coins (carre tres arrondi, cf. plan cote)
 Z_BARILLET = (0.85, 2.12)
 
 PONT = (-1.15, -0.64)       # axe du regulateur
@@ -335,13 +345,13 @@ def _mat_acier_peigne(nom):
     bruit = a.n('ShaderNodeTexNoise', {'Vector': stries.outputs[0], 'Scale': 1.0, 'Detail': 4.0,
                                        'Roughness': 0.62})
     nuage = a.n('ShaderNodeTexNoise', {'Vector': tc.outputs['Object'], 'Scale': 3.0, 'Detail': 2.0})
-    rug = a.m('ADD', 0.20, a.m('MULTIPLY', a.m('SUBTRACT', bruit.outputs[0], 0.5), 0.16))
+    rug = a.m('ADD', 0.32, a.m('MULTIPLY', a.m('SUBTRACT', bruit.outputs[0], 0.5), 0.16))
     rug = a.m('ADD', rug, a.m('MULTIPLY', a.m('SUBTRACT', nuage.outputs[0], 0.5), 0.06), borne=True)
     bosse = a.n('ShaderNodeBump', {'Strength': 0.035, 'Distance': 0.01, 'Height': bruit.outputs[0]})
     tang = a.n('ShaderNodeTangent', direction_type='UV_MAP')
     tang.uv_map = 'UVMap'
     bsdf = a.n('ShaderNodeBsdfPrincipled', {
-        'Base Color': (0.57, 0.58, 0.59, 1.0), 'Metallic': 1.0, 'Roughness': rug,
+        'Base Color': (0.47, 0.48, 0.49, 1.0), 'Metallic': 1.0, 'Roughness': rug,
         'Normal': bosse.outputs[0], 'Anisotropic': 0.55,
     })
     a.lier(tang.outputs[0], bsdf.inputs['Tangent'])
@@ -362,21 +372,21 @@ def materiaux(finition, prefixe='Meca'):
     m['ailette'] = studio.mat_plastique('#151515', rugosite=0.42, nom=p + 'Plastique noir')
     m['ombre'] = studio.mat_plastique('#0d0d0d', rugosite=0.6, nom=p + 'Fond sombre')
     if finition == 'laiton':
-        m['platine'] = studio.mat_metal('laiton_dore', rugosite=0.17, grain=0.25)
+        m['platine'] = studio.mat_metal('laiton_dore', rugosite=0.24, grain=0.3)
         m['cylindre'] = studio.mat_metal('laiton_dore', rugosite=0.16, anisotropie=0.45, axe='X')
-        m['barillet'] = studio.mat_metal('laiton_dore', rugosite=0.15)
-        m['carter'] = studio.mat_metal('laiton_dore', rugosite=0.18)
+        m['barillet'] = studio.mat_metal('laiton_dore', rugosite=0.21)
+        m['carter'] = studio.mat_metal('laiton_dore', rugosite=0.24)
         m['pont'] = studio.mat_metal('laiton', couleur=(0.93, 0.80, 0.52), rugosite=0.24)
         m['roue'] = studio.mat_plastique('#d2a93a', rugosite=0.32, nom=p + 'Plastique jaune')
         m['cle'] = studio.mat_metal('laiton_dore', rugosite=0.2)
         m['bague'] = studio.mat_plastique('#efe6cf', rugosite=0.35, nom=p + 'Bague')
     else:
-        m['platine'] = studio.mat_metal('zinc_moule', couleur=(0.58, 0.585, 0.59), rugosite=0.5, grain=0.6)
+        m['platine'] = studio.mat_metal('zinc_moule', couleur=(0.50, 0.505, 0.51), rugosite=0.48, grain=0.6)
         m['cylindre'] = studio.mat_metal('nickel_poli', couleur=(0.66, 0.645, 0.61), rugosite=0.3,
                                          anisotropie=0.5, axe='X')
         m['barillet'] = studio.mat_plastique('#b0aa9e', rugosite=0.5, nom=p + 'Plastique gris-beige')
         m['carter'] = m['barillet']
-        m['pont'] = studio.mat_metal('nickel_poli', couleur=(0.68, 0.665, 0.635), rugosite=0.15)
+        m['pont'] = studio.mat_metal('nickel_poli', couleur=(0.66, 0.65, 0.63), rugosite=0.33)
         m['roue'] = studio.mat_plastique('#dcd9d1', rugosite=0.38, nom=p + 'Plastique blanc')
         m['cle'] = studio.mat_metal('nickel_poli', couleur=(0.66, 0.65, 0.62), rugosite=0.22)
         m['bague'] = studio.mat_plastique('#ece9e2', rugosite=0.3, nom=p + 'Bague')
@@ -511,7 +521,7 @@ def _peigne(M, objets, P, lame_pincee=None, levee=0.0):
     for k, x in enumerate(xs):
         y0 = _y_racine(x) - 0.03
         x0, x1 = x - LARG_LAME / 2, x + LARG_LAME / 2
-        z1, z0 = zt, zt - EP_LAME
+        z1, z0 = zt - 0.0006, zt - EP_LAME     # 6 microns sous le talon : pas de faces coplanaires
         som = [(x0, y0, z0), (x1, y0, z0), (x1, Y_POINTE, z0), (x0, Y_POINTE, z0),
                (x0, y0, z1), (x1, y0, z1), (x1, Y_POINTE, z1), (x0, Y_POINTE, z1)]
         if k == lame_pincee and levee:
@@ -684,7 +694,11 @@ def _regulateur(M, objets, P):
     ypied = -1.98
     contour_p = _tole_pliee(yb, z1, e, rp, zb, ypied)
     patte = _prisme(P + 'Patte', contour_p, xc - larg / 2, xc + larg / 2, axe='X', angle_lisse=50.0)
-    pont = _joindre([disque, patte], P + 'Pont')
+    # union exacte : le recouvrement disque / patte avait des faces coplanaires (bande noire au rendu)
+    studio.booleen(disque, patte, operation='UNION')
+    pont = disque
+    pont.name = P + 'Pont'
+    studio.lisser(pont, angle=50)
     studio.appliquer(pont, M['pont'])
     studio.biseau(pont, largeur=0.01, segments=2, angle=40)
     objets.append(pont)
@@ -844,10 +858,12 @@ def construire(finition='nickel', cle=True, degagement_cle=0.55, angle_cle=0.0, 
 #: et les picots se lisent mieux), proche de l'angle des photos du fournisseur.
 VUE_ENSEMBLE = dict(vue='trois-quarts', azimut=-25.0, elevation=40.0)
 
-#: Macro : picot en prise sous la lame 12 (re aigu, 7e note de l'air), vue de
-#: l'avant droit, longue focale, faible profondeur de champ.
-MACRO = dict(note_en_prise=6, azimut=34.0, elevation=24.0, focale=150.0, ouverture=0.35,
-             cadre=(0.72, 1.92, 0.05, 1.70, 1.0, 2.12), cible_dz=0.20)
+#: Macro : le picot de la 9e note (la, lame 6) souleve sa lame ; au-dessus des
+#: pointes, l'escalier des 8 picots qui viennent de jouer (mi re# mi re# mi si re do).
+#: Vue de l'avant un peu a gauche, longue focale, faible profondeur de champ.
+#: cible et mise_au_point sont des decalages (cm) par rapport a la pointe pincee.
+MACRO = dict(note_en_prise=8, azimut=-14.0, elevation=14.0, focale=150.0, ouverture=0.45,
+             distance=7.0, cible=(0.36, 0.12, 0.07), mise_au_point=(0.0, -0.02, -0.03))
 
 
 def scene_ensemble(finition='nickel'):
@@ -867,25 +883,21 @@ def scene_macro(**options):
     p.update(options)
     studio.reinitialiser()
     m = construire(finition='nickel', cle=False, note_en_prise=p['note_en_prise'])
-    lame, x, y, z = m['reperes']['note_pincee'][:4]
-    x0, x1, y0, y1, z0, z1 = p['cadre']
-    cadre = studio.pave('Cadre macro', x1 - x0, y1 - y0, z1 - z0, chanfrein=0.0,
-                        position=((x0 + x1) / 2, (y0 + y1) / 2, z0))
-    cadre.hide_render = True
-    cadre['hors_cadrage'] = True
-    return m, cadre, (x, y, z), p
+    return m, tuple(m['reperes']['note_pincee'][1:4]), p
 
 
-def rendre_macro(fond, brouillon=True, nom=None, echantillons=220, **options):
-    m, cadre, pointe, p = scene_macro(**options)
+def rendre_macro(fond, brouillon=True, nom=None, echantillons=220, dossier=None, **options):
+    """Gros plan « chaque picot souleve une lame » (reglages : MACRO, remplacables
+    par mot-cle). Le produit remplit l'image : l'avertissement « zone de fondu »
+    du studio est attendu pour cette vue (fondu doux du bord vers le fond)."""
+    m, pointe, p = scene_macro(**options)
     x, y, z = pointe
-    mise_au_point = (x, y - 0.02, z - 0.03)
-    cible = (x, y + 0.10, z + p['cible_dz'])
-    r = studio.rendre(nom or 'mecanisme-macro', fond, vue='trois-quarts', azimut=p['azimut'],
-                      elevation=p['elevation'], focale=p['focale'], ouverture=p['ouverture'],
-                      mise_au_point=mise_au_point, cible=cible, cadrer_sur=[cadre], marge=1.0,
-                      brouillon=brouillon, echantillons=echantillons)
-    return r
+    c, f = p['cible'], p['mise_au_point']
+    return studio.rendre(nom or 'mecanisme-macro', fond, vue='trois-quarts', azimut=p['azimut'],
+                         elevation=p['elevation'], focale=p['focale'], ouverture=p['ouverture'],
+                         mise_au_point=(x + f[0], y + f[1], z + f[2]),
+                         cible=(x + c[0], y + c[1], z + c[2]), distance=p['distance'],
+                         brouillon=brouillon, echantillons=echantillons, dossier=dossier)
 
 
 if __name__ == '__main__':

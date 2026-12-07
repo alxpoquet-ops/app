@@ -247,7 +247,10 @@ VUES = {
     # (meme cadrage pour les deux ambiances) ; leger decalage a gauche : l'ombre
     # portee part vers la droite (cle en haut a gauche)
     'trois-quarts': dict(vue='trois-quarts', marge=1.32, decalage=(-0.02, 0.0)),
-    'face': dict(vue='face', marge=1.32, decalage=(-0.02, 0.0)),
+    # face : l'ombre portee (cle en haut a gauche) file loin vers la droite sur le
+    # sol vu de face ; marge 1,55 et boite decalee a gauche pour la garder hors
+    # de la bande de fondu (a 1,32 elle y entrait, encore dense, en clair)
+    'face': dict(vue='face', marge=1.55, decalage=(-0.065, 0.0)),
     # controle de matiere : cadre serre sur le coin avant gauche (jamais livre)
     'gros-plan': dict(vue='trois-quarts', focale=135, marge=0.55, decalage=(0.0, 0.0)),
 }
