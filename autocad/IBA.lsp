@@ -1193,22 +1193,24 @@
 ;; détaillé, présentation, traceur, format (Entrée = celui en cours), unités, orientation, à l'envers,
 ;; zone, 2 coins, échelle, décalage, styles, table, épaisseurs, épaisseurs à l'échelle, espace papier
 ;; d'abord, masquer, fichier (Entrée), enregistrer les changements, tracer.
-(defun iba:pdf-regler (bb dev / ce)
+(defun iba:pdf-regler (bb dev papier / ce n)
   (setq ce (getvar "CMDECHO"))
   (setvar "CMDECHO" 0)
-  (command "_.-PLOT" "_Y" "" dev "" "_M" "_P" "_N" "_W"
+  (command "_.-PLOT" "_Y" "" dev (cond (papier) ("")) "_M" "_P" "_N" "_W"
            (list (car bb) (cadr bb)) (list (caddr bb) (cadddr bb))
            "1:1" "_C" "_Y" *IBA:PDF-STYLES* "_Y" "_N" "_N" "_N" "" "_Y" "_N")
-  (while (> (getvar "CMDACTIVE") 0) (command "_N"))
+  (setq n 0)
+  (while (and (> (getvar "CMDACTIVE") 0) (< n 15)) (command "_N") (setq n (1+ n)))
+  (if (> (getvar "CMDACTIVE") 0) (command))
   (setvar "CMDECHO" ce)
 )
 ;;; ---------------------------------------------------------------------------
 ;;; Traceur PDF à la taille du cadre (AutoCAD LT 2026 et plus : fichiers traceur .pc3/.pmp en texte)
 ;;; ---------------------------------------------------------------------------
-;;; Pour un cadre de W x H mm, le Lisp écrit « IBA PDF WxH.pc3 » dans le dossier des traceurs et
-;;; « IBA PDF WxH.pmp » dans PMP Files : une copie du traceur DWG To PDF dont le seul format est
-;;; W x H mm, sans marges. Le traceur DWG To PDF de l'utilisateur n'est jamais modifié. Un fichier déjà
-;;; écrit pour la même taille est réutilisé. Pilote, version et langue sont lus dans « DWG To PDF.pc3 ».
+;;; Pour un cadre de W x H mm, le Lisp (ré)écrit « IBA PDF.pc3 » dans le dossier des traceurs et
+;;; « IBA PDF.pmp » dans PMP Files : une copie du traceur DWG To PDF dont le seul format personnalisé
+;;; est W x H mm, sans marges. Toujours les deux mêmes fichiers, remplacés à chaque impression. Le
+;;; traceur DWG To PDF de l'utilisateur n'est jamais modifié. Pilote, version et langue sont lus dans « DWG To PDF.pc3 ».
 (setq *IBA:PDF-PC3-MODELE*
   (list
     "PIAFILEVERSION_3.0,json"
@@ -1439,7 +1441,7 @@
       (setq l (substr l (+ i (strlen cle) 6)) j (strlen l))
       (while (and (> j 0) (/= (substr l j 1) "\"")) (setq j (1- j)))
       (if (> j 0) (substr l 1 (1- j))))))
-;; écrit (si besoin) le traceur W x H ; renvoie son nom (« IBA PDF 1708x541.pc3 ») ou nil si ce n'est pas
+;; écrit le traceur W x H ; renvoie (« IBA PDF.pc3 » nom-du-format) ou nil si ce n'est pas
 ;; possible (version d'AutoCAD dont les fichiers traceur ne sont pas en texte, dossiers introuvables)
 (defun iba:pdf-traceur (w h / cfg pmpd ref f l json drv ver loc nom pc3 pmp vals x)
   (setq cfg (iba:premier-dossier (getenv "PrinterConfigDir"))
@@ -1455,20 +1457,21 @@
       (close f)))
   (if (and json drv ver loc pmpd)
     (progn
-      (setq nom (strcat "IBA PDF " (itoa w) "x" (itoa h))
+      (setq nom "IBA PDF"
             pc3 (strcat cfg "\\" nom ".pc3") pmp (strcat pmpd "\\" nom ".pmp")
             vals (list (cons "@W@" (strcat (itoa w) ".0")) (cons "@H@" (strcat (itoa h) ".0"))
                        (cons "@A@" (strcat (itoa (* w h)) ".0")) (cons "@DRV@" drv) (cons "@VER@" ver) (cons "@LOC@" loc)
                        (cons "@PMP@" (iba:remplacer pmp "\\" "\\\\"))
                        (cons "@NOM@" (strcat "IBA PDF (" (itoa w) ".00 x " (itoa h) ".00 mm)"))))
       (foreach x (list (list pmp *IBA:PDF-PMP-MODELE*) (list pc3 *IBA:PDF-PC3-MODELE*))
-        (if (and (not (findfile (car x))) (setq f (open (car x) "w")))
+        (if (setq f (open (car x) "w"))
           (progn
             (foreach l (cadr x)
               (foreach v vals (setq l (iba:remplacer l (car v) (cdr v))))
               (write-line l f))
             (close f))))
-      (if (and (findfile pc3) (findfile pmp)) (strcat nom ".pc3"))))
+      (if (and (findfile pc3) (findfile pmp))
+        (list (strcat nom ".pc3") (strcat "IBA PDF (" (itoa w) ".00 x " (itoa h) ".00 mm)")))))
 )
 ;; format de papier enregistré dans la présentation : (traceur largeur hauteur), en mm
 (defun iba:pdf-format-actuel (/ d ed)
@@ -1477,7 +1480,12 @@
            (setq ed (dictsearch d (getvar "CTAB"))))
     (list (cdr (assoc 2 ed)) (cdr (assoc 44 ed)) (cdr (assoc 45 ed))))
 )
-(defun iba:outil-pdf (/ bb c p q w h f cree msg dev)
+;; objet LAYOUT de la présentation courante (liste DXF), pour le remettre tel quel après l'impression
+(defun iba:pdf-presentation (/ d)
+  (if (and (setq d (dictsearch (namedobjdict) "ACAD_LAYOUT")) (setq d (cdr (assoc -1 d))))
+    (dictsearch d (getvar "CTAB")))
+)
+(defun iba:outil-pdf (/ bb c p q w h f cree msg dev avant tr)
   (iba:accueil-bilan
     (cond
       ((= (strcase (getvar "CTAB")) "MODEL")
@@ -1502,8 +1510,10 @@
          "Impression PDF : aucun cadre, rien n'a été réglé."
          (progn
            (setq w (iba:pdf-haut (- (caddr bb) (car bb))) h (iba:pdf-haut (- (cadddr bb) (cadr bb))))
-           (setq dev (iba:pdf-traceur w h))
-           (iba:pdf-regler bb (cond (dev) (*IBA:PDF-TRACEUR*)))
+           (setq tr (iba:pdf-traceur w h) dev (car tr) avant (iba:pdf-presentation))
+           ;; réglages posés le temps de pré-remplir la fenêtre Tracer ; la présentation est remise
+           ;; comme avant ensuite
+           (iba:pdf-regler bb (cond (dev) (*IBA:PDF-TRACEUR*)) (cadr tr))
            (setq f (iba:pdf-format-actuel)
                  msg (strcat "Format à utiliser : " (itoa w) " x " (itoa h) " mm (largeur x hauteur)."))
            (if (or dev (and f (= (strcase (car f)) (strcase *IBA:PDF-TRACEUR*))
@@ -1523,7 +1533,9 @@
            (initdia)
            (command "_.PLOT")
            (while (> (getvar "CMDACTIVE") 0) (command pause))
-           (strcat "Impression PDF : cadre " (itoa w) " x " (itoa h) " mm, réglages enregistrés dans la présentation « " (getvar "CTAB") " »."))))))
+           (if (and avant (not (entmod avant)))
+             (princ "\nLa mise en page de la présentation n'a pas pu être remise comme avant."))
+           (strcat "Impression PDF : cadre " (itoa w) " x " (itoa h) " mm. La mise en page de la présentation « " (getvar "CTAB") " » n'est pas modifiée."))))))
 )
 (defun c:IBAPDF () (iba:outil-pdf) (princ))
 
