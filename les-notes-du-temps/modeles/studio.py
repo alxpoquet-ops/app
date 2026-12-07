@@ -1,135 +1,266 @@
 # -*- coding: utf-8 -*-
 """
-studio.py : studio de prise de vue virtuel commun (Blender Cycles, module bpy)
-=============================================================================
+studio.py : studio de prise de vue virtuel commun (Blender Cycles, module bpy 5.x)
+==================================================================================
 
-MODE D'EMPLOI
--------------
-Lancement d'un script de modele :
+Packshot de studio haut de gamme, identique pour tous les produits du site : meme
+plateau de lumieres, memes fonds, memes cadrages, meme gestion des couleurs.
+
+LANCEMENT
     /tmp/claude-0/s/036622984608/scratchpad/rendu-venv/bin/python \
         /home/user/app/les-notes-du-temps/modeles/<script>.py
+    (le message « CUEW initialization failed » est sans importance)
 
+EXEMPLE COMPLET
     import sys
     sys.path.insert(0, '/home/user/app/les-notes-du-temps/modeles')
     import studio
 
-    studio.reinitialiser()                       # scene vide, Cycles CPU, cm
-    corps = studio.boite_arrondie('Corps', 6, 6, 4, rayon=0.8,
-                                  mat=studio.mat_bois('erable', axe='X'))
-    produit = studio.regrouper([corps], 'Produit')
-    studio.rendre('essai', 'sombre', vue='trois-quarts', brouillon=True)
-    studio.rendre('essai', 'clair',  vue='trois-quarts', brouillon=True)
+    studio.reinitialiser()                        # TOUJOURS en premier
+    erable = studio.mat_bois('erable', axe='X')
+    corps = studio.boite_arrondie('Corps', 6, 6, 4, rayon=0.8, chanfrein=0.12, mat=erable)
+    axe = studio.cylindre('Axe', 0.3, 2.0, axe='X', position=(0, -4.0, 0.3), mat=studio.mat_metal('nickel_poli'))
+    produit = studio.regrouper([corps, axe], 'Produit')
+    for fond in ('sombre', 'clair'):                       # brouillons d'abord...
+        r = studio.rendre('essai', fond, vue='trois-quarts', brouillon=True)
+        print(r['png'], r['avertissements'])
+    # ... puis, brouillons valides, les finaux 1600 x 1200 (PNG + WebP)
+    for vue in ('trois-quarts', 'heros'):
+        for fond in ('sombre', 'clair'):
+            studio.rendre('boite-erable-' + vue, fond, vue=vue)
+    # -> assets/rendus/boite-erable-trois-quarts-sombre.webp, etc.
 
-Conventions
-    * 1 unite Blender = 1 cm. Produit pose sur le sol z = 0, centre sur
-      l'origine, face avant vers -Y, largeur le long de X.
-    * Les primitives de ce module ont leur origine AU CENTRE DE LEUR FACE
-      INFERIEURE (base a z = 0 local), sauf les cylindres/tubes couches
-      (axe 'X' ou 'Y') et les spheres, centres sur leur origine.
-    * Couleurs : soit une chaine '#rrggbb' (sRGB, pratique pour relever une
-      teinte sur une photo), soit un triplet de flottants LINEAIRES (r, v, b).
-      Attention : un pixel de photo n'est pas un albedo ; une teinte relevee
-      sur une photo tres exposee doit etre un peu assombrie (x 0,8 environ).
-    * Tout objet du decor porte la propriete obj['studio_decor'] ; le reste de
-      la scene est « le produit » (cadrage, masquage pour la plaque de fond).
+CONVENTIONS
+    * 1 unite Blender = 1 cm. Produit pose sur le sol z = 0, centre sur l'origine,
+      face avant vers -Y, largeur le long de X, hauteur le long de Z.
+    * Les primitives ont leur origine AU CENTRE DE LEUR FACE INFERIEURE (base a
+      z = 0 local), sauf : cylindres/tubes couches (axe 'X' ou 'Y') et spheres,
+      centres sur leur origine (poser a z = rayon).
+    * Couleurs : chaine '#rrggbb' (sRGB, relevee sur une photo) ou triplet de
+      flottants LINEAIRES (r, v, b). Un pixel de photo n'est pas un albedo : une
+      teinte relevee sur une photo bien exposee doit etre assombrie (x 0,8 env.).
+    * Tout objet du decor porte obj['studio_decor'] = True ; tout le reste de la
+      scene est « le produit » (cadrage, controles). Ne pas prefixer ses noms
+      d'objets ou de materiaux par 'Studio.' (reserve au decor).
 
-Ambiances (parametre « fond » de rendre)
+GESTION DES COULEURS (reinitialiser)
+    Transformation 'Khronos PBR Neutral', look 'None', exposition 0. Choisie apres
+    essais comparatifs sur le produit de demonstration : Standard sature et brule
+    les clairs (dessus de l'erable a (255, 255, 214)), Filmic et AgX delavent les
+    teintes (erable gris (232, 226, 213), velours rose (221, 92, 92) en clair) et
+    demandent +0,6 a +1,7 IL ; Khronos PBR Neutral
+    (concue pour le e-commerce) garde les couleurs de base fideles et adoucit
+    seulement les hautes lumieres. Les fonds restent exacts quel que soit ce
+    choix (la couleur du fond est inversee a travers la transformation).
+
+AMBIANCES (parametre « fond » de rendre)
     'sombre' : fond anthracite, bord exact #121317, halo discret derriere le
-               produit, reflet doux au sol.
-    'clair'  : fond papier chaud, bord exact #f1eee8, ombre de contact douce.
+               produit (centre ~ (37, 39, 43)), sol tres legerement brillant :
+               reflet doux du produit.
+    'clair'  : fond papier chaud, bord exact #f1eee8, ombre de contact courte
+               et douce, reflet a peine perceptible. Lampes x 0,88 et « drapeau
+               noir » (le sol clair renvoie moitie moins de lumiere sur le produit)
+               pour garder le modele des volumes.
+    Plateau de lumieres (tourne avec la camera : la cle est TOUJOURS en haut a
+    gauche de l'image) : grande boite a lumiere cle haut gauche devant,
+    debouchage large a droite, contre-jour large derriere (degrade vertical :
+    reflets degrades sur les dessus brillants), deux bandes arriere (liseres
+    sur les silhouettes, reflets verticaux dans les metaux), carte de face
+    derriere l'appareil, carte de plafond (reflets seulement, n'eclaire pas les
+    matieres mates). Les boites a lumiere ont des bords adoucis (reflets
+    naturels). Le sol a son propre eclairage (soleils lies au sol seul), d'ou
+    un fond parfaitement regulier.
 
-Scene
+SCENE
     reinitialiser(transformation=None, look=None)
-        Scene vide, Cycles CPU, debruiteur OIDN, unite cm, gestion des
-        couleurs retenue apres essais (voir TRANSFORMATION ci-dessous).
+        Scene vide, Cycles CPU, debruiteur OpenImageDenoise (passes albedo +
+        normale, prefiltre precis), echantillonnage adaptatif, caustiques
+        coupees, unite cm, gestion des couleurs ci-dessus. Les arguments ne
+        servent qu'aux essais (ex. reinitialiser('AgX', 'AgX - Punchy')).
 
-Materiaux (retournent un bpy.types.Material)
-    mat_acrylique(nom='Acrylique', teinte=(0.985, 0.995, 1.0), rugosite=0.0,
-                  ior=1.49)
-        PMMA transparent. Les rayons d'ombre le traversent (ombre legere, plus
-        dense sur les aretes) : ce qui est DANS une boite en acrylique est
-        donc eclaire normalement par les lampes. Modeliser l'acrylique en
-        volume ferme (paroi avec epaisseur : boite_creuse), jamais en simple
-        surface.
-    mat_metal(nom, couleur=None, rugosite=None, anisotropie=0, grain=None,
-              axe='Z')
-        « nom » peut etre un prereglage de METAUX : 'nickel_poli',
-        'acier_poli', 'zinc_moule' (gris satine, grain de fonderie),
-        'laiton_dore', 'laiton', 'acier_brosse'. couleur/rugosite/grain
-        remplacent alors les valeurs du prereglage. Sinon donner couleur et
-        rugosite. anisotropie 0..1 (stries de tournage autour de « axe »).
-    mat_plastique(couleur, rugosite=0.4, nom=None)
-    mat_bois(essence='erable', axe='X', echelle=1.0, vernis=0.0, graine=0.0,
-             couleurs=None, nom=None)
-        essences : 'erable' (tres clair, creme, fil fin) et 'bois_clair'
-        (hetre/pin clair, cernes un peu plus marques, mouchetures). « axe » =
-        direction du fil dans le repere LOCAL de l'objet ('X', 'Y' ou 'Z').
-        graine : decale le veinage (pieces voisines differentes).
-        couleurs=(clair, fonce) pour imposer d'autres teintes.
-    mat_velours(couleur='#7d1620', nom=None)
+MATERIAUX (retournent un bpy.types.Material)
+    mat_acrylique(nom='Acrylique', teinte=(0.985, 0.995, 1.0), rugosite=0.0, ior=1.49)
+        PMMA transparent, teinte lineaire tres legerement froide. Aretes
+        lumineuses par reflexion totale. Les rayons d'ombre le traversent (ombre
+        legere, plus dense sur les aretes vues de biais) : ce qui est DANS une
+        boite en acrylique est eclaire normalement. Toujours en volume ferme
+        avec epaisseur (boite_creuse, boite_arrondie), jamais en surface simple.
+    mat_metal(nom, couleur=None, rugosite=None, anisotropie=0, grain=None, axe='Z')
+        nom = prereglage de METAUX (couleur = reflectance lineaire) :
+          'nickel_poli'  (0.70, 0.66, 0.59) rugosite 0.10           chrome/nickel chaud
+          'acier_poli'   (0.62, 0.63, 0.64) rugosite 0.16           cylindre, peigne poli
+          'zinc_moule'   (0.50, 0.51, 0.52) rugosite 0.46, grain 0.5 platine de mouvement, gris satine
+          'laiton_dore'  (1.00, 0.74, 0.30) rugosite 0.14           mouvement dore
+          'laiton'       (0.89, 0.74, 0.40) rugosite 0.22           laiton naturel
+          'acier_brosse' (0.60, 0.61, 0.62) rugosite 0.30, anisotropie 0.6
+        couleur / rugosite / grain explicites remplacent ceux du prereglage ; un
+        nom libre (ex. 'vis') exige couleur et rugosite. anisotropie 0..1 :
+        reflets etires (stries de tournage autour de « axe » LOCAL : 'X' pour un
+        cylindre couche le long de X). Piege : anisotropie=0 ne desactive pas
+        celle d'un prereglage (passer 1e-6). Rugosite legerement modulee
+        (pas de metal « parfait » synthetique).
+    mat_plastique(couleur='#8c8c8c', rugosite=0.4, nom=None)
+        Plastique opaque (ABS, POM...).
+    mat_bois(essence='erable', axe='X', echelle=1.0, vernis=0.0, graine=0.0, couleurs=None, nom=None)
+        Veinage procedural fin (cernes de largeur et d'intensite variables,
+        fibres, ondulation lente du fil) en coordonnees LOCALES de l'objet.
+          'erable'     clair '#dccbb0', fonce '#c8b391' : creme pale (cale sur la
+                       photo de la petite boite en erable), fil tres discret.
+          'bois_clair' clair '#d9bd94', fonce '#b8986c' : hetre / pin clair des
+                       boites a manivelle, cernes plus marques, mouchetures.
+        axe = direction du fil dans le repere local ('X', 'Y' ou 'Z') : les
+        faces paralleles au fil montrent des lignes, les faces perpendiculaires
+        le bois de bout (arcs). echelle > 1 : cernes plus larges. vernis 0..1 :
+        couche brillante (laisser 0 pour un bois brut satine). graine : decale le
+        motif (deux panneaux voisins differents). couleurs=('#clair', '#fonce')
+        pour d'autres teintes. Le motif suit l'origine et l'echelle de l'objet :
+        appliquer l'echelle (pas de obj.scale) pour garder un fil a la bonne taille.
+    mat_velours(couleur='#720a0c', nom=None)
+        Velours / floc : rouge profond par defaut (cale sur l'ecrin a bijoux :
+        rendu ~ (95..130, 3..10, 3..10)), lustre rose pale sur les aretes.
     mat_miroir(nom='Miroir')
+        Miroir argente (reflet net, tres legerement froid).
 
-Geometrie (retournent un bpy.types.Object deja lie a la scene, lisse ;
-tous acceptent position=(x, y, z), rotation=(rx, ry, rz) en degres, mat=...)
-    boite_arrondie(nom, lx, ly, lz, rayon, chanfrein=0.05, segments=12)
-        prisme plein a coins arrondis en plan (rayon), aretes haut/bas
-        adoucies (chanfrein = rayon du conge).
-    boite_creuse(nom, lx, ly, lz, rayon, epaisseur_paroi, epaisseur_fond,
-                 chanfrein=0.05, segments=12, rayon_int=None, conge_fond=None)
-        meme enveloppe, evidee par le dessus (maillage ferme, sans booleen).
-        rayon_int = rayon des coins de la cavite (defaut rayon - paroi).
-    profil_arrondi(nom, lx, ly, rayon, profil, conges=None, segments=12, ...)
-        outil general : profil = [(retrait, z), ...] du bas vers le haut ;
-        retrait = distance vers l'interieur depuis le contour lx x ly.
-        conges = rayon d'arrondi de chaque point du profil (0 = vif).
+GEOMETRIE (retournent un bpy.types.Object deja lie a la scene, ombrage lisse
+avec aretes vives au-dela de 40 deg et normales ponderees ; toutes acceptent
+position=(x, y, z), rotation=(rx, ry, rz) en DEGRES, mat=materiau)
+    boite_arrondie(nom, lx, ly, lz, rayon, chanfrein=0.05, segments=12, chanfrein_bas=None, seg_chanfrein=4)
+        Prisme plein lx x ly x lz, coins arrondis en plan (rayon), aretes du
+        haut et du bas adoucies (chanfrein = rayon du conge, en cm).
+    boite_creuse(nom, lx, ly, lz, rayon, epaisseur_paroi, epaisseur_fond, chanfrein=0.05,
+                 segments=12, rayon_int=None, conge_fond=None, seg_chanfrein=4)
+        Meme enveloppe, evidee par le dessus : maillage ferme d'un seul tenant,
+        sans booleen (ideal pour l'acrylique). rayon_int = rayon des coins de
+        la cavite (defaut rayon - paroi). Couvercle : une seconde boite_creuse
+        retournee, rotation=(180, 0, 0) et position z = hauteur totale (sa base
+        devient son dessus).
+    profil_arrondi(nom, lx, ly, rayon, profil, conges=None, segments=12, seg_conge=4,
+                   boucher=(True, True), rayon_de=None)
+        Outil general « rectangle arrondi de section variable » : profil =
+        [(retrait, z), ...] du bas vers le haut (retrait = distance vers
+        l'interieur depuis le contour lx x ly), conges = rayon d'arrondi de chaque
+        point (0 = vif). Pour moulures, couvercles a feuillure, socles...
     plaque(nom, lx, ly, epaisseur, rayon=0.0, chanfrein=0.02, segments=8)
-    pave(nom, lx, ly, lz, chanfrein=0.03)
-    cylindre(nom, rayon, hauteur, axe='Z', chanfrein=0.02, segments=48,
-             centre=None)       axe 'Z' = debout (base a z=0), 'X'/'Y' = couche
-                                (centre sur l'origine : poser a z = rayon)
-    tube(nom, rayon_ext, rayon_int, hauteur, axe='Z', chanfrein=0.02, ...)
-    revolution(nom, profil, segments=48, axe='Z', conges=None, boucle=False,
-               centre=False)    profil = [(r, z), ...] ; tour general
+    pave(nom, lx, ly, lz, chanfrein=0.03)          toutes aretes adoucies
+    cylindre(nom, rayon, hauteur, axe='Z', chanfrein=0.02, segments=48, centre=None)
+        axe 'Z' : debout, base a z = 0 ; 'X' ou 'Y' : couche, centre sur son
+        origine (le poser a z = rayon). centre force l'un ou l'autre.
+    tube(nom, rayon_ext, rayon_int, hauteur, axe='Z', chanfrein=0.02, segments=48, centre=None)
+    revolution(nom, profil, segments=48, axe='Z', conges=None, seg_conge=4, boucle=False, centre=False)
+        Tour general : profil = [(r, z), ...] ; r = 0 aux extremites ferme en
+        pointe, sinon bouchon plat ; boucle=True : profil ferme (anneau, gorge).
     sphere(nom, rayon, segments=32)
-    maillage(nom, sommets, faces)        maillage libre
+    maillage(nom, sommets, faces, lisse=False)     maillage libre (normales recalculees)
     booleen(obj, outil, operation='DIFFERENCE', garder_outil=False)
-        booleen exact APPLIQUE (creuser, percer, unir) ; l'outil est supprime.
-    biseau(obj, largeur=0.03, segments=3, angle=30)   adoucit les aretes vives
-    lisser(obj, angle=40)       ombrage lisse + aretes vives au-dela de l'angle
-    appliquer(obj, mat)         materiau unique (obj ou liste d'objets)
+        Booleen EXACT applique (creuser, percer : 'DIFFERENCE' ; 'UNION' ;
+        'INTERSECT') ; l'outil est supprime. A faire AVANT biseau().
+    biseau(obj, largeur=0.03, segments=3, angle=30)   adoucit les aretes vives (modificateur)
+    lisser(obj, angle=40, ponderer=True)               ombrage lisse + aretes vives
+    appliquer(obj, mat)        materiau unique (objet ou liste d'objets)
     placer(obj, position=None, rotation=None)
-    regrouper(objets, nom)      Empty parent a l'origine, le retourne
-    tourner(racine, angle_degres)   plateau tournant (lampes et camera fixes)
-    poser_au_sol(racine)        translate pour que le point le plus bas soit z=0
-    objets_produit()            objets hors decor
+    regrouper(objets, nom, position=(0, 0, 0))   Empty parent (transformations conservees)
+    tourner(racine, angle_degres, centre=None)
+        Plateau tournant : pivote le produit autour de l'axe vertical passant par
+        l'origine de « racine » (ou « centre »). Angle positif = sens
+        trigonometrique vu de dessus (+90 : la face -Y passe vers +X). Lampes et
+        camera ne bougent pas : c'est LA facon de montrer un autre cote du
+        produit en gardant l'eclairage commun.
+    poser_au_sol(racine=None, centrer=False)   point le plus bas a z = 0 (et centre en X, Y)
+    boite_englobante(objets=None) -> (mini, maxi)    en cm, geometrie evaluee
+    objets_produit(geometrie_seule=False)           objets hors decor
+    obj['hors_cadrage'] = True : objet rendu mais ignore par le cadrage et par
+        les controles de bord.
 
-Prise de vue
-    rendre(nom, fond, vue='trois-quarts', taille=(1600, 1200),
-           echantillons=220, brouillon=False, dossier=None, cible=None,
-           azimut=None, elevation=None, focale=85, marge=1.25, ouverture=None,
-           mise_au_point=None, distance=None, decalage=(0, 0), cadrer_sur=None)
-        -> dict {'png', 'webp', 'avertissements', 'duree', 'camera', ...}
-        vues : 'trois-quarts' (-35, 28), 'face' (0, 12), 'dessus' (-20, 62),
-               'heros' (-40, 16), 'profil' (-80, 15)  (azimut, elevation).
-        azimut 0 = camera devant (-Y) ; azimut NEGATIF = camera vers -X (on
-        voit la face avant et le flanc -X). Les lampes tournent avec la
-        camera (cle toujours en haut a gauche de l'image).
-        brouillon=True : moitie de la taille, 48 echantillons, PNG seul,
-        suffixe -brouillon.
-        PNG : /tmp/claude-0/s/036622984608/scratchpad/rendus-png/<nom>-<fond>.png
-        WebP (qualite 86, method 6) : assets/rendus/<nom>-<fond>.webp, ou
-        dans « dossier ».
-        ouverture = nombre f (profondeur de champ), mise_au_point = point 3D.
-    verifier_bords(chemin, fond) -> (ok, ecart_max)
+PRISE DE VUE
+    rendre(nom, fond, vue='trois-quarts', taille=(1600, 1200), echantillons=220,
+           brouillon=False, dossier=None, cible=None, azimut=None, elevation=None,
+           focale=85, marge=1.25, ouverture=None, mise_au_point=None, distance=None,
+           decalage=(0, 0), cadrer_sur=None, webp_sans_perte=False)
+      Installe le decor de l'ambiance (supprime le precedent, ne touche pas au
+      produit), cadre, rend, post-traite, ecrit, controle. Retourne un dict :
+        'png'   /tmp/claude-0/s/036622984608/scratchpad/rendus-png/<nom>-<fond>.png
+        'webp'  <dossier ou assets/rendus>/<nom>-<fond>.webp (None en brouillon)
+        'avertissements' liste de textes (vide = tout va bien), 'duree' (s),
+        'camera', 'distance' (cm), 'statistiques' : ecart_fond_bande (moyenne en
+        niveaux 0..255 du fond rendu vs couleur de bord, ~0,2-0,4),
+        produit_dans_fondu / ombre_dans_fondu / reflet_dans_fondu (pixels),
+        ecart_bord_png (0), ecart_bord_webp (<= 1), fond_centre.
+      vue (azimut, elevation en degres) :
+        'trois-quarts' (-35, 28)  vue catalogue par defaut
+        'face'         (0, 12)
+        'dessus'       (-20, 62)
+        'heros'        (-40, 16)  plus basse, plus dramatique
+        'profil'       (-80, 15)
+        azimut 0 = appareil devant (-Y) ; azimut NEGATIF = appareil vers -X (on
+        voit la face avant et le flanc -X). azimut / elevation remplacent ceux
+        de la vue ; cible=(x, y, z) fixe le point vise (sinon centre de la
+        boite englobante) ; distance (cm) force le recul (sinon calcule).
+      Cadrage automatique : la boite englobante projetee du produit occupe
+        1/marge de l'image dans sa dimension limitante (1,25 -> 80 %, soit
+        jusqu'au bord interieur de la bande de fondu). decalage=(dx, dy) en
+        fraction d'image (+dx : produit vers la droite). cadrer_sur=[objets] :
+        cadre sur une partie seulement. focale en mm (capteur 36 mm).
+      ouverture = nombre f (ex. 4) : profondeur de champ, mise au point a 40 %
+        de la profondeur du produit, ou sur le point mise_au_point=(x, y, z).
+      brouillon=True : moitie de la taille, 48 echantillons max, PNG seul,
+        suffixe -brouillon (ex. 800 x 600 en 25-35 s).
+      Final : seuil adaptatif SEUIL_ADAPTATIF = 0,04 (indiscernable de 0,012
+        apres debruitage, deux fois plus rapide). Mesure sur 4 coeurs, scene de
+        demonstration 1600 x 1200 : sombre ~140 s machine libre, 150-200 s
+        machine partagee avec un autre rendu ; clair 80-110 s. Une scene plus
+        lourde (mouvement complet dans l'acrylique) peut prendre davantage :
+        lancer au plus deux rendus finaux par commande (limite de 10 min).
+      Post-traitement : (1) une « plaque » du studio vide (petite, 24 ech.)
+        sert a ramener le fond exactement a la couleur de bord dans les 30 %
+        exterieurs ; (2) FONDU DE BORD sur les 10 % exterieurs de chaque cote
+        (courbe douce, derivees nulles) : les pixels du pourtour valent
+        EXACTEMENT #121317 ou #f1eee8 dans le PNG ; (3) tramage invisible
+        contre les bandes dans le fond sombre (nul sur le bord).
+      WebP (qualite 86, method 6) : un WebP avec perte (YUV 4:2:0) ne peut pas
+        restituer exactement ces deux couleurs (aucun triplet YUV ne s'y decode
+        avec libwebp) ; la bordure est precompensee pour que le bord DECODE soit
+        a 1 niveau au plus (ex. (18, 20, 22) pour #121317 ; (241, 237, 233) pour
+        #f1eee8) : invisible sur une section de page de la couleur exacte.
+        webp_sans_perte=True : bord exact au bit pres, fichier ~400-700 Ko au
+        lieu de 30-45 Ko.
+      Avertissements : « le produit entre dans la zone de fondu » (silhouette
+        projetee du produit reellement estompee), « l'ombre dense du produit
+        entre dans la zone de fondu » (sol assombri de plus de 10 % dans la
+        bande, hors silhouette) -> augmenter marge (1,35 a 1,45) ou recentrer
+        avec cible/decalage. Un reflet au sol coupe par le fondu n'est qu'une
+        information (affichee, pas un avertissement).
+    verifier_bords(chemin, fond, tolerance=0, profondeur=1) -> (ok, ecart_max)
+        Controle Pillow des pixels du pourtour d'un PNG ou d'un WebP.
+    ecrire_webp(image, fond, chemin, sans_perte=False, qualite=86) -> ecart
+        (Re)encode un PNG fini (chemin ou tableau uint8) avec la precompensation.
+    etalonner()
+        Remesure K_SOLEIL / K_DOME (eclairage du sol) : seulement si l'on modifie
+        DIRECTION_SOLEIL, ANGLE_SOLEIL ou ANGLE_DOME. Detruit la scene.
+    demo()   produit de demonstration (erable, nickel, acrylique, laiton, velours)
+        python studio.py [vues] [fonds] [--final]   ex. : studio.py heros clair
+        (les WebP de demonstration vont dans rendus-png/_webp-demo, jamais
+        dans assets/rendus).
 
-Pieges
-    * Appeler reinitialiser() AVANT de creer materiaux et objets.
-    * rendre() remplace le decor a chaque appel et ne touche pas au produit.
-    * Les lampes du produit n'eclairent pas le sol (liaison de lumiere) : le
-      sol a son propre eclairage uniforme, d'ou un fond parfaitement regulier.
-    * Caustiques desactivees : pas de lumiere concentree par l'acrylique.
-    * Un objet avec obj['hors_cadrage'] = True est rendu mais ignore par le
-      cadrage automatique.
+PIEGES
+    * reinitialiser() AVANT de creer materiaux et objets (il vide tout).
+    * rendre() remplace le decor a chaque appel ; on peut enchainer les ambiances
+      et les vues sur la meme scene. Fichiers intermediaires : rendus-png/_brut/.
+    * Les lampes tournent avec la camera : changer azimut ne change pas le cote
+      eclaire de l'image. Pour montrer un autre cote : tourner(racine, angle).
+    * Acrylique : volume ferme avec epaisseur ; pieces internes a 0,02 cm au
+      moins des parois (pas de faces confondues). Ne pas poser deux surfaces
+      exactement coplanaires (lame d'air de 0,005 a 0,02 cm), ni sur le sol
+      exactement (le sol est a z = -0,003 : z = 0 est correct).
+    * Caustiques coupees : pas de lumiere concentree par l'acrylique au sol.
+    * Rugosite < 0,05 sur un petit objet : reflets d'une seule lampe, peu
+      lisibles ; preferer 0,08 a 0,2 pour des metaux « polis » lisibles.
+    * Un grand produit (rayon englobant > 11 cm) agrandit tout le plateau en
+      proportion : l'eclairage reste identique d'un produit a l'autre.
+    * Produit large dans l'ambiance clair : l'ombre de contact part vers la
+      droite et l'arriere ; si l'avertissement d'ombre apparait, marge=1.35.
+    * Le brouillon sert a juger cadrage, matieres et lumiere ; ne livrer que des
+      rendus finaux (brouillon=False), et ne pas ecrire de WebP de test dans
+      assets/rendus (utiliser dossier=...).
 """
 
 import math
@@ -158,6 +289,11 @@ LOOK = 'None'
 
 FRACTION_FONDU = 0.10
 
+#: Seuil de bruit de l'echantillonnage adaptatif des rendus finaux : 0,04 est
+#: indiscernable de 0,012 apres debruitage OIDN (ecart moyen 0,6 niveau sur 255)
+#: et deux fois plus rapide (~2 min 20 au lieu de 4 min 30 en 1600 x 1200).
+SEUIL_ADAPTATIF = 0.04
+
 VUES = {
     'trois-quarts': (-35.0, 28.0),
     'face': (0.0, 12.0),
@@ -173,6 +309,7 @@ AMBIANCES = {
         'reflet_sol': 0.045,                 # part speculaire du sol
         'rugosite_sol': 0.22,
         'halo': 0.8,                         # gain d'albedo au centre de l'image
+        'rebond_sol': 1.0,                   # part de lumiere renvoyee par le sol sur le produit
         'soleil': 2.0, 'dome': 1.2,          # eclairage propre au sol
         'gain_lampes': 1.0,
     },
@@ -182,8 +319,9 @@ AMBIANCES = {
         'reflet_sol': 0.035,
         'rugosite_sol': 0.30,
         'halo': 0.0,
+        'rebond_sol': 0.5,                 # drapeau noir : garde le modele des volumes
         'soleil': 3.4, 'dome': 1.4,
-        'gain_lampes': 1.0,
+        'gain_lampes': 0.88,               # le fond clair debouche deja beaucoup
     },
 }
 
@@ -441,10 +579,10 @@ def mat_plastique(couleur='#8c8c8c', rugosite=0.4, nom=None):
 #: Essences de bois : teintes sRGB (claire / foncee), pas des cernes (cm),
 #: contraste des cernes, force des fibres, mouchetures, rugosite.
 ESSENCES = {
-    'erable':     dict(clair='#e3cba3', fonce='#cfb083', pas=0.19, contraste=0.55,
-                       fibres=0.40, mouchetures=0.0, rugosite=0.50),
-    'bois_clair': dict(clair='#dcbd8e', fonce='#bf9a66', pas=0.27, contraste=0.80,
-                       fibres=0.55, mouchetures=0.55, rugosite=0.55),
+    'erable':     dict(clair='#dccbb0', fonce='#c8b391', pas=0.21, contraste=0.50,
+                       fibres=0.36, mouchetures=0.0, rugosite=0.50, onde=0.55),
+    'bois_clair': dict(clair='#d9bd94', fonce='#b8986c', pas=0.28, contraste=0.80,
+                       fibres=0.50, mouchetures=0.45, rugosite=0.55, onde=0.85),
 }
 
 
@@ -470,18 +608,32 @@ def mat_bois(essence='erable', axe='X', echelle=1.0, vernis=0.0, graine=0.0, cou
     def bruit(vec, detail=2.0, rug=0.5):
         return a.n('ShaderNodeTexNoise', {'Vector': vec, 'Scale': 1.0, 'Detail': detail, 'Roughness': rug})
 
-    # ondulation lente du fil
-    onde = bruit(carte(0.11, 0.11, 0.028), 2.0)
+    def bruit_1d(w, detail=1.0):
+        nd = a.n('ShaderNodeTexNoise', {'W': w, 'Scale': 1.0, 'Detail': detail, 'Roughness': 0.5},
+                 noise_dimensions='1D')
+        return nd.outputs[0]
+
+    # ondulation lente du fil (sans detail fin : pas de vaguelettes en bois de bout)
+    onde = bruit(carte(0.10, 0.10, 0.028), 0.0)
     so = a.n('ShaderNodeSeparateXYZ', {0: onde.outputs[1]})
     sp = a.n('ShaderNodeSeparateXYZ', {0: base})
-    x2 = a.m('ADD', a.m('ADD', sp.outputs[0], 41.0), a.m('MULTIPLY', a.m('SUBTRACT', so.outputs[0], 0.5), 1.1))
-    y2 = a.m('ADD', a.m('ADD', sp.outputs[1], 23.0), a.m('MULTIPLY', a.m('SUBTRACT', so.outputs[1], 0.5), 1.1))
+    amp = p.get('onde', 1.0)
+    x2 = a.m('ADD', a.m('ADD', sp.outputs[0], 41.0), a.m('MULTIPLY', a.m('SUBTRACT', so.outputs[0], 0.5), amp))
+    y2 = a.m('ADD', a.m('ADD', sp.outputs[1], 23.0), a.m('MULTIPLY', a.m('SUBTRACT', so.outputs[1], 0.5), amp))
     r = a.m('SQRT', a.m('ADD', a.m('MULTIPLY', x2, x2), a.m('MULTIPLY', y2, y2)))
-    # cernes de largeur irreguliere
+    # cernes de largeur irreguliere : variation spatiale lente + variation d'un
+    # cerne a l'autre (bruit 1D sur le rayon, monotone : pas de repli)
     irr = bruit(carte(0.45, 0.45, 0.04), 1.0)
-    r2 = a.m('ADD', r, a.m('MULTIPLY', a.m('SUBTRACT', irr.outputs[0], 0.5), 1.6 * p['pas']))
-    t = a.m('FRACT', a.m('DIVIDE', r2, p['pas']))
+    r2 = a.m('ADD', r, a.m('MULTIPLY', a.m('SUBTRACT', irr.outputs[0], 0.5), 1.4 * p['pas']))
+    largeur = bruit_1d(a.m('ADD', a.m('DIVIDE', r2, 4.0 * p['pas']), 7.3 * graine + 0.5))
+    r2 = a.m('ADD', r2, a.m('MULTIPLY', a.m('SUBTRACT', largeur, 0.5), 1.2 * p['pas']))
+    anneau = a.m('DIVIDE', r2, p['pas'])
+    t = a.m('FRACT', anneau)
     cernes = a.rampe(t, [(0.0, 0.10), (0.45, 0.0), (0.80, 0.55), (0.94, 1.0), (1.0, 0.10)])
+    # intensite propre a chaque cerne (certains bien marques, d'autres presque absents)
+    force = bruit_1d(a.m('ADD', a.m('MULTIPLY', a.m('FLOOR', anneau), 0.61), 3.1 * graine + 11.0), 0.0)
+    force = a.n('ShaderNodeMapRange', {0: force, 1: 0.28, 2: 0.72, 3: 0.25, 4: 1.35}).outputs[0]
+    cernes = a.m('MULTIPLY', cernes, force)
     # fibres fines etirees le long du fil
     fib = bruit(carte(62.0, 62.0, 1.1), 3.0, 0.65)
     f2 = a.n('ShaderNodeMapRange', {0: fib.outputs[0], 1: 0.30, 2: 0.70, 3: 0.0, 4: 1.0}).outputs[0]
@@ -510,11 +662,11 @@ def mat_bois(essence='erable', axe='X', echelle=1.0, vernis=0.0, graine=0.0, cou
     return mat
 
 
-def mat_velours(couleur='#7d1620', nom=None):
+def mat_velours(couleur='#720a0c', nom=None):
     """Velours (floc) : fond mat sombre + reflet de fibres (sheen) en incidence rasante."""
     c = rvb(couleur)
     fond = tuple(v * 0.75 for v in c[:3]) + (1.0,)
-    clair = tuple(min(1.0, v * 1.6 + 0.06) for v in c[:3]) + (1.0,)
+    clair = tuple(min(1.0, v * 2.0 + 0.13) for v in c[:3]) + (1.0,)   # lustre rose pale (photo)
     mat, a = _nouveau_materiau(nom or 'Velours')
     tc = a.n('ShaderNodeTexCoord')
     nuage = a.n('ShaderNodeTexNoise', {'Vector': tc.outputs['Object'], 'Scale': 1.7,
@@ -526,7 +678,7 @@ def mat_velours(couleur='#7d1620', nom=None):
     bosse = a.n('ShaderNodeBump', {'Strength': 0.25, 'Distance': 0.01, 'Height': fibre.outputs[0]})
     bsdf = a.n('ShaderNodeBsdfPrincipled', {
         'Base Color': base, 'Metallic': 0.0, 'Roughness': 0.95,
-        'Specular IOR Level': 0.08, 'Sheen Weight': 1.0, 'Sheen Roughness': 0.38,
+        'Specular IOR Level': 0.08, 'Sheen Weight': 1.0, 'Sheen Roughness': 0.40,
         'Sheen Tint': clair, 'Normal': bosse.outputs[0],
     })
     _sortie(a, bsdf.outputs[0])
@@ -1132,7 +1284,16 @@ def _materiau_sol(fond, albedo, reflet=None):
     diff = a.n('ShaderNodeBsdfDiffuse', {'Color': teinte, 'Roughness': 0.0})
     refl = a.n('ShaderNodeBsdfGlossy', {'Color': (1.0, 1.0, 1.0, 1.0), 'Roughness': p['rugosite_sol']})
     mix = a.n('ShaderNodeMixShader', {0: p['reflet_sol'], 1: diff.outputs[0], 2: refl.outputs[0]})
-    _sortie(a, mix.outputs[0])
+    sortie = mix.outputs[0]
+    k = p.get('rebond_sol', 1.0)
+    if k < 1.0:
+        # « drapeau noir » : le sol renvoie moins de lumiere diffuse sur le produit
+        # (camera, reflets et refractions le voient tel quel)
+        noir = a.n('ShaderNodeBsdfDiffuse', {'Color': (0.0, 0.0, 0.0, 1.0)})
+        chemin = a.n('ShaderNodeLightPath')
+        fac = a.m('MULTIPLY', chemin.outputs['Is Diffuse Ray'], 1.0 - k)
+        sortie = a.n('ShaderNodeMixShader', {0: fac, 1: sortie, 2: noir.outputs[0]}).outputs[0]
+    _sortie(a, sortie)
     return mat
 
 
@@ -1148,7 +1309,11 @@ def _monde(fond, couleur_camera):
     fond_cam = a.n('ShaderNodeBackground', {'Color': cam, 'Strength': force})
     amb = a.n('ShaderNodeBackground', {'Color': tuple(p['ambiance']) + (1.0,), 'Strength': 1.0})
     chemin = a.n('ShaderNodeLightPath')
-    vu = a.m('MAXIMUM', chemin.outputs['Is Camera Ray'], chemin.outputs['Is Transmission Ray'])
+    # fond exact pour la camera, directement ou a travers l'acrylique (trajet fait
+    # uniquement de transmissions) ; ambiance du studio pour tout autre rayon, y
+    # compris ceux des pieces enfermees dans une boite transparente
+    vu = a.n('ShaderNodeMath', {0: chemin.outputs['Ray Depth'], 1: chemin.outputs['Transmission Depth'],
+                                2: 0.5}, operation='COMPARE').outputs[0]
     mix = a.n('ShaderNodeMixShader', {0: vu, 1: amb.outputs[0], 2: fond_cam.outputs[0]})
     out = a.n('ShaderNodeOutputWorld')
     a.lier(mix.outputs[0], out.inputs['Surface'])
@@ -1162,9 +1327,13 @@ def _viser(obj, position, cible):
     obj.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
 
 
-def _boite_a_lumiere(nom, position, cible, taille, puissance, parent, degrade=0.35, plancher=0.18):
+def _boite_a_lumiere(nom, position, cible, taille, puissance, parent, degrade=0.35, plancher=0.18,
+                     diffus=True, gradient=0.0):
     """Boite a lumiere (lampe surfacique) dont la face est plus douce sur les bords,
-    pour des reflets au degrade naturel dans les metaux et l'acrylique."""
+    pour des reflets au degrade naturel dans les metaux et l'acrylique.
+    diffus=False : carte de reflet pure (vue dans les surfaces brillantes, n'eclaire
+    pas les surfaces mates). gradient : 0..1, face plus lumineuse en haut qu'en bas
+    (moyenne conservee) : reflets degrades sur les dessus brillants."""
     lum = bpy.data.lights.new('Studio.' + nom, 'AREA')
     lum.shape = 'RECTANGLE'
     lum.size, lum.size_y = taille
@@ -1183,6 +1352,9 @@ def _boite_a_lumiere(nom, position, cible, taille, puissance, parent, degrade=0.
     f = a.m('MULTIPLY', fenetre(sp.outputs[0]), fenetre(sp.outputs[1]))
     norme = 1.0 / (plancher + (1.0 - plancher) * (1.0 - degrade) ** 2)
     force = a.m('MULTIPLY', a.m('ADD', plancher, a.m('MULTIPLY', f, 1.0 - plancher)), norme)
+    if gradient:
+        rampe = a.m('ADD', 1.0 - gradient, a.m('MULTIPLY', sp.outputs[1], 2.0 * gradient))
+        force = a.m('MULTIPLY', force, rampe)
     em = a.n('ShaderNodeEmission', {'Color': (1.0, 1.0, 1.0, 1.0), 'Strength': force})
     out = a.n('ShaderNodeOutputLight')
     a.lier(em.outputs[0], out.inputs['Surface'])
@@ -1191,6 +1363,7 @@ def _boite_a_lumiere(nom, position, cible, taille, puissance, parent, degrade=0.
     _scene().collection.objects.link(obj)
     _viser(obj, position, cible)
     obj.visible_camera = False
+    obj.visible_diffuse = bool(diffus)
     obj.parent = parent
     return obj
 
@@ -1210,24 +1383,27 @@ def _soleil(nom, direction_depuis, force, angle, parent):
 
 
 #: Plateau de lampes, dans le repere de la camera (camera en -Y, +X a droite
-#: de l'image) : (nom, position, taille, puissance en W pour l'echelle 1).
+#: de l'image) : (nom, position, taille, puissance en W pour l'echelle 1, options).
+#: options : {'diffus': False} = carte de reflet pure (n'eclaire pas le mat).
 LAMPES = [
-    ('Cle',         (-74.0, -62.0, 70.0), (120.0, 120.0), 1.63e5),  # haut gauche devant
-    ('Debouchage',  (88.0, -48.0, 32.0),  (100.0, 100.0), 0.50e5),  # droite, large et faible
-    ('ContreJour',  (10.0, 96.0, 68.0),   (150.0, 120.0), 1.10e5),  # derriere, large
-    ('Plafond',     (0.0, 8.0, 118.0),    (120.0, 120.0), 0.30e5),  # au-dessus
-    ('LisereG',     (-86.0, 52.0, 40.0),  (26.0, 100.0),  0.55e5),  # bande arriere gauche
-    ('LisereD',     (82.0, 62.0, 44.0),   (26.0, 100.0),  0.70e5),  # bande arriere droite
-    ('CarteFace',   (0.0, -165.0, 50.0),  (230.0, 150.0), 0.35e5),  # derriere la camera
+    ('Cle',         (-74.0, -62.0, 70.0), (120.0, 120.0), 1.63e5, {}),   # haut gauche devant
+    ('Debouchage',  (88.0, -48.0, 32.0),  (100.0, 100.0), 0.50e5, {}),   # droite, large et faible
+    ('ContreJour',  (10.0, 100.0, 70.0),  (200.0, 150.0), 0.90e5, {'gradient': 0.7}),  # derriere, degrade
+    ('Plafond',     (0.0, 8.0, 118.0),    (120.0, 120.0), 0.30e5, {'diffus': False}),  # reflets du dessus
+    ('LisereG',     (-86.0, 52.0, 40.0),  (26.0, 100.0),  0.55e5, {}),   # bande arriere gauche
+    ('LisereD',     (82.0, 62.0, 44.0),   (26.0, 100.0),  0.70e5, {}),   # bande arriere droite
+    ('CarteFace',   (0.0, -165.0, 50.0),  (230.0, 150.0), 0.35e5, {}),   # derriere la camera
 ]
-DIRECTION_SOLEIL = (-74.0, -62.0, 70.0)
+#: Soleil du sol : meme azimut que la cle, mais haut (55 deg) : ombre de contact
+#: courte et douce, qui reste hors de la bande de fondu.
+DIRECTION_SOLEIL = (-74.0, -62.0, 138.0)
 
 
-#: Luminance du sol par unite d'albedo et par unite de force (mesures de
+#: Luminance du sol par unite d'albedo et par unite de force (mesurees par
 #: etalonner(), vue Standard) : soleil incline, soleil « dome ».
-K_SOLEIL = 0.1869
-K_DOME = 0.3180
-ANGLE_SOLEIL = 26.0
+K_SOLEIL = 0.2608
+K_DOME = 0.3182
+ANGLE_SOLEIL = 30.0
 ANGLE_DOME = 150.0
 ALBEDO_MAX = 0.90
 Z_SOL = -0.003          # lame d'air : evite les faces coplanaires avec le produit
@@ -1291,10 +1467,10 @@ def _installer_decor(fond, centre_sol, hauteur_visee, azimut, echelle, albedo_fo
 
     e = echelle
     cible = (0.0, 0.0, hauteur_visee)
-    for nom, pos, taille, puissance in (LAMPES if lampes else []):
+    for nom, pos, taille, puissance, options in (LAMPES if lampes else []):
         o = _boite_a_lumiere(nom, (pos[0] * e, pos[1] * e, pos[2] * e + hauteur_visee),
                              cible, (taille[0] * e, taille[1] * e),
-                             puissance * e * e * p['gain_lampes'], racine)
+                             puissance * e * e * p['gain_lampes'], racine, **options)
         o.light_linking.receiver_collection = sans_sol
 
     f_soleil = p['soleil'] * gain_sol if soleil is None else soleil
@@ -1309,6 +1485,34 @@ def _installer_decor(fond, centre_sol, hauteur_visee, azimut, echelle, albedo_fo
     _monde(fond, couleur_camera)
     bpy.context.view_layer.update()
     return racine
+
+
+def etalonner():
+    """Mesure K_SOLEIL et K_DOME (luminance lineaire du sol par unite d'albedo et de
+    force) pour la geometrie actuelle des soleils du sol. A relancer seulement si
+    DIRECTION_SOLEIL, ANGLE_SOLEIL ou ANGLE_DOME changent ; reporter les valeurs
+    dans les constantes. Detruit la scene courante."""
+    res = {}
+    for nom, so, do in (('K_SOLEIL', 1.0, 0.0), ('K_DOME', 0.0, 1.0)):
+        reinitialiser('Standard', 'None')
+        amb = AMBIANCES['clair']['ambiance']
+        AMBIANCES['clair']['ambiance'] = (0.0, 0.0, 0.0)
+        try:
+            _installer_decor('clair', (0.0, 0.0), 2.0, 0.0, 1.0, albedo_force=(0.5, 0.5, 0.5),
+                             reflet=0.0, soleil=so, dome=do, lampes=False)
+        finally:
+            AMBIANCES['clair']['ambiance'] = amb
+        pts = np.array([[-5.0, -5.0, 0.0], [5.0, 5.0, 4.0]])
+        _camera(_cadrer(pts, -35.0, 28.0, 85.0, (160, 120), 1.25, None, None, (0.0, 0.0)), 85.0, None, None)
+        sc = _scene()
+        sc.render.resolution_x, sc.render.resolution_y = 160, 120
+        chemin = os.path.join(DOSSIER_PNG, '_brut', '_etalon.png')
+        os.makedirs(os.path.dirname(chemin), exist_ok=True)
+        _lancer_rendu(chemin, 100, 64, 0.005, 64)
+        res[nom] = float(_srgb_vers_lin(_lire(chemin).astype(np.float64)).mean() / 0.5)
+        os.remove(chemin)
+    print('[studio] etalonnage :', res)
+    return res
 
 
 # ---------------------------------------------------------------------------
@@ -1409,6 +1613,11 @@ def _poids_bord(n, fraction):
     return np.minimum(i, n - 1 - i) / (fraction * n)
 
 
+def _poids_fondu(larg, haut):
+    """Poids du fondu de bord (H, L) : 0 sur le pourtour, 1 au-dela de FRACTION_FONDU."""
+    return np.outer(_doux(_poids_bord(haut, FRACTION_FONDU)), _doux(_poids_bord(larg, FRACTION_FONDU)))
+
+
 def _flou(t, sigma=1.2):
     """Flou gaussien separable (bords prolonges) d'un tableau (H, L, C)."""
     r = max(1, int(math.ceil(3 * sigma)))
@@ -1437,7 +1646,59 @@ def _agrandir(t, larg, haut):
     return np.stack(canaux, axis=2)
 
 
-def _post_traiter(brut, plaque, fond, avertir):
+def _enveloppe(pts):
+    """Enveloppe convexe 2D (chaine monotone) d'un tableau (N, 2) -> liste de points."""
+    pts = np.unique(np.round(pts, 1), axis=0)
+    if len(pts) < 3:
+        return [tuple(p) for p in pts]
+    pts = pts[np.lexsort((pts[:, 1], pts[:, 0]))]
+
+    def demi(seq):
+        h = []
+        for p in seq:
+            while len(h) >= 2 and ((h[-1][0] - h[-2][0]) * (p[1] - h[-2][1])
+                                   - (h[-1][1] - h[-2][1]) * (p[0] - h[-2][0])) <= 0:
+                h.pop()
+            h.append(tuple(p))
+        return h
+
+    bas, haut = demi(pts), demi(pts[::-1])
+    return bas[:-1] + haut[:-1]
+
+
+def _silhouette(camera, larg, haut, objets=None):
+    """Masque (H, L) booleen des pixels couverts par le produit (union des enveloppes
+    convexes projetees de chaque objet) et coordonnees pixel de tous les sommets."""
+    from PIL import Image, ImageDraw
+    bpy.context.view_layer.update()
+    vue = np.array(camera.matrix_world.inverted())
+    t = camera.data.sensor_width / 2.0 / camera.data.lens
+    tx, ty = (t, t * haut / larg) if larg >= haut else (t * larg / haut, t)
+    masque = Image.new('L', (larg, haut), 0)
+    dessin = ImageDraw.Draw(masque)
+    tous = []
+    objets = objets if objets is not None else [o for o in objets_produit(True) if not o.hide_render
+                                                and not o.get('hors_cadrage', False)]
+    for o in objets:
+        try:
+            p = _points_produit([o])
+        except RuntimeError:
+            continue
+        c = p @ vue[:3, :3].T + vue[:3, 3]
+        prof = np.maximum(-c[:, 2], 1e-4)
+        px = (0.5 + c[:, 0] / prof / (2.0 * tx)) * larg
+        py = (0.5 - c[:, 1] / prof / (2.0 * ty)) * haut
+        q = np.stack([px, py], axis=1)
+        tous.append(q)
+        if len(q) > 40000:
+            q = q[np.random.default_rng(0).choice(len(q), 40000, replace=False)]
+        env = _enveloppe(q)
+        if len(env) >= 3:
+            dessin.polygon(env, fill=255)
+    return np.asarray(masque) > 0, (np.vstack(tous) if tous else np.zeros((0, 2)))
+
+
+def _post_traiter(brut, plaque, fond, avertir, silhouette=None):
     """Corrige le fond vers la couleur de bord exacte puis applique le fondu.
 
     Retourne (image uint8, statistiques).
@@ -1448,7 +1709,7 @@ def _post_traiter(brut, plaque, fond, avertir):
     pl = _agrandir(_lire(plaque), larg, haut).astype(np.float64)
 
     fx, fy = _poids_bord(larg, FRACTION_FONDU), _poids_bord(haut, FRACTION_FONDU)
-    poids = np.outer(_doux(fy), _doux(fx))                       # 0 au bord, 1 a l'interieur
+    poids = _poids_fondu(larg, haut)                             # 0 au bord, 1 a l'interieur
     # zone de correction du fond : totale dans la bande de fondu, nulle au centre
     cx = _doux((fx * FRACTION_FONDU - FRACTION_FONDU) / (0.30 - FRACTION_FONDU))
     cy = _doux((fy * FRACTION_FONDU - FRACTION_FONDU) / (0.30 - FRACTION_FONDU))
@@ -1462,24 +1723,46 @@ def _post_traiter(brut, plaque, fond, avertir):
         'fond_centre': tuple(int(round(v * 255)) for v in pl[haut // 2, larg // 2]),
     }
 
-    # produit ou ombre dense dans la bande de fondu ?
-    diff = np.abs(img - pl).max(axis=2)
-    dense = (diff > 0.10) & bande
-    stats['pixels_dans_fondu'] = int(dense.sum())
-    if dense.sum() > 0.0004 * larg * haut:
-        ys, xs = np.nonzero(dense)
-        cotes = []
+    # produit, ombre dense ou reflet dans la bande de fondu ?
+    def cotes(zone):
+        ys, xs = np.nonzero(zone)
+        c = []
         if (xs < FRACTION_FONDU * larg).any():
-            cotes.append('gauche')
+            c.append('gauche')
         if (xs >= larg - FRACTION_FONDU * larg).any():
-            cotes.append('droite')
+            c.append('droite')
         if (ys < FRACTION_FONDU * haut).any():
-            cotes.append('haut')
+            c.append('haut')
         if (ys >= haut - FRACTION_FONDU * haut).any():
-            cotes.append('bas')
-        avertir('le produit ou son ombre dense entre dans la zone de fondu (%s, %d px) : '
-                'augmenter « marge » ou recentrer avec « cible »/« decalage »'
-                % (', '.join(cotes), int(dense.sum())))
+            c.append('bas')
+        return ', '.join(c)
+
+    lum = np.array([0.2126, 0.7152, 0.0722])
+    ecart = (img - pl) @ lum                       # > 0 : plus clair que le fond vide
+    if silhouette is not None:
+        masque_p, sommets = silhouette
+        dans = ((sommets[:, 0] < FRACTION_FONDU * larg) | (sommets[:, 0] > larg * (1 - FRACTION_FONDU))
+                | (sommets[:, 1] < FRACTION_FONDU * haut) | (sommets[:, 1] > haut * (1 - FRACTION_FONDU)))
+        produit_bande = masque_p & bande
+        attenue = masque_p & (poids < 0.97)          # produit reellement estompe par le fondu
+        stats['produit_dans_fondu'] = int(produit_bande.sum())
+        if dans.any() and attenue.sum() > 0:
+            avertir('le produit entre dans la zone de fondu (%s, %d px) : augmenter « marge » '
+                    'ou recentrer avec « cible »/« decalage »' % (cotes(attenue), attenue.sum()))
+        hors = bande & ~masque_p
+    else:
+        hors = bande
+    ombre = (ecart < -0.10) & hors
+    reflet = (ecart > 0.10) & hors
+    stats['ombre_dans_fondu'] = int(ombre.sum())
+    stats['reflet_dans_fondu'] = int(reflet.sum())
+    stats['pixels_dans_fondu'] = int(ombre.sum() + reflet.sum() + stats.get('produit_dans_fondu', 0))
+    if ombre.sum() > 0.0004 * larg * haut:
+        avertir("l'ombre dense du produit entre dans la zone de fondu (%s, %d px) : augmenter "
+                "« marge » ou recentrer" % (cotes(ombre), ombre.sum()))
+    if reflet.sum() > 0.0004 * larg * haut:
+        print('[studio] info : reflet au sol adouci par le fondu (%s, %d px), sans gravite'
+              % (cotes(reflet), reflet.sum()))
     if stats['ecart_fond_bande'] > 4.0:
         avertir('fond rendu a %.1f niveaux (sur 255) de la couleur de bord : etalonnage a revoir'
                 % stats['ecart_fond_bande'])
@@ -1495,17 +1778,77 @@ def _post_traiter(brut, plaque, fond, avertir):
     return out8, stats
 
 
-def verifier_bords(chemin, fond, tolerance=0):
-    """Verifie que les pixels du bord valent la couleur de bord de l'ambiance.
-
-    Retourne (ok, ecart_max) ; ecart_max en niveaux 0..255.
-    """
+def verifier_bords(chemin, fond, tolerance=0, profondeur=1):
+    """Verifie que les pixels du pourtour (sur « profondeur » pixels) valent la couleur
+    de bord de l'ambiance. Retourne (ok, ecart_max) ; ecart_max en niveaux 0..255."""
     from PIL import Image
     t = np.asarray(Image.open(chemin).convert('RGB')).astype(np.int32)
     bord = np.array(_hex_rgb(AMBIANCES[fond]['bord']), dtype=np.int32)
-    lignes = np.concatenate([t[0], t[-1], t[:, 0], t[:, -1]])
-    ecart = int(np.abs(lignes - bord).max())
+    ecart = int(np.abs(_pourtour(t, profondeur) - bord).max())
     return ecart <= tolerance, ecart
+
+
+def _pourtour(t, m=1):
+    return np.concatenate([t[:m].reshape(-1, 3), t[-m:].reshape(-1, 3),
+                           t[:, :m].reshape(-1, 3), t[:, -m:].reshape(-1, 3)])
+
+
+#: Decalages (r, v, b) de la bordure envoyee a l'encodeur WebP qui donnent, apres
+#: decodage, un bord a 1 niveau au plus de la couleur exacte (qualite 86, method 6).
+DECALAGES_WEBP = {
+    'sombre': [(-1, 1, -2), (-1, 1, -1), (0, -1, -1), (0, 0, 0)],
+    'clair': [(-1, -2, 1), (-1, -1, 1), (-1, -1, 2), (0, 0, 0)],
+}
+
+
+def ecrire_webp(image, fond, chemin, sans_perte=False, qualite=86):
+    """Ecrit l'image finale (tableau uint8 (H, L, 3) ou chemin d'un PNG fini) en WebP.
+
+    Un WebP avec perte (YUV 4:2:0) NE PEUT PAS restituer exactement #121317 ni
+    #f1eee8 (aucun triplet YUV ne s'y decode avec libwebp). La bordure envoyee a
+    l'encodeur est donc precompensee (decalage fondu vers l'interieur) pour que le
+    bord DECODE soit a 1 niveau au plus de la couleur exacte (ecart invisible).
+    sans_perte=True : WebP sans perte, bord exact au bit pres (15 a 20 fois plus lourd).
+    Retourne l'ecart maximal (niveaux 0..255) du pourtour decode.
+    """
+    import io
+    from PIL import Image
+    if isinstance(image, str):
+        image = np.asarray(Image.open(image).convert('RGB'))
+    image = np.asarray(image, dtype=np.uint8)
+    bord = np.array(_hex_rgb(AMBIANCES[fond]['bord']), dtype=np.float64)
+    if sans_perte:
+        Image.fromarray(image, mode='RGB').save(chemin, 'WEBP', lossless=True, quality=100, method=6)
+        return verifier_bords(chemin, fond, profondeur=2)[1]
+    haut, larg = image.shape[:2]
+    zone = (1.0 - _poids_fondu(larg, haut))[:, :, None]
+    base = image.astype(np.float64)
+
+    def essai(d):
+        entree = np.clip(np.floor(base + np.array(d, dtype=np.float64) * zone + 0.5), 0, 255).astype(np.uint8)
+        tampon = io.BytesIO()
+        Image.fromarray(entree, mode='RGB').save(tampon, 'WEBP', quality=qualite, method=6)
+        donnees = tampon.getvalue()
+        dec = np.asarray(Image.open(io.BytesIO(donnees)).convert('RGB')).astype(np.float64)
+        e = np.abs(_pourtour(dec, 2) - bord)
+        return (float(e.max()), float(e.mean())), donnees
+
+    meilleur = None
+    for d in DECALAGES_WEBP.get(fond, [(0, 0, 0)]):
+        score, donnees = essai(d)
+        if meilleur is None or score < meilleur[0]:
+            meilleur = (score, donnees, d)
+        if score[0] <= 1.0:
+            break
+    if meilleur[0][0] > 1.0:            # cas imprevu : recherche elargie (~30 s)
+        import itertools
+        for d in itertools.product(range(-2, 3), repeat=3):
+            score, donnees = essai(d)
+            if score < meilleur[0]:
+                meilleur = (score, donnees, d)
+    with open(chemin, 'wb') as f:
+        f.write(meilleur[1])
+    return int(round(meilleur[0][0]))
 
 
 # ---------------------------------------------------------------------------
@@ -1529,7 +1872,8 @@ def _lancer_rendu(chemin, pourcentage, echantillons, seuil, mini):
 
 def rendre(nom, fond, vue='trois-quarts', taille=(1600, 1200), echantillons=220, brouillon=False,
            dossier=None, cible=None, azimut=None, elevation=None, focale=85, marge=1.25,
-           ouverture=None, mise_au_point=None, distance=None, decalage=(0.0, 0.0), cadrer_sur=None):
+           ouverture=None, mise_au_point=None, distance=None, decalage=(0.0, 0.0), cadrer_sur=None,
+           webp_sans_perte=False):
     """Photographie le produit dans l'ambiance « fond » ('sombre' ou 'clair').
 
     Voir le mode d'emploi en tete de fichier. Retourne un dict :
@@ -1591,10 +1935,11 @@ def rendre(nom, fond, vue='trois-quarts', taille=(1600, 1200), echantillons=220,
     if brouillon:
         _lancer_rendu(chemin_brut, 100, echantillons, 0.03, 16)
     else:
-        _lancer_rendu(chemin_brut, 100, echantillons, 0.012, 40)
+        _lancer_rendu(chemin_brut, 100, echantillons, SEUIL_ADAPTATIF, 24)
 
     # 3. fond exact, fondu de bord, ecriture
-    image, stats = _post_traiter(chemin_brut, chemin_plaque, fond, avertir)
+    silhouette = _silhouette(cam, larg, haut)
+    image, stats = _post_traiter(chemin_brut, chemin_plaque, fond, avertir, silhouette)
     from PIL import Image
     chemin_png = os.path.join(DOSSIER_PNG, base + '.png')
     im = Image.fromarray(image, mode='RGB')
@@ -1604,10 +1949,13 @@ def rendre(nom, fond, vue='trois-quarts', taille=(1600, 1200), echantillons=220,
         dossier_webp = dossier or DOSSIER_WEBP
         os.makedirs(dossier_webp, exist_ok=True)
         chemin_webp = os.path.join(dossier_webp, base + '.webp')
-        im.save(chemin_webp, 'WEBP', quality=86, method=6)
+        stats['ecart_bord_webp'] = ecrire_webp(image, fond, chemin_webp, sans_perte=webp_sans_perte)
+        if stats['ecart_bord_webp'] > (0 if webp_sans_perte else 1):
+            avertir('bord du WebP decode a %d niveaux de la couleur demandee' % stats['ecart_bord_webp'])
     ok, ecart = verifier_bords(chemin_png, fond)
+    stats['ecart_bord_png'] = ecart
     if not ok:
-        avertir('pixels de bord a %d niveaux de la couleur demandee' % ecart)
+        avertir('pixels de bord du PNG a %d niveaux de la couleur demandee' % ecart)
     duree = time.time() - t0
     print('[studio] %s : %dx%d, %s, azimut %.0f, elevation %.0f, distance %.1f cm, %.0f s -> %s'
           % (base, larg, haut, vue, az, el, cadre['distance'], duree, chemin_png))

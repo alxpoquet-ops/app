@@ -1,0 +1,2148 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Les Notes du Temps — Boîtes à musique mécaniques</title>
+<meta name="description" content="Boîtes à musique mécaniques à ressort&nbsp;: trois boîtes, un mécanisme 18&nbsp;notes, 21&nbsp;mélodies au choix, sans pile ni électricité.">
+<meta name="theme-color" content="#121317">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;1,400&family=Inter+Tight:wght@200;300;400;500&display=swap" rel="stylesheet">
+<style>
+/* =====================================================================
+   Direction C — « Mécanique de précision »
+   Deux fonds seulement, calés sur les rendus :
+   --sombre = fond exact des images « -sombre », --clair = fond exact des images « -clair ».
+   Une image posée sur la surface de la même couleur se fond sans cadre.
+   ===================================================================== */
+:root{
+  --sombre:#121317;
+  --clair:#f1eee8;
+  --papier:#f7f5f0;
+  --encre:#16171b;
+  --encre-2:#565961;
+  --encre-3:#62666f;
+  --trait:#d5d0c5;
+  --trait-doux:#e1ddd4;
+  --sur-sombre:#e9e7e2;
+  --sur-sombre-2:#a3a6ae;
+  --acier:#858a94;
+  --acier-clair:#c3c7cf;
+  --trait-sombre:rgba(195,199,207,.15);
+  --trait-sombre-2:rgba(195,199,207,.3);
+  --laiton:#c4a468;
+  --laiton-vif:#d5ba84;
+  --laiton-fonce:#7a5c24;
+  --sans:'Inter Tight','Helvetica Neue',Helvetica,Arial,system-ui,sans-serif;
+  --serif:'EB Garamond','Iowan Old Style','Palatino Linotype',Georgia,serif;
+  --courbe:cubic-bezier(.215,.61,.355,1);
+  --entete:62px;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;scroll-padding-top:var(--entete)}
+body{margin:0;background:var(--clair);color:var(--encre);font-family:var(--sans);font-size:16.5px;line-height:1.62;letter-spacing:.004em;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+img,svg{max-width:100%}
+h1,h2,h3{font-family:var(--sans);font-weight:300;line-height:1.08;letter-spacing:-.022em;margin:0;text-wrap:balance}
+p{margin:0}
+a{color:inherit}
+button,input{font:inherit;color:inherit;letter-spacing:inherit}
+button{cursor:pointer}
+button:disabled{cursor:not-allowed}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--laiton-fonce);outline-offset:3px}
+.sombre :focus-visible,.sombre:focus-visible{outline-color:var(--laiton)}
+::selection{background:var(--laiton);color:var(--sombre)}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.cadre{width:min(1240px,100% - 2 * clamp(20px,5vw,80px));margin-inline:auto}
+.insecable{white-space:nowrap}
+.sombre{background:var(--sombre);color:var(--sur-sombre)}
+.evitement{position:absolute;left:8px;top:-60px;z-index:60;background:var(--papier);color:var(--encre);padding:12px 16px}
+.evitement:focus{top:8px}
+.num-tab,.prix{font-variant-numeric:tabular-nums lining-nums}
+
+/* ---------- petites capitales techniques ---------- */
+.surtitre{display:flex;align-items:center;gap:14px;margin:0 0 22px;font-size:.6875rem;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--encre-3)}
+.surtitre::after{content:"";flex:1;height:1px;background:var(--trait);max-width:220px}
+.sombre .surtitre{color:var(--acier)}
+.sombre .surtitre::after{background:var(--trait-sombre-2)}
+.surtitre .idx{color:var(--laiton-fonce);font-variant-numeric:tabular-nums}
+.sombre .surtitre .idx{color:var(--laiton)}
+.serif{font-family:var(--serif);font-style:italic;font-weight:400;letter-spacing:0}
+
+/* ---------- boutons ---------- */
+.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:50px;padding:0 28px;border-radius:0;border:1px solid transparent;font-family:var(--sans);font-weight:500;font-size:.75rem;line-height:1.2;letter-spacing:.18em;text-transform:uppercase;text-decoration:none;text-align:center;transition:background-color .35s var(--courbe),color .35s var(--courbe),border-color .35s var(--courbe)}
+.btn-plein{background:var(--encre);color:var(--clair)}
+.btn-plein:hover{background:#2b2d35}
+.btn-plein:disabled{background:#d3cec4;color:#5b5e66}
+.btn-laiton{background:var(--laiton);color:var(--sombre)}
+.btn-laiton:hover{background:var(--laiton-vif)}
+.btn-laiton:disabled{background:rgba(195,199,207,.1);color:#8e9199;border-color:rgba(195,199,207,.14)}
+.btn-ligne{border-color:rgba(127,127,127,.55);background:transparent}
+.btn-ligne:hover{border-color:currentColor;background:rgba(127,127,127,.08)}
+.sombre .btn-ligne{border-color:var(--trait-sombre-2)}
+.sombre .btn-ligne:hover{border-color:var(--sur-sombre);background:rgba(255,255,255,.04)}
+.btn-ligne[aria-pressed="true"]{border-color:var(--laiton);color:var(--laiton)}
+.btn .fleche{display:inline-block;width:18px;height:1px;background:currentColor;position:relative;transition:width .35s var(--courbe)}
+.btn .fleche::after{content:"";position:absolute;right:0;top:-3px;width:7px;height:7px;border-top:1px solid currentColor;border-right:1px solid currentColor;transform:rotate(45deg)}
+.btn:hover .fleche{width:26px}
+.lien-bouton{display:inline-flex;align-items:center;min-height:44px;padding:0;border:0;background:none;font-weight:500;font-size:.75rem;letter-spacing:.16em;text-transform:uppercase;text-decoration:none;background-image:linear-gradient(currentColor,currentColor);background-size:100% 1px;background-position:0 calc(50% + .95em);background-repeat:no-repeat;transition:color .3s var(--courbe),background-size .45s var(--courbe)}
+.lien-bouton:hover{color:var(--laiton-fonce);background-size:40% 1px}
+.sombre .lien-bouton:hover{color:var(--laiton)}
+
+/* ---------- visuels : le cadre fixe le format, l'image le remplit ---------- */
+.visuel{position:relative;display:block;overflow:hidden;background:var(--clair)}
+.visuel img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.r43{aspect-ratio:4/3}
+.r11{aspect-ratio:1}
+.sombre .visuel,[data-ambiance="sombre"] .visuel,.visuel[data-ambiance="sombre"]{background:var(--sombre)}
+[data-ambiance="clair"] .visuel,.visuel[data-ambiance="clair"]{background:var(--clair)}
+/* image absente : un réticule de mise au point, rien d'autre (ni texte, ni icône cassée) */
+.visuel[data-image="absente"] img,.visuel img[data-absente]{opacity:0!important}
+.visuel[data-image="absente"]::before{content:"";position:absolute;inset:10%;pointer-events:none;
+  background:
+    linear-gradient(var(--mire),var(--mire)) 0 0/14px 1px,linear-gradient(var(--mire),var(--mire)) 0 0/1px 14px,
+    linear-gradient(var(--mire),var(--mire)) 100% 0/14px 1px,linear-gradient(var(--mire),var(--mire)) 100% 0/1px 14px,
+    linear-gradient(var(--mire),var(--mire)) 0 100%/14px 1px,linear-gradient(var(--mire),var(--mire)) 0 100%/1px 14px,
+    linear-gradient(var(--mire),var(--mire)) 100% 100%/14px 1px,linear-gradient(var(--mire),var(--mire)) 100% 100%/1px 14px;
+  background-repeat:no-repeat}
+.visuel[data-image="absente"]::after{content:"";position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:none;
+  background:linear-gradient(var(--mire),var(--mire)) 50% 0/1px 100% no-repeat,linear-gradient(var(--mire),var(--mire)) 0 50%/100% 1px no-repeat}
+.visuel{--mire:rgba(22,23,27,.2)}
+.sombre .visuel,[data-ambiance="sombre"] .visuel,.visuel[data-ambiance="sombre"]{--mire:rgba(233,231,226,.17)}
+[data-ambiance="clair"] .visuel{--mire:rgba(22,23,27,.2)}
+
+/* ---------- bandeau maquette, en-tête ---------- */
+.maquette{background:#0b0c0f;color:#9a9da5;font-size:.72rem;letter-spacing:.02em;text-align:center;padding:7px 12px;line-height:1.4}
+.entete{position:sticky;top:0;z-index:40;background:rgba(18,19,23,.96);border-bottom:1px solid transparent;transition:border-color .5s var(--courbe),background-color .5s var(--courbe)}
+.entete.defile{border-bottom-color:var(--trait-sombre);background:rgba(18,19,23,.985)}
+.entete .cadre{position:relative;display:flex;align-items:center;gap:8px;min-height:var(--entete)}
+.marque{display:inline-flex;flex-direction:column;justify-content:center;min-height:44px;margin-right:auto;text-decoration:none;white-space:nowrap;color:#fff;line-height:1.1}
+.marque-nom{font-size:.8125rem;font-weight:500;letter-spacing:.3em;text-transform:uppercase}
+.marque-sous{font-size:.625rem;letter-spacing:.2em;text-transform:uppercase;color:var(--acier);margin-top:4px}
+.btn-menu,.btn-panier{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-width:44px;min-height:44px;padding:0 12px;background:transparent;border:1px solid var(--trait-sombre-2);border-radius:0;color:#fff;font-size:.6875rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;transition:border-color .3s var(--courbe)}
+.btn-menu:hover,.btn-panier:hover{border-color:var(--sur-sombre)}
+.btn-menu svg,.btn-panier svg{width:18px;height:18px;flex:none}
+.btn-panier .mot{display:none}
+.compte{min-width:20px;height:20px;border-radius:10px;background:var(--laiton);color:var(--sombre);font-weight:500;font-size:.6875rem;letter-spacing:0;display:grid;place-items:center;padding:0 6px;font-variant-numeric:tabular-nums}
+.menu{display:none;position:absolute;left:-20px;right:-20px;top:100%;flex-direction:column;background:var(--sombre);border-bottom:1px solid var(--trait-sombre);padding:4px 20px 14px}
+.menu.ouvert{display:flex}
+.menu a{display:flex;align-items:center;min-height:46px;text-decoration:none;font-size:.75rem;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--sur-sombre);border-bottom:1px solid var(--trait-sombre)}
+.menu a:last-child{border-bottom:0}
+.menu a:hover{color:var(--laiton)}
+
+/* ---------- héros ---------- */
+.heros{position:relative;overflow:hidden}
+.heros .cadre{display:grid;gap:8px;align-items:center;padding:40px 0 48px}
+.heros .cadre>*{min-width:0}
+.heros-texte{position:relative;z-index:2}
+.heros h1{font-size:clamp(2.5rem,10.4vw,4.6rem);font-weight:300;letter-spacing:-.035em;line-height:1.02;color:#f4f2ee}
+.heros h1 .l{display:block}
+.heros .accroche-h{margin-top:18px;font-family:var(--serif);font-style:italic;font-size:clamp(1.3rem,4.6vw,1.75rem);line-height:1.25;color:#d9d5cc}
+.chapo{margin-top:22px;max-width:31em;font-size:1rem;color:var(--sur-sombre-2)}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.actions .btn{flex:1 1 auto}
+.apartir{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin-top:22px;font-size:.6875rem;letter-spacing:.18em;text-transform:uppercase;color:var(--acier)}
+.apartir strong{font-weight:400;font-size:1.05rem;letter-spacing:0;text-transform:none;color:var(--sur-sombre);font-variant-numeric:tabular-nums}
+.apartir .sep{display:none;width:1px;height:12px;background:var(--trait-sombre-2);align-self:center}
+.apartir .droit{flex-basis:100%}
+
+/* la scène : la boîte 3D (moteur conservé tel quel), son cadran et ses repères */
+.heros-boite{position:relative;padding-top:8px}
+.heros-boite::before{content:"";position:absolute;inset:-8% -30% 4%;pointer-events:none;
+  background-image:linear-gradient(rgba(195,199,207,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(195,199,207,.05) 1px,transparent 1px);background-size:44px 44px;background-position:center;
+  -webkit-mask-image:radial-gradient(closest-side,#000 30%,transparent 100%);mask-image:radial-gradient(closest-side,#000 30%,transparent 100%)}
+.platine{position:relative}
+.scene{position:relative;width:min(500px,100%);margin-inline:auto;aspect-ratio:1/1.02}
+.halo{position:absolute;inset:-6%;border-radius:50%;background:radial-gradient(closest-side,rgba(205,212,226,.16),rgba(205,212,226,.05) 55%,transparent 72%);opacity:.8;transition:opacity 1.2s var(--courbe),transform 1.2s var(--courbe),background .8s;pointer-events:none}
+.scene.joue .halo{opacity:1;transform:scale(1.05);background:radial-gradient(closest-side,rgba(214,186,128,.22),rgba(214,186,128,.06) 55%,transparent 72%)}
+.cadran{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.cadran .graduation{fill:none;stroke:rgba(195,199,207,.26);stroke-width:1}
+.cadran .graduation-forte{fill:none;stroke:rgba(195,199,207,.5);stroke-width:1}
+.cadran .anneau{fill:none;stroke:rgba(195,199,207,.14);stroke-width:1}
+.cadran .course{fill:none;stroke:var(--laiton);stroke-width:1.5;stroke-dasharray:1 1;stroke-dashoffset:1;opacity:0;transition:opacity .8s var(--courbe)}
+.scene.joue .cadran .course{opacity:.95}
+.monde{position:absolute;inset:0;perspective:1500px;perspective-origin:50% 38%}
+.flotte{position:absolute;inset:0;transform-style:preserve-3d;animation:flotte 7s ease-in-out infinite alternate}
+@keyframes flotte{from{transform:translateY(-7px)}to{transform:translateY(7px)}}
+.boite3d{position:absolute;left:50%;top:47%;width:264px;height:220px;margin:-110px 0 0 -132px;transform-style:preserve-3d;cursor:pointer;
+  transform:scale3d(var(--k,1),var(--k,1),var(--k,1)) rotateX(var(--rx,58deg)) rotateZ(var(--rz,-32deg)) translateZ(-52px)}
+.boite3d div{position:absolute;left:0;top:0}
+.boite3d .f{transform-origin:0 0}
+.boite3d .axe,.boite3d .tourne,.boite3d .cle3d,.boite3d .picots3d{transform-style:preserve-3d}
+.boite3d .tourne{transition:transform 0s linear}
+.boite3d .picot{width:4px;height:4px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffffff 0 24%,#b9bdca 52%,#2f3240 100%);box-shadow:0 0 0 .7px rgba(30,32,45,.75);backface-visibility:hidden}
+.boite3d .cle3d{transition:transform .3s}
+.scene.remonte .cle3d{animation:remonte 1.25s cubic-bezier(.4,0,.3,1)}
+.scene.joue .cle3d{animation:detend 14s linear infinite}
+@keyframes remonte{to{transform:rotateZ(900deg)}}
+@keyframes detend{to{transform:rotateZ(-360deg)}}
+.lueur3d{opacity:0;transition:opacity 1s}
+.scene.joue .lueur3d{opacity:1}
+.embleme{inset:9px;left:9px!important;top:9px!important;right:9px;bottom:9px;border-radius:15px;border:1.5px solid rgba(80,74,64,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.65),0 1px 0 rgba(255,255,255,.5)}
+.lame{transition:fill .5s}
+.lame.sonne{animation:vibre .45s ease-out;fill:#f3e2b8}
+@keyframes vibre{0%{transform:translateX(-1.6px)}20%{transform:translateX(1.4px)}40%{transform:translateX(-1px)}60%{transform:translateX(.7px)}80%{transform:translateX(-.3px)}100%{transform:none}}
+
+/* repères techniques : ils suivent les pièces de la boîte 3D */
+.reperes{position:absolute;inset:0;pointer-events:none;animation:flotte 7s ease-in-out infinite alternate}
+.reperes svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.reperes .trait-repere{fill:none;stroke:rgba(214,218,226,.62);stroke-width:.8;vector-effect:non-scaling-stroke;stroke-dasharray:var(--l,600);stroke-dashoffset:0;transition:stroke-dashoffset 1.6s var(--courbe)}
+.reperes .point{fill:var(--sombre);stroke:var(--laiton);stroke-width:1.2}
+.reperes .point-c{fill:var(--laiton)}
+.reperes .cote{fill:none;stroke:rgba(214,218,226,.6);stroke-width:.8}
+.reperes .cote-txt,.reperes .num-txt{font-family:var(--sans);font-size:9.5px;font-weight:500;letter-spacing:.16em;fill:var(--acier-clair);text-transform:uppercase}
+.reperes .num-txt{fill:var(--laiton);letter-spacing:.06em;font-size:10.5px}
+.etiq{position:absolute;display:none;width:128px;font-size:.625rem;font-weight:500;letter-spacing:.18em;line-height:1.55;text-transform:uppercase;color:#f1efea;transition:opacity 1s var(--courbe)}
+.etiq b{display:block;font-weight:500;color:var(--laiton);letter-spacing:.08em;font-variant-numeric:tabular-nums}
+.etiq i{display:block;font-style:normal;color:#aeb1b9;letter-spacing:.01em;font-weight:400;text-transform:none;font-size:.75rem;line-height:1.4;margin-top:2px}
+.etiq.droite{text-align:left}
+.etiq.gauche{text-align:right}
+.reperes.attente .trait-repere{stroke-dashoffset:var(--l,600)}
+.reperes .court{display:block}
+.reperes .mini-trait{fill:none;stroke:rgba(214,218,226,.5);stroke-width:.8}
+.reperes .long{display:none}
+.pieces{list-style:none;margin:6px auto 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;max-width:420px;font-size:.625rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--sur-sombre-2)}
+.pieces span{color:var(--laiton);margin-right:8px;font-variant-numeric:tabular-nums;letter-spacing:.06em}
+
+.pupitre{position:relative;margin-top:18px;display:grid;justify-items:center;gap:12px;text-align:center}
+.pupitre-titre{font-size:.625rem;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--acier)}
+.airs{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.puce{min-height:44px;padding:8px 16px;border:1px solid var(--trait-sombre-2);border-radius:0;background:transparent;color:var(--sur-sombre-2);font-size:.8125rem;letter-spacing:.01em;transition:border-color .3s var(--courbe),color .3s var(--courbe),background-color .3s var(--courbe)}
+.puce:hover{border-color:var(--sur-sombre);color:var(--sur-sombre)}
+.puce[aria-pressed="true"]{border-color:var(--laiton);color:var(--laiton)}
+.legende{font-size:.8125rem;color:var(--sur-sombre-2);max-width:32em;min-height:4.2em;line-height:1.55}
+.legende strong{color:var(--sur-sombre);font-weight:500}
+
+/* ---------- sections ---------- */
+section{scroll-margin-top:var(--entete)}
+.bloc{padding:72px 0}
+.titre-section{font-size:clamp(2rem,6.6vw,3.3rem);letter-spacing:-.03em;line-height:1.04}
+.titre-section:focus{outline:none}
+.sous-titre{margin-top:18px;color:var(--encre-2);max-width:36em}
+.sombre .sous-titre{color:var(--sur-sombre-2)}
+.chapeau{font-family:var(--serif);font-style:italic;font-size:clamp(1.2rem,3.8vw,1.5rem);line-height:1.35;color:var(--encre-2);max-width:26em}
+.sombre .chapeau{color:#cfccc4}
+.note{font-size:.8125rem;color:var(--encre-2);line-height:1.55}
+.sombre .note{color:var(--sur-sombre-2)}
+.tete-section{display:grid;gap:0;margin-bottom:44px}
+
+/* ---------- repères chiffrés (réassurance) ---------- */
+.reassurance{border-bottom:1px solid var(--trait)}
+.engagements{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr}
+.engagements li{display:grid;align-content:start;gap:6px;padding:26px 16px 26px 0;border-bottom:1px solid var(--trait)}
+.engagements li:nth-child(2n){padding-left:16px;border-left:1px solid var(--trait)}
+.engagements li:nth-last-child(-n+2){border-bottom:0}
+.engagements h3 .chiffre{display:block;margin-bottom:10px;text-transform:none;letter-spacing:-.03em}
+.chiffre{font-size:2.6rem;font-weight:200;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums lining-nums;color:var(--encre)}
+.chiffre small{font-size:.875rem;font-weight:400;letter-spacing:.02em;margin-left:6px;color:var(--encre-2)}
+.engagements h3{font-size:.6875rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;line-height:1.45;color:var(--encre)}
+.engagements p{color:var(--encre-2);font-size:.8125rem;line-height:1.45}
+
+/* ---------- les boîtes ---------- */
+.cartes{display:grid;gap:48px}
+.carte{display:flex;flex-direction:column;min-width:0;border-top:1px solid var(--encre)}
+.carte-visuel{margin-top:0}
+.carte-visuel img{transition:opacity 1s var(--courbe),transform 1.6s var(--courbe)}
+.carte-visuel .alt-vue{opacity:0}
+.reflet{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .6s var(--courbe);
+  background:radial-gradient(260px circle at var(--mx,50%) var(--my,40%),rgba(255,255,255,.55),rgba(255,255,255,0) 70%);mix-blend-mode:soft-light;
+  -webkit-mask-image:radial-gradient(closest-side,#000 62%,transparent 100%);mask-image:radial-gradient(closest-side,#000 62%,transparent 100%)}
+.carte-texte{display:flex;flex-direction:column;gap:12px;padding-top:18px;flex:1}
+.carte-tete{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.carte-idx{font-size:.6875rem;font-weight:500;letter-spacing:.14em;color:var(--laiton-fonce);font-variant-numeric:tabular-nums}
+.accroche{font-family:var(--serif);font-style:italic;font-size:1.06rem;color:var(--encre-2);letter-spacing:0}
+.carte h3{font-size:1.7rem;letter-spacing:-.025em}
+.desc{color:var(--encre-2);font-size:.95rem}
+.caracs{list-style:none;margin:0;padding:0;display:grid;font-size:.84rem;color:var(--encre-2)}
+.caracs li{position:relative;padding:7px 0 7px 18px;border-top:1px solid var(--trait-doux);line-height:1.4}
+.caracs li:last-child{border-bottom:1px solid var(--trait-doux)}
+.caracs li::before{content:"";position:absolute;left:0;top:calc(7px + .7em);width:8px;height:1px;background:var(--acier)}
+.carte-pied{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 16px;margin-top:auto;padding-top:10px}
+.prix{font-size:1.5rem;font-weight:300;letter-spacing:-.01em}
+.statut{display:inline-flex;align-items:center;gap:8px;font-size:.625rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--encre-3)}
+.statut::before{content:"";width:6px;height:6px;border:1px solid currentColor;border-radius:50%}
+.carte-actions{display:flex;flex-direction:column;align-items:stretch;gap:4px}
+.carte-actions .lien-bouton{align-self:flex-start}
+.carte-actions .statut{justify-content:center;min-height:50px;border:1px solid var(--trait);margin:0}
+.carte[data-boite="manivelle"] .prix{font-size:1.2rem;color:var(--encre-2)}
+.carte[data-boite="manivelle"] .carte-visuel img{filter:saturate(.85)}
+@media (hover:hover) and (pointer:fine){
+  .carte:hover .carte-visuel .alt-vue:not([data-absente]){opacity:1}
+  .carte:hover .carte-visuel .alt-vue:not([data-absente])+.reflet,.carte:hover .reflet{opacity:1}
+  .carte:hover .carte-visuel img{transform:scale(1.025)}
+}
+
+/* ---------- mécanisme ---------- */
+.mecanisme{position:relative;overflow:hidden;overflow:clip}
+.meca-tete{display:grid;gap:22px;margin-bottom:48px}
+.anatomie-grille{display:block}
+.anatomie-grille>*{min-width:0}
+.planche{position:sticky;top:var(--entete);z-index:2;background:var(--sombre);padding:10px 0 12px;margin-inline:-2px}
+.planche-cadre{position:relative;border:1px solid var(--trait-sombre);padding:10px}
+.planche-cadre::before,.planche-cadre::after{content:"";position:absolute;width:9px;height:9px;border-color:var(--acier);border-style:solid;pointer-events:none}
+.planche-cadre::before{left:-1px;top:-1px;border-width:1px 0 0 1px}
+.planche-cadre::after{right:-1px;bottom:-1px;border-width:0 1px 1px 0}
+.planche svg{display:block;width:100%;height:auto;max-height:36vh;margin-inline:auto}
+.planche-pied{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:10px;font-size:.625rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--acier)}
+.planche-pied .btn{flex:none;min-height:44px;padding:0 16px;font-size:.6875rem;white-space:nowrap}
+/* schéma : traits d'acier, la pièce décrite passe au laiton */
+.schema{--t:rgba(195,199,207,.55);--t2:rgba(195,199,207,.28);--l:var(--laiton)}
+.schema .platine-s{fill:rgba(195,199,207,.025);stroke:var(--t2);stroke-width:1}
+.schema .trou{fill:none;stroke:var(--t2)}
+.schema .axe-s{stroke:var(--t2);stroke-dasharray:14 3 2 3;fill:none}
+.schema .train{fill:none;stroke:var(--t2);stroke-dasharray:3 4}
+.schema .piece{fill:rgba(195,199,207,.04);stroke:var(--t);stroke-width:1;transition:stroke .6s var(--courbe),fill .6s var(--courbe),opacity .6s var(--courbe)}
+.schema .trait-fin{fill:none;stroke:var(--t);stroke-width:.8;transition:stroke .6s var(--courbe)}
+.schema .dent{fill:rgba(195,199,207,.06);stroke:var(--t);stroke-width:.9;transition:fill .5s var(--courbe),stroke .6s var(--courbe)}
+.schema .dent.vibre{fill:var(--laiton-vif);transition:none}
+.schema .pic{fill:var(--acier-clair);transition:fill .6s var(--courbe)}
+.schema .cote-s{fill:none;stroke:var(--t);stroke-width:.8}
+.schema text{font-family:var(--sans);font-size:11px;font-weight:500;letter-spacing:.16em;fill:var(--acier-clair);text-transform:uppercase}
+.schema .rond{fill:var(--sombre);stroke:var(--t);transition:fill .6s var(--courbe),stroke .6s var(--courbe)}
+.schema .rond-txt{font-size:10.5px;letter-spacing:.04em;fill:var(--sur-sombre);text-anchor:middle;dominant-baseline:central;transition:fill .6s var(--courbe)}
+.schema .renvoi{fill:none;stroke:var(--t2);stroke-width:.8;transition:stroke .6s var(--courbe)}
+.schema[data-actif="1"] .p1 .piece,.schema[data-actif="1"] .p1 .trait-fin,.schema[data-actif="2"] .p2 .piece,.schema[data-actif="2"] .p2 .trait-fin,.schema[data-actif="2"] .p2 .dent,.schema[data-actif="2"] .p2 .cote-s,
+.schema[data-actif="3"] .p3 .piece,.schema[data-actif="3"] .p3 .trait-fin,.schema[data-actif="4"] .p4 .piece,.schema[data-actif="4"] .p4 .trait-fin{stroke:var(--l)}
+.schema[data-actif="1"] .p1 .piece,.schema[data-actif="3"] .p3 .piece,.schema[data-actif="4"] .p4 .piece{fill:rgba(196,164,104,.08)}
+.schema[data-actif="1"] .p1 .pic{fill:var(--laiton-vif)}
+.schema[data-actif="1"] .m1 .rond,.schema[data-actif="2"] .m2 .rond,.schema[data-actif="3"] .m3 .rond,.schema[data-actif="4"] .m4 .rond{fill:var(--laiton);stroke:var(--laiton)}
+.schema[data-actif="1"] .m1 .rond-txt,.schema[data-actif="2"] .m2 .rond-txt,.schema[data-actif="3"] .m3 .rond-txt,.schema[data-actif="4"] .m4 .rond-txt{fill:var(--sombre)}
+.schema[data-actif="1"] .m1 .renvoi,.schema[data-actif="2"] .m2 .renvoi,.schema[data-actif="3"] .m3 .renvoi,.schema[data-actif="4"] .m4 .renvoi{stroke:var(--laiton)}
+.schema[data-actif="2"] .p2 text{fill:var(--laiton-vif)}
+
+.anatomie{list-style:none;margin:0;padding:0}
+.organe{display:grid;grid-template-columns:52px 1fr;gap:6px 14px;padding:30px 0;border-top:1px solid var(--trait-sombre);transition:opacity .7s var(--courbe)}
+.organe:last-child{border-bottom:1px solid var(--trait-sombre)}
+.organe-num{grid-row:1 / span 3;font-size:.75rem;font-weight:500;letter-spacing:.08em;color:var(--acier);font-variant-numeric:tabular-nums;padding-top:6px;transition:color .7s var(--courbe)}
+.organe h3{font-size:1.55rem;letter-spacing:-.02em;color:var(--sur-sombre)}
+.organe .fonction{font-size:.625rem;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--acier)}
+.organe p:last-child{color:var(--sur-sombre-2);max-width:30em}
+.js .organe{opacity:.5}
+.js .organe.actif{opacity:1}
+.organe.actif .organe-num{color:var(--laiton)}
+.meca-duo{display:grid;gap:56px;margin-top:80px}
+.meca-duo>*{min-width:0}
+.macro{margin:0}
+.macro .visuel img{transform:scale(1);transition:transform 14s cubic-bezier(.25,.1,.25,1)}
+.macro.en-vue .visuel img{transform:scale(1.07)}
+.legende-fig{display:flex;gap:14px;margin-top:14px;font-size:.8125rem;color:var(--sur-sombre-2);line-height:1.5}
+.legende-fig .idx{flex:none;font-size:.625rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--acier);padding-top:3px;font-variant-numeric:tabular-nums}
+.vedette{display:grid;gap:22px;align-content:start}
+.vedette h3{font-size:1.7rem}
+.vedette-texte{display:grid;gap:14px;justify-items:start}
+.vedette-texte p{color:var(--sur-sombre-2);max-width:30em}
+.tour-bloc{width:min(460px,100%)}
+.tour{touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}
+.tour.saisi{cursor:grabbing}
+.tour img{object-fit:contain;pointer-events:none}
+.tour-commandes{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+.tour-commandes button{flex:none;width:44px;height:44px;border:1px solid var(--trait-sombre-2);border-radius:50%;background:transparent;font-size:1.1rem;line-height:1;color:var(--sur-sombre);transition:border-color .3s var(--courbe)}
+.tour-commandes button:hover{border-color:var(--laiton)}
+.tour-aide{font-size:.75rem;color:var(--sur-sombre-2);text-align:center}
+.tour[data-etat="indisponible"]{cursor:default}
+.tour[data-etat="indisponible"]+.tour-commandes{display:none}
+
+/* ---------- configurateur ---------- */
+.configurateur{display:grid;gap:40px}
+.configurateur>*{min-width:0}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+.etape-config+.etape-config{margin-top:56px}
+legend{display:flex;align-items:baseline;gap:14px;width:100%;padding:0 0 14px;margin-bottom:20px;border-bottom:1px solid var(--encre);font-size:1.5rem;font-weight:300;letter-spacing:-.02em;line-height:1.2}
+legend .num{font-size:.75rem;font-weight:500;letter-spacing:.08em;color:var(--laiton-fonce);font-variant-numeric:tabular-nums;transform:translateY(-.3em)}
+legend .leg-aide{margin-left:auto;font-size:.625rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--encre-3)}
+input[type="radio"]{width:18px;height:18px;margin:0;flex:none;accent-color:var(--encre)}
+.ecrins{display:grid;gap:10px}
+.ecrin{position:relative;display:grid;grid-template-columns:112px 1fr;gap:2px 16px;align-items:center;padding:10px;border:1px solid var(--trait);cursor:pointer;min-height:44px;transition:border-color .35s var(--courbe),box-shadow .35s var(--courbe)}
+.ecrin:hover{border-color:var(--encre-3)}
+.ecrin .visuel{grid-row:1 / span 2}
+.ecrin-ligne{display:flex;align-items:center;gap:10px;align-self:end;font-size:1.06rem;font-weight:400;letter-spacing:-.01em}
+.ecrin-prix{align-self:start;color:var(--encre-2);font-size:.9rem;padding-left:28px;font-variant-numeric:tabular-nums}
+.ecrin:has(input:checked){border-color:var(--encre);box-shadow:inset 0 0 0 1px var(--encre)}
+.ecrin:has(input:checked)::after{content:"";position:absolute;top:10px;right:10px;width:7px;height:7px;background:var(--laiton);border-radius:50%}
+.recherche{position:relative;display:grid;gap:8px;margin-bottom:18px;max-width:440px}
+.recherche label{font-size:.625rem;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--encre-3)}
+.recherche input{width:100%;min-height:48px;padding:10px 14px 10px 40px;border:1px solid var(--trait);border-radius:0;background:var(--papier) no-repeat 14px 50%/16px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2362666f' stroke-width='1.6'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m15.5 15.5 5 5'/%3E%3C/svg%3E");transition:border-color .3s var(--courbe)}
+.recherche input:focus{border-color:var(--encre)}
+.melodies{list-style:none;margin:0;padding:0;display:grid;border-top:1px solid var(--trait)}
+.melodie{display:flex;align-items:center;gap:8px;min-height:52px;border-bottom:1px solid var(--trait);transition:background-color .3s var(--courbe)}
+.melodie label{flex:1;display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 0;cursor:pointer;line-height:1.3;font-size:.97rem}
+.melodie .n{flex:none;width:1.9em;font-size:.6875rem;font-weight:500;letter-spacing:.06em;color:var(--encre-3);font-variant-numeric:tabular-nums}
+.melodie:has(input:checked) label{color:var(--encre)}
+.melodie:has(input:checked) .n{color:var(--laiton-fonce)}
+.melodie:has(input:checked){background:linear-gradient(90deg,rgba(196,164,104,.12),rgba(196,164,104,0))}
+.mini{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:36px;min-width:44px;padding:0 12px;border:1px solid var(--encre-3);border-radius:0;background:transparent;font-size:.625rem;font-weight:500;letter-spacing:.16em;text-transform:uppercase;transition:background-color .3s var(--courbe),color .3s var(--courbe),border-color .3s var(--courbe)}
+.mini::before{content:"";width:0;height:0;border-left:6px solid currentColor;border-top:4px solid transparent;border-bottom:4px solid transparent}
+.mini[aria-pressed="true"]{background:var(--encre);color:var(--clair);border-color:var(--encre)}
+.mini[aria-pressed="true"]::before{border:0;width:6px;height:8px;border-left:2px solid currentColor;border-right:2px solid currentColor}
+.mini:hover{border-color:var(--encre)}
+.melodie .mini{min-height:44px}
+.aucune{padding:16px 0;color:var(--encre-2)}
+.etape-config .note{margin-top:16px;max-width:40em}
+.recap-bloc{display:grid;gap:14px;padding:22px 20px 20px;margin-inline:calc(-1 * clamp(20px,5vw,80px))}
+.recap-bloc .recap-tete{display:flex;justify-content:space-between;align-items:baseline}
+.recap-bloc h3{font-size:1.35rem}
+.recap-bloc .recap-tete span{font-size:.625rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--acier)}
+.recap{display:grid;gap:14px}
+.recap-liste{margin:0;display:grid}
+.recap-liste div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:11px 0;border-bottom:1px solid var(--trait-sombre)}
+.recap-liste div:first-child{border-top:1px solid var(--trait-sombre)}
+.recap-liste dt{font-size:.625rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--acier)}
+.recap-liste dd{margin:0;text-align:right;font-size:.95rem;line-height:1.35;color:var(--sur-sombre)}
+.recap-liste dd.prix{font-size:1.6rem;font-weight:300;color:#fff}
+.recap-aide{font-size:.8125rem;color:var(--sur-sombre-2)}
+.recap-bloc .btn{width:100%}
+/* barre d'achat (mobile) : visible seulement pendant le configurateur, jamais en même temps que le récapitulatif */
+.barre-achat{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;align-items:center;gap:12px;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px)) 18px;border-top:1px solid var(--trait-sombre-2);transform:translateY(100%);visibility:hidden;transition:transform .55s var(--courbe),visibility 0s linear .55s}
+.barre-achat.visible{transform:none;visibility:visible;transition:transform .55s var(--courbe),visibility 0s}
+.barre-texte{flex:1;min-width:0;display:grid;gap:1px;line-height:1.3}
+.barre-texte b{font-weight:400;font-size:.875rem;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.barre-texte span{font-size:.75rem;color:var(--sur-sombre-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.barre-prix{flex:none;font-size:1.05rem;font-weight:300;color:#fff;font-variant-numeric:tabular-nums}
+.barre-achat .btn{flex:none;min-height:44px;padding:0 16px;font-size:.6875rem}
+.confirmation{font-size:.8125rem;color:var(--sur-sombre-2);display:flex;flex-wrap:wrap;align-items:center;gap:0 10px}
+.recap.change .visuel img{animation:entre .9s var(--courbe) both}
+.recap.change dd.prix{animation:entre-prix .7s var(--courbe) both}
+@keyframes entre{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+@keyframes entre-prix{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ---------- photos réelles ---------- */
+.galerie{display:grid;gap:28px}
+.galerie figure{margin:0;display:flex;flex-direction:column;gap:10px;min-width:0}
+.galerie img{display:block;width:100%;height:auto}
+.galerie figcaption{display:flex;gap:12px;font-size:.8125rem;color:var(--encre-2);line-height:1.5}
+.galerie figcaption .idx{flex:none;font-size:.625rem;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--laiton-fonce);padding-top:3px;font-variant-numeric:tabular-nums}
+.photos-note{display:flex;gap:12px;align-items:baseline;margin-top:32px;padding-top:16px;border-top:1px solid var(--trait)}
+
+/* ---------- offrir ---------- */
+.souvenir .cadre{display:grid;gap:36px;align-items:center}
+.souvenir .cadre>*{min-width:0}
+.souvenir-texte p+p{margin-top:16px}
+.souvenir-texte .chapeau{margin-top:22px}
+.souvenir-texte .sous-titre{max-width:30em}
+.souvenir .btn{margin-top:30px}
+.emballage{display:flex;gap:14px;margin-top:28px;padding-top:18px;border-top:1px solid var(--trait-sombre);font-size:.875rem;color:var(--sur-sombre-2);max-width:30em}
+.emballage .idx{flex:none;font-size:.625rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--laiton);padding-top:3px}
+
+/* ---------- questions ---------- */
+.faq{display:grid;gap:28px}
+details{border-bottom:1px solid var(--trait)}
+details:first-child{border-top:1px solid var(--trait)}
+summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:16px;min-height:60px;padding:12px 0;font-size:1.12rem;font-weight:400;letter-spacing:-.01em;line-height:1.3;transition:color .3s var(--courbe)}
+summary:hover{color:var(--laiton-fonce)}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";flex:none;width:13px;height:13px;background:linear-gradient(currentColor,currentColor) 50% 50%/13px 1px no-repeat,linear-gradient(currentColor,currentColor) 50% 50%/1px 13px no-repeat;transition:transform .45s var(--courbe)}
+details[open] summary::after{transform:rotate(45deg)}
+details p{color:var(--encre-2);padding:0 0 22px;max-width:40em}
+
+/* ---------- pied de page ---------- */
+.pied{padding:64px 0 36px}
+.pied .cadre{display:grid;gap:28px}
+.pied .marque{margin:0}
+.pied .marque-nom{font-size:.9rem}
+.pied-intro p{margin-top:14px;color:var(--sur-sombre-2);font-size:.9rem;max-width:26em}
+.pied ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:0 26px}
+.pied li a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;font-size:.6875rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--sur-sombre-2);transition:color .3s var(--courbe)}
+.pied li a:hover{color:var(--laiton)}
+.pied .fin{font-size:.78rem;color:var(--sur-sombre-2)}
+.pied .fin+.fin{margin-top:6px}
+.pied .legal{border-top:1px solid var(--trait-sombre);padding-top:22px}
+
+/* ---------- fenêtres : panier et fiche ---------- */
+dialog{border:0;padding:0;color:var(--encre);background:var(--clair);max-width:100vw}
+dialog::backdrop{background:rgba(10,11,14,.66)}
+dialog[open]{animation:ouvre .5s var(--courbe)}
+.tiroir[open]{animation:glisse .55s var(--courbe)}
+@keyframes ouvre{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes glisse{from{transform:translateX(36px);opacity:.4}to{transform:none;opacity:1}}
+.fermer{flex:none;position:relative;width:44px;height:44px;border:1px solid var(--trait);border-radius:50%;background:var(--clair);font-size:0;line-height:1;transition:border-color .3s var(--courbe)}
+.fermer::before,.fermer::after{content:"";position:absolute;left:50%;top:50%;width:14px;height:1px;margin-left:-7px;background:var(--encre);transform:rotate(45deg)}
+.fermer::after{transform:rotate(-45deg)}
+.fermer:hover{border-color:var(--encre)}
+.tiroir{margin:0 0 0 auto;height:100%;max-height:100%;width:min(460px,100%)}
+.tiroir[open]{display:flex;flex-direction:column}
+.tete{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 22px;border-bottom:1px solid var(--encre)}
+.tete h2{font-size:1.5rem}
+.lignes{flex:1;overflow:auto;padding:0 22px}
+.liste-lignes{list-style:none;margin:0;padding:0}
+.ligne{display:grid;grid-template-columns:92px 1fr;gap:12px 16px;padding:18px 0;border-bottom:1px solid var(--trait)}
+.ligne-texte{display:grid;gap:3px;align-content:start;min-width:0}
+.ligne-texte strong{font-weight:400;font-size:1.12rem;letter-spacing:-.01em;line-height:1.2}
+.ligne-texte span{font-size:.84rem;color:var(--encre-2)}
+.ligne-bas{grid-column:1 / -1;display:flex;align-items:center;gap:14px}
+.qte{display:inline-flex;align-items:center;border:1px solid var(--trait)}
+.qte button{width:44px;height:44px;border:0;background:none;font-size:1.1rem;line-height:1}
+.qte button:disabled{color:#aaa79f}
+.qte-n{min-width:2em;text-align:center;font-variant-numeric:tabular-nums}
+.ligne-prix{margin-left:auto;font-weight:400;font-variant-numeric:tabular-nums}
+.vide{display:grid;gap:12px;justify-items:center;text-align:center;padding:64px 0}
+.vide-titre{font-size:1.5rem;font-weight:300}
+.vide p+p{color:var(--encre-2)}
+.pied-panier{display:grid;gap:10px;padding:18px 22px 22px;border-top:1px solid var(--encre)}
+.totaux{display:grid;gap:6px}
+.total{display:flex;justify-content:space-between;gap:16px;font-size:1.25rem;font-weight:300;font-variant-numeric:tabular-nums}
+.avis{font-size:.8125rem;color:var(--encre-2)}
+.avis:empty{display:none}
+.fiche{width:min(1040px,100% - 24px);max-height:calc(100% - 24px);overflow:auto}
+.fiche>.fermer{position:absolute;top:12px;right:12px;z-index:2}
+.fiche-corps{display:grid}
+.fiche-corps>*{min-width:0}
+.fiche-galerie{background:var(--clair);padding:16px}
+.fiche-vue{margin:0}
+.fiche-vue figcaption{margin-top:8px;font-size:.625rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--encre-3)}
+.fiche-vignettes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.fiche-vignettes button{width:76px;padding:0;border:1px solid var(--trait);background:none;transition:border-color .3s var(--courbe)}
+.fiche-vignettes button[aria-pressed="true"]{border-color:var(--encre);box-shadow:0 0 0 1px var(--encre)}
+.fiche-texte{display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:26px 20px 30px}
+.fiche-texte h2{font-size:2.2rem;padding-right:48px;letter-spacing:-.03em}
+.fiche-texte .surtitre{margin:0;padding-right:48px}
+.fiche-texte .accroche{font-size:1.2rem;margin-top:-4px}
+.fiche-texte .prix{font-size:1.8rem}
+.fiche-texte .btn{width:100%}
+.fiche-texte .caracs{width:100%}
+.fiche-specs-titre{margin-top:8px;font-size:.625rem;font-weight:500;letter-spacing:.2em;text-transform:uppercase;color:var(--encre-3)}
+.fiche-droits{font-size:.8125rem;color:var(--encre-2)}
+
+@media (max-width:939px) and (max-height:720px){
+  .planche svg{max-height:30vh}
+}
+@media (min-width:560px){
+  .ecrins{grid-template-columns:repeat(3,1fr)}
+  .ecrin{display:flex;flex-direction:column;align-items:stretch;gap:10px}
+  .ecrin-ligne,.ecrin-prix{align-self:auto}
+  .actions .btn{flex:0 0 auto}
+  #jouer-heros{min-width:21.5em}
+}
+@media (min-width:620px){
+  .maquette{font-size:.6875rem;letter-spacing:.14em;text-transform:uppercase}
+  .apartir .sep{display:block}
+  .apartir .droit{flex-basis:auto}
+  .cartes{grid-template-columns:1fr 1fr;gap:56px 28px}
+  .melodies{grid-template-columns:1fr 1fr;column-gap:36px}
+  .galerie{grid-template-columns:1fr 1fr;align-items:start}
+  .engagements{grid-template-columns:repeat(4,1fr)}
+  .engagements li,.engagements li:nth-child(2n){padding:30px 20px;border-bottom:0;border-left:1px solid var(--trait)}
+  .engagements li:first-child{border-left:0;padding-left:0}
+  .chiffre{font-size:3.2rem}
+}
+@media (min-width:860px){
+  :root{--entete:68px}
+  .bloc{padding:112px 0}
+  .btn-menu{display:none}
+  .menu{display:flex;position:static;flex-direction:row;gap:30px;padding:0;border:0;margin-right:26px;background:none}
+  .menu a{min-height:44px;border:0;font-size:.6875rem;color:var(--sur-sombre-2);transition:color .3s var(--courbe)}
+  .menu a:hover{color:#fff}
+  .btn-panier .mot{display:inline}
+  .souvenir .cadre{grid-template-columns:1fr 1fr;gap:72px}
+  .faq{grid-template-columns:.8fr 1.2fr;gap:72px}
+  .pied .cadre{grid-template-columns:1.2fr 1fr;align-items:start}
+  .pied .legal{grid-column:1 / -1}
+  .fiche-corps{grid-template-columns:1.15fr 1fr}
+  .fiche-texte{padding:40px 36px;border-left:1px solid var(--trait)}
+  .meca-tete{grid-template-columns:1.1fr 1fr;align-items:end;gap:56px}
+  .meca-duo{grid-template-columns:1.25fr 1fr;gap:64px;align-items:start}
+  .tete-section{grid-template-columns:1fr 1fr;align-items:end;column-gap:56px}
+  .tete-section .surtitre{grid-column:1 / -1}
+  .tete-section .sous-titre{margin-top:0}
+}
+@media (min-width:940px){
+  .configurateur{grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr);gap:56px;align-items:start}
+  .recap-bloc{position:sticky;top:calc(var(--entete) + 24px);margin:0;padding:26px 24px 24px;gap:16px}
+  .barre-achat{display:none}
+  .galerie{grid-template-columns:1.2fr 1fr 1fr;align-items:stretch}
+  .galerie .portrait{grid-row:1 / span 2}
+  .galerie .portrait img{flex:1 1 0;height:0;min-height:0;object-fit:cover}
+  .anatomie-grille{display:grid;grid-template-columns:1.15fr 1fr;gap:72px;align-items:start}
+  .planche{top:calc(var(--entete) + 28px);padding:0;margin:0}
+  .planche svg{max-height:none}
+  .organe{padding:36px 0}
+}
+@media (min-width:1024px){
+  .heros .cadre{grid-template-columns:minmax(0,11fr) minmax(0,13fr);gap:24px;padding:56px 0 64px;min-height:min(820px,calc(100vh - 92px))}
+  .heros-boite{padding-top:0}
+  .scene{width:min(480px,100%)}
+}
+@media (min-width:1200px){
+  .etiq{display:block}
+  .reperes .court,.reperes .mini-trait{display:none}
+  .pieces{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0)}
+}
+@media (min-width:1080px){
+  .cartes{grid-template-columns:repeat(4,1fr);gap:28px}
+}
+@media (min-width:1360px){
+  .scene{width:min(520px,100%)}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+  <linearGradient id="g-lame" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fbfbfd"/><stop offset=".5" stop-color="#c9ccd8"/><stop offset="1" stop-color="#8d91a3"/></linearGradient>
+  <linearGradient id="g-acier-p" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef0f5"/><stop offset=".5" stop-color="#b9bdca"/><stop offset="1" stop-color="#8d91a3"/></linearGradient>
+  <radialGradient id="g-vis" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#b4b8c6"/><stop offset="1" stop-color="#6d7186"/></radialGradient>
+</defs></svg>
+
+<a class="evitement" href="#haut">Aller au contenu</a>
+
+<p class="maquette">Maquette du site&nbsp;: la commande en ligne n’est pas encore active.</p>
+
+<header class="entete sombre" id="entete">
+  <div class="cadre">
+    <a class="marque" href="#haut"><span class="marque-nom">Les Notes du Temps</span><span class="marque-sous">Boîtes à musique mécaniques</span></a>
+    <button class="btn-menu" id="ouvrir-menu" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg>
+    </button>
+    <nav class="menu" id="menu" aria-label="Menu principal">
+      <a href="#boites">Les boîtes</a>
+      <a href="#mecanisme">Le mécanisme</a>
+      <a href="#composer">Composer</a>
+      <a href="#questions">Questions</a>
+    </nav>
+    <button class="btn-panier" id="ouvrir-panier" type="button" aria-label="Ouvrir le panier">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg>
+      <span class="mot">Panier</span>
+      <span class="compte" id="compte">0</span>
+    </button>
+  </div>
+</header>
+
+<main id="haut">
+
+<!-- 1. HÉROS : le mécanisme, ses quatre organes annotés, et l'offre -->
+<section class="heros sombre" id="heros" data-ambiance="sombre">
+  <div class="cadre">
+    <div class="heros-texte">
+      <p class="surtitre"><span class="idx">18&nbsp;notes</span>Boîtes à musique mécaniques</p>
+      <h1><span class="l">Un ressort,</span> <span class="l">un cylindre,</span> <span class="l"><span class="insecable">dix-huit</span> lames.</span></h1>
+      <p class="accroche-h">Et la mélodie que vous choisissez.</p>
+      <p class="chapo">Trois boîtes à remontoir, 21&nbsp;mélodies au choix. Vous remontez la clé&nbsp;: le mécanisme joue l’air choisi, sans pile ni électricité.</p>
+      <div class="actions">
+        <a class="btn btn-laiton" href="#composer">Composer ma boîte <span class="fleche" aria-hidden="true"></span></a>
+        <button class="btn btn-ligne" type="button" id="jouer-heros" aria-pressed="false">Écouter le mécanisme</button>
+      </div>
+      <p class="apartir" hidden>À partir de <strong data-apartir></strong><span class="sep" aria-hidden="true"></span><span class="droit">Droit de rétractation de 14&nbsp;jours</span></p>
+    </div>
+    <div class="heros-boite">
+      <div class="platine">
+        <div class="scene" id="scene">
+          <svg class="cadran" id="cadran" aria-hidden="true" focusable="false"><path class="anneau" d=""/><path class="graduation" d=""/><path class="graduation-forte" d=""/><path class="course" pathLength="1" d=""/></svg>
+          <div class="halo"></div>
+          <div class="monde" id="monde" role="img" aria-label="Boîte à musique en acrylique transparent&nbsp;: on voit le mécanisme argenté, le cylindre à picots, le peigne et, dessous, la clé de remontage">
+            <div class="flotte"><div class="boite3d" id="boite3d"></div></div>
+          </div>
+          <div class="reperes attente" id="reperes" aria-hidden="true">
+            <svg focusable="false"></svg>
+            <p class="etiq droite" data-etiq="1"><b>01</b>Cylindre<i>Un picot par note</i></p>
+            <p class="etiq droite" data-etiq="2"><b>02</b>Peigne<i>18 lames, 18 notes</i></p>
+            <p class="etiq gauche" data-etiq="3"><b>03</b>Ressort<i>Tendu par la clé</i></p>
+            <p class="etiq gauche" data-etiq="4"><b>04</b>Régulateur<i>Modère la vitesse</i></p>
+          </div>
+        </div>
+        <ol class="pieces" aria-label="Les pièces du mécanisme">
+          <li><span>01</span>Cylindre</li>
+          <li><span>02</span>Peigne, 18&nbsp;lames</li>
+          <li><span>03</span>Ressort</li>
+          <li><span>04</span>Régulateur</li>
+        </ol>
+      </div>
+      <div class="pupitre">
+        <p class="pupitre-titre">Air gravé sur le cylindre</p>
+        <div class="airs" id="airs" role="group" aria-label="Choisir l’air joué par le mécanisme"></div>
+        <p class="legende" id="legende" aria-live="polite"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. REPÈRES CHIFFRÉS : quatre faits, pas un de plus -->
+<section class="reassurance" id="reassurance" aria-labelledby="titre-reassurance">
+  <div class="cadre">
+    <h2 class="sr" id="titre-reassurance">L’essentiel</h2>
+    <ul class="engagements">
+      <li><h3><span class="chiffre">18</span>Notes au peigne</h3><p>Mécanisme à ressort, remonté par une clé. Sans pile ni électricité.</p></li>
+      <li><h3><span class="chiffre">21</span>Mélodies au choix</h3><p>Une mélodie par boîte, choisie à la commande.</p></li>
+      <li><h3><span class="chiffre">14<small>jours</small></span>Droit de rétractation</h3><p>Pour changer d’avis après réception.</p></li>
+      <li><h3><span class="chiffre">2<small>ans</small></span>Garantie légale de conformité</h3><p>Sur chaque boîte.</p></li>
+    </ul>
+  </div>
+</section>
+
+<!-- 3. LES BOÎTES : cartes produites par le script à partir de BOITES -->
+<section class="bloc" id="boites" data-ambiance="clair">
+  <div class="cadre">
+    <div class="tete-section" data-reveler>
+      <p class="surtitre">La collection</p>
+      <h2 class="titre-section">Trois boîtes, <span class="insecable">dix-huit</span> notes chacune.</h2>
+      <p class="sous-titre">Chacune joue la mélodie que vous choisissez parmi 21. Une quatrième, à manivelle, rejoindra bientôt la collection.</p>
+    </div>
+    <div class="cartes" id="cartes-boites" data-ambiance="clair" data-reveler-groupe></div>
+  </div>
+</section>
+
+<!-- 4. LE MÉCANISME : on comprend en défilant comment la musique naît -->
+<section class="bloc mecanisme sombre" id="mecanisme" data-ambiance="sombre">
+  <div class="cadre">
+    <div class="meca-tete" data-reveler>
+      <div>
+        <p class="surtitre">Le mécanisme 18&nbsp;notes</p>
+        <h2 class="titre-section">Anatomie d’une mélodie.</h2>
+      </div>
+      <p class="chapeau">Quatre organes, et aucun circuit. La musique naît d’un ressort que vous tendez de la main.</p>
+    </div>
+
+    <div class="anatomie-grille">
+      <figure class="planche" aria-labelledby="planche-legende" style="margin:0">
+        <div class="planche-cadre">
+          <svg class="schema" id="schema" data-actif="1" viewBox="0 0 640 470" role="img" aria-label="Schéma de principe du mécanisme vu de dessus&nbsp;: 01 le cylindre à picots, 02 le peigne de 18 lames, 03 le ressort dans son barillet, 04 le régulateur">
+            <rect class="platine-s" x="30" y="44" width="580" height="380" rx="14"/>
+            <circle class="trou" cx="54" cy="68" r="6"/><circle class="trou" cx="586" cy="68" r="6"/><circle class="trou" cx="586" cy="400" r="6"/><circle class="trou" cx="54" cy="400" r="6"/>
+            <path class="train" d="M150 300 L246 214 L262 128 M150 122 L262 122"/>
+            <circle class="train" cx="246" cy="214" r="20"/>
+            <g class="p4">
+              <circle class="piece" cx="150" cy="122" r="42"/>
+              <rect class="trait-fin" x="112" y="117" width="76" height="10" rx="2"/>
+              <rect class="trait-fin" x="145" y="84" width="10" height="76" rx="2"/>
+              <circle class="trait-fin" cx="150" cy="122" r="7"/>
+            </g>
+            <g class="p3">
+              <circle class="piece" cx="150" cy="300" r="84"/>
+              <circle class="trait-fin" cx="150" cy="300" r="90" stroke-dasharray="3 3"/>
+              <path class="trait-fin" id="spirale" d=""/>
+              <circle class="trait-fin" cx="150" cy="300" r="12"/>
+              <rect class="trait-fin" x="145" y="295" width="10" height="10" transform="rotate(45 150 300)"/>
+            </g>
+            <g class="p1">
+              <rect class="trait-fin" x="262" y="104" width="10" height="36" rx="2"/>
+              <rect class="trait-fin" x="560" y="104" width="10" height="36" rx="2"/>
+              <rect class="piece" x="276" y="94" width="280" height="56" rx="4"/>
+              <g id="picots-schema"></g>
+            </g>
+            <line class="axe-s" x1="248" y1="122" x2="586" y2="122"/>
+            <g class="p2">
+              <g id="dents-schema"></g>
+              <path class="piece" id="talon" d=""/>
+              <circle class="trait-fin" cx="330" cy="284" r="9"/><path class="trait-fin" d="M324 284h12M330 278v12"/>
+              <circle class="trait-fin" cx="500" cy="266" r="9"/><path class="trait-fin" d="M494 266h12M500 260v12"/>
+              <path class="cote-s" id="cote-peigne" d=""/>
+              <text id="cote-texte" x="416" y="352" text-anchor="middle">18 lames</text>
+            </g>
+            <g class="m1"><path class="renvoi" d="M416 94 V30 H452"/><circle class="rond" cx="466" cy="30" r="14"/><text class="rond-txt" x="466" y="30">01</text></g>
+            <g class="m2"><path class="renvoi" d="M556 230 H596 V262"/><circle class="rond" cx="596" cy="276" r="14"/><text class="rond-txt" x="596" y="276">02</text></g>
+            <g class="m3"><path class="renvoi" d="M150 384 V446 H118"/><circle class="rond" cx="104" cy="446" r="14"/><text class="rond-txt" x="104" y="446">03</text></g>
+            <g class="m4"><path class="renvoi" d="M150 80 V30 H118"/><circle class="rond" cx="104" cy="30" r="14"/><text class="rond-txt" x="104" y="30">04</text></g>
+          </svg>
+        </div>
+        <figcaption class="planche-pied"><span id="planche-legende">Schéma de principe, sans échelle</span><button class="btn btn-ligne" type="button" data-jouer-proxy data-libelle="Faire jouer" aria-pressed="false">Faire jouer</button></figcaption>
+      </figure>
+
+      <ol class="anatomie" id="anatomie">
+        <li class="organe actif" data-organe="1"><p class="organe-num">01</p><h3>Le cylindre</h3><p class="fonction">Il porte la mélodie</p><p>Un picot par note, chacun à sa place. En tournant, le cylindre fait défiler l’air devant le peigne.</p></li>
+        <li class="organe" data-organe="2"><p class="organe-num">02</p><h3>Le peigne</h3><p class="fonction">18 lames, 18 notes</p><p>Chaque picot soulève une lame puis la relâche&nbsp;: la lame vibre et donne sa note. Le peigne en compte dix-huit.</p></li>
+        <li class="organe" data-organe="3"><p class="organe-num">03</p><h3>Le ressort</h3><p class="fonction">Le moteur</p><p>Vous le tendez en remontant la clé. En se détendant, il fait tourner le cylindre. Ni pile, ni prise, ni recharge.</p></li>
+        <li class="organe" data-organe="4"><p class="organe-num">04</p><h3>Le régulateur</h3><p class="fonction">La mesure</p><p>Il modère la vitesse du cylindre. L’air se rejoue tant que le ressort est tendu&nbsp;; quand la musique ralentit, on remonte la clé.</p></li>
+      </ol>
+    </div>
+
+    <div class="meca-duo">
+      <figure class="macro" data-reveler>
+        <div class="visuel r43"><img src="assets/rendus/mecanisme-macro-sombre.webp" width="1600" height="1200" loading="lazy" alt="Gros plan sur le mécanisme&nbsp;: les picots du cylindre face aux lames du peigne"></div>
+        <figcaption class="legende-fig"><span class="idx">De près</span><span>Les picots du cylindre face aux lames du peigne. Image de synthèse.</span></figcaption>
+      </figure>
+      <div class="vedette" id="vedette-tour" data-reveler>
+        <div class="tour-bloc">
+          <div class="tour visuel r11" id="tour" data-ambiance="sombre" data-sens="1" role="slider" tabindex="0" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="345" aria-valuenow="0" aria-valuetext="0 degré" aria-label="Faire tourner la boîte en acrylique avec les flèches gauche et droite">
+            <img id="tour-image" src="assets/rendus/tour/acrylique-sombre-00.webp" width="720" height="720" loading="lazy" draggable="false" alt="Boîte à musique en acrylique transparent sur un plateau tournant">
+          </div>
+          <div class="tour-commandes">
+            <button type="button" data-tour="-1" aria-label="Tourner vers la gauche">‹</button>
+            <p class="tour-aide">Faites glisser l’image, ou utilisez les flèches, pour faire tourner la boîte.</p>
+            <button type="button" data-tour="1" aria-label="Tourner vers la droite">›</button>
+          </div>
+        </div>
+        <div class="vedette-texte">
+          <p class="surtitre">À travers l’acrylique</p>
+          <h3><span data-nom="acrylique">L’Acrylique</span>&nbsp;: rien ne cache le mécanisme.</h3>
+          <p>La boîte est transparente. Le cylindre et le peigne restent visibles de chaque côté, et l’on regarde tourner le cylindre pendant que la mélodie joue.</p>
+          <p class="prix" data-prix="acrylique"></p>
+          <button class="btn btn-laiton" type="button" data-choisir="acrylique">Choisir cette boîte<span class="sr">&nbsp;: <span data-nom="acrylique">L’Acrylique</span></span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. PHOTOS RÉELLES -->
+<section class="bloc" id="photos">
+  <div class="cadre">
+    <div class="tete-section" data-reveler>
+      <p class="surtitre">Photographies réelles</p>
+      <h2 class="titre-section">L’Acrylique, telle qu’elle est.</h2>
+      <p class="sous-titre">Cinq photos de la boîte en acrylique et de sa boîte d’emballage.</p>
+    </div>
+    <div class="galerie">
+      <figure class="portrait" data-reveler>
+        <img src="assets/photos/acrylique-2.webp" width="600" height="800" loading="lazy" alt="Photo de la boîte en acrylique posée sur une table, vue de trois quarts">
+        <figcaption><span class="idx">Photo 01</span><span>La boîte posée, vue de trois quarts.</span></figcaption>
+      </figure>
+      <figure data-reveler>
+        <img src="assets/photos/acrylique-1.webp" width="800" height="600" loading="lazy" alt="Photo de la boîte en acrylique vue en plongée&nbsp;: le peigne, le cylindre à picots et le reste du mécanisme se voient à travers le couvercle transparent">
+        <figcaption><span class="idx">Photo 02</span><span>Vue en plongée. Le peigne et le cylindre à picots se voient à travers l’acrylique.</span></figcaption>
+      </figure>
+      <figure data-reveler>
+        <img src="assets/photos/acrylique-5.webp" width="800" height="600" loading="lazy" alt="Photo rapprochée du mécanisme&nbsp;: les lames du peigne contre le cylindre à picots">
+        <figcaption><span class="idx">Photo 03</span><span>De près&nbsp;: les lames du peigne et les picots du cylindre.</span></figcaption>
+      </figure>
+      <figure data-reveler>
+        <img src="assets/photos/acrylique-4.webp" width="800" height="600" loading="lazy" alt="Photo de la boîte en acrylique vue de côté, le mécanisme visible à travers la paroi">
+        <figcaption><span class="idx">Photo 04</span><span>Vue de côté. Les parois transparentes laissent voir tout le mécanisme.</span></figcaption>
+      </figure>
+      <figure data-reveler>
+        <img src="assets/photos/acrylique-3.webp" width="800" height="600" loading="lazy" alt="Photo de la boîte d’emballage en carton kraft, ouverte, imprimée d’une partition">
+        <figcaption><span class="idx">Photo 05</span><span>La boîte d’emballage en carton kraft, imprimée d’une partition, livrée avec la boîte en acrylique.</span></figcaption>
+      </figure>
+    </div>
+    <p class="note photos-note">Photos réelles. Les autres visuels du site sont des images de synthèse réalisées d’après les produits.</p>
+  </div>
+</section>
+
+<!-- 6. OFFRIR -->
+<section class="bloc souvenir sombre" id="souvenir" data-ambiance="sombre">
+  <div class="cadre">
+    <div class="visuel r11" data-reveler><img src="assets/rendus/acrylique-heros-sombre.webp" width="1600" height="1600" loading="lazy" alt="Boîte à musique en acrylique transparent, mécanisme argenté visible"></div>
+    <div class="souvenir-texte" data-reveler>
+      <p class="surtitre">Offrir</p>
+      <h2 class="titre-section">Un cadeau qui se remonte.</h2>
+      <p class="chapeau">Une boîte à musique se garde. On la pose, on remonte la clé, et la mélodie choisie revient.</p>
+      <p class="sous-titre">Pour un anniversaire, Noël, la Saint-Valentin ou un mariage&nbsp;: vous choisissez la boîte, puis l’air qui parlera à la personne qui la recevra.</p>
+      <p class="emballage"><span class="idx">Emballage</span><span><span data-nom="acrylique">L’Acrylique</span> est livrée dans une boîte en carton kraft imprimée d’une partition.</span></p>
+      <a class="btn btn-laiton" href="#composer">Composer ma boîte <span class="fleche" aria-hidden="true"></span></a>
+    </div>
+  </div>
+</section>
+
+<!-- 7. CONFIGURATEUR : deux étapes sur une seule vue -->
+<section class="bloc" id="composer">
+  <div class="cadre">
+    <div class="tete-section">
+      <p class="surtitre">Configurateur</p>
+      <h2 class="titre-section" id="titre-composer" tabindex="-1">Composez votre boîte.</h2>
+      <p class="sous-titre">Deux choix suffisent&nbsp;: la boîte, puis la mélodie qu’elle jouera.</p>
+    </div>
+    <div class="configurateur">
+      <div>
+        <fieldset class="etape-config" data-ambiance="clair">
+          <legend><span class="num">01</span>La boîte</legend>
+          <div class="ecrins" id="ecrins"></div>
+        </fieldset>
+        <fieldset class="etape-config">
+          <legend><span class="num">02</span>La mélodie<span class="leg-aide">21&nbsp;airs</span></legend>
+          <div class="recherche">
+            <label for="filtre-melodies">Rechercher une mélodie</label>
+            <input type="search" id="filtre-melodies" autocomplete="off" spellcheck="false" placeholder="Titre de la mélodie">
+          </div>
+          <p class="sr" id="compte-melodies" role="status" aria-live="polite"></p>
+          <ul class="melodies" id="melodies"></ul>
+          <p class="aucune" id="aucune-melodie" hidden>Aucune mélodie ne correspond à «&nbsp;<span id="terme-cherche"></span>&nbsp;». <button class="lien-bouton" type="button" id="effacer-filtre">Effacer la recherche</button></p>
+          <p class="note">Deux mélodies peuvent être écoutées ici, jouées par votre navigateur&nbsp;: La Lettre à Élise et le Canon en ré majeur. Les autres sont présentées par leur titre.</p>
+        </fieldset>
+      </div>
+      <aside class="recap-bloc sombre" aria-labelledby="titre-recap" data-ambiance="sombre">
+        <div class="recap-tete"><h3 id="titre-recap">Votre boîte</h3><span>Récapitulatif</span></div>
+        <div class="recap" id="recap" aria-live="polite"></div>
+        <button class="btn btn-laiton" type="button" id="ajouter-composition" disabled>Ajouter au panier</button>
+        <p class="confirmation" id="confirmation-ajout" hidden>Ajouté au panier. <button class="lien-bouton" type="button" data-ouvrir-panier>Voir le panier</button></p>
+        <p class="note">Droit de rétractation de 14&nbsp;jours. Garantie légale de conformité de 2&nbsp;ans.</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- 8. QUESTIONS -->
+<section class="bloc" id="questions">
+  <div class="cadre faq">
+    <div data-reveler>
+      <p class="surtitre">Questions</p>
+      <h2 class="titre-section">Avant de choisir.</h2>
+      <p class="sous-titre">L’essentiel, en quelques réponses.</p>
+    </div>
+    <div>
+      <details open><summary>Faut-il des piles&nbsp;?</summary><p>Non. Le mécanisme est entièrement mécanique&nbsp;: vous remontez la clé, et le ressort fait tourner le cylindre. Ni pile, ni prise, ni recharge. La boîte à manivelle, elle, joue tant que vous tournez.</p></details>
+      <details><summary>Combien de temps dure la musique&nbsp;?</summary><p>Le temps que le ressort se détende. L’air se rejoue tant que le ressort est tendu&nbsp;; ensuite, on remonte la clé.</p></details>
+      <details><summary>Puis-je choisir la mélodie&nbsp;?</summary><p>Oui. Chaque boîte à ressort joue une mélodie, que vous choisissez parmi 21 au moment de composer votre boîte. Deux d’entre elles peuvent être écoutées sur cette page.</p></details>
+      <details><summary>Est-ce un jouet&nbsp;?</summary><p>Non. C’est un objet de décoration. Il contient de petites pièces et ne convient pas aux jeunes enfants.</p></details>
+      <details><summary>Puis-je changer d’avis&nbsp;?</summary><p>Oui. Vous disposez d’un droit de rétractation de 14&nbsp;jours.</p></details>
+      <details><summary>Quelle garantie&nbsp;?</summary><p>Chaque boîte bénéficie de la garantie légale de conformité de 2&nbsp;ans.</p></details>
+      <details><summary>Comment se passe la livraison&nbsp;?</summary><p>Les modes et les tarifs de livraison seront précisés à l’ouverture de la boutique.</p></details>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="pied sombre">
+  <div class="cadre">
+    <div class="pied-intro">
+      <a class="marque" href="#haut"><span class="marque-nom">Les Notes du Temps</span><span class="marque-sous">Boîtes à musique mécaniques</span></a>
+      <p>Un ressort, un cylindre, dix-huit lames, et la mélodie de votre choix. Sans pile ni électricité.</p>
+    </div>
+    <nav aria-label="Pied de page">
+      <ul>
+        <li><a href="#boites">Les boîtes</a></li>
+        <li><a href="#mecanisme">Le mécanisme</a></li>
+        <li><a href="#photos">Photos</a></li>
+        <li><a href="#composer">Composer</a></li>
+        <li><a href="#questions">Questions</a></li>
+      </ul>
+    </nav>
+    <div class="legal">
+      <p class="fin">Mentions légales et conditions générales de vente&nbsp;: publiées à l’ouverture de la boutique.</p>
+      <p class="fin">Les airs que vous entendez sur cette page sont joués par votre navigateur. Le timbre du mécanisme réel est différent.</p>
+    </div>
+  </div>
+</footer>
+
+<dialog class="tiroir" id="panier" aria-labelledby="titre-panier">
+  <div class="tete"><h2 id="titre-panier">Votre panier</h2><button class="fermer" type="button" data-fermer aria-label="Fermer le panier">×</button></div>
+  <div class="lignes" id="lignes" data-ambiance="clair"></div>
+  <div class="pied-panier" id="pied-panier">
+    <div class="totaux" id="totaux" aria-live="polite"></div>
+    <button class="btn btn-plein" type="button" id="commander">Commander</button>
+    <p class="avis" id="message-commande" role="status"></p>
+  </div>
+</dialog>
+
+<dialog class="fiche" id="fiche" aria-labelledby="fiche-titre" data-ambiance="clair">
+  <button class="fermer" type="button" data-fermer aria-label="Fermer la fiche">×</button>
+  <div class="fiche-corps" id="fiche-corps"></div>
+</dialog>
+
+<div class="barre-achat sombre" id="barre-achat" aria-hidden="true">
+  <p class="barre-texte"><b id="barre-boite">Choisissez une boîte</b><span id="barre-melodie">puis une mélodie</span></p>
+  <p class="barre-prix" id="barre-prix"></p>
+  <button class="btn btn-laiton" type="button" id="barre-ajouter" tabindex="-1" disabled>Ajouter</button>
+</div>
+
+<p class="sr" id="annonce" role="status" aria-live="polite"></p>
+
+<script>
+(function(){
+'use strict';
+
+/* =====================================================================
+   CONFIGURATION — tout ce qui se règle sans toucher au reste
+   ===================================================================== */
+var PRIX = { acrylique: 19.9, erable: 27.9, bijoux: 39.9, manivelle: 12.9 };  // prix proposés d’après l’étude de marché du 6 décembre 2026, à confirmer ; null = prix non fixé
+var PRIX_DUO_MANIVELLE = 22;
+var ACHETABLE = { acrylique: true, erable: true, bijoux: true, manivelle: false };
+
+/* window.__PRIX_TEST (objet) remplace les prix avant tout rendu : tests, essais de prix. */
+if (window.__PRIX_TEST && typeof window.__PRIX_TEST === 'object') {
+  Object.keys(window.__PRIX_TEST).forEach(function(k){
+    var v = window.__PRIX_TEST[k];
+    if (Object.prototype.hasOwnProperty.call(PRIX, k) && (v === null || (typeof v === 'number' && isFinite(v) && v >= 0))) PRIX[k] = v;
+  });
+}
+
+/* Rendus photoréalistes : assets/rendus/<nom>-<clair|sombre>.webp. l × h en pixels. */
+var VISUELS = {
+  'acrylique-trois-quarts': { l: 1600, h: 1200, alt: 'Boîte à musique en acrylique transparent vue de trois quarts, mécanisme argenté visible' },
+  'acrylique-dessus':       { l: 1600, h: 1200, alt: 'Boîte à musique en acrylique transparent vue de dessus\u00a0: le cylindre à picots et le peigne à travers le couvercle' },
+  'acrylique-heros':        { l: 1600, h: 1600, alt: 'Boîte à musique en acrylique transparent, mécanisme argenté visible' },
+  'mecanisme-trois-quarts': { l: 1600, h: 1200, alt: 'Mécanisme 18 notes vu de trois quarts\u00a0: cylindre à picots, peigne et clé de remontage' },
+  'mecanisme-macro':        { l: 1600, h: 1200, alt: 'Gros plan sur le mécanisme\u00a0: les picots du cylindre face aux lames du peigne' },
+  'erable-trois-quarts':    { l: 1600, h: 1200, alt: 'Petite boîte à musique en érable clair aux angles arrondis, vue de trois quarts' },
+  'erable-face':            { l: 1600, h: 1200, alt: 'Petite boîte à musique en érable clair, vue de face' },
+  'bijoux-ouvert':          { l: 1600, h: 1200, alt: 'Boîte à bijoux musicale en bois clair, ouverte\u00a0: miroir dans le couvercle, compartiment de velours rouge et mécanisme visible' },
+  'bijoux-face':            { l: 1600, h: 1200, alt: 'Boîte à bijoux musicale en bois clair, vue de face' },
+  'manivelle-trois-quarts': { l: 1600, h: 1200, alt: 'Petite boîte à musique en bois à manivelle, vue de trois quarts' },
+  'manivelle-profil':       { l: 1600, h: 1200, alt: 'Petite boîte à musique en bois à manivelle, vue de profil' }
+};
+
+/* Les boîtes. images : { rendu: nom dans VISUELS } ou { photo: fichier de assets/photos, l, h, alt }.
+   La première image sert aux cartes, au configurateur, au récapitulatif et au panier. */
+var BOITES = [
+  { id: 'acrylique', nom: 'L’Acrylique', accroche: 'Mécanisme visible',
+    description: 'Une boîte en acrylique transparent\u00a0: rien ne cache le mécanisme. Vous remontez la clé, puis vous regardez le cylindre tourner pendant que la mélodie joue.',
+    caracteristiques: ['Acrylique transparent', 'Mouvement Sankyo 18\u00a0notes, argenté', 'À ressort\u00a0: remontage par clé, sans pile ni électricité', 'Une mélodie au choix parmi 21', 'Livrée dans une boîte en carton kraft imprimée d’une partition'],
+    images: [{ rendu: 'acrylique-trois-quarts' }, { rendu: 'acrylique-dessus' }, { rendu: 'mecanisme-trois-quarts' },
+      { photo: 'acrylique-1', l: 800, h: 600, alt: 'Photo de la boîte en acrylique vue en plongée, le mécanisme visible à travers le couvercle transparent' },
+      { photo: 'acrylique-3', l: 800, h: 600, alt: 'Photo de la boîte d’emballage en carton kraft, ouverte, imprimée d’une partition' }] },
+  { id: 'erable', nom: 'L’Érable', accroche: 'Érable clair',
+    description: 'Une petite boîte en érable clair, aux angles arrondis. Son couvercle se ferme sur le mécanisme à remontoir, logé à l’intérieur.',
+    caracteristiques: ['Érable clair, angles arrondis', 'Couvercle qui se ferme', 'Mécanisme 18\u00a0notes à remontoir, à l’intérieur', 'Une mélodie au choix parmi 21'],
+    images: [{ rendu: 'erable-trois-quarts' }, { rendu: 'erable-face' }] },
+  { id: 'bijoux', nom: 'L’Écrin à bijoux', accroche: 'Miroir et velours rouge',
+    description: 'Une boîte en bois clair pour ranger quelques bijoux\u00a0: un miroir dans le couvercle, un compartiment garni de velours rouge, et le mécanisme à remontoir qui reste visible.',
+    caracteristiques: ['Bois clair', 'Miroir dans le couvercle', 'Compartiment garni de velours rouge', 'Mécanisme 18\u00a0notes à remontoir, visible', 'Une mélodie au choix parmi 21'],
+    images: [{ rendu: 'bijoux-ouvert' }, { rendu: 'bijoux-face' }] },
+  { id: 'manivelle', nom: 'La Manivelle', accroche: 'On tourne, elle joue',
+    description: 'Une petite boîte en bois à manivelle. Vous tournez, la musique joue\u00a0; vous arrêtez, elle s’arrête.',
+    caracteristiques: ['Petite boîte en bois', 'Mécanisme à manivelle', 'Sans pile ni électricité'],
+    statut: 'Modèles bientôt en ligne',
+    images: [{ rendu: 'manivelle-trois-quarts' }, { rendu: 'manivelle-profil' }] }
+];
+
+/* Les 21 mélodies, dans l'ordre d'affichage. ecoute : true = aperçu sonore autorisé (domaine public). */
+var MELODIES = [
+  { id: 'belle-bete', titre: 'La Belle et la Bête' },
+  { id: 'pinocchio', titre: 'Pinocchio' },
+  { id: 'star-wars', titre: 'Star Wars' },
+  { id: 'chateau-ambulant', titre: 'Le Château ambulant' },
+  { id: 'elfen-lied', titre: 'Elfen Lied' },
+  { id: 'aladdin', titre: 'Aladdin' },
+  { id: 'petite-sirene', titre: 'La Petite Sirène' },
+  { id: 'reine-neiges', titre: 'La Reine des Neiges' },
+  { id: 'elise', titre: 'La Lettre à Élise (Für Elise)', ecoute: true },
+  { id: 'spacetime', titre: 'The Thought Through Spacetime' },
+  { id: 'kiss-the-rain', titre: 'Kiss the Rain' },
+  { id: 'canon', titre: 'Canon en ré majeur', ecoute: true },
+  { id: 'sailor-moon', titre: 'Sailor Moon' },
+  { id: 'chateau-ciel', titre: 'Le Château dans le ciel' },
+  { id: 'doraemon', titre: 'Doraemon' },
+  { id: 'nausicaa', titre: 'Nausicaä' },
+  { id: 'chihiro', titre: 'Le Voyage de Chihiro' },
+  { id: 'inuyasha', titre: 'Inuyasha' },
+  { id: 'davy-jones', titre: 'Davy Jones' },
+  { id: 'dragon-ball-z', titre: 'Dragon Ball Z' },
+  { id: 'totoro', titre: 'Mon voisin Totoro' }
+];
+
+/* Partitions des deux airs que le synthétiseur sait jouer (mêmes identifiants que dans MELODIES). */
+var AIRS = {
+  elise: { bpm: 138, notes: 'E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 A4 R:.5 C4:.5 E4:.5 A4:.5 B4 R:.5 E4:.5 G#4:.5 B4:.5 C5 R:.5 E4:.5 E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 A4 R:.5 C4:.5 E4:.5 A4:.5 B4 R:.5 E4:.5 C5:.5 B4:.5 A4:2 R:2' },
+  canon: { bpm: 76, notes: 'F#5 E5 D5 C#5 B4 A4 B4 C#5 D5 C#5 B4 A4 G4 F#4 G4 E4 D4:.5 F#4:.5 A4:.5 G4:.5 F#4:.5 D4:.5 F#4:.5 E4:.5 D4:.5 B3:.5 D4:.5 A4:.5 G4:.5 B4:.5 A4:.5 G4:.5 F#4:2 R:2' }
+};
+
+var QTE_MAX = 99, CLE_PANIER = 'ndt-panier-v2', CLE_PANIER_ANCIENNE = 'ndt-panier';
+
+/* =====================================================================
+   OUTILS
+   ===================================================================== */
+var calme = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var apresPose = [];                                   // fonctions appelées après chaque pose de la boîte 3D (repères du héros)
+var $ = function(s, r){ return (r || document).querySelector(s); };
+var tous = function(s, r){ return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+function echapper(t){ return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function parId(id){ for (var i = 0; i < BOITES.length; i++) if (BOITES[i].id === id) return BOITES[i]; return null; }
+function melodie(id){ for (var i = 0; i < MELODIES.length; i++) if (MELODIES[i].id === id) return MELODIES[i]; return null; }
+function emettre(nom, detail){ try { document.dispatchEvent(new CustomEvent(nom, { detail: detail })); } catch (e) {} }
+
+/* prix */
+function prixDe(id){ var p = PRIX[id]; return typeof p === 'number' && isFinite(p) && p >= 0 ? p : null; }
+function vendable(id){ return !!ACHETABLE[id] && prixDe(id) !== null; }
+function euro(n){ return n.toFixed(2).replace('.', ',') + '\u00a0€'; }
+function euroCourt(n){ return n % 1 === 0 ? n + '\u00a0€' : euro(n); }
+function textePrix(id){
+  var p = prixDe(id);
+  if (p === null) return 'Prix à venir';
+  if (id === 'manivelle' && PRIX_DUO_MANIVELLE) return euro(p) + ' · ' + euroCourt(PRIX_DUO_MANIVELLE) + ' les deux';
+  return euro(p);
+}
+function afficherPrix(racine){ tous('[data-prix]', racine).forEach(function(el){ el.textContent = textePrix(el.getAttribute('data-prix')); }); }
+
+/* images : l'ambiance (clair | sombre) se lit sur l'ancêtre [data-ambiance] le plus proche */
+function ambianceDe(el){ var a = el && el.closest ? el.closest('[data-ambiance]') : null; return a && a.getAttribute('data-ambiance') === 'sombre' ? 'sombre' : 'clair'; }
+function vue(image, ambiance){
+  if (image.photo) return { src: 'assets/photos/' + image.photo + '.webp', l: image.l, h: image.h, alt: image.alt, reel: true };
+  var v = VISUELS[image.rendu];
+  return { src: 'assets/rendus/' + image.rendu + '-' + (ambiance === 'sombre' ? 'sombre' : 'clair') + '.webp', l: v.l, h: v.h, alt: v.alt, reel: false };
+}
+function balise(v, decor){ return '<img src="' + v.src + '" width="' + v.l + '" height="' + v.h + '" loading="lazy" decoding="async" alt="' + (decor ? '' : echapper(v.alt)) + '">'; }
+
+/* image manquante : le cadre .visuel garde sa couleur et son format, avec un simple réticule, au lieu d'une icône cassée */
+function marquerImage(im, absente){
+  if (im.classList && im.classList.contains('alt-vue')) { if (absente) im.setAttribute('data-absente', ''); else im.removeAttribute('data-absente'); return; }
+  var c = im.closest('.visuel'); if (!c) return;
+  if (absente) c.setAttribute('data-image', 'absente'); else c.removeAttribute('data-image');
+}
+document.addEventListener('error', function(e){ if (e.target && e.target.tagName === 'IMG') marquerImage(e.target, true); }, true);
+document.addEventListener('load', function(e){ if (e.target && e.target.tagName === 'IMG') marquerImage(e.target, false); }, true);
+function verifierImages(){ tous('img').forEach(function(im){ if (im.complete && im.getAttribute('src') && im.naturalWidth === 0) marquerImage(im, true); }); }
+
+/* =====================================================================
+   SON, CYLINDRE, LECTEUR — moteur conservé tel quel
+   ===================================================================== */
+/* ---------- notes : texte -> [midi, temps] ---------- */
+var DEMI = {C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+function lire(txt){
+  return txt.trim().split(/\s+/).map(function(t){
+    var p = t.split(':'), d = p[1] ? parseFloat(p[1]) : 1;
+    if (p[0] === 'R') return [null, d];
+    var m = /^([A-G])(#?)(\d)$/.exec(p[0]);
+    return [12 * (parseInt(m[3], 10) + 1) + DEMI[m[1]] + (m[2] ? 1 : 0), d];
+  });
+}
+Object.keys(AIRS).forEach(function(k){ AIRS[k].notes = lire(AIRS[k].notes); });
+
+/* ---------- le son : une lame de peigne approchée ---------- */
+var audio = null, sortie = null;
+function preparerSon(){
+  if (audio) { if (audio.state === 'suspended') audio.resume(); return; }
+  try {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    audio = new AC();
+    sortie = audio.createGain(); sortie.gain.value = .5;
+    var echo = audio.createDelay(); echo.delayTime.value = .21;
+    var retour = audio.createGain(); retour.gain.value = .22;
+    var mouille = audio.createGain(); mouille.gain.value = .25;
+    sortie.connect(audio.destination);
+    sortie.connect(echo); echo.connect(retour); retour.connect(echo); echo.connect(mouille); mouille.connect(audio.destination);
+  } catch (e) { audio = null; }
+}
+function sonner(midi){
+  if (!audio) return;
+  var f = 440 * Math.pow(2, (midi + 12 - 69) / 12), t = audio.currentTime;
+  [[1, .5, 1.9], [2, .16, .9], [5.4, .05, .25]].forEach(function(h){
+    var o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'sine'; o.frequency.value = f * h[0];
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(h[1], t + .004);
+    g.gain.exponentialRampToValueAtTime(.0001, t + h[2]);
+    o.connect(g); g.connect(sortie); o.start(t); o.stop(t + h[2] + .05);
+  });
+}
+
+/* ---------- le cylindre : un picot par note, en face de sa lame ----------
+   Un tour de cylindre = l'air entier. Chaque hauteur de note a deux lames voisines,
+   utilisées en alternance, comme sur un vrai peigne pour les notes répétées. */
+var cylindre = { air:null, dents:[], total:1 };
+function tournerCylindre(deg, ms){
+  var t = $('#boite3d .tourne'); if (!t) return;
+  t.style.transitionDuration = ms + 'ms';
+  t.style.transform = 'rotateX(' + deg.toFixed(2) + 'deg)';
+  if (!ms) void t.offsetWidth;
+}
+function graverCylindre(air){
+  var zone = $('#picots3d'); if (!zone) return;
+  var a = AIRS[air], hauteurs = [], alterne = {}, t = 0, html = '';
+  a.notes.forEach(function(n){ if (n[0] !== null && hauteurs.indexOf(n[0]) < 0) hauteurs.push(n[0]); });
+  hauteurs.sort(function(x, y){ return x - y; });
+  var double = 2 * hauteurs.length <= 18, decalage = Math.floor((18 - 2 * hauteurs.length) / 2);
+  cylindre = { air:air, dents:[], total:a.notes.reduce(function(s, n){ return s + n[1]; }, 0) };
+  a.notes.forEach(function(n, i){
+    if (n[0] !== null) {
+      var j = hauteurs.indexOf(n[0]); alterne[j] = !alterne[j];
+      var d = double ? decalage + 2 * j + (alterne[j] ? 0 : 1) : Math.round(j * 17 / (hauteurs.length - 1));
+      cylindre.dents[i] = d;
+      // lame d : son axe est à 5,15 + 5,45 d du bord du cylindre ; le peigne touche le cylindre à -90°
+      html += '<div class="picot" style="left:' + (5.15 + d * 5.45 - 2).toFixed(2) + 'px;top:-2px;transform:rotateX(' + (-90 - 360 * t / cylindre.total).toFixed(2) + 'deg) translateZ(20.4px)"></div>';
+    }
+    t += n[1];
+  });
+  zone.innerHTML = html;
+  tournerCylindre(0, 0);
+}
+
+/* ---------- le lecteur : un seul air à la fois ---------- */
+var lecteur = { air:null, source:null, i:0, minuterie:null, remontage:null, joue:0, total:0, temps:0 };
+var airHeros = 'elise';
+
+function demarrer(air, source){
+  arreter(true);
+  preparerSon();
+  lecteur.air = air; lecteur.source = source; lecteur.i = 0; lecteur.joue = 0; lecteur.temps = 0;
+  if (source === 'heros') { if (cylindre.air !== air) graverCylindre(air); else tournerCylindre(0, 0); }
+  lecteur.total = AIRS[air].notes.length * 2 - 1;      // un ressort remonté joue l'air deux fois
+  afficherLecture();
+  pas();
+}
+function tic(quand){
+  if (!audio) return;
+  var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + quand;
+  o.type = 'square'; o.frequency.value = 1900 + Math.random() * 500;
+  g.gain.setValueAtTime(.05, t); g.gain.exponentialRampToValueAtTime(.0001, t + .03);
+  o.connect(g); g.connect(sortie); o.start(t); o.stop(t + .04);
+}
+function remonter(air){
+  arreter(true);
+  preparerSon();
+  if (cylindre.air !== air) graverCylindre(air);
+  for (var k = 0; k < 11; k++) tic(.08 + k * .1);
+  $('#scene').classList.add('remonte');
+  etat('On remonte le ressort…');
+  afficherLecture();
+  lecteur.remontage = setTimeout(function(){
+    lecteur.remontage = null;
+    $('#scene').classList.remove('remonte');
+    etat('');
+    demarrer(air, 'heros');
+  }, 1300);
+}
+function etat(txt){ var e = $('#etat'); if (e) e.textContent = txt; }
+function pas(){
+  var a = AIRS[lecteur.air], n = a.notes[lecteur.i];
+  if (n[0] !== null) { sonner(n[0]); surNote(lecteur.i); }
+  lecteur.i = (lecteur.i + 1) % a.notes.length;
+  var duree = n[1] * 60000 / a.bpm;
+  if (lecteur.source === 'heros') {                    // le ressort se détend : l'air ralentit puis s'arrête
+    lecteur.joue++;
+    var reste = lecteur.total - lecteur.joue;
+    if (reste < 10) duree *= 1 + (10 - reste) * .14;
+    lecteur.temps += n[1];                             // le cylindre avance jusqu'à la note suivante, au même tempo
+    tournerCylindre(360 * lecteur.temps / cylindre.total, duree);
+    if (reste <= 0) { lecteur.minuterie = setTimeout(function(){ arreter(); etat('Le ressort est détendu. Remontez la clé pour réécouter.'); }, duree); return; }
+  }
+  lecteur.minuterie = setTimeout(pas, duree);
+}
+function arreter(silence){
+  clearTimeout(lecteur.minuterie); clearTimeout(lecteur.remontage);
+  lecteur.remontage = null;
+  $('#scene').classList.remove('remonte');
+  lecteur.air = null; lecteur.source = null;
+  if (!silence) afficherLecture();
+}
+function basculer(air, source){
+  if (lecteur.source === source && lecteur.air === air) arreter(); else demarrer(air, source);
+}
+
+/* ---------- affichage de l'état du lecteur ---------- */
+function afficherLecture(){
+  var h = lecteur.source === 'heros', r = !!lecteur.remontage;
+  $('#scene').classList.toggle('joue', h);
+  var b = $('#jouer-heros');
+  b.setAttribute('aria-pressed', h || r ? 'true' : 'false');
+  b.textContent = h ? 'Arrêter' : (r ? 'Remontage…' : 'Écouter le mécanisme');
+  tous('[data-ecoute-air]').forEach(function(el){
+    var actif = lecteur.source === 'air-' + el.getAttribute('data-ecoute-air');
+    el.setAttribute('aria-pressed', actif ? 'true' : 'false');
+    var mot = $('.ecoute-mot', el);
+    if (mot) mot.textContent = actif ? 'Arrêter' : 'Écouter';
+  });
+  emettre('ndt:lecture', { air: lecteur.air, source: lecteur.source, remontage: r });
+}
+/* remonter() affiche l'état avant d'armer sa minuterie : on réaffiche juste après pour montrer « Remontage… » */
+function remonterCle(air){ remonter(air); afficherLecture(); }
+
+/* ---------- ce qui bouge à chaque note : la lame qui sonne ---------- */
+var lames = [], ecoute = { source: null, passages: 0 };
+function surNote(indice){
+  if (lecteur.source !== 'heros') { finEcoute(indice); return; }
+  var l = lames[cylindre.dents[indice]];
+  if (l) { l.classList.remove('sonne'); void l.getBoundingClientRect(); l.classList.add('sonne'); clearTimeout(l._t); l._t = setTimeout(function(){ l.classList.remove('sonne'); }, 480); }
+  emettre('ndt:note', { indice: indice, lame: cylindre.dents[indice] });
+}
+
+/* aperçu du configurateur : comme un ressort remonté, l'air est joué deux fois puis s'arrête (sans cela il tournerait sans fin) */
+function finEcoute(indice){
+  var src = lecteur.source, notes = AIRS[lecteur.air].notes, derniere = notes.length - 1;
+  while (derniere > 0 && notes[derniere][0] === null) derniere--;
+  if (ecoute.source !== src) ecoute = { source: src, passages: 0 };
+  if (indice === derniere && ++ecoute.passages >= 2) setTimeout(function(){ ecoute.source = null; if (lecteur.source === src) arreter(); }, 0);
+}
+
+/* ---------- la grande boîte 3D — moteur conservé tel quel ---------- */
+(function(){
+  var W = 264, D = 220, H = 172, B = 26;              // largeur, profondeur, hauteur, socle plein
+  var LX = -.45, LY = .89;                             // d'où vient la lumière, vue de dessus
+  var h = '';
+  function px(n){ return (Math.round(n * 100) / 100) + 'px'; }
+  function mel(a, b, t){ return 'rgb(' + [0, 1, 2].map(function(i){ return Math.round(a[i] + (b[i] - a[i]) * t); }).join(',') + ')'; }
+  function contour(x, y, w, d, r, n){
+    var pts = [];
+    [[x + w - r, y + r, -90], [x + w - r, y + d - r, 0], [x + r, y + d - r, 90], [x + r, y + r, 180]].forEach(function(c){
+      for (var i = 0; i <= n; i++) { var a = (c[2] + 90 * i / n) * Math.PI / 180; pts.push([c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]); }
+    });
+    return pts;
+  }
+  function murs(pts, z, haut, peindre){
+    for (var i = 0; i < pts.length; i++) {
+      var a = pts[i], b = pts[(i + 1) % pts.length], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.sqrt(dx * dx + dy * dy);
+      if (len < .05) continue;
+      var lum = Math.max(0, dy / len * LX - dx / len * LY);
+      h += '<div class="f" style="width:' + px(len + .7) + ';height:' + px(haut) + ';transform:translate3d(' + px(a[0]) + ',' + px(a[1]) + ',' + px(z) + ') rotateZ(' + (Math.atan2(dy, dx) * 180 / Math.PI).toFixed(2) + 'deg) rotateX(90deg);' + peindre(lum) + '"></div>';
+    }
+  }
+  function plan(x, y, w, d, z, r, style, dedans){
+    h += '<div style="left:' + px(x) + ';top:' + px(y) + ';width:' + px(w) + ';height:' + px(d) + ';border-radius:' + px(r) + ';transform:translateZ(' + px(z) + ');' + style + '">' + (dedans || '') + '</div>';
+  }
+  var FONTE = [[52, 54, 64], [160, 163, 174]], PLAST = [[112, 106, 97], [212, 206, 195]], ACIER = [[78, 82, 100], [236, 239, 246]];
+  function metal(c){ return function(l){ return 'background:linear-gradient(to bottom,' + mel(c[0], c[1], .05 + .8 * l) + ',' + mel(c[0], c[1], .2 + .8 * l) + ')'; }; }
+  function bloc(x, y, w, d, z, haut, r, n, c, dessus, dedans){ murs(contour(x, y, w, d, r, n), z, haut, metal(c)); plan(x, y, w, d, z + haut, r, dessus, dedans); }
+  var fonteDessus = 'background:linear-gradient(135deg,#bfc2cb,#989ba7 45%,#7b7e8a 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)';
+  var plastDessus = 'background:linear-gradient(135deg,#ddd8cd,#c2bcb0 50%,#a8a296 100%);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)';
+
+  /* --- l'acrylique --- */
+  plan(0, 0, W, D, 0, 22, 'background:rgba(255,255,255,.1);box-shadow:0 0 40px rgba(255,255,255,.12)');
+  murs(contour(0, 0, W, D, 22, 4), 0, H, function(l){
+    var a = .05 + .2 * l * l;
+    return 'background:linear-gradient(to bottom,rgba(255,255,255,' + (a * 2.6).toFixed(3) + ') 0,rgba(255,255,255,' + (a * 1.3).toFixed(3) + ') 2%,rgba(255,255,255,' + (a * 1.7).toFixed(3) + ') 14.6%,rgba(255,255,255,' + (a * 3.6).toFixed(3) + ') 15.1%,rgba(255,255,255,' + a.toFixed(3) + ') 16%,rgba(255,255,255,' + (a * .45).toFixed(3) + ') 62%,rgba(255,255,255,' + (a * 1.2).toFixed(3) + ') 97%,rgba(255,255,255,' + (a * 3.4).toFixed(3) + ') 100%)';
+  });
+  plan(0, 0, W, D, B, 22, 'background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)');
+  murs(contour(10, 10, W - 20, D - 20, 13, 3), B, H - B - 10, function(l){
+    var a = .02 + .07 * l;
+    return 'background:linear-gradient(to bottom,rgba(255,255,255,' + (a * 1.6).toFixed(3) + '),rgba(255,255,255,' + (a * .5).toFixed(3) + ') 60%,rgba(255,255,255,' + (a * 1.5).toFixed(3) + '))';
+  });
+  plan(10, 10, W - 20, D - 20, H - 10, 13, 'box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)');
+  plan(0, 0, W, D, H, 22, 'background:linear-gradient(118deg,rgba(255,255,255,.3),rgba(255,255,255,.06) 30%,rgba(255,255,255,.02) 58%,rgba(255,255,255,.2));box-shadow:inset 0 0 0 2px rgba(255,255,255,.62),inset 0 0 26px rgba(255,255,255,.14)',
+    '<div style="left:26px;top:14px;width:120px;height:5px;border-radius:3px;background:rgba(255,255,255,.75);filter:blur(1px)"></div>');
+
+  /* --- le mécanisme --- */
+  var Z = B;
+  plan(34, 36, 200, 156, Z + .5, 20, 'background:rgba(8,10,28,.5);filter:blur(9px)');
+  plan(20, 20, W - 40, D - 40, Z + 1, 60, 'background:radial-gradient(closest-side,rgba(255,221,130,.38),rgba(255,221,130,0));', '');
+  h = h.replace(/(<div style="left:20px;top:20px;[^"]*")/, '$1 class="lueur3d"');
+  bloc(28, 28, 208, 164, Z, 6, 18, 3, FONTE, 'background:radial-gradient(circle at 15px 15px,#23242c 0 4px,rgba(0,0,0,0) 4.6px),radial-gradient(circle at calc(100% - 15px) 15px,#23242c 0 4px,rgba(0,0,0,0) 4.6px),radial-gradient(circle at calc(100% - 15px) calc(100% - 15px),#23242c 0 4px,rgba(0,0,0,0) 4.6px),linear-gradient(135deg,#b3b6c0,#8c8f9b 50%,#70737f);box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)');
+  Z += 6;
+  /* régulateur */
+  bloc(36, 36, 60, 66, Z, 40, 22, 5, PLAST, plastDessus, '<div class="embleme"></div>');
+  bloc(59, 62, 12, 12, Z + 40, 5, 6, 3, ACIER, 'background:radial-gradient(circle at 35% 30%,#fff,#9a9eb0)');
+  /* barillet du ressort */
+  bloc(44, 114, 66, 66, Z, 30, 33, 7, ACIER, 'background:conic-gradient(from 25deg,#e2e4ea,#7f8391,#f6f7fa,#9fa3b0,#e2e4ea,#7f8391,#f6f7fa,#9fa3b0,#e2e4ea);box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)');
+  bloc(71, 141, 12, 12, Z + 30, 3, 6, 3, ACIER, 'background:radial-gradient(circle at 35% 30%,#fff,#8d91a3)');
+  /* paliers du cylindre */
+  bloc(104, 54, 6, 32, Z, 34, 2, 1, FONTE, fonteDessus);
+  bloc(218, 54, 7, 32, Z, 34, 2, 1, FONTE, fonteDessus);
+  /* bossage et peigne */
+  bloc(120, 142, 96, 38, Z, 22, 6, 2, FONTE, fonteDessus);
+  plan(118, 94, 98, 50, Z + .5, 4, 'background:rgba(8,10,28,.45);filter:blur(5px)');
+  var pg = '<svg viewBox="0 0 100 92" width="100" height="92" style="display:block;overflow:visible">';
+  for (var i = 0; i < 18; i++) pg += '<rect class="lame" x="' + (1 + i * 5.45).toFixed(2) + '" y="0" width="4.3" height="' + (66 - i * 1.8).toFixed(1) + '" rx=".8" fill="url(#g-lame)"/>';
+  pg += '<path d="M0 60L100 29V86a6 6 0 0 1-6 6H6a6 6 0 0 1-6-6z" fill="url(#g-acier-p)"/><path d="M0 60L100 29" stroke="#fff" stroke-opacity=".8" stroke-width="1"/>';
+  [[24, 75], [77, 62]].forEach(function(v){ pg += '<circle cx="' + v[0] + '" cy="' + v[1] + '" r="8" fill="url(#g-vis)" stroke="#5d6072" stroke-width=".8"/><path d="M' + (v[0] - 4.5) + ' ' + v[1] + 'h9M' + v[0] + ' ' + (v[1] - 4.5) + 'v9" stroke="#4a4d5e" stroke-width="1.8" stroke-linecap="round"/>'; });
+  pg += '</svg>';
+  plan(116, 90, 100, 92, Z + 24.2, 0, 'filter:brightness(.6)', pg.replace(/class="lame" /g, ''));
+  plan(116, 90, 100, 92, Z + 25.5, 0, '', pg);
+
+  /* cylindre à picots : faces fixes éclairées, picots qui tournent autour */
+  (function(){
+    var cx = 164, cy = 70, cz = Z + 24, L = 100, r = 20, n = 22, f = 2 * r * Math.tan(Math.PI / n) + .6, k, a, l;
+    h += '<div class="axe" style="left:' + px(cx - L / 2) + ';top:' + px(cy) + ';width:' + px(L) + ';height:0;transform:translateZ(' + px(cz) + ')">';
+    for (k = 0; k < n; k++) {
+      a = k * 360 / n; l = Math.max(0, -Math.sin(a * Math.PI / 180) * .42 + Math.cos(a * Math.PI / 180) * .91);
+      h += '<div style="width:' + px(L) + ';height:' + px(f) + ';top:' + px(-f / 2) + ';background:' + (l > .97 ? '#f7f8fb' : mel([56, 58, 70], [200, 203, 213], Math.pow(l, 1.5))) + ';transform:rotateX(' + a + 'deg) translateZ(' + px(r) + ')"></div>';
+    }
+    h += '<div class="tourne" style="width:' + px(L) + ';height:0">';
+    h += '<div class="picots3d" id="picots3d" style="width:' + px(L) + ';height:0"></div>';
+    [-7, -5, -3].forEach(function(x, j){
+      h += '<div style="width:' + px(2 * r + 5) + ';height:' + px(2 * r + 5) + ';left:' + px(x - r - 2.5) + ';top:' + px(-r - 2.5) + ';border-radius:50%;background:' + (j === 2 ? 'radial-gradient(circle,#8d91a3 0 5px,#ffffff 5.5px,#f1f1ee 70%,#dcdcd6)' : '#deded8') + ';border:2px dashed #bfbfb8;box-sizing:border-box;transform:rotateY(90deg)"></div>';
+    });
+    h += '</div>';
+    h += '<div style="width:' + px(2 * r) + ';height:' + px(2 * r) + ';left:' + px(L - r) + ';top:' + px(-r) + ';border-radius:50%;background:radial-gradient(circle,#5d6072 0 3px,#eceef4 3.5px,#b4b7c3 70%,#7d8192);transform:rotateY(90deg)"></div>';
+    h += '</div>';
+  })();
+
+  /* clé de remontage, sous le socle, dans l'axe du barillet */
+  h += '<div class="cle3d" style="left:77px;top:147px;width:0;height:0">';
+  ['', 'rotateZ(90deg) '].forEach(function(t){ h += '<div style="width:9px;height:40px;left:-4.5px;transform-origin:50% 0;transform:' + t + 'rotateX(-90deg);background:linear-gradient(90deg,#8d91a3,#f1f2f7,#8d91a3)"></div>'; });
+  [-2.2, 0, 2.2].forEach(function(y, j){ h += '<div style="width:72px;height:24px;left:-36px;border-radius:12px;transform-origin:50% 0;transform:translateY(' + y + 'px) translateZ(-38px) rotateX(-90deg);background:' + (j === 1 ? '#6d7186' : 'linear-gradient(to bottom,#eceef3,#b4b7c3 40%,#6d7186)') + ';box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)"></div>'; });
+  h += '</div>';
+
+  var boite = $('#boite3d');
+  boite.innerHTML = h;
+  lames = Array.prototype.slice.call(boite.querySelectorAll('.lame'));   // de la plus grave à la plus aiguë
+  graverCylindre(airHeros);
+
+  /* taille, léger balancement, et inclinaison qui suit le pointeur */
+  var scene = $('#scene'), heros = $('#heros'), cible = [0, 0], pos = [0, 0], dernier = 0;
+  function echelle(){ boite.style.setProperty('--k', Math.max(.62, Math.min(1.2, scene.clientWidth / 400)).toFixed(3)); }
+  echelle();
+  window.addEventListener('resize', echelle);
+  if (calme) return;
+  heros.addEventListener('pointermove', function(e){
+    var r = heros.getBoundingClientRect();
+    cible = [(e.clientX - r.left) / r.width - .5, (e.clientY - r.top) / r.height - .5]; dernier = Date.now();
+  }, { passive: true });
+  /* la boucle ne tourne que lorsque le héros est à l'écran */
+  var visible = true, enCours = true;
+  function anime(t){
+    var libre = Date.now() - dernier > 2500, vx = libre ? Math.sin(t / 3800) * .28 : cible[0], vy = libre ? Math.cos(t / 5200) * .2 : cible[1];
+    pos[0] += (vx - pos[0]) * .05; pos[1] += (vy - pos[1]) * .05;
+    boite.style.setProperty('--rz', (-32 + pos[0] * 26).toFixed(2) + 'deg');
+    boite.style.setProperty('--rx', (58 - pos[1] * 12).toFixed(2) + 'deg');
+    for (var j = 0; j < apresPose.length; j++) apresPose[j]();
+    if (visible) requestAnimationFrame(anime); else enCours = false;
+  }
+  if ('IntersectionObserver' in window) new IntersectionObserver(function(es){
+    visible = es[es.length - 1].isIntersecting;
+    if (visible && !enCours) { enCours = true; requestAnimationFrame(anime); }
+  }).observe(heros);
+  anime(0);
+})();
+
+/* ---------- pupitre du héros ---------- */
+function legende(){
+  $('#legende').innerHTML = '<strong>' + echapper(melodie(airHeros).titre) + '</strong> · aperçu joué par votre navigateur. Le timbre du mécanisme réel est différent.<br><span id="etat"></span>';
+}
+(function(){
+  var zone = $('#airs');
+  MELODIES.filter(function(m){ return m.ecoute && AIRS[m.id]; }).forEach(function(m){
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'puce'; b.textContent = m.titre;
+    b.setAttribute('data-air', m.id);
+    b.setAttribute('aria-pressed', m.id === airHeros ? 'true' : 'false');
+    b.addEventListener('click', function(){
+      airHeros = m.id;
+      tous('.puce', zone).forEach(function(x){ x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      legende();
+      remonterCle(m.id);
+    });
+    zone.appendChild(b);
+  });
+  legende();
+  function cle(){ if (lecteur.source === 'heros' || lecteur.remontage) { arreter(); etat(''); } else remonterCle(airHeros); }
+  $('#jouer-heros').addEventListener('click', cle);
+  $('#monde').addEventListener('click', cle);
+})();
+
+/* =====================================================================
+   BOUTIQUE
+   ===================================================================== */
+
+/* ---------- cartes des boîtes ---------- */
+function afficherCartes(){
+  var zone = $('#cartes-boites'), amb = ambianceDe(zone);
+  zone.innerHTML = BOITES.map(function(b, i){
+    var achat = !!ACHETABLE[b.id], nom = echapper(b.nom);
+    var seconde = b.images[1] && !b.images[1].photo ? balise(vue(b.images[1], amb), true).replace('<img ', '<img class="alt-vue" ') : '';
+    return '<article class="carte" data-boite="' + b.id + '">' +
+      '<div class="carte-visuel visuel r43">' + balise(vue(b.images[0], amb)) + seconde + '<span class="reflet" aria-hidden="true"></span></div>' +
+      '<div class="carte-texte">' +
+        '<div class="carte-tete"><p class="carte-idx">' + (i < 9 ? '0' : '') + (i + 1) + '</p><p class="accroche">' + echapper(b.accroche) + '</p></div>' +
+        '<h3>' + nom + '</h3>' +
+        '<ul class="caracs">' + b.caracteristiques.slice(0, 3).map(function(c){ return '<li>' + echapper(c) + '</li>'; }).join('') + '</ul>' +
+        '<div class="carte-pied"><p class="prix" data-prix="' + b.id + '"></p></div>' +
+        '<div class="carte-actions">' +
+          (achat ? '<button class="btn btn-plein" type="button" data-choisir="' + b.id + '">Choisir cette boîte<span class="sr">\u00a0: ' + nom + '</span></button>' : '<p class="statut">' + echapper(b.statut || 'Bientôt disponible') + '</p>') +
+          '<button class="lien-bouton" type="button" data-fiche="' + b.id + '">Voir en détail<span class="sr">\u00a0: ' + nom + '</span></button>' +
+        '</div>' +
+      '</div></article>';
+  }).join('');
+}
+
+/* ---------- configurateur ---------- */
+var choix = { boite: null, melodie: null };
+
+function afficherConfigurateur(){
+  var zone = $('#ecrins'), amb = ambianceDe(zone);
+  zone.innerHTML = BOITES.filter(function(b){ return ACHETABLE[b.id]; }).map(function(b){
+    return '<label class="ecrin">' +
+      '<span class="visuel r43">' + balise(vue(b.images[0], amb), true) + '</span>' +
+      '<span class="ecrin-ligne"><input type="radio" name="ecrin" value="' + b.id + '" data-ecrin="' + b.id + '" autocomplete="off"><span class="ecrin-nom">' + echapper(b.nom) + '</span></span>' +
+      '<span class="ecrin-prix" data-prix="' + b.id + '"></span>' +
+    '</label>';
+  }).join('');
+  $('#melodies').innerHTML = MELODIES.map(function(m, i){
+    var titre = echapper(m.titre);
+    return '<li class="melodie">' +
+      '<label><input type="radio" name="melodie" value="' + m.id + '" data-melodie="' + m.id + '" autocomplete="off"><span class="n" aria-hidden="true">' + (i < 9 ? '0' : '') + (i + 1) + '</span><span>' + titre + '</span></label>' +
+      (m.ecoute && AIRS[m.id] ? '<button class="mini" type="button" data-ecoute-air="' + m.id + '" aria-pressed="false"><span class="ecoute-mot">Écouter</span><span class="sr">\u00a0: ' + titre + '</span></button>' : '') +
+    '</li>';
+  }).join('');
+  cocher();
+}
+function cocher(){
+  tous('#composer [data-ecrin]').forEach(function(r){ r.checked = r.getAttribute('data-ecrin') === choix.boite; });
+  tous('#composer [data-melodie]').forEach(function(r){ r.checked = r.getAttribute('data-melodie') === choix.melodie; });
+}
+function versComposer(){
+  $('#composer').scrollIntoView({ behavior: calme ? 'auto' : 'smooth', block: 'start' });
+  try { $('#titre-composer').focus({ preventScroll: true }); } catch (e) {}
+}
+function choisirBoite(id, defiler){
+  if (!parId(id) || !ACHETABLE[id]) return false;
+  choix.boite = id; cocher(); afficherRecap();
+  if (defiler) versComposer();
+  return true;
+}
+function choisirMelodie(id){
+  if (!melodie(id)) return false;
+  choix.melodie = id; cocher(); afficherRecap();
+  return true;
+}
+
+/* recherche insensible aux accents et à la casse */
+function normaliser(s){
+  s = String(s).toLowerCase();
+  if (s.normalize) s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return s.replace(/[’']/g, ' ').replace(/\s+/g, ' ').trim();
+}
+function filtrerMelodies(){
+  var champ = $('#filtre-melodies'), q = normaliser(champ.value), n = 0;
+  tous('#melodies .melodie').forEach(function(li, i){
+    var garde = !q || normaliser(MELODIES[i].titre).indexOf(q) >= 0;
+    li.hidden = !garde;
+    if (garde) n++;
+  });
+  $('#aucune-melodie').hidden = n > 0;
+  $('#terme-cherche').textContent = champ.value.trim();
+  $('#compte-melodies').textContent = !q ? '' : n === 0 ? 'Aucune mélodie ne correspond à votre recherche.' : n === 1 ? '1 mélodie correspond à votre recherche.' : n + ' mélodies correspondent à votre recherche.';
+}
+
+/* récapitulatif et bouton d'ajout */
+function afficherRecap(){
+  var b = choix.boite ? parId(choix.boite) : null, m = choix.melodie ? melodie(choix.melodie) : null;
+  var zone = $('#recap'), bouton = $('#ajouter-composition'), p = b ? prixDe(b.id) : null, aide;
+  if (!b && !m) aide = 'Choisissez une boîte, puis une mélodie.';
+  else if (!b) aide = 'Il reste à choisir la boîte.';
+  else if (!m) aide = 'Il reste à choisir la mélodie.';
+  else if (p === null) aide = 'Le prix de cette boîte n’est pas encore fixé\u00a0: elle ne peut pas encore être ajoutée au panier.';
+  else aide = 'Votre boîte est prête à être ajoutée au panier.';
+  zone.innerHTML =
+    (b ? '<div class="visuel r43">' + balise(vue(b.images[0], ambianceDe(zone)), true) + '</div>' : '') +
+    '<dl class="recap-liste">' +
+      '<div><dt>Boîte</dt><dd>' + (b ? echapper(b.nom) : 'À choisir') + '</dd></div>' +
+      '<div><dt>Mélodie</dt><dd>' + (m ? echapper(m.titre) : 'À choisir') + '</dd></div>' +
+      (b ? '<div><dt>Prix</dt><dd class="prix">' + textePrix(b.id) + '</dd></div>' : '') +
+    '</dl>' +
+    '<p class="recap-aide">' + aide + '</p>';
+  bouton.disabled = !(b && m && p !== null);
+  bouton.textContent = b && p === null ? 'Bientôt disponible' : 'Ajouter au panier';
+  $('#confirmation-ajout').hidden = true;
+  emettre('ndt:choix', { boite: choix.boite, melodie: choix.melodie });
+}
+
+/* ---------- panier : une ligne par couple boîte + mélodie ---------- */
+var panier = [];
+function ligne(b, m){ for (var i = 0; i < panier.length; i++) if (panier[i].b === b && panier[i].m === m) return panier[i]; return null; }
+function ligneParCle(k){ for (var i = 0; i < panier.length; i++) if (cleLigne(panier[i]) === k) return panier[i]; return null; }
+function cleLigne(l){ return l.b + '|' + l.m; }
+function nombre(){ return panier.reduce(function(s, l){ return s + l.q; }, 0); }
+function centimes(id){ var p = prixDe(id); return p === null ? null : Math.round(p * 100); }
+function totalPanier(){
+  var t = 0, incomplet = false;
+  panier.forEach(function(l){ var c = centimes(l.b); if (c === null) incomplet = true; else t += c * l.q; });
+  return { total: t / 100, incomplet: incomplet };
+}
+function articles(n){ return n + (n > 1 ? ' articles' : ' article'); }
+function annoncer(txt){ var a = $('#annonce'); a.textContent = ''; setTimeout(function(){ a.textContent = txt; }, 40); }
+
+(function chargerPanier(){
+  try { localStorage.removeItem(CLE_PANIER_ANCIENNE); } catch (e) {}       // ancien format : ignoré et purgé
+  try {
+    var brut = JSON.parse(localStorage.getItem(CLE_PANIER) || '[]');
+    if (Array.isArray(brut)) brut.forEach(function(l){
+      var q = l ? Math.floor(Number(l.q)) : 0;
+      if (l && parId(l.b) && ACHETABLE[l.b] && melodie(l.m) && q > 0 && !ligne(l.b, l.m)) panier.push({ b: l.b, m: l.m, q: Math.min(q, QTE_MAX) });
+    });
+  } catch (e) { panier = []; }
+})();
+function garder(){ try { localStorage.setItem(CLE_PANIER, JSON.stringify(panier)); } catch (e) {} }
+
+function afficherPanier(){
+  var n = nombre(), zone = $('#lignes'), amb = ambianceDe(zone);
+  $('#compte').textContent = n;
+  $('#ouvrir-panier').setAttribute('aria-label', 'Ouvrir le panier, ' + (n ? articles(n) : 'vide'));
+  $('#pied-panier').hidden = !panier.length;
+  if (!panier.length) {
+    zone.innerHTML = '<div class="vide"><p class="vide-titre">Votre panier est vide.</p>' +
+      '<p>Choisissez une boîte, puis la mélodie qu’elle jouera.</p>' +
+      '<button class="btn btn-plein" type="button" data-vers-composer>Composer ma boîte</button></div>';
+    $('#totaux').innerHTML = '';
+    return;
+  }
+  zone.innerHTML = '<ul class="liste-lignes">' + panier.map(function(l){
+    var b = parId(l.b), m = melodie(l.m), c = centimes(l.b), k = cleLigne(l), quoi = echapper(b.nom + ', ' + m.titre);
+    return '<li class="ligne" data-ligne="' + k + '">' +
+      '<span class="visuel r43">' + balise(vue(b.images[0], amb), true) + '</span>' +
+      '<div class="ligne-texte"><strong>' + echapper(b.nom) + '</strong>' +
+        '<span>Mélodie\u00a0: ' + echapper(m.titre) + '</span>' +
+        '<span>' + (c === null ? 'Prix à venir' : euro(c / 100) + ' l’unité') + '</span></div>' +
+      '<div class="ligne-bas">' +
+        '<div class="qte">' +
+          '<button type="button" data-moins="' + k + '" aria-label="Diminuer la quantité\u00a0: ' + quoi + '"' + (l.q <= 1 ? ' disabled' : '') + '>−</button>' +
+          '<span class="qte-n"><span class="sr">Quantité\u00a0: </span>' + l.q + '</span>' +
+          '<button type="button" data-plus="' + k + '" aria-label="Augmenter la quantité\u00a0: ' + quoi + '"' + (l.q >= QTE_MAX ? ' disabled' : '') + '>+</button>' +
+        '</div>' +
+        '<button class="lien-bouton" type="button" data-supprimer="' + k + '" aria-label="Supprimer\u00a0: ' + quoi + '">Supprimer</button>' +
+        '<span class="ligne-prix">' + (c === null ? '' : euro(c * l.q / 100)) + '</span>' +
+      '</div></li>';
+  }).join('') + '</ul>';
+  var t = totalPanier();
+  $('#totaux').innerHTML =
+    '<div class="total"><span>Total · ' + articles(n) + '</span><span data-total>' + euro(t.total) + '</span></div>' +
+    (t.incomplet ? '<p class="avis">Hors articles dont le prix n’est pas encore fixé.</p>' : '') +
+    '<p class="avis">Hors livraison\u00a0: les modes et les tarifs seront précisés à l’ouverture de la boutique.</p>';
+}
+function majPanier(){
+  garder(); afficherPanier();
+  $('#message-commande').textContent = '';
+  emettre('ndt:panier', { lignes: lirePanier(), nombre: nombre(), total: totalPanier().total });
+}
+function lirePanier(){ return panier.map(function(l){ return { boite: l.b, melodie: l.m, quantite: l.q }; }); }
+function ajouterAuPanier(b, m, q){
+  if (!vendable(b) || !melodie(m)) return false;
+  var l = ligne(b, m);
+  q = Math.max(1, Math.floor(q || 1));
+  if (l) l.q = Math.min(QTE_MAX, l.q + q); else panier.push({ b: b, m: m, q: Math.min(QTE_MAX, q) });
+  majPanier();
+  annoncer('Ajouté au panier\u00a0: ' + parId(b).nom + ', mélodie ' + melodie(m).titre + '. ' + articles(nombre()) + ' dans le panier.');
+  return true;
+}
+function changerQuantite(k, delta){
+  var l = ligneParCle(k);
+  if (!l) return;
+  l.q = Math.max(1, Math.min(QTE_MAX, l.q + delta));
+  majPanier();
+}
+function supprimerLigne(k){
+  var l = ligneParCle(k);
+  if (!l) return;
+  panier.splice(panier.indexOf(l), 1);
+  majPanier();
+}
+function viderPanier(){ panier = []; majPanier(); }
+
+/* ---------- fenêtres ---------- */
+function ouvrir(d){ if (d.open) return; if (d.showModal) d.showModal(); else d.setAttribute('open', ''); }
+function fermer(d){ if (!d || !d.open) return; if (d.close) d.close(); else d.removeAttribute('open'); }
+function fermerTout(){ tous('dialog').forEach(fermer); }
+function ouvrirPanier(){ $('#message-commande').textContent = ''; ouvrir($('#panier')); }
+
+/* fiche d'une boîte : galerie, description, caractéristiques, prix */
+var fiche = { id: null, vues: [], i: 0 };
+function ouvrirFiche(id){
+  var b = parId(id);
+  if (!b) return;
+  var d = $('#fiche'), amb = ambianceDe(d), achat = !!ACHETABLE[id];
+  fiche = { id: id, vues: b.images.map(function(im){ return vue(im, amb); }), i: 0 };
+  $('#fiche-corps').innerHTML =
+    '<div class="fiche-galerie">' +
+      '<figure class="fiche-vue"><div class="visuel r43"><img id="fiche-image" src="' + fiche.vues[0].src + '" width="' + fiche.vues[0].l + '" height="' + fiche.vues[0].h + '" loading="lazy" alt="' + echapper(fiche.vues[0].alt) + '"></div><figcaption id="fiche-legende"></figcaption></figure>' +
+      (fiche.vues.length > 1 ? '<div class="fiche-vignettes" role="group" aria-label="Vues de la boîte">' + fiche.vues.map(function(v, k){
+        return '<button type="button" data-vue="' + k + '" aria-pressed="false" aria-label="Vue ' + (k + 1) + ' sur ' + fiche.vues.length + (v.reel ? ', photo réelle' : ', image de synthèse') + '"><span class="visuel r43">' + balise(v, true) + '</span></button>';
+      }).join('') + '</div>' : '') +
+    '</div>' +
+    '<div class="fiche-texte">' +
+      '<p class="surtitre">Boîte à musique mécanique</p>' +
+      '<h2 id="fiche-titre">' + echapper(b.nom) + '</h2>' +
+      '<p class="accroche">' + echapper(b.accroche) + '</p>' +
+      '<p class="prix" data-prix="' + id + '"></p>' +
+      (achat ? '' : '<p class="statut">' + echapper(b.statut || 'Bientôt disponible') + '</p>') +
+      '<p class="desc">' + echapper(b.description) + '</p>' +
+      (achat ? '<button class="btn btn-plein" type="button" data-choisir="' + id + '">Choisir cette boîte</button>' : '') +
+      '<p class="fiche-specs-titre">Caractéristiques</p>' +
+      '<ul class="caracs">' + b.caracteristiques.map(function(c){ return '<li>' + echapper(c) + '</li>'; }).join('') + '</ul>' +
+      (achat ? '<p class="fiche-droits">Droit de rétractation de 14\u00a0jours. Garantie légale de conformité de 2\u00a0ans.</p>' : '') +
+    '</div>';
+  montrerVue(0);
+  afficherPrix(d);
+  ouvrir(d);
+}
+function montrerVue(i){
+  var v = fiche.vues[i], im = $('#fiche-image');
+  if (!v || !im) return;
+  fiche.i = i;
+  if (im.getAttribute('src') !== v.src) { im.width = v.l; im.height = v.h; im.alt = v.alt; im.src = v.src; }
+  $('#fiche-legende').textContent = v.reel ? 'Photo réelle' : 'Image de synthèse';
+  tous('#fiche [data-vue]').forEach(function(b, k){ b.setAttribute('aria-pressed', k === i ? 'true' : 'false'); });
+}
+
+/* ---------- plateau tournant : 24 images, 15° par image ---------- */
+var tour = (function(){
+  var el = $('#tour'), image = $('#tour-image');
+  if (!el || !image) return null;
+  var N = 24, i = 0, etatTour = 'repos', glisse = null, prechargees = [];
+  var ARIA = { role: 'slider', tabindex: '0', 'aria-orientation': 'horizontal', 'aria-valuemin': '0', 'aria-valuemax': String((N - 1) * 15), 'aria-label': el.getAttribute('aria-label') || 'Faire tourner la boîte' };
+  function ambiance(){ return el.getAttribute('data-ambiance') === 'sombre' ? 'sombre' : 'clair'; }
+  function sens(){ return el.getAttribute('data-sens') === '-1' ? -1 : 1; }
+  function source(k){ return 'assets/rendus/tour/acrylique-' + ambiance() + '-' + (k < 10 ? '0' : '') + k + '.webp'; }
+  function sources(){ var s = []; for (var k = 0; k < N; k++) s.push(source(k)); return s; }
+  function decrire(){
+    el.setAttribute('aria-valuenow', i * 15);
+    el.setAttribute('aria-valuetext', i * 15 + (i * 15 > 1 ? ' degrés' : ' degré'));
+  }
+  function montrer(k){
+    if (etatTour === 'indisponible') return;
+    i = ((k % N) + N) % N;
+    if (image.getAttribute('src') !== source(i)) image.src = source(i);
+    decrire();
+  }
+  function armer(){
+    etatTour = 'repos'; el.removeAttribute('data-etat');
+    Object.keys(ARIA).forEach(function(a){ el.setAttribute(a, ARIA[a]); });
+    montrer(i);
+  }
+  /* repli : plus d'interaction, la vue fixe de trois quarts ; si elle manque aussi, « Visuel à venir » */
+  function indisponible(){
+    if (etatTour === 'indisponible') return;
+    etatTour = 'indisponible'; glisse = null;
+    el.classList.remove('saisi');
+    el.setAttribute('data-etat', 'indisponible');
+    Object.keys(ARIA).concat(['aria-valuenow', 'aria-valuetext']).forEach(function(a){ el.removeAttribute(a); });
+    image.src = vue({ rendu: 'acrylique-trois-quarts' }, ambiance()).src;
+  }
+  function precharger(){
+    if (etatTour !== 'repos') return;
+    etatTour = 'chargement'; el.setAttribute('data-etat', 'chargement');
+    var reste = N, manque = 0, serie = ambiance();
+    prechargees = sources().map(function(src){
+      var im = new Image();
+      im.onload = im.onerror = function(ev){
+        if (ev.type === 'error') manque++;
+        if (--reste > 0 || etatTour !== 'chargement' || serie !== ambiance()) return;
+        if (manque) indisponible(); else { etatTour = 'pret'; el.setAttribute('data-etat', 'pret'); }
+      };
+      im.src = src;
+      return im;
+    });
+  }
+  function pas(d){ if (etatTour === 'indisponible') return; precharger(); montrer(i + d); }
+
+  image.addEventListener('error', function(){ if (etatTour !== 'indisponible') indisponible(); });
+  el.addEventListener('pointerdown', function(e){
+    if (etatTour === 'indisponible' || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    glisse = { id: e.pointerId, x: e.clientX, i: i };
+    try { el.setPointerCapture(e.pointerId); } catch (err) {}
+    el.classList.add('saisi');
+    precharger();
+  });
+  el.addEventListener('pointermove', function(e){
+    if (!glisse || e.pointerId !== glisse.id) return;
+    var largeurPas = Math.max(6, el.clientWidth / 30);                       // un tour complet ≈ 80 % de la largeur
+    montrer(glisse.i - sens() * Math.round((e.clientX - glisse.x) / largeurPas));
+  });
+  function lacher(e){ if (glisse && (!e || e.pointerId === glisse.id)) { glisse = null; el.classList.remove('saisi'); } }
+  el.addEventListener('pointerup', lacher);
+  el.addEventListener('pointercancel', lacher);
+  el.addEventListener('lostpointercapture', lacher);
+  el.addEventListener('keydown', function(e){
+    if (etatTour === 'indisponible') return;
+    if (e.key === 'ArrowRight') { e.preventDefault(); pas(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); pas(-1); }
+    else if (e.key === 'Home') { e.preventDefault(); montrer(0); }
+    else if (e.key === 'End') { e.preventDefault(); montrer(N - 1); }
+  });
+  el.addEventListener('pointerenter', precharger);
+  el.addEventListener('focus', precharger);
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function(es){ if (es[0].isIntersecting) { precharger(); io.disconnect(); } }, { rootMargin: '200px' });
+    io.observe(el);
+  }
+  if ('MutationObserver' in window) new MutationObserver(function(){ prechargees = []; armer(); precharger(); }).observe(el, { attributes: true, attributeFilter: ['data-ambiance'] });
+  decrire();
+  if (image.complete && image.getAttribute('src') && image.naturalWidth === 0) indisponible();
+
+  return { sources: sources, montrer: montrer, pas: pas, precharger: precharger, index: function(){ return i; }, etat: function(){ return etatTour; } };
+})();
+
+/* ---------- menu mobile ---------- */
+function menu(ouvert){
+  $('#menu').classList.toggle('ouvert', ouvert);
+  $('#ouvrir-menu').setAttribute('aria-expanded', ouvert ? 'true' : 'false');
+}
+
+/* ---------- événements ---------- */
+document.addEventListener('click', function(e){
+  var t = e.target && e.target.closest ? e.target.closest('button,a,dialog') : null;
+  if (!t) return;
+  if (t.tagName === 'DIALOG') { if (e.target === t) fermer(t); return; }      // clic sur le fond : on ferme
+  var v, suite;
+  if ((v = t.getAttribute('data-ecoute-air'))) { ecoute.source = null; basculer(v, 'air-' + v); }
+  else if ((v = t.getAttribute('data-choisir'))) { fermerTout(); choisirBoite(v, true); }
+  else if ((v = t.getAttribute('data-fiche'))) ouvrirFiche(v);
+  else if ((v = t.getAttribute('data-vue'))) montrerVue(parseInt(v, 10));
+  else if ((v = t.getAttribute('data-tour'))) { if (tour) tour.pas(parseInt(v, 10)); }
+  else if ((v = t.getAttribute('data-plus'))) { changerQuantite(v, 1); suite = '[data-plus="' + v + '"]'; }
+  else if ((v = t.getAttribute('data-moins'))) { changerQuantite(v, -1); suite = '[data-moins="' + v + '"]:not(:disabled),[data-plus="' + v + '"]'; }
+  else if ((v = t.getAttribute('data-supprimer'))) {
+    var l = ligneParCle(v);
+    supprimerLigne(v);
+    if (l) $('#totaux').insertAdjacentHTML('afterbegin', '<p class="sr">Retiré du panier\u00a0: ' + echapper(parId(l.b).nom + ', ' + melodie(l.m).titre) + '.</p>');
+    suite = '#lignes [data-supprimer],#lignes [data-vers-composer]';
+  }
+  else if (t.hasAttribute('data-fermer')) fermer(t.closest('dialog'));
+  else if (t.hasAttribute('data-vers-composer')) { fermerTout(); versComposer(); }
+  else if (t.hasAttribute('data-ouvrir-panier') || t.id === 'ouvrir-panier') ouvrirPanier();
+  else if (t.id === 'commander') $('#message-commande').textContent = 'La commande en ligne n’est pas encore active.';
+  else if (t.id === 'ajouter-composition') {
+    if (ajouterAuPanier(choix.boite, choix.melodie, 1)) $('#confirmation-ajout').hidden = false;
+  }
+  else if (t.id === 'effacer-filtre') { var champ = $('#filtre-melodies'); champ.value = ''; filtrerMelodies(); champ.focus(); }
+  else if (t.id === 'ouvrir-menu') menu(t.getAttribute('aria-expanded') !== 'true');
+  else if (t.tagName === 'A' && t.closest('#menu')) menu(false);
+  if (suite) { var cible = $(suite); if (cible) cible.focus(); }                // le panier vient d'être redessiné : on rend le focus
+});
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Escape' && $('#menu').classList.contains('ouvert') && !$('dialog[open]')) { menu(false); $('#ouvrir-menu').focus(); }
+});
+$('#composer').addEventListener('change', function(e){
+  var v;
+  if ((v = e.target.getAttribute('data-ecrin'))) { choix.boite = v; afficherRecap(); }
+  else if ((v = e.target.getAttribute('data-melodie'))) { choix.melodie = v; afficherRecap(); }
+});
+$('#filtre-melodies').addEventListener('input', filtrerMelodies);
+
+/* ---------- premier rendu ---------- */
+function rendre(){
+  tous('[data-nom]').forEach(function(el){ var b = parId(el.getAttribute('data-nom')); if (b) el.textContent = b.nom; });
+  tous('[data-choisir]').forEach(function(el){ el.hidden = !ACHETABLE[el.getAttribute('data-choisir')]; });
+  afficherCartes();
+  afficherConfigurateur();
+  filtrerMelodies();
+  afficherRecap();
+  afficherPanier();
+  afficherPrix();
+  afficherLecture();
+  verifierImages();
+}
+rendre();
+window.addEventListener('load', verifierImages);
+
+/* ---------- interface pour l'intégration et les tests ---------- */
+window.NDT = {
+  PRIX: PRIX, PRIX_DUO_MANIVELLE: PRIX_DUO_MANIVELLE, ACHETABLE: ACHETABLE,
+  BOITES: BOITES, MELODIES: MELODIES, AIRS: AIRS, VISUELS: VISUELS,
+  euro: euro, textePrix: textePrix, rendre: rendre,
+  choix: function(){ return { boite: choix.boite, melodie: choix.melodie }; },
+  choisirBoite: choisirBoite, choisirMelodie: choisirMelodie,
+  panier: lirePanier, nombre: nombre, total: totalPanier,
+  ajouterAuPanier: ajouterAuPanier, changerQuantite: changerQuantite, supprimerLigne: supprimerLigne, viderPanier: viderPanier,
+  ouvrirPanier: ouvrirPanier, ouvrirFiche: ouvrirFiche,
+  airHeros: function(){ return airHeros; },
+  lecture: function(){ return { air: lecteur.air, source: lecteur.source, remontage: !!lecteur.remontage }; },
+  remonter: remonterCle, demarrer: demarrer, arreter: arreter, basculer: basculer, graverCylindre: graverCylindre,
+  tour: tour,
+  surPose: function(fn){ if (typeof fn === 'function') apresPose.push(fn); }
+};
+
+})();
+</script>
+<script>
+/* =====================================================================
+   HABILLAGE — direction « Mécanique de précision ».
+   Effets seulement : aucune règle de vente ici. Tout passe par window.NDT
+   et par les événements ndt:lecture, ndt:note et ndt:choix du socle.
+   Mouvement réduit : rien ne bouge, tout reste lisible et utilisable.
+   ===================================================================== */
+(function(){
+'use strict';
+var N = window.NDT;
+if (!N) return;
+var calme = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var finesse = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+var IO = 'IntersectionObserver' in window;
+var NS = 'http://www.w3.org/2000/svg';
+var $ = function(s, r){ return (r || document).querySelector(s); };
+var tous = function(s, r){ return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+function el(nom, attrs, parent){ var e = document.createElementNS(NS, nom); for (var a in attrs) e.setAttribute(a, attrs[a]); if (parent) parent.appendChild(e); return e; }
+function r1(n){ return Math.round(n * 10) / 10; }
+document.documentElement.classList.add('js');
+
+/* ---------- prix d'appel : le plus bas des boîtes achetables, lu dans PRIX ---------- */
+(function(){
+  var min = null;
+  Object.keys(N.PRIX).forEach(function(id){
+    var p = N.PRIX[id];
+    if (N.ACHETABLE[id] && typeof p === 'number' && isFinite(p) && p >= 0 && (min === null || p < min)) min = p;
+  });
+  tous('[data-apartir]').forEach(function(e){
+    e.textContent = min === null ? '' : N.euro(min);
+    var l = e.closest('.apartir'); if (l) l.hidden = min === null;
+  });
+})();
+
+/* ---------- en-tête : un filet apparaît quand on quitte le héros ---------- */
+(function(){
+  var entete = $('#entete'), heros = $('#heros');
+  if (!IO || !entete || !heros) return;
+  new IntersectionObserver(function(es){ entete.classList.toggle('defile', es[es.length - 1].intersectionRatio < .92); }, { threshold: [0, .92] }).observe(heros);
+})();
+
+/* ---------- révélations au défilement : jamais de contenu caché par défaut ----------
+   L'animation n'est lancée qu'à l'approche de l'élément (marge de 12 % sous l'écran) ;
+   ce qui est déjà visible au chargement n'est pas touché. */
+(function(){
+  if (calme || !IO || !Element.prototype.animate) return;
+  var premier = true;
+  var io = new IntersectionObserver(function(es){
+    es.forEach(function(e){
+      if (!e.isIntersecting) return;
+      io.unobserve(e.target);
+      if (premier && e.boundingClientRect.top < window.innerHeight) return;
+      var cibles = e.target.hasAttribute('data-reveler-groupe') ? Array.prototype.slice.call(e.target.children) : [e.target];
+      cibles.forEach(function(c, k){
+        c.animate([{ opacity: 0, transform: 'translateY(22px)' }, { opacity: 1, transform: 'none' }],
+          { duration: 950, delay: Math.min(k, 4) * 110, easing: 'cubic-bezier(.215,.61,.355,1)', fill: 'backwards' });
+      });
+    });
+    premier = false;
+  }, { rootMargin: '0px 0px 12% 0px' });
+  tous('[data-reveler],[data-reveler-groupe]').forEach(function(e){ io.observe(e); });
+})();
+
+/* =====================================================================
+   HÉROS : repères qui suivent les pièces de la boîte 3D, et cadran gradué
+   ===================================================================== */
+(function(){
+  var scene = $('#scene'), boite = $('#boite3d'), zone = $('#reperes'), cadran = $('#cadran');
+  if (!scene || !boite || !zone || !cadran) return;
+  var svg = $('svg', zone);
+  /* points des pièces, dans le repère de la boîte (mêmes cotes que le moteur 3D) */
+  var PIECES = [
+    { n: 1, p: [196, 70, 76], m: [16, -18] },     // dessus du cylindre
+    { n: 2, p: [176, 112, 58], m: [22, 8] },      // lames du peigne
+    { n: 3, p: [77, 147, 62], m: [-30, 16] },     // barillet du ressort
+    { n: 4, p: [66, 69, 72], m: [-30, -14] }      // régulateur
+  ];
+  /* étiquettes (bureau) : position en fraction de la scène, côté du texte */
+  var ETIQ = { 1: { x: .83, y: -.02, c: 'd' }, 2: { x: .95, y: .47, c: 'd' }, 3: { x: .03, y: .7, c: 'g' }, 4: { x: .05, y: .14, c: 'g' } };
+  var LARGEUR_ETIQ = 128;
+  var W = 0, H = 0, long = false, traits = {}, points = {}, nums = {}, etiq = {};
+  PIECES.forEach(function(pc){
+    traits[pc.n] = el('polyline', { 'class': 'trait-repere', pathLength: '1', points: '' }, svg);
+  });
+  var minis = {};
+  PIECES.forEach(function(pc){ minis[pc.n] = el('line', { 'class': 'mini-trait' }, svg); });
+  PIECES.forEach(function(pc){
+    points[pc.n] = [el('circle', { 'class': 'point', r: '4.5' }, svg), el('circle', { 'class': 'point-c', r: '1.6' }, svg)];
+    nums[pc.n] = el('text', { 'class': 'num-txt court' }, svg); nums[pc.n].textContent = '0' + pc.n;
+    etiq[pc.n] = $('[data-etiq="' + pc.n + '"]', zone);
+  });
+  var anneau = $('.anneau', cadran), grad = $('.graduation', cadran), gradF = $('.graduation-forte', cadran), course = $('.course', cadran);
+
+  function lireVar(nom, defaut){ var v = parseFloat(boite.style.getPropertyValue(nom)); return isFinite(v) ? v : defaut; }
+  /* projection : reproduit exactement scale3d(k) rotateX(rx) rotateZ(rz) translateZ(-52px), puis la perspective de #monde */
+  var K = 1, CX = 1, SX = 0, CZ = 1, SZ = 0;
+  function preparer(){
+    K = lireVar('--k', 1);
+    var rx = lireVar('--rx', 58) * Math.PI / 180, rz = lireVar('--rz', -32) * Math.PI / 180;
+    CX = Math.cos(rx); SX = Math.sin(rx); CZ = Math.cos(rz); SZ = Math.sin(rz);
+  }
+  function proj(x, y, z){
+    var px = x - 132, py = y - 110, pz = z - 52;
+    var x1 = px * CZ - py * SZ, y1 = px * SZ + py * CZ;
+    var y2 = y1 * CX - pz * SX, z2 = y1 * SX + pz * CX;
+    var X = W / 2 + x1 * K, Y = .47 * H + y2 * K, Z = z2 * K, ox = W * .5, oy = H * .38, f = 1500 / (1500 - Z);
+    return [ox + (X - ox) * f, oy + (Y - oy) * f];
+  }
+  function placerEtiquettes(){
+    PIECES.forEach(function(pc){
+      var e = etiq[pc.n], g = ETIQ[pc.n]; if (!e) return;
+      e.style.top = r1(g.y * H) + 'px';
+      e.style.left = r1(g.c === 'd' ? g.x * W : g.x * W - LARGEUR_ETIQ) + 'px';
+    });
+  }
+  function mesurer(){
+    W = scene.clientWidth; H = scene.clientHeight;
+    long = window.innerWidth >= 1200;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    cadran.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    placerEtiquettes();
+    poser();
+  }
+  /* cadran : anneau gradué posé sous la boîte, dans le plan de son socle */
+  var NT = 96, RC = 192, ZC = -74, DEPART = 212 * Math.PI / 180;
+  function poser(){
+    if (!W) return;
+    preparer();
+    PIECES.forEach(function(pc){
+      var p = proj(pc.p[0], pc.p[1], pc.p[2]);
+      points[pc.n][0].setAttribute('cx', r1(p[0])); points[pc.n][0].setAttribute('cy', r1(p[1]));
+      points[pc.n][1].setAttribute('cx', r1(p[0])); points[pc.n][1].setAttribute('cy', r1(p[1]));
+      var mx = p[0] + pc.m[0], my = p[1] + pc.m[1];
+      nums[pc.n].setAttribute('x', r1(mx + (pc.m[0] < 0 ? -2 : 2))); nums[pc.n].setAttribute('y', r1(my + 3.5));
+      nums[pc.n].setAttribute('text-anchor', pc.m[0] < 0 ? 'end' : 'start');
+      minis[pc.n].setAttribute('x1', r1(p[0] + pc.m[0] * .22)); minis[pc.n].setAttribute('y1', r1(p[1] + pc.m[1] * .22));
+      minis[pc.n].setAttribute('x2', r1(mx)); minis[pc.n].setAttribute('y2', r1(my));
+      if (long) {
+        var g = ETIQ[pc.n], ax = g.c === 'd' ? g.x * W - 8 : g.x * W + 8, ay = g.y * H + 8, ex = g.c === 'd' ? ax - 22 : ax + 22;
+        traits[pc.n].setAttribute('points', r1(p[0]) + ',' + r1(p[1]) + ' ' + r1(ex) + ',' + r1(ay) + ' ' + r1(ax) + ',' + r1(ay));
+      } else traits[pc.n].setAttribute('points', '');
+    });
+    /* cadran */
+    var dA = '', dG = '', dF = '', dC = '';
+    for (var i = 0; i < NT; i++) {
+      var t = i / NT * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t), fort = i % 8 === 0;
+      var p1 = proj(132 + RC * c, 110 + RC * s, ZC), p2 = proj(132 + (RC - (fort ? 16 : 7)) * c, 110 + (RC - (fort ? 16 : 7)) * s, ZC);
+      var seg = 'M' + r1(p1[0]) + ' ' + r1(p1[1]) + 'L' + r1(p2[0]) + ' ' + r1(p2[1]);
+      if (fort) dF += seg; else dG += seg;
+      var tc = DEPART - t, pa = proj(132 + (RC + 9) * Math.cos(tc), 110 + (RC + 9) * Math.sin(tc), ZC);
+      dC += (i ? 'L' : 'M') + r1(pa[0]) + ' ' + r1(pa[1]);
+      var pr = proj(132 + (RC + 2) * c, 110 + (RC + 2) * s, ZC);
+      dA += (i ? 'L' : 'M') + r1(pr[0]) + ' ' + r1(pr[1]);
+    }
+    var pf = proj(132 + (RC + 9) * Math.cos(DEPART), 110 + (RC + 9) * Math.sin(DEPART), ZC);
+    anneau.setAttribute('d', dA + 'Z'); grad.setAttribute('d', dG); gradF.setAttribute('d', dF);
+    course.setAttribute('d', dC + 'L' + r1(pf[0]) + ' ' + r1(pf[1]));
+  }
+  mesurer();
+  window.addEventListener('resize', mesurer);
+  if (N.surPose) N.surPose(poser);
+  /* les traits se dessinent une fois, à l'arrivée */
+  setTimeout(function(){ zone.classList.remove('attente'); }, calme ? 0 : 450);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(mesurer);
+
+  /* le cadran indique l'avancée du cylindre sur l'air joué */
+  var cumuls = {}, dernierePart = 0;
+  function cumul(air){
+    if (cumuls[air]) return cumuls[air];
+    var notes = N.AIRS[air].notes, c = [0], s = 0;
+    notes.forEach(function(n){ s += n[1]; c.push(s); });
+    return (cumuls[air] = { c: c, total: s, bpm: N.AIRS[air].bpm, notes: notes });
+  }
+  function avancer(part, ms){
+    course.style.transition = ms ? 'stroke-dashoffset ' + Math.round(ms) + 'ms linear, opacity .8s' : 'none';
+    course.style.strokeDashoffset = String(1 - part);
+  }
+  document.addEventListener('ndt:note', function(e){
+    var l = N.lecture(); if (l.source !== 'heros' || !N.AIRS[l.air]) return;
+    var a = cumul(l.air), i = e.detail.indice, part = a.c[i + 1] / a.total;
+    if (part < dernierePart) { avancer(a.c[i] / a.total, 0); void course.getBoundingClientRect(); }
+    dernierePart = part;
+    avancer(part, calme ? 0 : a.notes[i][1] * 60000 / a.bpm);
+  });
+  document.addEventListener('ndt:lecture', function(e){
+    if (e.detail.source !== 'heros') { dernierePart = 0; setTimeout(function(){ if (N.lecture().source !== 'heros') avancer(0, 0); }, 800); }
+  });
+})();
+
+/* =====================================================================
+   MÉCANISME : schéma de principe, organes éclairés au défilement,
+   lames du schéma qui sonnent avec le mécanisme du héros
+   ===================================================================== */
+(function(){
+  var schema = $('#schema');
+  if (!schema) return;
+  var gDents = $('#dents-schema'), gPicots = $('#picots-schema'), dents = [];
+  var X0 = 288, PAS = 15.2, Y_POINTE = 158;
+  for (var j = 0; j < 18; j++) {
+    var long_ = 94 - j * 2.5;
+    dents.push(el('rect', { 'class': 'dent', x: r1(X0 + j * PAS - 4.5), y: Y_POINTE, width: 9, height: r1(long_), rx: 1.5 }, gDents));
+  }
+  var racineG = Y_POINTE + 94 + 2, racineD = Y_POINTE + 94 - 17 * 2.5 + 2;
+  $('#talon').setAttribute('d', 'M278 ' + racineG + 'L556 ' + r1(racineD) + 'L556 300L278 300Z');
+  var xa = X0, xb = r1(X0 + 17 * PAS);
+  $('#cote-peigne').setAttribute('d', 'M' + xa + ' 308V332M' + xb + ' 308V332M' + xa + ' 322H' + xb + 'M' + xa + ' 322l7-3M' + xa + ' 322l7 3M' + xb + ' 322l-7-3M' + xb + ' 322l-7 3');
+  $('#cote-texte').setAttribute('x', r1((xa + xb) / 2));
+  /* ressort : une spirale dans le barillet */
+  var sp = '';
+  for (var t = 0; t <= 5 * 360; t += 10) {
+    var a = t * Math.PI / 180, r = 18 + (70 - 18) * t / (5 * 360);
+    sp += (t ? 'L' : 'M') + r1(150 + r * Math.cos(a)) + ' ' + r1(300 + r * Math.sin(a));
+  }
+  $('#spirale').setAttribute('d', sp);
+
+  /* picots : même répartition que le cylindre du moteur (un picot par note, deux lames par hauteur) */
+  function graver(air){
+    var A = N.AIRS[air]; if (!A) return;
+    var hauteurs = [], alterne = {}, t = 0, total = A.notes.reduce(function(s, n){ return s + n[1]; }, 0), html = '';
+    A.notes.forEach(function(n){ if (n[0] !== null && hauteurs.indexOf(n[0]) < 0) hauteurs.push(n[0]); });
+    hauteurs.sort(function(x, y){ return x - y; });
+    var double = 2 * hauteurs.length <= 18, decalage = Math.floor((18 - 2 * hauteurs.length) / 2);
+    while (gPicots.firstChild) gPicots.removeChild(gPicots.firstChild);
+    A.notes.forEach(function(n){
+      if (n[0] !== null) {
+        var k = hauteurs.indexOf(n[0]); alterne[k] = !alterne[k];
+        var d = double ? decalage + 2 * k + (alterne[k] ? 0 : 1) : Math.round(k * 17 / (hauteurs.length - 1));
+        el('circle', { 'class': 'pic', cx: r1(X0 + d * PAS), cy: r1(100 + 44 * t / total), r: 1.9 }, gPicots);
+      }
+      t += n[1];
+    });
+  }
+  var airGrave = N.airHeros();
+  graver(airGrave);
+
+  /* organes éclairés au défilement */
+  var organes = tous('#anatomie .organe');
+  function activer(n){
+    schema.setAttribute('data-actif', n);
+    organes.forEach(function(o){ o.classList.toggle('actif', o.getAttribute('data-organe') === String(n)); });
+  }
+  if (IO) {
+    var io = new IntersectionObserver(function(es){
+      es.forEach(function(e){ if (e.isIntersecting) activer(e.target.getAttribute('data-organe')); });
+    }, { rootMargin: window.matchMedia('(min-width: 940px)').matches ? '-46% 0px -46% 0px' : '-70% 0px -28% 0px' });
+    organes.forEach(function(o){ io.observe(o); });
+  } else organes.forEach(function(o){ o.classList.add('actif'); });
+
+  /* les lames du schéma sonnent avec celles de la boîte */
+  document.addEventListener('ndt:note', function(e){
+    var d = dents[e.detail.lame]; if (!d) return;
+    d.classList.remove('vibre'); void d.getBoundingClientRect(); d.classList.add('vibre');
+    clearTimeout(d._t); d._t = setTimeout(function(){ d.classList.remove('vibre'); }, 360);
+  });
+
+  /* bouton « Faire jouer » : le même mécanisme que le héros */
+  var proxys = tous('[data-jouer-proxy]');
+  proxys.forEach(function(b){
+    b.addEventListener('click', function(){
+      var l = N.lecture();
+      if (l.source === 'heros' || l.remontage) { N.arreter(); var et = $('#etat'); if (et) et.textContent = ''; }
+      else N.remonter(N.airHeros());
+    });
+  });
+  document.addEventListener('ndt:lecture', function(e){
+    var h = e.detail.source === 'heros', r = e.detail.remontage;
+    if (e.detail.air && e.detail.air !== airGrave && N.AIRS[e.detail.air] && (h || r)) { airGrave = e.detail.air; graver(airGrave); }
+    proxys.forEach(function(b){
+      b.setAttribute('aria-pressed', h || r ? 'true' : 'false');
+      b.textContent = h ? 'Arrêter' : (r ? 'Remontage…' : b.getAttribute('data-libelle'));
+    });
+  });
+})();
+
+/* ---------- macro : zoom très lent quand la vue arrive ---------- */
+(function(){
+  var m = $('.macro');
+  if (!m || calme || !IO) return;
+  var io = new IntersectionObserver(function(es){ if (es[0].isIntersecting) { m.classList.add('en-vue'); io.disconnect(); } }, { threshold: .35 });
+  io.observe(m);
+})();
+
+/* ---------- cartes : un reflet de lumière suit le pointeur ---------- */
+(function(){
+  var zone = $('#cartes-boites');
+  if (!zone || calme || !finesse) return;
+  zone.addEventListener('pointermove', function(e){
+    var v = e.target.closest ? e.target.closest('.carte-visuel') : null;
+    var c = e.target.closest ? e.target.closest('.carte') : null;
+    if (!v && c) v = $('.carte-visuel', c);
+    if (!v) return;
+    var r = v.getBoundingClientRect();
+    v.style.setProperty('--mx', r1((e.clientX - r.left) / r.width * 100) + '%');
+    v.style.setProperty('--my', r1((e.clientY - r.top) / r.height * 100) + '%');
+  }, { passive: true });
+})();
+
+/* ---------- barre d'achat (mobile) : reflète le récapitulatif et actionne son bouton ---------- */
+(function(){
+  var barre = $('#barre-achat'), vrai = $('#ajouter-composition'), bouton = $('#barre-ajouter');
+  var etapes = $('#composer .configurateur > div'), recap = $('#composer .recap-bloc');
+  if (!barre || !vrai || !bouton || !etapes || !recap) return;
+  var dansEtapes = false, dansRecap = false, minuterie = null;
+  function majVisibilite(){ barre.classList.toggle('visible', dansEtapes && !dansRecap); }
+  function maj(){
+    var c = N.choix(), b = null, m = null;
+    N.BOITES.forEach(function(x){ if (x.id === c.boite) b = x; });
+    N.MELODIES.forEach(function(x){ if (x.id === c.melodie) m = x; });
+    $('#barre-boite').textContent = b ? b.nom : 'Choisissez une boîte';
+    $('#barre-melodie').textContent = m ? m.titre : (b ? 'Il reste à choisir la mélodie' : 'puis une mélodie');
+    $('#barre-prix').textContent = b ? N.textePrix(b.id) : '';
+    bouton.disabled = vrai.disabled;
+    if (!minuterie) bouton.textContent = vrai.textContent === 'Bientôt disponible' ? 'Bientôt' : 'Ajouter';
+  }
+  bouton.addEventListener('click', function(){
+    if (vrai.disabled) return;
+    vrai.click();
+    bouton.textContent = 'Ajouté';
+    clearTimeout(minuterie);
+    minuterie = setTimeout(function(){ minuterie = null; maj(); }, 1800);
+  });
+  document.addEventListener('ndt:choix', maj);
+  maj();
+  if (!IO) return;
+  new IntersectionObserver(function(es){ dansEtapes = es[es.length - 1].isIntersecting; majVisibilite(); }, { rootMargin: '-30% 0px -10% 0px' }).observe(etapes);
+  new IntersectionObserver(function(es){ dansRecap = es[es.length - 1].isIntersecting; majVisibilite(); }).observe(recap);
+})();
+
+/* ---------- récapitulatif : l'image et le prix glissent quand la boîte change ---------- */
+(function(){
+  var recap = $('#recap'), boite = N.choix().boite;
+  if (!recap) return;
+  document.addEventListener('ndt:choix', function(e){
+    recap.classList.remove('change');
+    if (e.detail.boite && e.detail.boite !== boite) { void recap.offsetWidth; recap.classList.add('change'); }
+    boite = e.detail.boite;
+  });
+})();
+
+})();
+</script>
+</body>
+</html>
