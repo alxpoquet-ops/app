@@ -1257,6 +1257,73 @@
 (defun c:IBAPDF () (iba:outil-pdf) (princ))
 
 ;;; ---------------------------------------------------------------------------
+;;; IBATRACEUR : lit les fichiers traceur « DWG To PDF » (.pc3, .pmp) et les met en texte dans le
+;;; dossier IBA_traceur du Bureau, sans rien modifier. Préparation de l'impression PDF automatique.
+;;; Le Lisp écrit un petit script PowerShell (fourni avec Windows) dans le dossier temporaire et le lance.
+;;; ---------------------------------------------------------------------------
+(setq *IBA:PS-TRACEUR*
+  (list
+    "$ErrorActionPreference = 'Stop'"
+    "$out = Join-Path ([Environment]::GetFolderPath('Desktop')) 'IBA_traceur'"
+    "New-Item -ItemType Directory -Force -Path $out | Out-Null"
+    "$base = Join-Path $env:APPDATA 'Autodesk'"
+    "Write-Host \"Recherche des fichiers DWG To PDF dans $base ...\""
+    "$files = @(Get-ChildItem -LiteralPath $base -Recurse -File -ErrorAction SilentlyContinue |"
+    "           Where-Object { $_.Name -like 'DWG To PDF*.pc3' -or $_.Name -like 'DWG To PDF*.pmp' })"
+    "if ($files.Count -eq 0) { Write-Host 'Aucun fichier DWG To PDF trouve. Rien n a ete ecrit.'; return }"
+    "$rapport = New-Object System.Collections.Generic.List[string]"
+    "$rapport.Add('IBA - lecture des fichiers traceur (aucun fichier modifie)')"
+    "$i = 0"
+    "foreach ($f in $files) {"
+    "  $i++"
+    "  $b = [IO.File]::ReadAllBytes($f.FullName)"
+    "  $nom = '{0:D2}_{1}' -f $i, ($f.Name -replace '[^A-Za-z0-9.]', '_')"
+    "  $z = -1"
+    "  for ($k = 0; $k -lt [Math]::Min($b.Length - 1, 600); $k++) {"
+    "    if ($b[$k] -eq 0x78 -and (((0x78 * 256) + $b[$k + 1]) % 31) -eq 0) { $z = $k; break }"
+    "  }"
+    "  $n = [Math]::Min($b.Length, 128)"
+    "  $hex = ($b[0..($n - 1)] | ForEach-Object { $_.ToString('X2') }) -join ' '"
+    "  $rapport.Add('')"
+    "  $rapport.Add(\"[$nom] $($f.FullName)\")"
+    "  $rapport.Add(\"  taille $($b.Length) octets, debut des donnees compressees a l octet $z\")"
+    "  $rapport.Add(\"  premiers octets : $hex\")"
+    "  if ($z -ge 0) {"
+    "    try {"
+    "      $ms = New-Object IO.MemoryStream(,$b)"
+    "      $ms.Position = $z + 2"
+    "      $ds = New-Object IO.Compression.DeflateStream($ms, [IO.Compression.CompressionMode]::Decompress)"
+    "      $o = New-Object IO.MemoryStream"
+    "      $ds.CopyTo($o)"
+    "      $raw = $o.ToArray()"
+    "      [IO.File]::WriteAllBytes((Join-Path $out ($nom + '.txt')), $raw)"
+    "      $rapport.Add(\"  texte : $($raw.Length) octets -> $nom.txt (fin des donnees compressees a l octet $($ms.Position))\")"
+    "    } catch { $rapport.Add(\"  lecture impossible : $($_.Exception.Message)\") }"
+    "  }"
+    "  Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $out $nom) -Force"
+    "}"
+    "$rapport | Set-Content -LiteralPath (Join-Path $out '00_rapport.txt') -Encoding UTF8"
+    "Write-Host \"Termine : $($files.Count) fichier(s) lus. Dossier : $out\""
+    "Start-Process explorer.exe $out"))
+(defun c:IBATRACEUR (/ dos fic f l)
+  (setq dos (cond ((getenv "TEMP")) ((getenv "TMP")) (T (getvar "TEMPPREFIX")))
+        fic (strcat (iba:sans-barre-finale dos) "\\IBA_lire_traceur.ps1"))
+  (if (setq f (open fic "w"))
+    (progn
+      (foreach l *IBA:PS-TRACEUR* (write-line l f))
+      (close f)
+      (startapp "powershell.exe" (strcat "-NoProfile -ExecutionPolicy Bypass -File \"" fic "\""))
+      (princ "\nLecture lancée : une fenêtre PowerShell s'ouvre, puis le dossier IBA_traceur sur le Bureau. Envoyez son contenu."))
+    (princ (strcat "\nImpossible d'écrire " fic)))
+  (princ)
+)
+;; enlève les \ en fin de chemin (sans fonctions vl-)
+(defun iba:sans-barre-finale (s)
+  (while (and (> (strlen s) 0) (= (substr s (strlen s)) "\\")) (setq s (substr s 1 (1- (strlen s)))))
+  s
+)
+
+;;; ---------------------------------------------------------------------------
 ;;; Habillage commun des fenêtres : bandeau, voyants d'étape, petits schémas
 ;;; ---------------------------------------------------------------------------
 ;; bandeau en haut de chaque fenêtre (dessiné par iba:bandeau)
