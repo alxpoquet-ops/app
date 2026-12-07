@@ -10,7 +10,7 @@
 ;;;     - Placement de luminaires : répartit un luminaire dans une pièce ;
 ;;;     - Vérification du câblage : anomalies en rouge, à voir en orange ;
 ;;;     - Autres outils      : tableau vierge de 20 lignes, raccords multiples.
-;;;  Peut être chargé avec IBA.lsp (IBALEGENDE, IBAPDF) : les fonctions communes sont identiques.
+;;;  Peut être chargé avec IBA.lsp (IBAMENU) : les fonctions communes sont identiques.
 ;;;
 ;;;  Tout suit le sens de l'affichage en cours (rotation de la vue).
 ;;;  Uniquement de l'AutoLISP "pur" (pas d'ActiveX) : compatible AutoCAD LT.
