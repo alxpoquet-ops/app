@@ -1193,14 +1193,282 @@
 ;; détaillé, présentation, traceur, format (Entrée = celui en cours), unités, orientation, à l'envers,
 ;; zone, 2 coins, échelle, décalage, styles, table, épaisseurs, épaisseurs à l'échelle, espace papier
 ;; d'abord, masquer, fichier (Entrée), enregistrer les changements, tracer.
-(defun iba:pdf-regler (bb / ce)
+(defun iba:pdf-regler (bb dev / ce)
   (setq ce (getvar "CMDECHO"))
   (setvar "CMDECHO" 0)
-  (command "_.-PLOT" "_Y" "" *IBA:PDF-TRACEUR* "" "_M" "_P" "_N" "_W"
+  (command "_.-PLOT" "_Y" "" dev "" "_M" "_P" "_N" "_W"
            (list (car bb) (cadr bb)) (list (caddr bb) (cadddr bb))
            "1:1" "_C" "_Y" *IBA:PDF-STYLES* "_Y" "_N" "_N" "_N" "" "_Y" "_N")
   (while (> (getvar "CMDACTIVE") 0) (command "_N"))
   (setvar "CMDECHO" ce)
+)
+;;; ---------------------------------------------------------------------------
+;;; Traceur PDF à la taille du cadre (AutoCAD LT 2026 et plus : fichiers traceur .pc3/.pmp en texte)
+;;; ---------------------------------------------------------------------------
+;;; Pour un cadre de W x H mm, le Lisp écrit « IBA PDF WxH.pc3 » dans le dossier des traceurs et
+;;; « IBA PDF WxH.pmp » dans PMP Files : une copie du traceur DWG To PDF dont le seul format est
+;;; W x H mm, sans marges. Le traceur DWG To PDF de l'utilisateur n'est jamais modifié. Un fichier déjà
+;;; écrit pour la même taille est réutilisé. Pilote, version et langue sont lus dans « DWG To PDF.pc3 ».
+(setq *IBA:PDF-PC3-MODELE*
+  (list
+    "PIAFILEVERSION_3.0,json"
+    "{"
+    " \"data\" : "
+    " {"
+    "  \"custom\" : "
+    "  {"
+    "   \"0\" : { \"name\" : \"Create_Bookmarks\", \"value\" : true },"
+    "   \"1\" : { \"name\" : \"Thumbnail_Title\", \"value\" : true },"
+    "   \"10\" : { \"name\" : \"Monochrome_Raster_Limit\", \"value\" : 400 },"
+    "   \"11\" : { \"name\" : \"Raster_Limit\", \"value\" : 400 },"
+    "   \"12\" : { \"name\" : \"All_As_Geometry\", \"value\" : false },"
+    "   \"13\" : { \"name\" : \"Capture\", \"value\" : 2 },"
+    "   \"14\" : { \"name\" : \"Font_Capture\", \"value\" : true },"
+    "   \"15\" : { \"name\" : \"Hardcopy_Resolution\", \"value\" : 600 },"
+    "   \"16\" : { \"name\" : \"Include_Layer\", \"value\" : true },"
+    "   \"17\" : { \"name\" : \"Resolution\", \"value\" : 14 },"
+    "   \"2\" : { \"name\" : \"Sheet_Links\", \"value\" : true },"
+    "   \"3\" : { \"name\" : \"Rasterize_Geometry\", \"value\" : false },"
+    "   \"4\" : { \"name\" : \"View_New_File\", \"value\" : true },"
+    "   \"5\" : { \"name\" : \"Custom_Raster_Resolution\", \"value\" : false },"
+    "   \"6\" : { \"name\" : \"Custom_DWF_Resolution\", \"value\" : false },"
+    "   \"7\" : { \"name\" : \"Custom_Monochrome_Resolution\", \"value\" : false },"
+    "   \"8\" : { \"name\" : \"Custom_Gradient_Resolution\", \"value\" : false },"
+    "   \"9\" : { \"name\" : \"Gradient_Limit\", \"value\" : 600 }"
+    "  },"
+    "  \"io\" : "
+    "  {"
+    "   \"allsysvalid\" : false,"
+    "   \"pathname\" : \"\","
+    "   \"plot_to_file\" : true,"
+    "   \"type\" : 2"
+    "  },"
+    "  \"media\" : "
+    "  {"
+    "   \"actual_printable_bounds_llx\" : 0.0,"
+    "   \"actual_printable_bounds_lly\" : 0.0,"
+    "   \"actual_printable_bounds_urx\" : @W@,"
+    "   \"actual_printable_bounds_ury\" : @H@,"
+    "   \"dm_orientation\" : 1,"
+    "   \"number_of_copies\" : 1,"
+    "   \"selection_method\" : 2,"
+    "   \"size\" : "
+    "   {"
+    "    \"group\" : 15,"
+    "    \"landscape_mode\" : true,"
+    "    \"longplot_reduction\" : 1.0,"
+    "    \"media_description\" : "
+    "    {"
+    "     \"dimensional\" : true,"
+    "     \"media_bounds\" : "
+    "     {"
+    "      \"urx\" : @W@,"
+    "      \"ury\" : @H@"
+    "     },"
+    "     \"printable_area\" : @A@,"
+    "     \"printable_bounds_llx\" : 0.0,"
+    "     \"printable_bounds_lly\" : 0.0,"
+    "     \"printable_bounds_urx\" : @W@,"
+    "     \"printable_bounds_ury\" : @H@"
+    "    },"
+    "    \"name\" : \"User-1\""
+    "   },"
+    "   \"type_name\" : \"\""
+    "  },"
+    "  \"meta\" : "
+    "  {"
+    "   \"canonical_family_name\" : \"Autodesk ePlot\","
+    "   \"canonical_model_name\" : \"pdf\","
+    "   \"config_autospool\" : false,"
+    "   \"config_description\" : \"IBA - PDF a la taille du cadre\","
+    "   \"default_system_cfg\" : false,"
+    "   \"dm_driver_version\" : 0,"
+    "   \"driver_pathname\" : \"@DRV@\","
+    "   \"driver_tag_line\" : \"PDF ePlot - by Autodesk\","
+    "   \"driver_type\" : 3,"
+    "   \"driver_version\" : \"@VER@\","
+    "   \"file_only\" : true,"
+    "   \"friendly_net_name\" : \"\","
+    "   \"locale\" : \"@LOC@\","
+    "   \"localized_family_name\" : \"Autodesk ePlot (PDF)\","
+    "   \"localized_model_name\" : \"DWG To PDF\","
+    "   \"model_abilities\" : \"000550055000\","
+    "   \"platform\" : \"2,10,0\","
+    "   \"short_net_name\" : \"\","
+    "   \"show_custom_first\" : false,"
+    "   \"toolkit_version\" : 1,"
+    "   \"truetype_as_text\" : true,"
+    "   \"udm_description\" : \"\","
+    "   \"user_defined_model_basename\" : \"\","
+    "   \"user_defined_model_pathname\" : \"@PMP@\""
+    "  },"
+    "  \"res_color_mem\" : "
+    "  {"
+    "   \"color_depth\" : 24,"
+    "   \"color_system\" : 1,"
+    "   \"dm_color\" : 1,"
+    "   \"lines_overwrite\" : true,"
+    "   \"name\" : \"RGB\","
+    "   \"num_colors\" : 16777216,"
+    "   \"num_undithered_colors\" : 16777216,"
+    "   \"resolution\" : "
+    "   {"
+    "    \"addr_resolution_x\" : 1.0,"
+    "    \"addr_resolution_y\" : 1.0,"
+    "    \"effective_resolution_x\" : 600.0,"
+    "    \"effective_resolution_y\" : 600.0,"
+    "    \"name\" : \"Default\","
+    "    \"phys_resolution_x\" : 600.0,"
+    "    \"phys_resolution_y\" : 600.0"
+    "   }"
+    "  }"
+    " },"
+    " \"subver\" : \"json\","
+    " \"version\" : 0.01"
+    "}"))
+(setq *IBA:PDF-PMP-MODELE*
+  (list
+    "PIAFILEVERSION_3.0,json"
+    "{"
+    " \"data\" : "
+    " {"
+    "  \"meta\" : "
+    "  {"
+    "   \"canonical_family_name\" : \"Autodesk ePlot\","
+    "   \"canonical_model_name\" : \"pdf\","
+    "   \"default_system_cfg\" : false,"
+    "   \"dm_driver_version\" : 0,"
+    "   \"driver_pathname\" : \"@DRV@\","
+    "   \"driver_tag_line\" : \"PDF ePlot - by Autodesk\","
+    "   \"driver_type\" : 3,"
+    "   \"driver_version\" : \"@VER@\","
+    "   \"file_only\" : true,"
+    "   \"friendly_net_name\" : \"\","
+    "   \"locale\" : \"@LOC@\","
+    "   \"localized_family_name\" : \"Autodesk ePlot (PDF)\","
+    "   \"localized_model_name\" : \"DWG To PDF\","
+    "   \"model_abilities\" : \"000550055000\","
+    "   \"platform\" : \"2,10,0\","
+    "   \"short_net_name\" : \"\","
+    "   \"show_custom_first\" : false,"
+    "   \"toolkit_version\" : 1,"
+    "   \"truetype_as_text\" : true,"
+    "   \"udm_description\" : \"\","
+    "   \"user_defined_model_basename\" : \"\","
+    "   \"user_defined_model_pathname\" : \"@PMP@\""
+    "  },"
+    "  \"mod\" : "
+    "  {"
+    "   \"media\" : "
+    "   {"
+    "    \"abilities\" : \"500005500500505555000005550000000550000500000500000\","
+    "    \"caps_state\" : \"000000000000000000000000000000000000000000000000000\","
+    "    \"size_max_x\" : 5080.0,"
+    "    \"size_max_y\" : 5080.0,"
+    "    \"ui_owner\" : \"11111111111111111111000\""
+    "   }"
+    "  },"
+    "  \"udm\" : "
+    "  {"
+    "   \"calibration\" : "
+    "   {"
+    "    \"_x\" : 1.0,"
+    "    \"_y\" : 1.0"
+    "   },"
+    "   \"media\" : "
+    "   {"
+    "    \"description\" : "
+    "    {"
+    "     \"0\" : "
+    "     {"
+    "      \"caps_type\" : 2,"
+    "      \"dimensional\" : true,"
+    "      \"media_bounds_urx\" : @W@,"
+    "      \"media_bounds_ury\" : @H@,"
+    "      \"name\" : \"User-1\","
+    "      \"printable_area\" : @A@,"
+    "      \"printable_bounds_llx\" : 0.0,"
+    "      \"printable_bounds_lly\" : 0.0,"
+    "      \"printable_bounds_urx\" : @W@,"
+    "      \"printable_bounds_ury\" : @H@"
+    "     }"
+    "    },"
+    "    \"size\" : "
+    "    {"
+    "     \"0\" : "
+    "     {"
+    "      \"caps_type\" : 2,"
+    "      \"landscape_mode\" : true,"
+    "      \"localized_name\" : \"@NOM@\","
+    "      \"media_description_name\" : \"User-1\","
+    "      \"media_group\" : 15,"
+    "      \"name\" : \"User-1\""
+    "     }"
+    "    }"
+    "   }"
+    "  }"
+    " },"
+    " \"subver\" : \"json\","
+    " \"version\" : 0.01"
+    "}"))
+;; remplace toutes les occurrences de a par b dans s (sans fonctions vl-)
+(defun iba:remplacer (s a b / i r la)
+  (setq r "" la (strlen a))
+  (while (setq i (iba:chercher s a))
+    (setq r (strcat r (substr s 1 (1- i)) b) s (substr s (+ i la))))
+  (strcat r s)
+)
+;; position (à partir de 1) de a dans s, ou nil
+(defun iba:chercher (s a / i n la r)
+  (setq i 1 n (strlen s) la (strlen a))
+  (while (and (not r) (<= (+ i la -1) n))
+    (if (= (substr s i la) a) (setq r i))
+    (setq i (1+ i)))
+  r
+)
+;; premier dossier d'une liste « a;b;c »
+(defun iba:premier-dossier (s / i)
+  (if s
+    (progn
+      (if (setq i (iba:chercher s ";")) (setq s (substr s 1 (1- i))))
+      (if (/= s "") (iba:sans-barre-finale s)))))
+;; valeur brute (déjà au format JSON) de "cle" : "valeur" dans une ligne
+(defun iba:json-valeur (l cle / i j)
+  (if (setq i (iba:chercher l (strcat "\"" cle "\" : \"")))
+    (progn
+      (setq l (substr l (+ i (strlen cle) 6)) j (strlen l))
+      (while (and (> j 0) (/= (substr l j 1) "\"")) (setq j (1- j)))
+      (if (> j 0) (substr l 1 (1- j))))))
+;; écrit (si besoin) le traceur W x H ; renvoie son nom (« IBA PDF 1708x541.pc3 ») ou nil si ce n'est pas
+;; possible (version d'AutoCAD dont les fichiers traceur ne sont pas en texte, dossiers introuvables)
+(defun iba:pdf-traceur (w h / cfg pmpd ref f l json drv ver loc nom pc3 pmp vals x)
+  (setq cfg (iba:premier-dossier (getenv "PrinterConfigDir"))
+        pmpd (iba:premier-dossier (getenv "PrinterDescDir")))
+  (if (and cfg (null pmpd)) (setq pmpd (strcat cfg "\\PMP Files")))
+  (if (and cfg (setq ref (findfile (strcat cfg "\\" *IBA:PDF-TRACEUR*))) (setq f (open ref "r")))
+    (progn
+      (setq json (= (substr (cond ((read-line f)) ("")) 1 23) "PIAFILEVERSION_3.0,json"))
+      (while (setq l (read-line f))
+        (cond ((setq x (iba:json-valeur l "driver_pathname")) (setq drv x))
+              ((setq x (iba:json-valeur l "driver_version")) (setq ver x))
+              ((setq x (iba:json-valeur l "locale")) (setq loc x))))
+      (close f)))
+  (if (and json drv ver loc pmpd)
+    (progn
+      (setq nom (strcat "IBA PDF " (itoa w) "x" (itoa h))
+            pc3 (strcat cfg "\\" nom ".pc3") pmp (strcat pmpd "\\" nom ".pmp")
+            vals (list (cons "@W@" (strcat (itoa w) ".0")) (cons "@H@" (strcat (itoa h) ".0"))
+                       (cons "@A@" (strcat (itoa (* w h)) ".0")) (cons "@DRV@" drv) (cons "@VER@" ver) (cons "@LOC@" loc)
+                       (cons "@PMP@" (iba:remplacer pmp "\\" "\\\\"))
+                       (cons "@NOM@" (strcat "IBA PDF (" (itoa w) ".00 x " (itoa h) ".00 mm)"))))
+      (foreach x (list (list pmp *IBA:PDF-PMP-MODELE*) (list pc3 *IBA:PDF-PC3-MODELE*))
+        (if (and (not (findfile (car x))) (setq f (open (car x) "w")))
+          (progn
+            (foreach l (cadr x)
+              (foreach v vals (setq l (iba:remplacer l (car v) (cdr v))))
+              (write-line l f))
+            (close f))))
+      (if (and (findfile pc3) (findfile pmp)) (strcat nom ".pc3"))))
 )
 ;; format de papier enregistré dans la présentation : (traceur largeur hauteur), en mm
 (defun iba:pdf-format-actuel (/ d ed)
@@ -1209,7 +1477,7 @@
            (setq ed (dictsearch d (getvar "CTAB"))))
     (list (cdr (assoc 2 ed)) (cdr (assoc 44 ed)) (cdr (assoc 45 ed))))
 )
-(defun iba:outil-pdf (/ bb c p q w h f cree msg)
+(defun iba:outil-pdf (/ bb c p q w h f cree msg dev)
   (iba:accueil-bilan
     (cond
       ((= (strcase (getvar "CTAB")) "MODEL")
@@ -1234,21 +1502,24 @@
          "Impression PDF : aucun cadre, rien n'a été réglé."
          (progn
            (setq w (iba:pdf-haut (- (caddr bb) (car bb))) h (iba:pdf-haut (- (cadddr bb) (cadr bb))))
-           (iba:pdf-regler bb)
+           (setq dev (iba:pdf-traceur w h))
+           (iba:pdf-regler bb (cond (dev) (*IBA:PDF-TRACEUR*)))
            (setq f (iba:pdf-format-actuel)
                  msg (strcat "Format à utiliser : " (itoa w) " x " (itoa h) " mm (largeur x hauteur)."))
-           (if (and f (= (strcase (car f)) (strcase *IBA:PDF-TRACEUR*))
-                    (equal (list (min (cadr f) (caddr f)) (max (cadr f) (caddr f))) (list (min w h) (max w h)) 1.0))
+           (if (or dev (and f (= (strcase (car f)) (strcase *IBA:PDF-TRACEUR*))
+                    (equal (list (min (cadr f) (caddr f)) (max (cadr f) (caddr f))) (list (min w h) (max w h)) 1.0)))
              (setq msg (strcat msg "\nCe format est déjà réglé : il reste à cliquer sur OK et choisir où enregistrer."))
              (progn
                (setq msg (strcat msg "\n\nDans la fenêtre Tracer :"
                                  "\n  1. Propriétés... > Formats de papier personnalisés > Ajouter..."
                                  "\n  2. Largeur " (itoa w) ", Hauteur " (itoa h) ", millimètres, marges à 0"
                                  "\n  3. Choisissez ce format dans la liste, puis OK."))))
+           (if (not dev)
            (alert (strcat "IBA - Impression PDF\n\n"
                           (if cree "Cadre de tracé créé sur le calque Defpoints (cadre du cartouche + 2 mm).\n" "")
                           msg
                           "\n\nTout le reste est réglé : " *IBA:PDF-TRACEUR* ", fenêtre = cadre, échelle 1:1, centré, Portrait, " *IBA:PDF-STYLES* "."))
+           (princ (strcat "\nTraceur " dev " : format " (itoa w) " x " (itoa h) " mm, tout est réglé. Cliquez sur OK et choisissez où enregistrer.")))
            (initdia)
            (command "_.PLOT")
            (while (> (getvar "CMDACTIVE") 0) (command pause))
@@ -1256,67 +1527,6 @@
 )
 (defun c:IBAPDF () (iba:outil-pdf) (princ))
 
-;;; ---------------------------------------------------------------------------
-;;; IBATRACEUR : lit les fichiers traceur « DWG To PDF » (.pc3, .pmp) et les met en texte dans le
-;;; dossier IBA_traceur du Bureau, sans rien modifier. Préparation de l'impression PDF automatique.
-;;; Le Lisp écrit un petit script PowerShell (fourni avec Windows) dans le dossier temporaire et le lance.
-;;; ---------------------------------------------------------------------------
-(setq *IBA:PS-TRACEUR*
-  (list
-    "$ErrorActionPreference = 'Stop'"
-    "$out = Join-Path ([Environment]::GetFolderPath('Desktop')) 'IBA_traceur'"
-    "New-Item -ItemType Directory -Force -Path $out | Out-Null"
-    "$base = Join-Path $env:APPDATA 'Autodesk'"
-    "Write-Host \"Recherche des fichiers DWG To PDF dans $base ...\""
-    "$files = @(Get-ChildItem -LiteralPath $base -Recurse -File -ErrorAction SilentlyContinue |"
-    "           Where-Object { $_.Name -like 'DWG To PDF*.pc3' -or $_.Name -like 'DWG To PDF*.pmp' })"
-    "if ($files.Count -eq 0) { Write-Host 'Aucun fichier DWG To PDF trouve. Rien n a ete ecrit.'; return }"
-    "$rapport = New-Object System.Collections.Generic.List[string]"
-    "$rapport.Add('IBA - lecture des fichiers traceur (aucun fichier modifie)')"
-    "$i = 0"
-    "foreach ($f in $files) {"
-    "  $i++"
-    "  $b = [IO.File]::ReadAllBytes($f.FullName)"
-    "  $nom = '{0:D2}_{1}' -f $i, ($f.Name -replace '[^A-Za-z0-9.]', '_')"
-    "  $z = -1"
-    "  for ($k = 0; $k -lt [Math]::Min($b.Length - 1, 600); $k++) {"
-    "    if ($b[$k] -eq 0x78 -and (((0x78 * 256) + $b[$k + 1]) % 31) -eq 0) { $z = $k; break }"
-    "  }"
-    "  $n = [Math]::Min($b.Length, 128)"
-    "  $hex = ($b[0..($n - 1)] | ForEach-Object { $_.ToString('X2') }) -join ' '"
-    "  $rapport.Add('')"
-    "  $rapport.Add(\"[$nom] $($f.FullName)\")"
-    "  $rapport.Add(\"  taille $($b.Length) octets, debut des donnees compressees a l octet $z\")"
-    "  $rapport.Add(\"  premiers octets : $hex\")"
-    "  if ($z -ge 0) {"
-    "    try {"
-    "      $ms = New-Object IO.MemoryStream(,$b)"
-    "      $ms.Position = $z + 2"
-    "      $ds = New-Object IO.Compression.DeflateStream($ms, [IO.Compression.CompressionMode]::Decompress)"
-    "      $o = New-Object IO.MemoryStream"
-    "      $ds.CopyTo($o)"
-    "      $raw = $o.ToArray()"
-    "      [IO.File]::WriteAllBytes((Join-Path $out ($nom + '.txt')), $raw)"
-    "      $rapport.Add(\"  texte : $($raw.Length) octets -> $nom.txt (fin des donnees compressees a l octet $($ms.Position))\")"
-    "    } catch { $rapport.Add(\"  lecture impossible : $($_.Exception.Message)\") }"
-    "  }"
-    "  Copy-Item -LiteralPath $f.FullName -Destination (Join-Path $out $nom) -Force"
-    "}"
-    "$rapport | Set-Content -LiteralPath (Join-Path $out '00_rapport.txt') -Encoding UTF8"
-    "Write-Host \"Termine : $($files.Count) fichier(s) lus. Dossier : $out\""
-    "Start-Process explorer.exe $out"))
-(defun c:IBATRACEUR (/ dos fic f l)
-  (setq dos (cond ((getenv "TEMP")) ((getenv "TMP")) (T (getvar "TEMPPREFIX")))
-        fic (strcat (iba:sans-barre-finale dos) "\\IBA_lire_traceur.ps1"))
-  (if (setq f (open fic "w"))
-    (progn
-      (foreach l *IBA:PS-TRACEUR* (write-line l f))
-      (close f)
-      (startapp "powershell.exe" (strcat "-NoProfile -ExecutionPolicy Bypass -File \"" fic "\""))
-      (princ "\nLecture lancée : une fenêtre PowerShell s'ouvre, puis le dossier IBA_traceur sur le Bureau. Envoyez son contenu."))
-    (princ (strcat "\nImpossible d'écrire " fic)))
-  (princ)
-)
 ;; enlève les \ en fin de chemin (sans fonctions vl-)
 (defun iba:sans-barre-finale (s)
   (while (and (> (strlen s) 0) (= (substr s (strlen s)) "\\")) (setq s (substr s 1 (1- (strlen s)))))
