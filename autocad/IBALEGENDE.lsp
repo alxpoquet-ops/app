@@ -1,15 +1,10 @@
 ;;; ===========================================================================
-;;;  IBA  -  Outils  -  AutoCAD LT 2024 et plus  -  dessin en MÈTRES
+;;;  IBA  -  LÉGENDE  -  AutoCAD LT 2024 et plus  -  dessin en MÈTRES
 ;;;
-;;;  Chargement : APPLOAD -> IBA.lsp (ou glisser le fichier dans le dessin).
-;;;  Commande IBA : ouvre le menu des outils
-;;;     - Légende : tableau des blocs du plan (comme la commande QUANTITÉ, avec
-;;;       les symboles) ; une fenêtre pour choisir les lignes, la description, le
-;;;       sens et la hauteur du texte, puis on clique où le poser ;
-;;;     - Impression PDF : la fenêtre Tracer s'ouvre pré-remplie à la taille du
-;;;       cadre ; la mise en page de la présentation est remise comme avant.
-;;;  Tout le reste (rails Grand Frais, luminaires, vérification du câblage,
-;;;  tableau vierge, raccords) : fichier IBATEST.lsp (commande IBATEST).
+;;;  Chargement : APPLOAD -> IBALEGENDE.lsp (ou glisser le fichier dans le dessin).
+;;;  Commande IBALEGENDE : compte les blocs du plan ; une fenêtre montre le
+;;;  tableau (classement par type ou par calque, titres, Monter / Descendre /
+;;;  Retirer, désignation, sens, hauteur du texte), puis on clique où le poser.
 ;;;
 ;;;  Uniquement de l'AutoLISP "pur" (pas d'ActiveX) : compatible AutoCAD LT.
 ;;; ===========================================================================
@@ -971,14 +966,6 @@
         (write-line l f))
       (close f)
       (if (and load_dialog (>= (setq *gf-dcl* (load_dialog fic)) 0)) *gf-dcl*)))
-)
-
-;; boucle des onglets
-(defun gf:interface (onglet)
-  (setq *gf-onglet* onglet)
-  (while (/= *gf-onglet* "fin")
-    (setq *gf-onglet* (cond ((iba:page-lisp)) ("fin"))))
-  (unload_dialog *gf-dcl*)
 )
 
 ;;; ===========================================================================
@@ -1976,41 +1963,6 @@
                        (cons 2 n) '(70 . 0) '(62 . 7) '(6 . "Continuous"))))
       n))
 )
-;; tableau vierge au format IBA : en-tête et nb lignes vides ; p = coin haut-gauche
-(defun iba:tableau-dessiner (nb p / h F wq ws wr wd wt rh he y haut dx)
-  (if (not (tblsearch "APPID" *IBA:LEGENDE-APPID*)) (regapp *IBA:LEGENDE-APPID*))
-  (setq h (iba:leg-h))
-  (if (<= h 0.0) (setq h 0.1))
-  (setq *iba-lec* (gf:lecture) F *IBA:LEGENDE-FORMAT*
-        wq (* h (nth 1 F)) ws (* h (nth 2 F)) wr (* h (nth 3 F)) wd (* h *IBA:LEGENDE-LARGEUR-VIERGE*)
-        rh (* h (nth 6 F)) he (* h (nth 7 F))
-        wt (+ wq ws wr wd) haut 0.0)
-  (defun iba:uv (u v) (polar (polar p *iba-lec* u) (+ *iba-lec* (* 0.5 pi)) v))
-  (if (/= *iba-titre* "")
-    (progn (setq haut (* 1.2 he))
-           (iba:leg-mtexte (iba:uv (/ wt 2.0) (- (/ haut 2.0))) *iba-titre* (* 1.5 h) 5 0.0 T nil)))
-  (setq y (- haut))
-  (iba:leg-ligne (iba:uv 0.0 y) (iba:uv wt y))
-  (iba:leg-mtexte (iba:uv (/ wq 2.0) (- y (/ he 2.0))) "Qté" h 5 0.0 T nil)
-  (iba:leg-mtexte (iba:uv (+ wq (/ ws 2.0)) (- y (/ he 2.0))) "Symbole" h 5 0.0 T nil)
-  (iba:leg-mtexte (iba:uv (+ wq ws (/ wr 2.0)) (- y (/ he 2.0))) "Référence" h 5 0.0 T nil)
-  (iba:leg-mtexte (iba:uv (+ wq ws wr (/ wd 2.0)) (- y (/ he 2.0))) "Désignation" h 5 0.0 T nil)
-  (setq y (- y he))
-  (iba:leg-ligne (iba:uv 0.0 y) (iba:uv wt y))
-  (repeat nb
-    (setq y (- y rh))
-    (iba:leg-ligne (iba:uv 0.0 y) (iba:uv wt y)))
-  (foreach dx (list 0.0 wq (+ wq ws) (+ wq ws wr) wt)
-    (iba:leg-ligne (iba:uv dx (- haut)) (iba:uv dx y)))
-)
-(defun iba:tableau-placer (nb / p)
-  (if (setq p (getpoint "\nCliquez le coin EN HAUT À GAUCHE du tableau : "))
-    (progn
-      (command "_.UNDO" "_BEGIN")
-      (iba:tableau-dessiner nb (gf:scg p))
-      (command "_.UNDO" "_END")
-      T))
-)
 
 ;; efface la légende déjà posée par cet outil (pas le tableau des rails à commander)
 (defun iba:legende-effacer (/ ss i e xd s2)
@@ -2094,78 +2046,6 @@
     (setq l (append l (list "  }"))))
   l
 )
-;; icône d'un outil, dessinée dans une image de la fenêtre
-(defun iba:icone (key type / w h x0 y0 x1 y1 xc dy y k)
-  (setq w (dimx_tile key) h (dimy_tile key)
-        x0 6 y0 5 x1 (- w 7) y1 (- h 6) xc (+ x0 (/ (- x1 x0) 3)) dy (/ (- y1 y0) 3))
-  (start_image key)
-  (fill_image 0 0 w h -15)
-  ;; cadre + 3 lignes + séparation de colonne (tableau)
-  (foreach k '(0 1)
-    (vector_image (+ x0 k) (+ y0 k) (- x1 k) (+ y0 k) 250) (vector_image (+ x0 k) (- y1 k) (- x1 k) (- y1 k) 250)
-    (vector_image (+ x0 k) (+ y0 k) (+ x0 k) (- y1 k) 250) (vector_image (- x1 k) (+ y0 k) (- x1 k) (- y1 k) 250))
-  (if (member type '(LEGENDE TABLEAU))
-    (progn
-      (vector_image xc y0 xc y1 250)
-      (setq k 1)
-      (repeat 2 (vector_image x0 (+ y0 (* k dy)) x1 (+ y0 (* k dy)) 250) (setq k (1+ k)))))
-  (if (= type 'LEGENDE)
-    (progn
-      ;; un petit symbole (bleu) et un trait de texte par ligne
-      (setq k 0)
-      (repeat 3
-        (setq y (+ y0 (* k dy) (/ dy 2)))
-        (fill_image (- (/ (+ x0 xc) 2) 3) (- y 3) 7 7 5)
-        (vector_image (+ xc 5) y (- x1 (+ 6 (* 6 k))) y 5)
-        (setq k (1+ k)))))
-  (if (= type 'RACCORD)
-    (progn
-      ;; un angle arrondi (bleu)
-      (foreach k '(0 1)
-        (vector_image (+ x0 8) (+ y0 6 k) (- x1 22) (+ y0 6 k) 5)
-        (vector_image (- x1 22) (+ y0 6 k) (- x1 14) (+ y0 9 k) 5)
-        (vector_image (- x1 14) (+ y0 9 k) (- x1 10) (+ y0 16 k) 5)
-        (vector_image (- x1 10 k) (+ y0 16) (- x1 10 k) (- y1 5) 5))))
-  (if (= type 'LUMINAIRE)
-    (progn
-      ;; une pièce avec 4 luminaires
-      (foreach k (list (list (+ x0 (/ (- x1 x0) 4)) (+ y0 (/ (- y1 y0) 4)))
-                       (list (- x1 (/ (- x1 x0) 4)) (+ y0 (/ (- y1 y0) 4)))
-                       (list (+ x0 (/ (- x1 x0) 4)) (- y1 (/ (- y1 y0) 4)))
-                       (list (- x1 (/ (- x1 x0) 4)) (- y1 (/ (- y1 y0) 4))))
-        (fill_image (- (car k) 5) (- (cadr k) 2) 11 5 5))))
-  (if (= type 'TRACER)
-    (progn
-      ;; un câble (bleu) en équerre avec son raccord
-      (foreach k '(0 1)
-        (vector_image (+ x0 6) (- y1 6 k) (- x1 20) (- y1 6 k) 5)
-        (vector_image (- x1 20) (- y1 6 k) (- x1 13) (- y1 10 k) 5)
-        (vector_image (- x1 12 k) (- y1 11) (- x1 12 k) (+ y0 6) 5))
-      (fill_image (+ x0 4) (- y1 9) 5 5 1)))
-  (if (= type 'CABLAGE)
-    (progn
-      ;; un câble (bleu) avec un point rouge
-      (setq y (/ (+ y0 y1) 2))
-      (foreach k '(0 1) (vector_image (+ x0 6) (+ y k) (- x1 6) (+ y k) 5))
-      (fill_image (- (/ (+ x0 x1) 2) 5) (- y 4) 11 9 1)))
-  (if (= type 'PDF)
-    (progn
-      ;; une page avec ses quatre coins repérés (orange) et « PDF »
-      (foreach k (list (list (+ x0 4) (+ y0 4) 1 1) (list (- x1 4) (+ y0 4) -1 1)
-                       (list (+ x0 4) (- y1 4) 1 -1) (list (- x1 4) (- y1 4) -1 -1))
-        (vector_image (car k) (cadr k) (+ (car k) (* 8 (caddr k))) (cadr k) *IBA:COULEUR-ACCENT*)
-        (vector_image (car k) (cadr k) (car k) (+ (cadr k) (* 5 (cadddr k))) *IBA:COULEUR-ACCENT*))
-      (setq k (/ (- y1 y0) 30.0))
-      (iba:ecrire (- (/ (+ x0 x1) 2) (fix (* k 8.5))) (- (/ (+ y0 y1) 2) (fix (* k 3.0))) k "PDF" 5 T)))
-  (if (= type 'RAIL)
-    (progn
-      ;; un rail (bleu) avec deux connecteurs
-      (setq y (/ (+ y0 y1) 2))
-      (foreach k '(-1 0 1) (vector_image (+ x0 6) (+ y k) (- x1 6) (+ y k) 5))
-      (fill_image (- (+ x0 (/ (- x1 x0) 3)) 3) (- y 4) 7 9 250)
-      (fill_image (- (+ x0 (/ (* 2 (- x1 x0)) 3)) 3) (- y 4) 7 9 250)))
-  (end_image)
-)
 
 (setq *IBA:DCL-LISP*
   (append (list
@@ -2192,58 +2072,6 @@
   (if (setq *iba-info* phrase) (princ (strcat "\n" phrase)))
   nil
 )
-;; coupe un texte en lignes de n caractères au plus, entre deux mots
-(defun iba:accueil-lignes (s n / l k)
-  (while (> (strlen s) n)
-    (setq k n)
-    (while (and (> k 1) (/= (substr s k 1) " ")) (setq k (1- k)))
-    (if (= k 1) (setq k n))
-    (setq l (cons (substr s 1 k) l) s (substr s (1+ k))))
-  (reverse (cons s l))
-)
-;; cadre « Résultat » : deux lignes au plus ; la suite d'un bilan plus long se lit sur la ligne de commande
-(defun iba:accueil-afficher (s / l)
-  (setq l (iba:accueil-lignes s 100))
-  (set_tile "info" (car l))
-  (set_tile "info2" (cond ((null (cdr l)) "")
-                          ((cddr l) (strcat (substr (cadr l) 1 80) "...  (suite sur la ligne de commande : F2)"))
-                          (T (cadr l))))
-)
-;; mémorise les deux rayons tapés dans la carte des raccords
-(defun iba:accueil-lire (/ v)
-  (if (setq v (get_tile "rgrand")) (setq *iba-rac-grand* v))
-  (if (setq v (get_tile "rpetit")) (setq *iba-rac-petit* v))
-)
-;; clic sur « Ouvrir » (ou sur l'image) de l'outil k : la fenêtre se ferme et l'outil se lance.
-;; Carte des raccords : les deux rayons sont d'abord contrôlés, la fenêtre reste ouverte s'il en manque un.
-(defun iba:accueil-ouvrir (k)
-  (iba:accueil-lire)
-  (if (and (eq (nth 5 (nth k *IBA:OUTILS*)) 'RAYONS) (null (iba:rac-liste)))
-    (iba:accueil-afficher "Raccords multiples : indiquez les deux rayons en mètres, par exemple 0.5 et 0.1.")
-    (done_dialog (+ 100 k)))
-)
-(defun iba:page-lisp (/ res fin k o)
-  (while (not fin)
-    (new_dialog "iba_lisp" *gf-dcl*)
-    (iba:bandeau "OUTILS LISP")
-    (setq k 0)
-    (foreach o *IBA:OUTILS*
-      (iba:icone (strcat "ico" (itoa k)) (cadddr o))
-      (action_tile (strcat "outil" (itoa k)) (strcat "(iba:accueil-ouvrir " (itoa k) ")"))
-      (action_tile (strcat "ico" (itoa k))   (strcat "(iba:accueil-ouvrir " (itoa k) ")"))
-      (setq k (1+ k)))
-    (set_tile "rgrand" *iba-rac-grand*)
-    (set_tile "rpetit" *iba-rac-petit*)
-    (iba:accueil-afficher (cond (*iba-info*) ("Rien pour l'instant : le bilan de l'outil s'affichera ici à son retour.")))
-    (action_tile "vierge20" "(iba:accueil-lire) (done_dialog 50)")
-    (action_tile "cancel" "(iba:accueil-lire) (done_dialog 0)")
-    (setq res (start_dialog))
-    (setq *iba-info* nil)
-    (cond ((>= res 100) (setq fin (apply (caddr (nth (- res 100) *IBA:OUTILS*)) nil)))
-          ((= res 50) (iba:outil-vierge))
-          (T (setq fin "fin"))))
-  fin
-)
 ;; carte « Légende et tableau » : la légende automatique et le tableau vierge sont écrits dans la
 ;; section Légende ; s'ils manquent (fichier incomplet), on le dit au lieu de s'arrêter sur une erreur
 (defun iba:outil-legende ()
@@ -2251,12 +2079,6 @@
     (if iba:legende-auto
       (cond ((iba:legende-auto)) ("Légende : placement annulé, rien n'a été dessiné."))
       "Légende : cet outil manque dans ce fichier IBA.lsp, rien n'a été dessiné."))
-)
-(defun iba:outil-vierge ()
-  (iba:accueil-bilan
-    (if iba:tableau-vierge-20
-      (cond ((iba:tableau-vierge-20)) ("Tableau vierge : placement annulé, rien n'a été dessiné."))
-      "Tableau vierge : cet outil manque dans ce fichier IBA.lsp, rien n'a été dessiné."))
 )
 
 ;; ----- légende : géométrie des symboles -----
@@ -2889,78 +2711,9 @@
      (strcat "Légende posée : " (itoa n) " lignes, calque " *iba-cal-leg* ".")))
 )
 
-;; ----- tableau vierge de 20 lignes : un clic sur l'outil, puis le point d'insertion -----
-;; Même présentation que la légende (titre, en-tête, hauteur de texte des réglages), calque courant.
-;; Renvoie le bilan (un texte), ou nil si le placement est annulé.
-(defun iba:tableau-vierge-20 (/ v)
-  (setq *iba-cal-leg* (iba:calque-legende) *iba-titre* *IBA:LEGENDE-TITRE*)
-  (if (setq v (getreal (strcat "\nHauteur du texte en mm sur la feuille <" *IBA:LEGENDE-HAUTEUR* "> : ")))
-    (setq *IBA:LEGENDE-HAUTEUR* (rtos v 2 2)))
-  (if (iba:tableau-placer 20) "Tableau vierge de 20 lignes posé.")
-)
-
 ;; ----- les deux mêmes outils en ligne de commande (si les fenêtres ne sont pas disponibles) -----
 (defun iba:ligne-legende ()
   (princ (strcat "\n" (cond ((iba:legende-auto)) ("Placement annulé."))))
-  (princ)
-)
-;; les deux rayons de la carte de l'accueil ; ce que l'on tape est gardé tant que le dessin reste ouvert
-(if (null *iba-rac-grand*) (setq *iba-rac-grand* "0.5"))
-(if (null *iba-rac-petit*) (setq *iba-rac-petit* "0.1"))
-
-;; "0.5 0,4 ; 0.3" -> (0.5 0.4 0.3)   (séparateurs : espace, point-virgule ; virgule = décimale)
-(defun iba:nombres (s / i c mot r v)
-  (setq i 1 mot "")
-  (while (<= i (1+ (strlen s)))
-    (setq c (if (<= i (strlen s)) (substr s i 1) " "))
-    (if (member c '("0" "1" "2" "3" "4" "5" "6" "7" "8" "9" "." ","))
-      (setq mot (strcat mot (if (= c ",") "." c)))
-      (progn (if (and (/= mot "") (> (setq v (atof mot)) 0.0)) (setq r (cons v r)))
-             (setq mot "")))
-    (setq i (1+ i)))
-  (reverse r)
-)
-
-;; ----- lancement : plus de fenêtre, les deux rayons se donnent sur l'accueil -----
-;; rayons à essayer d'après les deux rayons donnés : du plus grand au plus petit, de 0.1 en 0.1,
-;; le plus petit toujours compris ("0.5" et "0.1" -> 0.5 0.4 0.3 0.2 0.1 ; "0.5" et "0.25" ->
-;; 0.5 0.4 0.3 0.25). Donnés à l'envers, ils sont remis dans l'ordre ; nil s'il en manque un.
-(defun iba:rac-liste (/ g p r l pas k)
-  (setq g (car (iba:nombres (cond (*iba-rac-grand*) (""))))
-        p (car (iba:nombres (cond (*iba-rac-petit*) ("")))))
-  (if (and g p)
-    (progn
-      (if (< g p) (setq r g g p p r))
-      ;; jamais plus de 50 rayons, même avec deux valeurs très éloignées
-      (setq pas (max 0.1 (/ (- g p) 50.0)) k 0 r g)
-      (while (> r (+ p 1e-6))
-        (setq l (cons r l) k (1+ k) r (atof (rtos (- g (* k pas)) 2 6))))
-      (reverse (cons p l))))
-)
-
-;;; ---------------------------------------------------------------------------
-;;; Commandes
-;;; ---------------------------------------------------------------------------
-(defun gf:lancer (onglet / *error* oldecho)
-  (defun *error* (msg)
-    (if (not (wcmatch (strcase msg) "*CANCEL*,*QUIT*,*ANNUL*,*ABANDON*"))
-      (princ (strcat "\nErreur : " msg)))
-    (command "_.UNDO" "_END")
-    (if oldecho (setvar "CMDECHO" oldecho))
-    (princ))
-  (setq oldecho (getvar "CMDECHO"))
-  (setvar "CMDECHO" 0)
-  (setq *gf-ss* nil *gf-tab-pt* nil *gf-metre-tab* nil *gf-metre-ss* nil *gf-metre-lignes* nil *iba-leg* nil *iba-brut* nil
-        *iba-boites* nil *iba-apercus* nil *iba-orients* nil *iba-couches* nil *iba-empreintes* nil
-        *lum-src* nil)
-  (if (gf:dcl)
-    (gf:interface onglet)
-    (progn
-      (initget "Legende Pdf")
-      (setq onglet (getkword "\nQue voulez-vous faire ? [Legende/Pdf (impression)] <Legende> : "))
-      (cond ((= onglet "Pdf") (iba:outil-pdf))
-            (T (iba:ligne-legende)))))
-  (setvar "CMDECHO" oldecho)
   (princ)
 )
 ;; ----- géométrie des hachures -----
@@ -3014,8 +2767,29 @@
     (while (and l (not (member (caar l) '(92 75)))) (setq l (cdr l))))
   boucles
 )
-(defun c:IBA () (gf:lancer "lisp"))
 
-(setq c:IBALISP nil c:IBAECLAIRAGE nil c:IBAMENU nil c:IBALEGENDE nil c:IBAPDF nil)
-(princ "\nIBA chargé : tapez IBA pour ouvrir le menu.")
+
+;;; ---------------------------------------------------------------------------
+;;; Commande directe : fenêtre chargée, erreurs et CMDECHO rétablis
+;;; ---------------------------------------------------------------------------
+(defun iba:commande (fn dcl / *error* oldecho)
+  (defun *error* (msg)
+    (if (not (wcmatch (strcase msg) "*CANCEL*,*QUIT*,*ANNUL*,*ABANDON*"))
+      (princ (strcat "\nErreur : " msg)))
+    (if *gf-dcl* (unload_dialog *gf-dcl*))
+    (setq *gf-dcl* nil)
+    (if oldecho (setvar "CMDECHO" oldecho))
+    (princ))
+  (setq oldecho (getvar "CMDECHO"))
+  (setvar "CMDECHO" 0)
+  (setq *iba-leg* nil *iba-brut* nil *gf-dcl* nil)
+  (if dcl (gf:dcl))
+  (apply fn nil)
+  (if *gf-dcl* (unload_dialog *gf-dcl*))
+  (setq *gf-dcl* nil)
+  (setvar "CMDECHO" oldecho)
+  (princ)
+)
+(defun c:IBALEGENDE () (iba:commande '(lambda () (iba:ligne-legende)) T))
+(princ "\nIBA Légende chargée : tapez IBALEGENDE.")
 (princ)

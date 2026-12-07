@@ -11,7 +11,7 @@
 ;;;     - Vérification du câblage : anomalies en rouge, à voir en orange ;
 ;;;     - Autres outils      : fond de plan (cotations, hachures, doublons ; dans le fichier du fond),
 ;;;                            tableau vierge de 20 lignes, raccords multiples.
-;;;  Peut être chargé avec IBA.lsp (commande IBA) : les fonctions communes sont identiques.
+;;;  Peut être chargé avec IBALEGENDE.lsp et IBAPDF.lsp : les fonctions communes sont identiques.
 ;;;
 ;;;  Tout suit le sens de l'affichage en cours (rotation de la vue).
 ;;;  Uniquement de l'AutoLISP "pur" (pas d'ActiveX) : compatible AutoCAD LT.
