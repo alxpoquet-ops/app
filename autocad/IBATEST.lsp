@@ -9,7 +9,8 @@
 ;;;     - Rails à commander  : 3 m, 2 m, à tailler, angles, T, connecteurs, bouchons, alimentations ;
 ;;;     - Placement de luminaires : répartit un luminaire dans une pièce ;
 ;;;     - Vérification du câblage : anomalies en rouge, à voir en orange ;
-;;;     - Autres outils      : tableau vierge de 20 lignes, raccords multiples.
+;;;     - Autres outils      : fond de plan (cotations, hachures, doublons ; dans le fichier du fond),
+;;;                            tableau vierge de 20 lignes, raccords multiples.
 ;;;  Peut être chargé avec IBA.lsp (IBAMENU) : les fonctions communes sont identiques.
 ;;;
 ;;;  Tout suit le sens de l'affichage en cours (rotation de la vue).
@@ -1345,7 +1346,7 @@
             "  : toggle { key = \"suppr\"; label = \"Supprimer le tracé d'origine (décochez pour le garder)\"; }"
             "  : button { key = \"accept\"; label = \"   Terminer   \"; is_default = true; is_cancel = true; fixed_width = true; alignment = centered; }"
             "}")
-          *IBA:DCL-NOUVEAUX* *ECL:DCL-VERIF* *ECL:DCL-OUTILS*)
+          *IBA:DCL-NOUVEAUX* *ECL:DCL-VERIF* *ECL:DCL-OUTILS* *IBA:DCL-FOND*)
         ;; une barre foncée au-dessus de chaque cadre d'étape (les bordures des
         ;; cadres eux-mêmes ne sont pas réglables dans les fenêtres AutoCAD)
         (if (wcmatch l "  : boxed_*")
@@ -1721,7 +1722,11 @@
 ;;; « Ouvrir » lance la fonction tout de suite. Elle renvoie le nom de la page suivante ("pose",
 ;;; "fin"...) ou nil pour revenir à l'accueil ; son bilan s'y affiche (voir iba:accueil-bilan).
 (setq *IBA:OUTILS*
-  '(("Tableau vierge"
+  '(("Fond de plan"
+     "À lancer dans le fichier du fond : cotations, hachures, doublons."
+     iba:outil-fond TRACER
+     "Rien n'est explosé ; un mur fait d'une hachure garde son contour ; U annule.")
+    ("Tableau vierge"
      "Tableau de 20 lignes vides, même présentation que la légende."
      iba:outil-vierge TABLEAU
      "La hauteur du texte est demandée, puis cliquez où le poser.")
@@ -1732,7 +1737,7 @@
      RAYONS)))
 ;; rubriques de l'accueil : (titre  numéros des outils de *IBA:OUTILS*)
 (setq *IBA:RUBRIQUES*
-  '(("TABLEAU" 0) ("DESSIN" 1)))
+  '(("FOND DE PLAN" 0) ("TABLEAU" 1) ("DESSIN" 2)))
 
 ;;; TOUT ce qui est compté apparaît dans la légende : chaque symbole est coché
 ;;; d'office (on décoche dans la fenêtre ce qu'on ne veut pas). Pour décocher
@@ -2933,12 +2938,15 @@
 )
 ;; une ligne du tableau = un nom de bloc ; corrections faites dans le sous-menu (gardées pendant la
 ;; session) : *iba-leg-desc* ((NOM . désignation) ...) et *iba-leg-sens* ((NOM . degrés) ...)
-(defun iba:leg-cle (it) (strcase (car it)))
+(defun iba:leg-cle (it / n)
+  (setq n (strcase (car it)))
+  (cond ((cdr (assoc n *iba-leg-sigcle*))) (T n))
+)
 ;; sens du symbole dans le tableau (radians) : celui choisi dans le sous-menu (0, 90, 180 ou 270° par
 ;; rapport au bloc tel qu'il est dessiné), sinon le sens automatique (symbole couché)
 (defun iba:leg-th (it nom / d)
   (setq d (cdr (assoc (iba:leg-cle it) *iba-leg-sens*)))
-  (if d (* d (/ pi 180.0)) (iba:orientation nom))
+  (cond (d (* d (/ pi 180.0))) (nom (iba:orientation nom)) (T 0.0))
 )
 
 ;; ----- tableau vierge de 20 lignes : un clic sur l'outil, puis le point d'insertion -----
@@ -4300,6 +4308,247 @@
     "          : button { key = \"voir\"; label = \"Voir le plan  <\"; fixed_width = true; }"
     "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
     "}")))
+;;; ===========================================================================
+;;;  FOND DE PLAN : rend le plan de l'architecte très lisible, sans rien exploser
+;;; ===========================================================================
+;;; À lancer dans le fichier du fond de plan (fichier à part). Agit sur les OBJETS de l'espace
+;;; objet, quels que soient les noms de calques :
+;;;   - cotations supprimées ;
+;;;   - TOUTES les hachures supprimées ; avant, on vérifie que le contour de chaque hachure est
+;;;     bien dessiné en traits : sinon (la hachure EST le mur), son contour est tracé à sa place ;
+;;;   - doublons supprimés : objets identiques superposés (même calque), une copie est gardée ;
+;;;   - facultatif : tout en gris (couleur des calques).
+;;; Les blocs ne sont ni explosés ni modifiés. Tout se fait en une seule opération : U l'annule.
+(setq *IBA:FOND-TOLERANCE* 0.02)  ; mètres : un trait à moins de 2 cm du bord compte comme contour
+(setq *IBA:FOND-GRIS* 8)          ; couleur des calques du fond avec l'option « gris »
+(setq *iba-fond-opt* '("1" "1" "1" "0"))   ; cotations, hachures, doublons, gris
+
+;; unité du dessin : facteur pour passer des mètres aux unités du dessin
+(defun iba:fond-facteur (/ u d)
+  (setq u (getvar "INSUNITS"))
+  (cond ((= u 4) 1000.0) ((= u 5) 100.0) ((= u 6) 1.0)
+        (T (setq d (distance (getvar "EXTMIN") (getvar "EXTMAX")))
+           (cond ((> d 20000.0) 1000.0) ((> d 2000.0) 100.0) (T 1.0))))
+)
+;; objets de l'espace objet d'un type (liste de noms d'entités)
+(defun iba:fond-objets (typ / ss i l)
+  (if (setq ss (ssget "_X" (list (cons 0 typ) '(410 . "Model"))))
+    (progn (setq i 0)
+           (while (< i (sslength ss)) (setq l (cons (ssname ss i) l) i (1+ i)))))
+  l
+)
+;; ----- géométrie des hachures -----
+;; points d'un arc (centre, rayon, angles en DEGRÉS comme dans les hachures)
+(defun iba:fond-arc (c r a0 a1 ccw / l k n)
+  ;; arête tournant en sens horaire : angles stockés en négatif, on parcourt à l'envers
+  (if (= ccw 0) (setq k (- a1) a1 (- a0) a0 k))
+  (setq a0 (* pi (/ a0 180.0)) a1 (* pi (/ a1 180.0)))
+  (if (< a1 a0) (setq a1 (+ a1 (* 2.0 pi))))
+  (setq n 24 k 0)
+  (repeat (1+ n)
+    (setq l (cons (polar c (+ a0 (* k (/ (- a1 a0) n))) r) l) k (1+ k)))
+  (if (= ccw 0) l (reverse l))
+)
+;; contours d'une hachure : liste de listes de points (une par boucle)
+(defun iba:fond-boucles (ed / l g fl hb nv ne typ pts boucles c r a0 a1 ccw)
+  (setq l (cdr (member (assoc 91 ed) ed)))
+  (while (and l (= (caar l) 92))
+    (setq fl (cdar l) l (cdr l) pts nil)
+    (if (= 2 (logand 2 fl))
+      (progn                                  ; boucle polyligne
+        (setq hb (cdr (assoc 72 l)))
+        (while (and l (/= (caar l) 93)) (setq l (cdr l)))
+        (setq nv (cdar l) l (cdr l))
+        (repeat nv
+          (while (and l (/= (caar l) 10)) (setq l (cdr l)))
+          (setq pts (cons (cdar l) pts) l (cdr l))
+          (if (and l (= (caar l) 42)) (setq l (cdr l)))))
+      (progn                                  ; boucle d'arêtes
+        (setq ne (cdr (assoc 93 l)))
+        (while (and l (/= (caar l) 93)) (setq l (cdr l)))
+        (setq l (cdr l))
+        (repeat ne
+          (while (and l (/= (caar l) 72)) (setq l (cdr l)))
+          (setq typ (cdar l) l (cdr l))
+          (cond
+            ((= typ 1) (setq pts (cons (cdr (assoc 10 l)) pts)))
+            ((= typ 2)
+             (setq c (cdr (assoc 10 l)) r (cdr (assoc 40 l)) a0 (cdr (assoc 50 l)) a1 (cdr (assoc 51 l))
+                   ccw (cond ((cdr (assoc 73 l))) (1)))
+             (foreach g (iba:fond-arc c r a0 a1 ccw) (setq pts (cons g pts))))
+            ((= typ 3)
+             (setq c (cdr (assoc 10 l)) r (distance '(0.0 0.0) (cdr (assoc 11 l))))
+             (foreach g (iba:fond-arc c r (cdr (assoc 50 l)) (cdr (assoc 51 l)) 1) (setq pts (cons g pts))))
+            ((= typ 4)                        ; spline : ses points de contrôle
+             (while (and l (not (member (caar l) '(72 92 97 75))))
+               (if (= (caar l) 10) (setq pts (cons (cdar l) pts)))
+               (setq l (cdr l))))))))
+    (if (> (length pts) 2) (setq boucles (cons (reverse pts) boucles)))
+    ;; sources associées puis boucle suivante
+    (while (and l (not (member (caar l) '(92 75)))) (setq l (cdr l))))
+  boucles
+)
+;; le contour de la hachure est-il dessiné ? On regarde le milieu de ses côtés (40 au plus) :
+;; il faut un trait (ligne, polyligne, arc...) tout près pour au moins 80 % d'entre eux
+(defun iba:fond-contour-ok (boucles tol / segs pas k n ok p q m)
+  (foreach b boucles
+    (setq p (last b))
+    (foreach q b
+      (if (> (distance (list (car p) (cadr p)) (list (car q) (cadr q))) (* 2.0 tol)) (setq segs (cons (list p q) segs)))
+      (setq p q)))
+  (setq pas (max 1 (/ (length segs) 40)) k 0 n 0 ok 0)
+  (foreach s segs
+    (if (= (rem k pas) 0)
+      (progn
+        (setq m (list (/ (+ (car (car s)) (car (cadr s))) 2.0) (/ (+ (cadr (car s)) (cadr (cadr s))) 2.0)) n (1+ n))
+        (if (ssget "_C" (list (- (car m) tol) (- (cadr m) tol)) (list (+ (car m) tol) (+ (cadr m) tol))
+                   '((0 . "LINE,LWPOLYLINE,POLYLINE,ARC,CIRCLE,SPLINE,ELLIPSE")))
+          (setq ok (1+ ok)))))
+    (setq k (1+ k)))
+  (or (= n 0) (>= ok (* 0.8 n)))
+)
+;; trace le contour d'une hachure (une polyligne fermée par boucle), sur son calque
+(defun iba:fond-tracer (ed boucles / b)
+  (foreach b boucles
+    (entmake (append (list '(0 . "LWPOLYLINE") '(100 . "AcDbEntity") (assoc 8 ed) '(100 . "AcDbPolyline")
+                           (cons 90 (length b)) '(70 . 1))
+                     (mapcar '(lambda (p) (list 10 (car p) (cadr p))) b))))
+)
+;; épaisseur moyenne d'une hachure : 2 x surface nette / périmètre (trous déduits) ; nil si inconnue
+;; ----- doublons -----
+(defun iba:fond-r (x) (rtos x 2 3))
+(defun iba:fond-pt (p) (strcat (iba:fond-r (car p)) "," (iba:fond-r (cadr p))))
+(defun iba:fond-cle (e / ed typ a b l g)
+  (setq ed (entget e) typ (cdr (assoc 0 ed)))
+  (strcat typ "|" (cdr (assoc 8 ed)) "|"
+    (cond
+      ((= typ "LINE")
+       (setq a (iba:fond-pt (cdr (assoc 10 ed))) b (iba:fond-pt (cdr (assoc 11 ed))))
+       (if (< a b) (strcat a ";" b) (strcat b ";" a)))
+      ((= typ "CIRCLE") (strcat (iba:fond-pt (cdr (assoc 10 ed))) ";" (iba:fond-r (cdr (assoc 40 ed)))))
+      ((= typ "ARC") (strcat (iba:fond-pt (cdr (assoc 10 ed))) ";" (iba:fond-r (cdr (assoc 40 ed))) ";"
+                             (rtos (cdr (assoc 50 ed)) 2 4) ";" (rtos (cdr (assoc 51 ed)) 2 4)))
+      ((member typ '("TEXT" "MTEXT"))
+       (strcat (iba:fond-pt (cdr (assoc 10 ed))) ";" (iba:fond-r (cdr (assoc 40 ed))) ";" (cdr (assoc 1 ed))))
+      ((= typ "INSERT")
+       (strcat (cdr (assoc 2 ed)) ";" (iba:fond-pt (cdr (assoc 10 ed))) ";" (rtos (cond ((cdr (assoc 50 ed))) (0.0)) 2 4) ";"
+               (iba:fond-r (cond ((cdr (assoc 41 ed))) (1.0))) ";" (iba:fond-r (cond ((cdr (assoc 42 ed))) (1.0)))))
+      ((= typ "LWPOLYLINE")
+       (setq l (itoa (logand 1 (cdr (assoc 70 ed)))))
+       (foreach g ed
+         (if (member (car g) '(10 42)) (setq l (strcat l ";" (if (= (car g) 10) (iba:fond-pt (cdr g)) (iba:fond-r (cdr g)))))))
+       l)
+      (T "")))
+)
+;; supprime les doublons ; renvoie le nombre d'objets supprimés
+(defun iba:fond-doublons (/ l e k cles prec n h)
+  (setq n 0)
+  (foreach typ '("LINE" "CIRCLE" "ARC" "TEXT" "MTEXT" "INSERT" "LWPOLYLINE")
+    (setq cles nil)
+    (foreach e (iba:fond-objets typ)
+      (if (setq k (iba:fond-cle e))
+        (setq cles (cons (strcat k "\t" (cdr (assoc 5 (entget e)))) cles))))
+    ;; tri : les doublons se suivent ; on garde le premier de chaque série
+    (setq prec nil)
+    (foreach k (acad_strlsort cles)
+      (setq h (iba:fond-coupe k))
+      (if (and prec (= (car h) prec))
+        (if (entdel (handent (cdr h))) (setq n (1+ n)))
+        (setq prec (car h)))))
+  n
+)
+;; « clé<TAB>poignée » -> (clé . poignée)
+(defun iba:fond-coupe (s / i)
+  (setq i (strlen s))
+  (while (and (> i 0) (/= (substr s i 1) "\t")) (setq i (1- i)))
+  (cons (substr s 1 (1- i)) (substr s (1+ i)))
+)
+;; ----- l'outil -----
+;; applique les options cochées ; renvoie le bilan
+(defun iba:fond-appliquer (/ ce nc nh nt nd tol e ed b t1 noms)
+  (setq ce (getvar "CMDECHO") nc 0 nh 0 nt 0 nd 0
+        tol (* *IBA:FOND-TOLERANCE* (iba:fond-facteur)))
+  (setvar "CMDECHO" 0)
+  (command "_.UNDO" "_BEGIN")
+  ;; tout le plan à l'écran : la recherche des contours en a besoin
+  (command "_.ZOOM" "_E")
+  (if (= (nth 0 *iba-fond-opt*) "1")
+    (foreach e (append (iba:fond-objets "DIMENSION") (iba:fond-objets "ARC_DIMENSION"))
+      (if (entdel e) (setq nc (1+ nc)))))
+  (if (= (nth 1 *iba-fond-opt*) "1")
+    (foreach e (iba:fond-objets "HATCH")
+      (setq ed (entget e) b (iba:fond-boucles ed))
+      (if (not (iba:fond-contour-ok b tol))
+        (progn (iba:fond-tracer ed b) (setq nt (1+ nt))))
+      (if (entdel e) (setq nh (1+ nh)))))
+  (if (= (nth 2 *iba-fond-opt*) "1") (setq nd (iba:fond-doublons)))
+  (if (= (nth 3 *iba-fond-opt*) "1")
+    (progn
+      (while (setq t1 (tblnext "LAYER" (null t1)))
+        (if (= 0 (logand 16 (cdr (assoc 70 t1)))) (setq noms (cons (cdr (assoc 2 t1)) noms))))
+      (if noms (progn (command "_.-LAYER") (iba:fond-option "_C" (itoa *IBA:FOND-GRIS*) noms) (command "")))))
+  (command "_.ZOOM" "_P")
+  (command "_.UNDO" "_END")
+  (setvar "CMDECHO" ce)
+  (strcat "Fond de plan : " (itoa nc) " cotation(s), " (itoa nh) " hachure(s) supprimée(s) (dont "
+          (itoa nt) " sans contour : contour tracé à la place), " (itoa nd) " doublon(s) supprimé(s). U pour annuler.")
+);; nom protégé pour la commande -CALQUE (les caractères jokers sont précédés de `)
+(defun iba:fond-echap (n / i c r)
+  (setq i 1 r "")
+  (while (<= i (strlen n))
+    (setq c (substr n i 1) i (1+ i))
+    (if (member c '("#" "@" "." "*" "?" "~" "[" "]" "," "`")) (setq r (strcat r "`" c)) (setq r (strcat r c))))
+  r
+)
+;; une option de -CALQUE appliquée à une liste de calques (par paquets, la ligne a une longueur limite)
+(defun iba:fond-option (opt val noms / s n e)
+  (setq s "")
+  (foreach n noms
+    (setq e (iba:fond-echap n))
+    (if (and (/= s "") (> (+ (strlen s) (strlen e)) 200))
+      (progn (if val (command opt val s) (command opt s)) (setq s "")))
+    (setq s (if (= s "") e (strcat s "," e))))
+  (if (/= s "") (if val (command opt val s) (command opt s)))
+)
+
+(setq *IBA:DCL-FOND*
+  (list
+    "iba_fond : dialog { label = \"IBA - Fond de plan\";"
+    *IBA:DCL-BANDEAU*
+    "  : text { label = \"Nettoie le fichier du fond de plan ouvert, sans rien exploser : les blocs ne sont pas touchés, U annule tout.\"; }"
+    "  : boxed_column { label = \"À faire\";"
+    "    : toggle { key = \"o0\"; label = \"Supprimer les cotations\"; }"
+    "    : toggle { key = \"o1\"; label = \"Supprimer toutes les hachures (une hachure sans contour dessiné, un mur par exemple, est remplacée par son contour)\"; }"
+    "    : toggle { key = \"o2\"; label = \"Supprimer les doublons (objets identiques superposés)\"; }"
+    "    : toggle { key = \"o3\"; label = \"Tout passer en gris (couleur des calques)\"; } }"
+    "  : boxed_column { label = \"Résultat\";"
+    "    : text { key = \"info\"; width = 100; } }"
+    "  : text { key = \"err\"; width = 100; }"
+    "  : row { : button { key = \"accept\"; label = \"   Nettoyer   \"; is_default = true; fixed_width = true; }"
+    "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
+    "}"))
+
+(defun iba:fond-lire ()
+  (setq *iba-fond-opt* (mapcar '(lambda (k) (get_tile k)) '("o0" "o1" "o2" "o3")))
+)
+;; outil « Fond de plan » : renvoie nil, le bilan est affiché par iba:accueil-bilan
+(defun iba:outil-fond (/ res info)
+  (if (and *gf-dcl* (new_dialog "iba_fond" *gf-dcl*))
+    (progn
+      (setq res 1)
+      (while (= res 1)
+        (if (not (new_dialog "iba_fond" *gf-dcl*)) (setq res 0)
+          (progn
+            (iba:bandeau "FOND DE PLAN")
+            (mapcar 'set_tile '("o0" "o1" "o2" "o3") *iba-fond-opt*)
+            (set_tile "info" (cond (info) ("Rien pour l'instant.")))
+            (action_tile "accept" "(iba:fond-lire) (done_dialog 2)")
+            (action_tile "cancel" "(iba:fond-lire) (done_dialog 0)")
+            (setq res (start_dialog))
+            (if (= res 2) (setq info (iba:fond-appliquer) res 1)))))
+      (iba:accueil-bilan info))
+    (iba:accueil-bilan (iba:fond-appliquer)))
+)
 
 (princ)
 
@@ -4423,5 +4672,5 @@
   fin
 )
 (defun c:IBATEST () (ecl:lancer "pose"))
-(princ "\nIBA TEST chargé : tapez IBATEST (rails Grand Frais, luminaires, vérification du câblage, tableau vierge, raccords).")
+(princ "\nIBA TEST chargé : tapez IBATEST (rails Grand Frais, luminaires, vérification du câblage, fond de plan, tableau vierge, raccords).")
 (princ)

@@ -2,7 +2,7 @@
 ;;;  IBA  -  Outils  -  AutoCAD LT 2024 et plus  -  dessin en MÈTRES
 ;;;
 ;;;  Chargement : APPLOAD -> IBA.lsp (ou glisser le fichier dans le dessin).
-;;;  Commande IBAMENU : ouvre le menu des outils
+;;;  Commande IBAMENU : ouvre le menu des outils (ou directement IBALEGENDE, IBAPDF)
 ;;;     - Légende : tableau des blocs du plan (comme la commande QUANTITÉ, avec
 ;;;       les symboles) ; une fenêtre pour choisir les lignes, la description, le
 ;;;       sens et la hauteur du texte, puis on clique où le poser ;
@@ -428,7 +428,7 @@
 (setq *IBA:PDF-CADRE*   "Defpoints")         ; calque du cadre de tracé
 (setq *IBA:PDF-CARTOUCHE* "*CARTOUCHE*")     ; calques du cadre du cartouche
 (setq *IBA:PDF-MARGE*   2.0)                 ; mm entre le cadre du cartouche et le cadre de tracé
-(setq *IBA:PDF-SECURITE* 0.5)                ; mm de sécurité tout autour de la zone imprimée (papier agrandi d'autant)
+(setq *IBA:PDF-SECURITE* 0.1)                ; mm de sécurité tout autour de la zone imprimée (papier agrandi d'autant)
 ;; boîte (xmin ymin xmax ymax) des sommets d'une polyligne
 (defun iba:pdf-boite (ed / x bb)
   (foreach x ed
@@ -2324,10 +2324,43 @@
 )
 ;; une ligne du tableau = un nom de bloc ; corrections faites dans le sous-menu (gardées pendant la
 ;; session) : *iba-leg-desc* ((NOM . désignation) ...) et *iba-leg-sens* ((NOM . degrés) ...)
-(defun iba:leg-cle (it) (strcase (car it)))
+(defun iba:leg-cle (it / n)
+  (setq n (strcase (car it)))
+  (cond ((cdr (assoc n *iba-leg-sigcle*))) (T n))
+)
+;; empreinte du dessin d'un bloc : ses traits au centimètre près, le plus petit des 4 quarts de
+;; tour (un même symbole dessiné tourné dans un autre bloc est reconnu ; le miroir, lui, reste
+;; différent : T gauche et T droit ne sont pas la même pièce). nil si le bloc n'a pas de trait.
+(defun iba:leg-sig (nom / sg k v best p q xs ys mx my s)
+  (if (and nom (tblsearch "BLOCK" nom) (setq sg (iba:segs-bloc nom '(1.0 0.0 0.0 0.0 1.0 0.0) 0)))
+    (progn
+      (setq k 0)
+      (repeat 4
+        (setq v (mapcar '(lambda (s) (mapcar '(lambda (p) (iba:leg-tourne p k)) s)) sg)
+              xs nil ys nil)
+        (foreach s v (foreach p s (setq xs (cons (car p) xs) ys (cons (cadr p) ys))))
+        (setq mx (apply 'min xs) my (apply 'min ys)
+              v (acad_strlsort
+                  (mapcar '(lambda (s / a b)
+                             (setq a (iba:leg-pt (car s) mx my) b (iba:leg-pt (cadr s) mx my))
+                             (if (< a b) (strcat a ">" b) (strcat b ">" a)))
+                          v))
+              s (apply 'strcat (mapcar '(lambda (x) (strcat x ";")) v)))
+        (if (or (null best) (< s best)) (setq best s))
+        (setq k (1+ k)))
+      best))
+)
+(defun iba:leg-tourne (p k)
+  (cond ((= k 0) (list (car p) (cadr p))) ((= k 1) (list (- (cadr p)) (car p)))
+        ((= k 2) (list (- (car p)) (- (cadr p)))) (T (list (cadr p) (- (car p)))))
+)
+(defun iba:leg-pt (p mx my)
+  (strcat (rtos (+ (- (car p) mx) 1e-7) 2 2) "," (rtos (+ (- (cadr p) my) 1e-7) 2 2))
+)
 ;; désignation du tableau simplifié : celle tapée dans le sous-menu, sinon le nom du bloc (comme QUANTITÉ)
-(defun iba:nom-tableau (it)
+(defun iba:nom-tableau (it / n)
   (cond ((cdr (assoc (iba:leg-cle it) *iba-leg-desc*)))
+        ((and (setq n (cdr (assoc (iba:leg-cle it) *iba-leg-rep*))) (/= n "")) n)
         ((/= (iba:noms-lisibles it) "") (iba:noms-lisibles it))
         (T *IBA:LEGENDE-A-AJOUTER*))
 )
@@ -2335,25 +2368,33 @@
 ;; rapport au bloc tel qu'il est dessiné), sinon le sens automatique (symbole couché)
 (defun iba:leg-th (it nom / d)
   (setq d (cdr (assoc (iba:leg-cle it) *iba-leg-sens*)))
-  (if d (* d (/ pi 180.0)) (iba:orientation nom))
+  (cond (d (* d (/ pi 180.0))) (nom (iba:orientation nom)) (T 0.0))
 )
 ;; sens proposé dans la liste (0 à 3, quarts de tour) : le choix, sinon l'automatique arrondi
 (defun iba:leg-quart (it / d)
   (setq d (cdr (assoc (iba:leg-cle it) *iba-leg-sens*)))
-  (if (null d) (setq d (fix (+ 0.5 (/ (* (iba:orientation (nth 4 it)) 180.0) pi)))))
+  (if (null d) (setq d (if (nth 4 it) (fix (+ 0.5 (/ (* (iba:orientation (nth 4 it)) 180.0) pi))) 0)))
   (rem (/ (+ (* 90 (fix (+ 0.5 (/ (rem (+ d 3600) 360) 90.0)))) 0) 90) 4)
 )
 ;; ----- sous-menu de la légende : hauteur du texte et lignes à mettre dans le tableau -----
 ;; lignes du tableau : ((nom quantité (items...)) ...), une par nom de bloc
-(defun iba:leg-lignes (/ r it d x)
+(defun iba:leg-lignes (/ r it d x sigs s n)
+  ;; blocs au dessin identique (noms différents) : une seule ligne, au nom du premier
+  (setq *iba-leg-sigcle* nil *iba-leg-rep* nil)
+  (foreach it *iba-leg*
+    (setq n (strcase (car it)))
+    (if (and (setq s (iba:leg-sig (nth 4 it))) (setq x (assoc s sigs)))
+      (setq *iba-leg-sigcle* (cons (cons n (cdr x)) *iba-leg-sigcle*))
+      (progn
+        (if s (setq sigs (cons (cons s n) sigs)))
+        (setq *iba-leg-rep* (cons (cons n (iba:noms-lisibles it)) *iba-leg-rep*)))))
   (foreach it *iba-leg*
     (setq d (iba:leg-cle it))
     (if (setq x (assoc d r))
       (setq r (subst (list d (+ (cadr x) (cadr it)) (append (caddr x) (list it))) x r))
       (setq r (cons (list d (cadr it) (list it)) r))))
   (reverse r)
-)
-(defun iba:leg-cocher (items oui / r it)
+)(defun iba:leg-cocher (items oui / r it)
   (foreach it *iba-leg*
     (setq r (cons (if (member it items) (append (list (car it) (cadr it) oui) (cdddr it)) it) r)))
   (setq *iba-leg* (reverse r))
@@ -2376,38 +2417,96 @@
 ;; clic sur une ligne : elle devient la ligne choisie (la case ne change pas)
 (defun iba:leg-choisir (i / x s)
   (setq *iba-leg-cur* i x (nth i *iba-leg-lig*))
-  (set_tile "ligne" (strcat "Bloc « " (car x) " » : " (itoa (cadr x)) " dans le dessin."))
+  (set_tile "ligne" (strcat (if (cdr (caddr x)) "Blocs identiques « " "Bloc « ")
+                           (iba:leg-court (iba:joindre (mapcar 'car (caddr x)) ", ") 60)
+                           " » : " (itoa (cadr x)) " dans le dessin."))
   (set_tile "dedans" (if (nth i *iba-leg-inc*) "1" "0"))
   (set_tile "desc" (iba:nom-tableau (car (caddr x))))
   (set_tile "sens" (itoa (iba:leg-quart (car (caddr x)))))
   (foreach k '("dedans" "desc" "sens") (mode_tile k 0))
-  (iba:leg-apercu (car (caddr x)))
+  (setq *iba-leg-page* (/ i (iba:leg-ncase)))
+  (iba:leg-grille)
 )
-;; aperçu du symbole de la ligne, tel qu'il sera posé dans le tableau (avec le sens choisi)
-(defun iba:leg-apercu (it / w h nom th bp m sg pts bb k sx sy cx cy s a b)
-  (setq w (dimx_tile "apercu") h (dimy_tile "apercu") nom (nth 4 it))
-  (start_image "apercu")
-  (fill_image 0 0 w h 255)
+;; dessine le symbole de it dans l'image key, tourné comme dans le tableau ; hors du tableau :
+;; fond gris clair et traits pâles ; choisi : cadre orange
+(defun iba:leg-dessin (key it inc sel / w h nom th bp m sg pts bb k cx cy s a b c)
+  (setq w (dimx_tile key) h (dimy_tile key) nom (nth 4 it))
+  (start_image key)
+  (fill_image 0 0 w h (if inc 255 254))
   (if (and nom (tblsearch "BLOCK" nom))
     (progn
-      (setq th (iba:leg-th it nom)
-            bp (cdr (assoc 10 (tblsearch "BLOCK" nom)))
-            m  (iba:comp (iba:rot th)
-                         (iba:comp (list (nth 5 it) 0.0 0.0 0.0 (nth 6 it) 0.0)
-                                   (list 1.0 0.0 (- (car bp)) 0.0 1.0 (- (cadr bp)))))
-            sg (iba:segs-bloc nom m 0))
+      (setq th (iba:leg-th it nom))
+      (if (not (setq sg (cdr (assoc (list nom th (nth 5 it) (nth 6 it)) *iba-leg-segs*))))
+        (progn
+          (setq bp (cdr (assoc 10 (tblsearch "BLOCK" nom)))
+                m  (iba:comp (iba:rot th)
+                             (iba:comp (list (nth 5 it) 0.0 0.0 0.0 (nth 6 it) 0.0)
+                                       (list 1.0 0.0 (- (car bp)) 0.0 1.0 (- (cadr bp)))))
+                sg (iba:segs-bloc nom m 0)
+                *iba-leg-segs* (cons (cons (list nom th (nth 5 it) (nth 6 it)) sg) *iba-leg-segs*))))
       (foreach s sg (setq pts (cons (car s) (cons (cadr s) pts))))
       (if (setq bb (iba:boite-pts pts))
         (progn
-          (setq k (min (/ (- w 16.0) (max 1e-9 (- (caddr bb) (car bb)))) (/ (- h 16.0) (max 1e-9 (- (cadddr bb) (cadr bb)))))
-                cx (/ (+ (car bb) (caddr bb)) 2.0) cy (/ (+ (cadr bb) (cadddr bb)) 2.0))
+          (setq k (min (/ (- w 12.0) (max 1e-9 (- (caddr bb) (car bb)))) (/ (- h 12.0) (max 1e-9 (- (cadddr bb) (cadr bb)))))
+                cx (/ (+ (car bb) (caddr bb)) 2.0) cy (/ (+ (cadr bb) (cadddr bb)) 2.0)
+                c (if inc 250 252))
           (foreach s sg
             (setq a (car s) b (cadr s))
             (vector_image (fix (+ (/ w 2.0) (* k (- (car a) cx)))) (fix (- (/ h 2.0) (* k (- (cadr a) cy))))
-                          (fix (+ (/ w 2.0) (* k (- (car b) cx)))) (fix (- (/ h 2.0) (* k (- (cadr b) cy)))) 250))))))
+                          (fix (+ (/ w 2.0) (* k (- (car b) cx)))) (fix (- (/ h 2.0) (* k (- (cadr b) cy)))) c))))))
+  (if sel
+    (foreach k '(0 1 2)
+      (vector_image k k (- w 1 k) k 30) (vector_image k (- h 1 k) (- w 1 k) (- h 1 k) 30)
+      (vector_image k k k (- h 1 k) 30) (vector_image (- w 1 k) k (- w 1 k) (- h 1 k) 30)))
   (end_image)
 )
-;; case, désignation ou sens changés : pris en compte tout de suite
+;; ----- grille des aperçus -----
+(defun iba:leg-ncase () (* (car *IBA:LEG-GRILLE*) (cadr *IBA:LEG-GRILLE*)))
+(defun iba:leg-npages () (max 1 (/ (+ (length *iba-leg-lig*) (iba:leg-ncase) -1) (iba:leg-ncase))))
+(defun iba:leg-court (s n) (if (> (strlen s) n) (strcat (substr s 1 (- n 1)) "…") s))
+(defun iba:leg-grille (/ n k i x key)
+  (setq n (iba:leg-ncase) k 0)
+  (repeat n
+    (setq i (+ (* *iba-leg-page* n) k) key (strcat "g" (itoa k)))
+    (if (setq x (nth i *iba-leg-lig*))
+      (progn
+        (iba:leg-dessin key (car (caddr x)) (nth i *iba-leg-inc*) (eq i *iba-leg-cur*))
+        (mode_tile key 0)
+        (set_tile (strcat "gt" (itoa k))
+                  (strcat (if (nth i *iba-leg-inc*) "" "(hors) ")
+                          (iba:leg-court (iba:nom-tableau (car (caddr x))) 11) " x" (itoa (cadr x)))))
+      (progn
+        (start_image key) (fill_image 0 0 (dimx_tile key) (dimy_tile key) -15) (end_image)
+        (mode_tile key 1)
+        (set_tile (strcat "gt" (itoa k)) "")))
+    (setq k (1+ k)))
+  (set_tile "page" (strcat "Page " (itoa (1+ *iba-leg-page*)) " / " (itoa (iba:leg-npages))))
+  (mode_tile "prec" (if (> *iba-leg-page* 0) 0 1))
+  (mode_tile "suiv" (if (< (1+ *iba-leg-page*) (iba:leg-npages)) 0 1))
+)
+(defun iba:leg-page (d)
+  (setq *iba-leg-page* (max 0 (min (1- (iba:leg-npages)) (+ *iba-leg-page* d))))
+  (iba:leg-grille)
+)
+;; ligne i : dans / hors du tableau
+(defun iba:leg-basculer (i / r k x)
+  (setq k 0)
+  (foreach x *iba-leg-inc* (setq r (cons (if (= k i) (not x) x) r) k (1+ k)))
+  (setq *iba-leg-inc* (reverse r))
+  (iba:leg-remplir)
+)
+(defun iba:joindre (l sep / r)
+  (foreach x l (setq r (if r (strcat r sep x) x)))
+  (cond (r) (""))
+)
+;; clic sur la liste ou sur une case (r = 4 : double-clic)
+(defun iba:leg-clic (i r)
+  (if (and i (nth i *iba-leg-lig*))
+    (progn
+      (if (= r 4) (iba:leg-basculer i))
+      (iba:leg-choisir i)
+      (set_tile "liste" (itoa i))))
+);; case, désignation ou sens changés : pris en compte tout de suite
 (defun iba:leg-maj (/ x d s i r)
   (if *iba-leg-cur*
     (progn
@@ -2420,17 +2519,18 @@
         (setq r (cons (if (= i *iba-leg-cur*) (= (get_tile "dedans") "1") x) r) i (1+ i)))
       (setq *iba-leg-inc* (reverse r))
       (iba:leg-remplir)
-      (iba:leg-apercu (car (caddr x)))))
+      (iba:leg-grille)))
 )
 (defun iba:leg-tous (oui / x)
   (setq *iba-leg-inc* (mapcar '(lambda (x) oui) *iba-leg-lig*))
   (if *iba-leg-cur* (set_tile "dedans" (if oui "1" "0")))
   (iba:leg-remplir)
+  (iba:leg-grille)
 )
 (defun iba:sans-cle (k l / r x) (foreach x l (if (/= (car x) k) (setq r (cons x r)))) (reverse r))
 ;; T = on place, nil = annulé. Sans fenêtre : hauteur demandée en ligne de commande, tout est gardé.
 (defun iba:leg-sous-menu (/ i res x v)
-  (setq *iba-leg-lig* (iba:leg-lignes) *iba-leg-cur* nil
+  (setq *iba-leg-lig* (iba:leg-lignes) *iba-leg-cur* nil *iba-leg-page* 0 *iba-leg-segs* nil
         *iba-leg-inc* (mapcar '(lambda (x) (if (caddr (car (caddr x))) T nil)) *iba-leg-lig*))
   (if (and *gf-dcl* (new_dialog "iba_legende" *gf-dcl*))
     (progn
@@ -2440,10 +2540,18 @@
       (foreach x '("0°" "90°" "180°" "270°") (add_list x))
       (end_list)
       (iba:leg-remplir)
-      (set_tile "nb" (strcat (itoa (length *iba-leg-lig*)) " nom(s) de bloc trouvé(s) dans le dessin.  [X] = dans le tableau."))
-      (set_tile "ligne" "Cliquez une ligne de la liste pour la modifier.")
+      (set_tile "nb" (strcat (itoa (length *iba-leg-lig*)) " symbole(s) différent(s) dans le dessin.  [X] = dans le tableau."))
+      (set_tile "ligne" "Cliquez une ligne ou un aperçu pour le modifier ; double-clic : dans / hors du tableau.")
       (foreach x '("dedans" "desc" "sens") (mode_tile x 1))
-      (action_tile "liste" "(iba:leg-choisir (atoi $value))")
+      (action_tile "liste" "(iba:leg-clic (atoi $value) $reason)")
+      (setq i 0)
+      (repeat (iba:leg-ncase)
+        (action_tile (strcat "g" (itoa i))
+                     (strcat "(iba:leg-clic (+ (* *iba-leg-page* (iba:leg-ncase)) " (itoa i) ") $reason)"))
+        (setq i (1+ i)))
+      (action_tile "prec" "(iba:leg-page -1)")
+      (action_tile "suiv" "(iba:leg-page 1)")
+      (iba:leg-grille)
       (action_tile "dedans" "(iba:leg-maj)")
       (action_tile "desc" "(iba:leg-maj)")
       (action_tile "sens" "(iba:leg-maj)")
@@ -2464,32 +2572,51 @@
         (setq *IBA:LEGENDE-HAUTEUR* (rtos v 2 2)))
       T))
 )
+(setq *IBA:LEG-GRILLE* '(5 4))   ; aperçus des blocs : colonnes, lignes (par page)
+;; cases d'aperçu : une image cliquable et son nom en dessous
+(defun iba:dcl-leg-grille (/ l r c k)
+  (setq k 0 r 0)
+  (repeat (cadr *IBA:LEG-GRILLE*)
+    (setq l (append l (list "      : row { fixed_width = true;")) c 0)
+    (repeat (car *IBA:LEG-GRILLE*)
+      (setq l (append l (list (strcat "        : column { : image_button { key = \"g" (itoa k)
+                                      "\"; width = 16; height = 5; color = 255; fixed_width = true; fixed_height = true; }"
+                                      " : text { key = \"gt" (itoa k) "\"; width = 16; fixed_width = true; } }")))
+            k (1+ k) c (1+ c)))
+    (setq l (append l (list "      }")) r (1+ r)))
+  l
+)
 (setq *IBA:DCL-LEGENDE*
-  (list
+  (append
+   (list
     "iba_legende : dialog { label = \"IBA - Légende\";"
     *IBA:DCL-BANDEAU*
-    "  : text { label = \"Comme la commande QUANTITÉ (une ligne par nom de bloc), avec le symbole. Désignation = nom du bloc, modifiable ici.\"; }"
+    "  : text { label = \"Comme la commande QUANTITÉ (une ligne par bloc), avec le symbole. Les blocs au dessin identique sont regroupés. DOUBLE-CLIC : dans / hors du tableau.\"; }"
     "  : boxed_column { label = \"Texte\";"
     "    : row { : text { label = \"Hauteur du texte (mm sur la feuille) :\"; }"
     "            : edit_box { key = \"haut\"; edit_width = 6; fixed_width = true; } } }"
-    "  : boxed_column { label = \"Lignes du tableau (cliquez une ligne pour la modifier)\";"
-    "    : list_box { key = \"liste\"; height = 20; width = 70; tabs = \"56\"; }"
-    "    : text { key = \"nb\"; width = 70; }"
-    "    : row { : button { key = \"tous\"; label = \"Tout cocher\"; fixed_width = true; }"
-    "            : button { key = \"aucun\"; label = \"Tout décocher\"; fixed_width = true; } } }"
-    "  : boxed_column { label = \"Ligne choisie\";"
-    "    : text { key = \"ligne\"; width = 70; }"
-    "    : row {"
-    "      : column {"
+    "  : row {"
+    "    : column {"
+    "      : boxed_column { label = \"Lignes du tableau\";"
+    "        : list_box { key = \"liste\"; height = 17; width = 56; tabs = \"46\"; }"
+    "        : text { key = \"nb\"; width = 56; }"
+    "        : row { : button { key = \"tous\"; label = \"Tout cocher\"; fixed_width = true; }"
+    "                : button { key = \"aucun\"; label = \"Tout décocher\"; fixed_width = true; } } }"
+    "      : boxed_column { label = \"Ligne choisie\";"
+    "        : text { key = \"ligne\"; width = 56; }"
     "        : toggle { key = \"dedans\"; label = \"Dans le tableau\"; }"
-    "        : edit_box { key = \"desc\"; label = \"Désignation :\"; edit_width = 40; }"
-    "        : popup_list { key = \"sens\"; label = \"Sens du symbole :\"; width = 40; fixed_width = true; } }"
-    "      : column { : text { label = \"Aperçu dans le tableau :\"; }"
-    "                 : image { key = \"apercu\"; width = 24; height = 7; color = 255; fixed_width = true; fixed_height = true; } } } }"
+    "        : edit_box { key = \"desc\"; label = \"Désignation :\"; edit_width = 34; }"
+    "        : popup_list { key = \"sens\"; label = \"Sens du symbole :\"; width = 30; fixed_width = true; } } }"
+    "    : boxed_column { label = \"Tous les blocs (tels qu'ils seront dans le tableau) : clic = choisir, double-clic = dans / hors\";")
+   (iba:dcl-leg-grille)
+   (list
+    "      : row { : button { key = \"prec\"; label = \"<  Page précédente\"; fixed_width = true; }"
+    "              : text { key = \"page\"; width = 16; }"
+    "              : button { key = \"suiv\"; label = \"Page suivante  >\"; fixed_width = true; } } } }"
     "  : text { key = \"err\"; width = 70; }"
     "  : row { : button { key = \"accept\"; label = \"   Placer la légende  <   \"; is_default = true; fixed_width = true; }"
     "          : button { key = \"cancel\"; label = \"  Annuler  \"; is_cancel = true; fixed_width = true; } }"
-    "}"))
+    "}")))
 ;; ----- légende automatique : un clic sur l'outil, puis le point d'insertion -----
 ;; Fait d'un coup ce que faisait l'ancienne fenêtre avec ses choix d'origine : compte tout le
 ;; dessin, garde les symboles cochés d'office (réglages en tête de fichier), légende détaillée,
@@ -2593,6 +2720,31 @@
 (defun c:IBAMENU () (gf:lancer "lisp"))
 
 (setq c:IBA nil c:GRANDFRAIS nil c:RAILS nil c:GFMANUEL nil c:RAILSMETRES nil c:RAILAUTO nil)
-(setq c:IBALISP nil c:IBAPDF nil c:IBALEGENDE nil c:IBAECLAIRAGE nil)
-(princ "\nIBA chargé : tapez IBAMENU (légende, impression PDF). Rails, luminaires, câblage, tableau vierge, raccords : IBATEST.lsp, commande IBATEST.")
+(setq c:IBALISP nil c:IBAECLAIRAGE nil)
+(princ "\nIBA chargé : tapez IBAMENU, ou directement IBALEGENDE / IBAPDF. Rails, luminaires, câblage, tableau vierge, raccords : IBATEST.lsp, commande IBATEST.")
 (princ)
+
+;;; ---------------------------------------------------------------------------
+;;; Commandes directes (les mêmes outils que dans IBAMENU)
+;;; ---------------------------------------------------------------------------
+(defun iba:commande (fn dcl / *error* oldecho)
+  (defun *error* (msg)
+    (if (not (wcmatch (strcase msg) "*CANCEL*,*QUIT*,*ANNUL*,*ABANDON*"))
+      (princ (strcat "\nErreur : " msg)))
+    (if *gf-dcl* (unload_dialog *gf-dcl*))
+    (setq *gf-dcl* nil)
+    (if oldecho (setvar "CMDECHO" oldecho))
+    (princ))
+  (setq oldecho (getvar "CMDECHO"))
+  (setvar "CMDECHO" 0)
+  (setq *iba-leg* nil *iba-brut* nil *iba-boites* nil *iba-apercus* nil *iba-orients* nil
+        *iba-couches* nil *iba-empreintes* nil *iba-info* nil *gf-dcl* nil)
+  (if dcl (gf:dcl))
+  (apply fn nil)
+  (if *gf-dcl* (unload_dialog *gf-dcl*))
+  (setq *gf-dcl* nil)
+  (setvar "CMDECHO" oldecho)
+  (princ)
+)
+(defun c:IBALEGENDE () (iba:commande '(lambda () (iba:ligne-legende)) T))
+(defun c:IBAPDF () (iba:commande '(lambda () (iba:outil-pdf)) nil))
