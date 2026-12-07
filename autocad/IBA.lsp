@@ -1541,7 +1541,7 @@
            (while (> (getvar "CMDACTIVE") 0) (command pause))
            (setvar "CMDECHO" 0)
            (if marque
-             (command "_.UNDO" "_B")
+             (progn (command "_.UNDO" "_B") (command "_.REGEN"))
              (if avant (entmod avant)))
            (setvar "CMDECHO" ce)
            (strcat "Impression PDF : cadre " (itoa w) " x " (itoa h) " mm. La mise en page de la présentation « " (getvar "CTAB") " » n'est pas modifiée."))))))
@@ -2291,7 +2291,7 @@
 ;;; tableau vierge (en nombre de hauteurs de texte).
 (setq *IBA:LEGENDE-LARGEUR-VIERGE* 38.6)
 (setq *IBA:LEGENDE-CALQUE*  "_IBA - Légende")   ; calque de la légende et du tableau vierge (créé au besoin)
-(setq *IBA:LEGENDE-SIMPLE*  "0")      ; "1" = tableau simplifié : symboles identiques regroupés, Symbole | Désignation | Qté
+(setq *IBA:LEGENDE-SIMPLE*  "1")      ; "1" (toujours, désormais) = tableau simplifié : symboles identiques regroupés, Symbole | Désignation | Qté
 (setq *IBA:LEGENDE-TITRE*   "")       ; titre au-dessus ("" = aucun, comme sur les plans IBA)
 (setq *IBA:LEGENDE-HAUTEUR* "0.10")   ; hauteur du texte (unités du dessin)
 (setq *IBA:LEGENDE-LIGNES*  30)       ; lignes par colonne de tableaux avant de passer à la suivante
@@ -3344,7 +3344,7 @@
       ((eq genre 'ARCS)
        (list "          : toggle { key = \"arcs\"; label = \"Signaler les croisements de câbles sans arc\"; } }"))
       ((eq genre 'VIERGE)
-       (list "          : row { : toggle { key = \"simple\"; label = \"Tableau simplifié (symboles regroupés)\"; }"
+       (list "          : row { : text { label = \"Tableau simplifié : symboles identiques regroupés.\"; }"
              "                  : button { key = \"vierge20\"; label = \"Tableau vierge 20 lignes\"; fixed_width = true; } } }"))
       (T
        (list (strcat "          : text { label = \"" (cond ((nth 4 o)) (" ")) "\"; } }"))))
@@ -3478,7 +3478,6 @@
   (if (setq v (get_tile "rgrand")) (setq *iba-rac-grand* v))
   (if (setq v (get_tile "rpetit")) (setq *iba-rac-petit* v))
   (if (member (setq v (get_tile "arcs")) '("0" "1")) (setq *IBA:CAB-ARCS* v))
-  (if (member (setq v (get_tile "simple")) '("0" "1")) (setq *IBA:LEGENDE-SIMPLE* v))
 )
 ;; clic sur « Ouvrir » (ou sur l'image) de l'outil k : la fenêtre se ferme et l'outil se lance.
 ;; Carte des raccords : les deux rayons sont d'abord contrôlés, la fenêtre reste ouverte s'il en manque un.
@@ -3501,7 +3500,6 @@
     (set_tile "rgrand" *iba-rac-grand*)
     (set_tile "rpetit" *iba-rac-petit*)
     (set_tile "arcs" (if (= *IBA:CAB-ARCS* "0") "0" "1"))
-    (set_tile "simple" (if (= *IBA:LEGENDE-SIMPLE* "1") "1" "0"))
     (iba:accueil-afficher (cond (*iba-info*) ("Rien pour l'instant : le bilan de l'outil s'affichera ici à son retour.")))
     (action_tile "vierge20" "(iba:accueil-lire) (done_dialog 50)")
     (action_tile "cancel" "(iba:accueil-lire) (done_dialog 0)")
