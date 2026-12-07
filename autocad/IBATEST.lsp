@@ -2893,9 +2893,10 @@
     ;; forme) ; les contours des hachures pleines sont aussi notés pour être remplis à l'aperçu
     ((= typ "HATCH")
      (foreach c (iba:fond-boucles ed)
-       (setq pts (mapcar '(lambda (k) (iba:app m k)) c))
-       (if (= (strcase (cond ((cdr (assoc 2 ed))) (""))) "SOLID") (setq *iba-pleins* (cons pts *iba-pleins*)))
+       (setq pts (mapcar '(lambda (k) (iba:app m k)) c) a0 (cons pts a0))
        (setq r (append (mapcar 'list pts (append (cdr pts) (list (car pts)))) r)))
+     ;; toutes les boucles ensemble : les trous (îlots) restent vides au remplissage
+     (if (and a0 (= (strcase (cond ((cdr (assoc 2 ed))) (""))) "SOLID")) (setq *iba-pleins* (cons a0 *iba-pleins*)))
      r)
     (T nil))
 )
@@ -4449,11 +4450,20 @@
       (T "")))
 )
 ;; supprime les doublons ; renvoie le nombre d'objets supprimés
-(defun iba:fond-doublons (/ l e k cles prec n h)
+;; avancement affiché dans la barre d'état (et une ligne par étape dans la ligne de commande)
+(defun iba:fond-etape (txt) (princ (strcat "\nFond de plan : " txt "...")) (grtext -1 (strcat "Fond de plan : " txt "...")))
+(defun iba:fond-avance (txt i n)
+  (if (or (= i n) (= 0 (rem i 10)))
+    (grtext -1 (strcat "Fond de plan : " txt " " (itoa i) " / " (itoa n)
+                       "  (" (itoa (fix (/ (* 100.0 i) (max n 1)))) " %)")))
+)
+(defun iba:fond-doublons (/ l e k cles prec n h i nl)
   (setq n 0)
   (foreach typ '("LINE" "CIRCLE" "ARC" "TEXT" "MTEXT" "INSERT" "LWPOLYLINE")
-    (setq cles nil)
-    (foreach e (iba:fond-objets typ)
+    (setq cles nil l (iba:fond-objets typ) i 0 nl (length l))
+    (iba:fond-etape (strcat "doublons, " (strcase typ T)))
+    (foreach e l
+      (iba:fond-avance (strcat "doublons, " (strcase typ T)) (setq i (1+ i)) nl)
       (if (setq k (iba:fond-cle e))
         (setq cles (cons (strcat k "\t" (cdr (assoc 5 (entget e)))) cles))))
     ;; tri : les doublons se suivent ; on garde le premier de chaque série
@@ -4473,7 +4483,7 @@
 )
 ;; ----- l'outil -----
 ;; applique les options cochées ; renvoie le bilan
-(defun iba:fond-appliquer (/ ce nc nh nt nd tol e ed b t1 noms)
+(defun iba:fond-appliquer (/ ce nc nh nt nd tol e ed b t1 noms l i nl)
   (setq ce (getvar "CMDECHO") nc 0 nh 0 nt 0 nd 0
         tol (* *IBA:FOND-TOLERANCE* (iba:fond-facteur)))
   (setvar "CMDECHO" 0)
@@ -4481,23 +4491,33 @@
   ;; tout le plan à l'écran : la recherche des contours en a besoin
   (command "_.ZOOM" "_E")
   (if (= (nth 0 *iba-fond-opt*) "1")
-    (foreach e (append (iba:fond-objets "DIMENSION") (iba:fond-objets "ARC_DIMENSION"))
-      (if (entdel e) (setq nc (1+ nc)))))
+    (progn
+      (setq l (append (iba:fond-objets "DIMENSION") (iba:fond-objets "ARC_DIMENSION")) i 0 nl (length l))
+      (iba:fond-etape "cotations")
+      (foreach e l
+        (iba:fond-avance "cotations" (setq i (1+ i)) nl)
+        (if (entdel e) (setq nc (1+ nc))))))
   (if (= (nth 1 *iba-fond-opt*) "1")
-    (foreach e (iba:fond-objets "HATCH")
+    (progn
+     (setq l (iba:fond-objets "HATCH") i 0 nl (length l))
+     (iba:fond-etape "hachures")
+     (foreach e l
+      (iba:fond-avance "hachures" (setq i (1+ i)) nl)
       (setq ed (entget e) b (iba:fond-boucles ed))
       (if (not (iba:fond-contour-ok b tol))
         (progn (iba:fond-tracer ed b) (setq nt (1+ nt))))
-      (if (entdel e) (setq nh (1+ nh)))))
+      (if (entdel e) (setq nh (1+ nh))))))
   (if (= (nth 2 *iba-fond-opt*) "1") (setq nd (iba:fond-doublons)))
   (if (= (nth 3 *iba-fond-opt*) "1")
     (progn
+      (iba:fond-etape "calques en gris")
       (while (setq t1 (tblnext "LAYER" (null t1)))
         (if (= 0 (logand 16 (cdr (assoc 70 t1)))) (setq noms (cons (cdr (assoc 2 t1)) noms))))
       (if noms (progn (command "_.-LAYER") (iba:fond-option "_C" (itoa *IBA:FOND-GRIS*) noms) (command "")))))
   (command "_.ZOOM" "_P")
   (command "_.UNDO" "_END")
   (setvar "CMDECHO" ce)
+  (grtext)
   (strcat "Fond de plan : " (itoa nc) " cotation(s), " (itoa nh) " hachure(s) supprimée(s) (dont "
           (itoa nt) " sans contour : contour tracé à la place), " (itoa nd) " doublon(s) supprimé(s). U pour annuler.")
 );; nom protégé pour la commande -CALQUE (les caractères jokers sont précédés de `)

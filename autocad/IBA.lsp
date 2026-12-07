@@ -2279,9 +2279,10 @@
     ;; forme) ; les contours des hachures pleines sont aussi notés pour être remplis à l'aperçu
     ((= typ "HATCH")
      (foreach c (iba:fond-boucles ed)
-       (setq pts (mapcar '(lambda (k) (iba:app m k)) c))
-       (if (= (strcase (cond ((cdr (assoc 2 ed))) (""))) "SOLID") (setq *iba-pleins* (cons pts *iba-pleins*)))
+       (setq pts (mapcar '(lambda (k) (iba:app m k)) c) a0 (cons pts a0))
        (setq r (append (mapcar 'list pts (append (cdr pts) (list (car pts)))) r)))
+     ;; toutes les boucles ensemble : les trous (îlots) restent vides au remplissage
+     (if (and a0 (= (strcase (cond ((cdr (assoc 2 ed))) (""))) "SOLID")) (setq *iba-pleins* (cons a0 *iba-pleins*)))
      r)
     (T nil))
 )
@@ -2462,9 +2463,10 @@
                 cx (/ (+ (car bb) (caddr bb)) 2.0) cy (/ (+ (cadr bb) (cadddr bb)) 2.0)
                 c (if inc 250 252))
           ;; hachures pleines remplies
+          ;; hachures pleines : en gris (les traits restent lisibles par-dessus), trous respectés
           (foreach s pl
-            (iba:leg-plein (mapcar '(lambda (a) (list (+ (/ w 2.0) (* k (- (car a) cx))) (- (/ h 2.0) (* k (- (cadr a) cy))))) s)
-                           c w h))
+            (iba:leg-plein (mapcar '(lambda (b) (mapcar '(lambda (a) (list (+ (/ w 2.0) (* k (- (car a) cx))) (- (/ h 2.0) (* k (- (cadr a) cy))))) b)) s)
+                           (if inc 9 254) w h))
           (foreach s sg
             (setq a (car s) b (cadr s))
             (vector_image (fix (+ (/ w 2.0) (* k (- (car a) cx)))) (fix (- (/ h 2.0) (* k (- (cadr a) cy))))
@@ -2476,14 +2478,18 @@
   (end_image)
 )
 ;; remplit un polygone (coordonnées en pixels) ligne par ligne, dans l'image ouverte
-(defun iba:leg-plein (pts c w h / y y0 y1 xs p q a b)
-  (setq y0 (max 0 (fix (apply 'min (mapcar 'cadr pts)))) y1 (min (1- h) (fix (apply 'max (mapcar 'cadr pts)))) y y0)
+;; remplit une hachure (liste de boucles en pixels) ligne par ligne, pair-impair : les trous restent vides
+(defun iba:leg-plein (boucles c w h / y y0 y1 xs p q a b tous)
+  (foreach p boucles (setq tous (append p tous)))
+  (setq y0 (max 0 (fix (apply 'min (mapcar 'cadr tous)))) y1 (min (1- h) (fix (apply 'max (mapcar 'cadr tous)))) y y0)
   (while (<= y y1)
-    (setq xs nil p (last pts) b (+ y 0.5))
-    (foreach q pts
-      (if (/= (<= (cadr p) b) (<= (cadr q) b))
-        (setq xs (iba:leg-ins (+ (car p) (/ (* (- b (cadr p)) (- (car q) (car p))) (- (cadr q) (cadr p)))) xs)))
-      (setq p q))
+    (setq xs nil b (+ y 0.5))
+    (foreach pts boucles
+      (setq p (last pts))
+      (foreach q pts
+        (if (/= (<= (cadr p) b) (<= (cadr q) b))
+          (setq xs (iba:leg-ins (+ (car p) (/ (* (- b (cadr p)) (- (car q) (car p))) (- (cadr q) (cadr p)))) xs)))
+        (setq p q)))
     (while (cdr xs)
       (setq a (max 0 (fix (car xs))) q (min (1- w) (fix (cadr xs))))
       (if (<= a q) (vector_image a y q y c))
