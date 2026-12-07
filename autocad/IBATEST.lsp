@@ -4601,6 +4601,12 @@
   (setq p1 (list (nth 0 b) (nth 1 b)) p2 (list (nth 2 b) (nth 1 b)) p3 (list (nth 2 b) (nth 3 b)) p4 (list (nth 0 b) (nth 3 b)))
   (grdraw p1 p2 1 1) (grdraw p2 p3 1 1) (grdraw p3 p4 1 1) (grdraw p4 p1 1 1)
 )
+;; tous les points dans le cadre ? (vrai s'il n'y a aucun point)
+(defun iba:fond-tout-dedans (pts b / ok)
+  (setq ok T)
+  (while (and ok pts) (if (not (iba:fond-dedans (car pts) b)) (setq ok nil)) (setq pts (cdr pts)))
+  ok
+)
 ;; supprime tout ce qui n'est pas entièrement dans le plan ; renvoie le nombre d'objets supprimés (nil si abandon)
 (defun iba:fond-zone (/ l objs i nl b k p q n)
   (setq l (iba:fond-objets "*") i 0 nl (length l) n 0)
@@ -4625,7 +4631,7 @@
       (iba:fond-etape "suppression autour du plan")
       (foreach o objs
         (if (or (= "TABLE" (cdr (assoc 0 (entget (car o)))))
-                (and (cdr (cadr o)) (not (apply 'and (mapcar '(lambda (p) (iba:fond-dedans p b)) (cdr (cadr o)))))))
+                (not (iba:fond-tout-dedans (cdr (cadr o)) b)))
           (if (entdel (car o)) (setq n (1+ n)))))
       n))
 )
