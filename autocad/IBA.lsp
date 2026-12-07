@@ -3210,8 +3210,8 @@
       (setq fus (subst (list d (cons (car (cadr vu)) (cons (+ (cadr (cadr vu)) (cadr it)) (cddr (cadr vu))))) vu fus))
       (setq fus (cons (list d it) fus))))
   (setq items (mapcar 'cadr (reverse fus)))
-  ;; symboles tous à la même petite taille : lignes régulières
-  (setq smax *IBA:LEGENDE-SYMBOLE-MAX* *IBA:LEGENDE-SYMBOLE-MAX* (list (min 4.0 (car smax)) 1.6))
+  ;; symboles à la taille exacte du plan (jamais réduits ni agrandis) : la ligne prend leur hauteur
+  (setq smax *IBA:LEGENDE-SYMBOLE-MAX* *IBA:LEGENDE-SYMBOLE-MAX* '(1e9 1e9))
   (setq *iba-lec* (gf:lecture) tailles (mapcar '(lambda (x) (iba:taille x h)) items)
         *IBA:LEGENDE-SYMBOLE-MAX* smax
         ws (* 6.0 h) wd (* 20.0 h) wq (* 5.0 h) hb (* 2.8 h) he (* 1.8 h) gris 8 ep (* 0.08 h) total 0)
