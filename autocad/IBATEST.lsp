@@ -11,7 +11,7 @@
 ;;;     - Vérification du câblage : anomalies en rouge, à voir en orange ;
 ;;;     - Autres outils      : fond de plan (cotations, hachures, doublons ; dans le fichier du fond),
 ;;;                            tableau vierge de 20 lignes, raccords multiples.
-;;;  Peut être chargé avec IBA.lsp (IBAMENU) : les fonctions communes sont identiques.
+;;;  Peut être chargé avec IBA.lsp (commande IBA) : les fonctions communes sont identiques.
 ;;;
 ;;;  Tout suit le sens de l'affichage en cours (rotation de la vue).
 ;;;  Uniquement de l'AutoLISP "pur" (pas d'ActiveX) : compatible AutoCAD LT.
@@ -4317,20 +4317,8 @@
     "          : button { key = \"voir\"; label = \"Voir le plan  <\"; fixed_width = true; }"
     "          : button { key = \"cancel\"; label = \"  Fermer  \"; is_cancel = true; fixed_width = true; } }"
     "}")))
-;;; ===========================================================================
-;;;  FOND DE PLAN : rend le plan de l'architecte très lisible, sans rien exploser
-;;; ===========================================================================
-;;; À lancer dans le fichier du fond de plan (fichier à part). Agit sur les OBJETS de l'espace
-;;; objet, quels que soient les noms de calques :
-;;;   - cotations supprimées ;
-;;;   - TOUTES les hachures supprimées ; avant, on vérifie que le contour de chaque hachure est
-;;;     bien dessiné en traits : sinon (la hachure EST le mur), son contour est tracé à sa place ;
-;;;   - doublons supprimés : objets identiques superposés (même calque), une copie est gardée ;
-;;;   - facultatif : tout en gris (couleur des calques).
-;;; Les blocs ne sont ni explosés ni modifiés. Tout se fait en une seule opération : U l'annule.
-(setq *IBA:FOND-TOLERANCE* 0.02)  ; mètres : un trait à moins de 2 cm du bord compte comme contour
 (setq *IBA:FOND-GRIS* 8)          ; couleur des calques du fond avec l'option « gris »
-(setq *iba-fond-opt* '("1" "1" "1" "0"))   ; cotations, hachures, doublons, gris
+(setq *iba-fond-opt* '("1" "1" "1" "0" "1" "1" "1"))   ; cotations, hachures, doublons, gris, présentations, autour du plan, cercles
 
 ;; unité du dessin : facteur pour passer des mètres aux unités du dessin
 (defun iba:fond-facteur (/ u d)
@@ -4397,28 +4385,22 @@
     (while (and l (not (member (caar l) '(92 75)))) (setq l (cdr l))))
   boucles
 )
-;; le contour de la hachure est-il dessiné ? On regarde le milieu de ses côtés (12 au plus) :
-;; il faut un trait (ligne, polyligne, arc...) tout près pour au moins 80 % d'entre eux.
-;; On s'arrête dès que la réponse est sûre (une sélection coûte cher sur un gros plan).
-(defun iba:fond-contour-ok (boucles tol / segs pas k n ok ko need mil p q m)
-  (foreach b boucles
-    (setq p (last b))
-    (foreach q b
-      (if (> (distance (list (car p) (cadr p)) (list (car q) (cadr q))) (* 2.0 tol)) (setq segs (cons (list p q) segs)))
-      (setq p q)))
-  (setq pas (max 1 (/ (length segs) 12)) k 0)
-  (foreach s segs
-    (if (= (rem k pas) 0)
-      (setq mil (cons (list (/ (+ (car (car s)) (car (cadr s))) 2.0) (/ (+ (cadr (car s)) (cadr (cadr s))) 2.0)) mil)))
-    (setq k (1+ k)))
-  (setq n (length mil) need (fix (+ 0.999 (* 0.8 n))) ok 0 ko 0)
-  (while (and mil (< ok need) (<= ko (- n need)))
-    (setq m (car mil) mil (cdr mil))
-    (if (ssget "_C" (list (- (car m) tol) (- (cadr m) tol)) (list (+ (car m) tol) (+ (cadr m) tol))
-               '((0 . "LINE,LWPOLYLINE,POLYLINE,ARC,CIRCLE,SPLINE,ELLIPSE")))
-      (setq ok (1+ ok))
-      (setq ko (1+ ko))))
-  (>= ok need)
+;; épaisseur moyenne d'une hachure : 2 x surface nette / périmètre (trous déduits)
+;; un mur, une cloison ou un poteau sont fins ; une zone ou un fond de couleur sont épais
+(defun iba:fond-epaisseur (boucles / l mx per)
+  (setq l (mapcar 'iba:fond-aire boucles) mx (apply 'max (cons 0.0 l))
+        per (apply '+ (cons 0.0 (mapcar 'iba:fond-perim boucles))))
+  (if (> per 0.0) (/ (* 2.0 (- mx (- (apply '+ l) mx))) per) 0.0)
+)
+;; cercles de giration PMR (diamètre 1,50 m) et très grands cercles ou arcs (rayon de 8 m ou plus)
+(defun iba:fond-cercles (f / n r ed)
+  (setq n 0)
+  (foreach e (append (iba:fond-objets "CIRCLE") (iba:fond-objets "ARC"))
+    (setq ed (entget e) r (cdr (assoc 40 ed)))
+    (if (or (>= r (* 8.0 f))
+            (and (= (cdr (assoc 0 ed)) "CIRCLE") (< (abs (- r (* 0.75 f))) (* 0.01 f))))
+      (if (entdel e) (setq n (1+ n)))))
+  n
 )
 ;; trace le contour d'une hachure (une polyligne fermée par boucle), sur son calque
 (defun iba:fond-tracer (ed boucles / b)
@@ -4426,6 +4408,16 @@
     (entmake (append (list '(0 . "LWPOLYLINE") '(100 . "AcDbEntity") (assoc 8 ed) '(100 . "AcDbPolyline")
                            (cons 90 (length b)) '(70 . 1))
                      (mapcar '(lambda (p) (list 10 (car p) (cadr p))) b))))
+)
+(defun iba:fond-aire (pts / a p q)
+  (setq a 0.0 p (last pts))
+  (foreach q pts (setq a (+ a (- (* (car p) (cadr q)) (* (car q) (cadr p)))) p q))
+  (abs (/ a 2.0))
+)
+(defun iba:fond-perim (pts / s p q)
+  (setq s 0.0 p (last pts))
+  (foreach q pts (setq s (+ s (distance (list (car p) (cadr p)) (list (car q) (cadr q)))) p q))
+  s
 )
 ;; épaisseur moyenne d'une hachure : 2 x surface nette / périmètre (trous déduits) ; nil si inconnue
 ;; ----- doublons -----
@@ -4487,15 +4479,168 @@
   (while (and (> i 0) (/= (substr s i 1) "\t")) (setq i (1- i)))
   (cons (substr s 1 (1- i)) (substr s (1+ i)))
 )
+;; ----- ne garder que le plan : présentations, légende, cartouche, tout ce qui est à l'écart -----
+(setq *IBA:FOND-GRILLE* 80)   ; finesse de la grille de recherche du plan
+(setq *IBA:FOND-VOISIN* 2)    ; écart toléré entre deux morceaux du plan (en cases)
+;; supprime toutes les présentations ; renvoie leur nombre
+(defun iba:fond-presentations (/ d l n)
+  (setq d (dictsearch (namedobjdict) "ACAD_LAYOUT") n 0)
+  (foreach g d (if (and (= (car g) 3) (/= (strcase (cdr g)) "MODEL")) (setq l (cons (cdr g) l))))
+  (setvar "CTAB" "Model")
+  (foreach nm l (command "_.-LAYOUT" "_D" nm) (setq n (1+ n)))
+  n
+)
+;; points d'un objet : (mode pt pt ...) ; mode 0 = points isolés, 1 = trait ouvert, 2 = trait fermé
+(defun iba:fond-pts (e / ed typ l v vd)
+  (setq ed (entget e) typ (cdr (assoc 0 ed)))
+  (cond
+    ((= typ "LINE") (list 1 (cdr (assoc 10 ed)) (cdr (assoc 11 ed))))
+    ((= typ "LWPOLYLINE")
+     (foreach g ed (if (= (car g) 10) (setq l (cons (cdr g) l))))
+     (cons (if (= 1 (logand 1 (cdr (assoc 70 ed)))) 2 1) (reverse l)))
+    ((= typ "POLYLINE")
+     (setq v (entnext e))
+     (while (and v (= "VERTEX" (cdr (assoc 0 (setq vd (entget v))))))
+       (setq l (cons (cdr (assoc 10 vd)) l) v (entnext v)))
+     (cons (if (= 1 (logand 1 (cdr (assoc 70 ed)))) 2 1) (reverse l)))
+    ((= typ "HATCH") (cons 0 (apply 'append (iba:fond-boucles ed))))
+    ((member typ '("DIMENSION" "ARC_DIMENSION"))
+     (foreach g ed (if (member (car g) '(13 14)) (setq l (cons (cdr g) l)))) (cons 0 l))
+    ((member typ '("TEXT" "MTEXT" "INSERT" "CIRCLE" "ARC" "ELLIPSE" "POINT" "ATTDEF" "TABLE"))
+     (list 0 (cdr (assoc 10 ed))))
+    (T (foreach g ed (if (= (car g) 10) (setq l (cons (cdr g) l)))) (cons 0 l)))
+)
+(defun iba:fond-pad (n / s)
+  (setq s (itoa (max 0 (min 9999 n))))
+  (while (< (strlen s) 4) (setq s (strcat "0" s)))
+  s
+)
+(defun iba:fond-dedans (p b)
+  (and (>= (car p) (nth 0 b)) (>= (cadr p) (nth 1 b)) (<= (car p) (nth 2 b)) (<= (cadr p) (nth 3 b)))
+)
+;; enlève la case i de la ligne j de la grille
+(defun iba:fond-ote (j i rows / row nr r)
+  (setq row (assoc j rows))
+  (foreach q (cdr row) (if (/= (car q) i) (setq nr (cons q nr))))
+  (if nr (subst (cons j (reverse nr)) row rows)
+    (progn (foreach y rows (if (/= (car y) j) (setq r (cons y r)))) (reverse r)))
+)
+;; le plus gros morceau d'un seul tenant dans la zone b = (x0 y0 x1 y1) ; renvoie son cadre
+(defun iba:fond-amas (objs b / x0 y0 c w h ks bx pts mode a q k n kk prec rows row i j pile r best poids mi ma mj mb vois)
+  (setq x0 (nth 0 b) y0 (nth 1 b) w (- (nth 2 b) x0) h (- (nth 3 b) y0)
+        c (/ (max w h 1e-6) *IBA:FOND-GRILLE*))
+  (foreach o objs
+    (setq mode (car (cadr o)) pts (cdr (cadr o)))
+    ;; un grand cadre (le cadre de la feuille) ne compte que par ses sommets
+    (if (and (> mode 0) pts)
+      (progn
+        (setq bx (list (apply 'min (mapcar 'car pts)) (apply 'min (mapcar 'cadr pts))
+                       (apply 'max (mapcar 'car pts)) (apply 'max (mapcar 'cadr pts))))
+        (if (and (> (- (nth 2 bx) (nth 0 bx)) (* 0.5 w)) (> (- (nth 3 bx) (nth 1 bx)) (* 0.5 h))) (setq mode 0))))
+    (if (> mode 0)
+      (progn                                 ; les traits comptent sur toute leur longueur
+        (setq a (if (= mode 2) (last pts) nil))
+        (foreach q pts
+          (if a
+            (progn
+              (setq n (min (* 2 *IBA:FOND-GRILLE*) (1+ (fix (/ (distance (list (car a) (cadr a)) (list (car q) (cadr q))) c)))) k 0)
+              (repeat n
+                (setq kk (list (+ (car a) (* (/ k (float n)) (- (car q) (car a)))) (+ (cadr a) (* (/ k (float n)) (- (cadr q) (cadr a)))))
+                      k (1+ k))
+                (if (iba:fond-dedans kk b)
+                  (setq ks (cons (strcat (iba:fond-pad (fix (/ (- (cadr kk) y0) c))) (iba:fond-pad (fix (/ (- (car kk) x0) c)))) ks))))))
+          (setq a q))))
+    (foreach q pts
+      (if (iba:fond-dedans q b)
+        (setq ks (cons (strcat (iba:fond-pad (fix (/ (- (cadr q) y0) c))) (iba:fond-pad (fix (/ (- (car q) x0) c)))) ks)))))
+  ;; cases occupées, rangées par ligne : ((j (i . nombre) ...) ...)
+  (setq prec nil n 0)
+  (foreach k (append (acad_strlsort ks) (list "fin"))
+    (if (= k prec) (setq n (1+ n))
+      (progn
+        (if prec
+          (setq j (atoi (substr prec 1 4)) i (atoi (substr prec 5 4))
+                rows (if (setq row (assoc j rows)) (subst (append row (list (cons i n))) row rows)
+                       (cons (list j (cons i n)) rows))))
+        (setq prec k n 1))))
+  (setq ks nil vois nil k (- *IBA:FOND-VOISIN*))
+  (while (<= k *IBA:FOND-VOISIN*) (setq vois (cons k vois) k (1+ k)))
+  ;; morceaux d'un seul tenant ; on garde le plus lourd
+  (while rows
+    (setq row (car rows) q (cadr row)
+          rows (iba:fond-ote (car row) (car q) rows)
+          pile (list (list (car q) (car row) (cdr q))) poids 0
+          mi (car q) ma (car q) mj (car row) mb (car row))
+    (while pile
+      (setq r (car pile) pile (cdr pile) i (car r) j (cadr r) poids (+ poids (caddr r))
+            mi (min mi i) ma (max ma i) mj (min mj j) mb (max mb j))
+      (foreach dj vois
+        (foreach di vois
+          (if (and (setq row (assoc (+ j dj) rows)) (setq q (assoc (+ i di) (cdr row))))
+            (setq rows (iba:fond-ote (+ j dj) (+ i di) rows)
+                  pile (cons (list (+ i di) (+ j dj) (cdr q)) pile))))))
+    (if (or (null best) (> poids (car best))) (setq best (list poids mi mj ma mb))))
+  (if best
+    (list (+ x0 (* c (1- (nth 1 best)))) (+ y0 (* c (1- (nth 2 best))))
+          (+ x0 (* c (+ 2 (nth 3 best)))) (+ y0 (* c (+ 2 (nth 4 best))))))
+)
+;; cadre du plan : on resserre la recherche tant que le cadre rétrécit nettement
+(defun iba:fond-cadre (objs / b nb k p)
+  (foreach o objs
+    (foreach p (cdr (cadr o))
+      (setq b (if b (list (min (nth 0 b) (car p)) (min (nth 1 b) (cadr p)) (max (nth 2 b) (car p)) (max (nth 3 b) (cadr p)))
+                (list (car p) (cadr p) (car p) (cadr p))))))
+  (setq k 0)
+  (while (and b (< k 4) (setq nb (iba:fond-amas objs b))
+              (< (* (- (nth 2 nb) (nth 0 nb)) (- (nth 3 nb) (nth 1 nb)))
+                 (* 0.9 (- (nth 2 b) (nth 0 b)) (- (nth 3 b) (nth 1 b)))))
+    (setq b nb k (1+ k)))
+  (if (and b nb (= k 0)) nb b)
+)
+(defun iba:fond-montrer (b / p1 p2 p3 p4)
+  (setq p1 (list (nth 0 b) (nth 1 b)) p2 (list (nth 2 b) (nth 1 b)) p3 (list (nth 2 b) (nth 3 b)) p4 (list (nth 0 b) (nth 3 b)))
+  (grdraw p1 p2 1 1) (grdraw p2 p3 1 1) (grdraw p3 p4 1 1) (grdraw p4 p1 1 1)
+)
+;; supprime tout ce qui n'est pas entièrement dans le plan ; renvoie le nombre d'objets supprimés (nil si abandon)
+(defun iba:fond-zone (/ l objs i nl b k p q n)
+  (setq l (iba:fond-objets "*") i 0 nl (length l) n 0)
+  (iba:fond-etape "recherche du plan")
+  (foreach e l
+    (iba:fond-avance "recherche du plan" (setq i (1+ i)) nl)
+    (setq objs (cons (list e (iba:fond-pts e)) objs)))
+  (if (setq b (iba:fond-cadre objs))
+    (progn
+      (iba:fond-montrer b)
+      (initget "Valider Autre Rien")
+      (setq k (getkword "\nZone du plan à garder (cadre rouge), tout le reste sera supprimé [Valider/Autre zone/Rien] <Valider> : "))
+      (redraw)
+      (cond
+        ((= k "Rien") (setq b nil))
+        ((= k "Autre")
+         (if (and (setq p (getpoint "\nPremier coin de la zone à garder : ")) (setq q (getcorner p "\nCoin opposé : ")))
+           (setq b (list (min (car p) (car q)) (min (cadr p) (cadr q)) (max (car p) (car q)) (max (cadr p) (cadr q))))
+           (setq b nil))))))
+  (if b
+    (progn
+      (iba:fond-etape "suppression autour du plan")
+      (foreach o objs
+        (if (or (= "TABLE" (cdr (assoc 0 (entget (car o)))))
+                (and (cdr (cadr o)) (not (apply 'and (mapcar '(lambda (p) (iba:fond-dedans p b)) (cdr (cadr o)))))))
+          (if (entdel (car o)) (setq n (1+ n)))))
+      n))
+)
 ;; ----- l'outil -----
 ;; applique les options cochées ; renvoie le bilan
-(defun iba:fond-appliquer (/ ce nc nh nt nd tol e ed b t1 noms l i nl)
-  (setq ce (getvar "CMDECHO") nc 0 nh 0 nt 0 nd 0
-        tol (* *IBA:FOND-TOLERANCE* (iba:fond-facteur)))
+(defun iba:fond-appliquer (/ ce nc nh nt nd np nz nr f e ed b t1 noms l i nl)
+  (setq ce (getvar "CMDECHO") nc 0 nh 0 nt 0 nd 0 np 0 nz 0 nr 0)
   (setvar "CMDECHO" 0)
   (command "_.UNDO" "_BEGIN")
-  ;; tout le plan à l'écran : la recherche des contours en a besoin
+  (if (= (nth 4 *iba-fond-opt*) "1") (progn (iba:fond-etape "présentations") (setq np (iba:fond-presentations))))
+  (setvar "CTAB" "Model")
   (command "_.ZOOM" "_E")
+  (setq f (iba:fond-facteur))
+  (if (= (nth 6 *iba-fond-opt*) "1") (progn (iba:fond-etape "cercles PMR et très grands cercles") (setq nr (iba:fond-cercles f))))
+  (if (= (nth 5 *iba-fond-opt*) "1") (setq nz (cond ((iba:fond-zone)) (0))))
   (if (= (nth 0 *iba-fond-opt*) "1")
     (progn
       (setq l (append (iba:fond-objets "DIMENSION") (iba:fond-objets "ARC_DIMENSION")) i 0 nl (length l))
@@ -4510,7 +4655,8 @@
      (foreach e l
       (iba:fond-avance "hachures" (setq i (1+ i)) nl)
       (setq ed (entget e) b (iba:fond-boucles ed))
-      (if (not (iba:fond-contour-ok b tol))
+      ;; hachure fine (mur, cloison, poteau) : on trace toujours son contour, même si des traits passent déjà là
+      (if (and b (<= (iba:fond-epaisseur b) (* 0.6 f)))
         (progn (iba:fond-tracer ed b) (setq nt (1+ nt))))
       (if (entdel e) (setq nh (1+ nh))))))
   (if (= (nth 2 *iba-fond-opt*) "1") (setq nd (iba:fond-doublons)))
@@ -4520,12 +4666,11 @@
       (while (setq t1 (tblnext "LAYER" (null t1)))
         (if (= 0 (logand 16 (cdr (assoc 70 t1)))) (setq noms (cons (cdr (assoc 2 t1)) noms))))
       (if noms (progn (command "_.-LAYER") (iba:fond-option "_C" (itoa *IBA:FOND-GRIS*) noms) (command "")))))
-  (command "_.ZOOM" "_P")
   (command "_.UNDO" "_END")
   (setvar "CMDECHO" ce)
   (grtext)
-  (strcat "Fond de plan : " (itoa nc) " cotation(s), " (itoa nh) " hachure(s) supprimée(s) (dont "
-          (itoa nt) " sans contour : contour tracé à la place), " (itoa nd) " doublon(s) supprimé(s). U pour annuler.")
+  (strcat "Fond de plan : " (itoa np) " présentation(s), " (itoa nz) " objet(s) autour du plan (légende, cartouche...), " (itoa nr) " cercle(s) PMR ou géant(s), " (itoa nc) " cotation(s), " (itoa nh) " hachure(s) supprimée(s) (dont "
+          (itoa nt) " murs, cloisons ou poteaux : contour tracé à la place), " (itoa nd) " doublon(s) supprimé(s). U pour annuler.")
 );; nom protégé pour la commande -CALQUE (les caractères jokers sont précédés de `)
 (defun iba:fond-echap (n / i c r)
   (setq i 1 r "")
@@ -4551,8 +4696,11 @@
     *IBA:DCL-BANDEAU*
     "  : text { label = \"Nettoie le fichier du fond de plan ouvert, sans rien exploser : les blocs ne sont pas touchés, U annule tout.\"; }"
     "  : boxed_column { label = \"À faire\";"
+    "    : toggle { key = \"o4\"; label = \"Supprimer toutes les présentations (on ne garde que l'espace objet)\"; }"
+    "    : toggle { key = \"o5\"; label = \"Ne garder que le plan : légende, cartouche, cadre et tout ce qui est à l'écart supprimés (zone proposée en rouge, à valider)\"; }"
+    "    : toggle { key = \"o6\"; label = \"Supprimer les cercles PMR (diamètre 1,50 m) et les très grands cercles ou arcs (rayon 8 m et plus)\"; }"
     "    : toggle { key = \"o0\"; label = \"Supprimer les cotations\"; }"
-    "    : toggle { key = \"o1\"; label = \"Supprimer toutes les hachures (une hachure sans contour dessiné, un mur par exemple, est remplacée par son contour)\"; }"
+    "    : toggle { key = \"o1\"; label = \"Supprimer toutes les hachures (murs, cloisons et poteaux hachurés sont remplacés par leur contour)\"; }"
     "    : toggle { key = \"o2\"; label = \"Supprimer les doublons (objets identiques superposés)\"; }"
     "    : toggle { key = \"o3\"; label = \"Tout passer en gris (couleur des calques)\"; } }"
     "  : boxed_column { label = \"Résultat\";"
@@ -4563,7 +4711,7 @@
     "}"))
 
 (defun iba:fond-lire ()
-  (setq *iba-fond-opt* (mapcar '(lambda (k) (get_tile k)) '("o0" "o1" "o2" "o3")))
+  (setq *iba-fond-opt* (mapcar '(lambda (k) (get_tile k)) '("o0" "o1" "o2" "o3" "o4" "o5" "o6")))
 )
 ;; outil « Fond de plan » : renvoie nil, le bilan est affiché par iba:accueil-bilan
 (defun iba:outil-fond (/ res info)
@@ -4574,7 +4722,7 @@
         (if (not (new_dialog "iba_fond" *gf-dcl*)) (setq res 0)
           (progn
             (iba:bandeau "FOND DE PLAN")
-            (mapcar 'set_tile '("o0" "o1" "o2" "o3") *iba-fond-opt*)
+            (mapcar 'set_tile '("o0" "o1" "o2" "o3" "o4" "o5" "o6") *iba-fond-opt*)
             (set_tile "info" (cond (info) ("Rien pour l'instant.")))
             (action_tile "accept" "(iba:fond-lire) (done_dialog 2)")
             (action_tile "cancel" "(iba:fond-lire) (done_dialog 0)")

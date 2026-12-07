@@ -2,7 +2,7 @@
 ;;;  IBA  -  Outils  -  AutoCAD LT 2024 et plus  -  dessin en MÈTRES
 ;;;
 ;;;  Chargement : APPLOAD -> IBA.lsp (ou glisser le fichier dans le dessin).
-;;;  Commande IBAMENU : ouvre le menu des outils (ou directement IBALEGENDE, IBAPDF)
+;;;  Commande IBA : ouvre le menu des outils
 ;;;     - Légende : tableau des blocs du plan (comme la commande QUANTITÉ, avec
 ;;;       les symboles) ; une fenêtre pour choisir les lignes, la description, le
 ;;;       sens et la hauteur du texte, puis on clique où le poser ;
@@ -2805,34 +2805,8 @@
     (while (and l (not (member (caar l) '(92 75)))) (setq l (cdr l))))
   boucles
 )
-(defun c:IBAMENU () (gf:lancer "lisp"))
+(defun c:IBA () (gf:lancer "lisp"))
 
-(setq c:IBA nil c:GRANDFRAIS nil c:RAILS nil c:GFMANUEL nil c:RAILSMETRES nil c:RAILAUTO nil)
-(setq c:IBALISP nil c:IBAECLAIRAGE nil)
-(princ "\nIBA chargé : tapez IBAMENU, ou directement IBALEGENDE / IBAPDF. Rails, luminaires, câblage, tableau vierge, raccords : IBATEST.lsp, commande IBATEST.")
+(setq c:IBALISP nil c:IBAECLAIRAGE nil c:IBAMENU nil c:IBALEGENDE nil c:IBAPDF nil)
+(princ "\nIBA chargé : tapez IBA pour ouvrir le menu.")
 (princ)
-
-;;; ---------------------------------------------------------------------------
-;;; Commandes directes (les mêmes outils que dans IBAMENU)
-;;; ---------------------------------------------------------------------------
-(defun iba:commande (fn dcl / *error* oldecho)
-  (defun *error* (msg)
-    (if (not (wcmatch (strcase msg) "*CANCEL*,*QUIT*,*ANNUL*,*ABANDON*"))
-      (princ (strcat "\nErreur : " msg)))
-    (if *gf-dcl* (unload_dialog *gf-dcl*))
-    (setq *gf-dcl* nil)
-    (if oldecho (setvar "CMDECHO" oldecho))
-    (princ))
-  (setq oldecho (getvar "CMDECHO"))
-  (setvar "CMDECHO" 0)
-  (setq *iba-leg* nil *iba-brut* nil *iba-boites* nil *iba-apercus* nil *iba-orients* nil
-        *iba-couches* nil *iba-empreintes* nil *iba-info* nil *gf-dcl* nil)
-  (if dcl (gf:dcl))
-  (apply fn nil)
-  (if *gf-dcl* (unload_dialog *gf-dcl*))
-  (setq *gf-dcl* nil)
-  (setvar "CMDECHO" oldecho)
-  (princ)
-)
-(defun c:IBALEGENDE () (iba:commande '(lambda () (iba:ligne-legende)) T))
-(defun c:IBAPDF () (iba:commande '(lambda () (iba:outil-pdf)) nil))
