@@ -3776,6 +3776,7 @@
 ;; doit porter un bouchon ou une alimentation. Sinon : point rouge au bout du rail.
 (setq *IBA:CAB-BOUCHONS*      "*BOUCHON*,*EMBOUT*,FERM *")  ; blocs bouchon, en plus des blocs de rail connus (majuscules)
 (setq *IBA:CAB-BOUCHON-DIST*  0.3)    ; un bouchon (ou une alimentation) à moins de cette distance du bout du rail le ferme (m)
+(setq *IBA:CAB-TRAIT-RAIL-MIN* 0.6)    ; rail à tailler dessiné en trait : contrôlé s'il fait au moins cette longueur (m)
 ;; Chemins de câbles : ils ne doivent pas passer sur un pilier du fond de plan. Pilier = petit
 ;; contour fermé (ou cercle) sur un calque de structure, ou bloc poteau ; lu aussi dans les xrefs.
 (setq *IBA:CAB-CHEMINS*       "*CHEMIN*C?BLE*,*CDC*")      ; calques des chemins de câbles (majuscules)
@@ -4118,34 +4119,65 @@
 )
 
 ;; ----- bouchons : chaque bout libre d'un rail porte un bouchon ou une alimentation -----
-;; Bout libre : aucun autre rail, angle, T ou connecteur à moins de *IBA:CAB-CADRE-TOL* (un peu plus
-;; pour le milieu d'une pièce), aucun rail qui passe juste à côté (T sans pièce).
-(defun iba:cab-bouchons (/ tol segs autres x e libre s n ls)
-  (setq tol *IBA:CAB-CADRE-TOL* segs *cab-rtr* n 0)
-  (foreach x *cab-rtraits* (if (member (caddr x) *cab-rlays*) (setq autres (cons (list (car x) (cadr x)) autres))))
-  (foreach x *cab-rtr-b*
+;; Rails contrôlés : les pièces de rail (blocs) et les rails à tailler dessinés en simple trait sur un
+;; calque de rails. Un bout est raccordé s'il touche le bout d'un autre rail, s'il arrive en T sur un
+;; rail (d'équerre, ou dans son prolongement : un rail parallèle à côté ne compte pas), ou s'il porte
+;; un angle, un T ou un connecteur. Un bout libre doit avoir un bouchon ou une alimentation.
+;; Rail seul (libre des deux côtés) : contrôlé s'il a un bouchon ou une alimentation à un bout ; sans
+;; rien aux deux bouts, c'est un échantillon (tableau de légende, catalogue) : pas contrôlé.
+;; un point de la liste l à moins de d de p ?
+(defun iba:cab-proche-de (p l d / ok)
+  (foreach q l (if (and (not ok) (<= (distance p q) d)) (setq ok T)))
+  ok
+)
+;; bout garni : un bouchon ou une alimentation (bloc) ; ou une alimentation explosée : petits traits
+;; hors câblage collés au bout ET un câble qui arrive à ce bout (bouts = extrémités des câbles)
+(defun iba:cab-bout-garni (e bouts / s ok)
+  (foreach s (append *cab-ralim* *cab-rbou*)
+    (if (and (not ok) (<= (distance e s) *IBA:CAB-BOUCHON-DIST*)) (setq ok T)))
+  (if (and (not ok) (iba:cab-proche-de e bouts *IBA:CAB-BOUCHON-DIST*))
+    (foreach s *cab-rtraits*
+      (if (and (not ok) (< (distance (car s) (cadr s)) *IBA:CAB-TRAIT-RAIL-MIN*)
+               (or (<= (distance e (car s)) 0.15) (<= (distance e (cadr s)) 0.15)))
+        (setq ok T))))
+  ok
+)
+(defun iba:cab-bouchons (cables / tol segs x e libre s n ls tous g vus bouts)
+  (setq tol *IBA:CAB-CADRE-TOL* segs *cab-rtr* n 0 tous *cab-rtr-b*)
+  ;; bouts des câbles (une alimentation explosée reçoit un câble)
+  (foreach x cables (foreach s (caddr x) (setq bouts (cons (car s) (cons (cadr s) bouts)))))
+  (foreach x *cab-rtraits*
+    (if (member (caddr x) *cab-rlays*)
+      (progn
+        (setq segs (cons (list (car x) (cadr x)) segs))
+        ;; un rail à tailler fait au moins *IBA:CAB-TRAIT-RAIL-MIN* (les petites flèches d'orientation
+        ;; des projecteurs, sur le même calque, sont plus courtes)
+        (if (and (not (wcmatch (caddr x) *GF:CALQUES-IGNORES*)) (>= (distance (car x) (cadr x)) *IBA:CAB-TRAIT-RAIL-MIN*))
+          (setq tous (cons (list (car x) (cadr x)) tous))))))
+  (foreach x tous
     (setq ls nil)
     (foreach e (list (car x) (cadr x))
       (setq libre T)
-      ;; un autre tronçon de rail qui touche ce bout (bout à bout, ou en T)
-      (foreach s (append segs autres)
-        (if (and libre (not (equal s x 1e-9)) (<= (iba:cab-dist e (car s) (cadr s)) tol)) (setq libre nil)))
-      ;; une pièce d'angle, de T, un connecteur
+      (foreach s segs
+        (if (and libre (not (equal s x 1e-9))
+                 (or (<= (distance e (car s)) tol) (<= (distance e (cadr s)) tol)
+                     (and (<= (iba:cab-dist e (car s) (cadr s)) tol)
+                          (or (> (iba:cab-equerre x s) 0.5) (<= (iba:cab-dist e (car s) (cadr s)) 0.05)))))
+          (setq libre nil)))
       (foreach s (append *cab-rang* *cab-rte* *cab-rconn*)
         (if (and libre (<= (distance e s) (* 1.5 tol))) (setq libre nil)))
-      (setq ls (cons (list e libre) ls)))
-    ;; une pièce seule, reliée à rien des deux côtés, est un échantillon (catalogue à côté du plan)
-    (if (not (and (cadr (car ls)) (cadr (cadr ls))))
-      (foreach x ls
-        (if (cadr x)
-          (progn
-            (setq e (car x) libre T)
-            (foreach s (append *cab-ralim* *cab-rbou*)
-              (if (and libre (<= (distance e s) *IBA:CAB-BOUCHON-DIST*)) (setq libre nil)))
-            (if libre
-              (progn
-                (setq n (1+ n))
-                (iba:cab-erreur e "Bout de rail sans bouchon" "ni bouchon, ni alimentation à ce bout du rail"))))))))
+      (setq ls (cons (list e libre (and libre (iba:cab-bout-garni e bouts))) ls)))
+    (cond
+      ;; rail seul sans rien aux deux bouts : échantillon (tableau, catalogue), pas contrôlé
+      ((and (cadr (car ls)) (cadr (cadr ls)) (not (caddr (car ls))) (not (caddr (cadr ls))))
+       nil)
+      (T
+       (foreach g ls
+         (if (and (cadr g) (not (caddr g))
+                  (not (iba:cab-proche-de (car g) vus 0.1)))
+           (progn
+             (setq n (1+ n) vus (cons (car g) vus))
+             (iba:cab-erreur (car g) "Bout de rail sans bouchon" "ni bouchon, ni alimentation à ce bout du rail")))))))
   n
 )
 ;; ----- chemins de câbles et piliers -----
@@ -4513,7 +4545,7 @@
   ;; 7. cadres de rails fermés : un câble doit arriver dans un angle
   (iba:cab-cadres cables bandes)
   ;; 8. bouts de rail libres : un bouchon (ou une alimentation)
-  (iba:cab-bouchons)
+  (iba:cab-bouchons cables)
   ;; 9. chemins de câbles posés sur un pilier
   (iba:cab-chemins-piliers)
   (reverse *cab-err*)
