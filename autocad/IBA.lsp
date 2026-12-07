@@ -4021,6 +4021,8 @@
 (setq *IBA:CAB-CALQUE*      "*C?BLAGE*")      ; calques de câblage (majuscules, ? = lettre accentuée)
 (setq *IBA:CAB-REPERES*     "REPERE*,REP?RE*") ; blocs étiquette / repère de câble
 (setq *IBA:CAB-CONNEX*      "CONNEX*")        ; blocs point de connexion
+(setq *IBA:CAB-EQUIP-CALQUES* "*PR?VISION*")
+(setq *IBA:CAB-CABLE-PROPRE* "")      ; luminaires qui ont toujours leur propre câble, même dessinés sur un rail (en plus de ceux « à filin » du catalogue)  ; calques sans calque câblage dont les équipements doivent quand même recevoir un câble (majuscules)
 (setq *IBA:CAB-TOL*         "0.10")           ; écart toléré entre un câble et ce qu'il touche (m)
 (setq *IBA:CAB-ANNOTATIONS* '("MTEXT" "TEXT" "MULTILEADER" "LEADER" "DIMENSION"))  ; tolérés sur un calque câblage
 (setq *IBA:CAB-COUPURE*     1.0)              ; longueur maxi d'une coupure de câble faite pour en laisser passer un autre (m)
@@ -4395,6 +4397,15 @@
   (cond ((iba:cab-verif-p cat) "ORANGE") ((iba:cab-double-p cat) "BLEU") (T "ROUGE"))
 )
 
+;; luminaire suspendu par son câble (désignation du catalogue avec « filin », ou *IBA:CAB-CABLE-PROPRE*) :
+;; jamais alimenté par un rail, même s'il est dessiné au-dessus
+(defun iba:cab-cable-propre-p (nom / r x)
+  (if (and (/= *IBA:CAB-CABLE-PROPRE* "") (wcmatch nom (strcase *IBA:CAB-CABLE-PROPRE*)))
+    (setq r T))
+  (foreach x *IBA:CATALOGUE*
+    (if (and (not r) (wcmatch nom (strcase (car x))) (iba:chercher (strcase (caddr x)) "FILIN")) (setq r T)))
+  r
+)
 ;; ----- bouchons : chaque bout libre d'un rail porte un bouchon ou une alimentation -----
 ;; Rails contrôlés : les pièces de rail (blocs) et les rails à tailler dessinés en simple trait sur un
 ;; calque de rails. Un bout est raccordé s'il touche le bout d'un autre rail, s'il arrive en T sur un
@@ -4635,6 +4646,8 @@
              ;; équipement : seulement si son calque a un calque "câblage" associé
              (setq ok nil n (strlen lay))
              (foreach x calcab (if (and (> (strlen x) n) (= (substr x 1 n) (strcase lay))) (setq ok T)))
+             ;; ou sur un calque d'éclairage sans calque câblage à lui (prévision Luxiona...)
+             (if (and (not ok) (wcmatch (strcase lay) *IBA:CAB-EQUIP-CALQUES*)) (setq ok T))
              (if (setq bb (iba:cab-boite-insert ed))
                (progn
                  ;; tout bloc de taille raisonnable peut relier deux câbles (luminaires en chaîne...)
@@ -4649,7 +4662,7 @@
       (setq m nil vus nil)
       (foreach x equip
         (setq ok nil)
-        (if (not (wcmatch (cadddr x) "*ALIM*"))
+        (if (not (or (wcmatch (cadddr x) "*ALIM*") (iba:cab-cable-propre-p (cadddr x))))
           (foreach bb rails (if (and (not ok) (iba:cab-recouvre (caddr x) bb *IBA:CAB-RAIL-MARGE*)) (setq ok T))))
         (setq m (cons ok m))
         (if (setq c (assoc (cadddr x) vus))
