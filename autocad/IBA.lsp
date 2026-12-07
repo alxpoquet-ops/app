@@ -2328,7 +2328,7 @@
 ;;; nombre est ESTIMÉ (clips par rail de 3 m, clips par rail de 2 m ; une plaque
 ;;; par connecteur droit) et écrit dans la couleur "à vérifier".
 ;;; nil à la place de la liste = pas de lignes clips / plaques.
-(setq *IBA:LEGENDE-CLIPS* '(2.5 2.0))
+(setq *IBA:LEGENDE-CLIPS* nil)   ; nil = pas de lignes estimées (clips, plaques) : la légende ne montre que ce qui est dessiné. Pour les remettre : '(2.5 2.0)
 (setq *IBA:LEGENDE-COULEUR-A-VERIFIER* 30)   ; orange
 ;;; Luminaires connus : (nom du bloc, référence, désignation). Jokers AutoCAD
 ;;; possibles dans le nom. Ne sert que si *IBA:LEGENDE-CATALOGUE* vaut T.
