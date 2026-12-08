@@ -2396,5 +2396,6 @@
   (princ)
 )
 (defun c:IBALEGENDE () (iba:commande '(lambda () (iba:ligne-legende)) T))
+(setq c:IBASEL nil)
 (princ "\nIBA Légende chargée : tapez IBALEGENDE.")
 (princ)

@@ -150,7 +150,7 @@
       "Légende par calque : seulement ce calque."
       "Plusieurs symboles présélectionnés : tous leurs dessins sont pris."
       "Un symbole en miroir n'est pas le même dessin."
-      "Le cartouche et la légende sont ignorés. IBASEL est un raccourci."))
+      "Le cartouche et la légende sont ignorés."))
     ("IBAPDF" "IBAPDF.lsp" "Impression PDF"
      "Sur une présentation : trouve le cadre, règle le format, ouvre Tracer prêt."
      ("CE QUE ÇA FAIT"
@@ -261,5 +261,6 @@
   (defun *error* (m) (if *gf-dcl* (unload_dialog *gf-dcl*)) (setq *gf-dcl* nil) (princ))
   (setq *gf-dcl* nil)
   (iba:menu))
+(setq c:IBASEL nil)
 (princ "\nIBA Menu chargé : tapez IBAMENU.")
 (princ)

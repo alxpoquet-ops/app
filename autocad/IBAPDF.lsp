@@ -2392,5 +2392,6 @@
   (princ)
 )
 (defun c:IBAPDF () (iba:commande '(lambda () (iba:outil-pdf)) nil))
+(setq c:IBASEL nil)
 (princ "\nIBA PDF chargé : tapez IBAPDF.")
 (princ)

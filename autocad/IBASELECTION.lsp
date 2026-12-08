@@ -231,6 +231,6 @@
   (iba:leg-selection)
   (setvar "CMDECHO" oldecho)
   (princ))
-(defun c:IBASEL () (c:IBASELECTION))
+(setq c:IBASEL nil)
 (princ "\nIBA Sélection chargée : tapez IBASELECTION (tous les symboles au même dessin, tous calques).")
 (princ)
