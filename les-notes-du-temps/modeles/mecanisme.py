@@ -117,6 +117,7 @@ LIGNE DE COMMANDE (vues propres du mouvement seul, finition argentee, sans cle)
         final -> 1600x1200, PNG + WebP mecanisme-<vue>-<fond>.webp dans
         assets/rendus (un rendu final ~3 min sur 4 coeurs).
     python mecanisme.py dore [fonds]         # brouillon PNG de la finition doree
+        (fonds = clair,sombre ; PNG rendus-png/mecanisme-dore-<fond>-brouillon.png)
     Fonctions : rendre_ensemble(fond, brouillon, finition, nom, **options studio)
     et rendre_macro(fond, brouillon, nom, echantillons, dossier, **options MACRO) ;
     reglages des vues dans VUE_ENSEMBLE et MACRO. La macro remplit l'image :
@@ -904,7 +905,8 @@ if __name__ == '__main__':
     args = sys.argv[1:]
     mode = args[0] if args else 'brouillon'
     if mode == 'dore':
-        for fd in (args[1:] or ['clair']):
+        fonds = [f for a in args[1:] for f in a.split(',') if f] or ['clair']
+        for fd in fonds:
             r = rendre_ensemble(fd, brouillon=True, finition='laiton', nom='mecanisme-dore')
             print(r['png'], r['avertissements'])
     else:
