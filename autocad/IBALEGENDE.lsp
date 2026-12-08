@@ -1023,6 +1023,10 @@
 ;;; d'office (on décoche dans la fenêtre ce qu'on ne veut pas). Pour décocher
 ;;; d'office certains blocs ou calques, écrire leurs noms ici (MAJUSCULES, jokers
 ;;; AutoCAD), par exemple "REPERE*,CONNEX*" et "*C?BLAGE*,*COTATION*".
+;;; Blocs JAMAIS comptés dans la légende (MAJUSCULES, jokers) : étiquettes, connexions, annotations
+;;; (par nom de bloc, ou par calque pour les annotations ; les pièces de rail restent comptées)
+(setq *IBA:LEGENDE-JAMAIS* "CONNEX*,*CONNEXION*,REPERE*,*ETIQ*,*TIQUETTE*,DANGER*")
+(setq *IBA:LEGENDE-JAMAIS-CALQUES* "*ANNOTATION*")
 (setq *IBA:LEGENDE-BLOCS-DECOCHES*   "")
 (setq *IBA:LEGENDE-CALQUES-DECOCHES* "")
 ;;; Seuls calques jamais comptés : le cartouche, une légende dessinée à la main et
@@ -1056,18 +1060,16 @@
 ;;; Un symbole va dans le PREMIER type dont le nom ou le calque correspond.
 ;;; L'ordre de cette liste est l'ordre dans la légende.
 (setq *IBA:TYPES*
-  '(("ÉCLAIRAGES ET COMMANDES"
+  '(("ÉCLAIRAGE ET COMMANDES"
      "LUM*,ECL*,*SPOT*,LUXCAN*,96.18*,HOLH*,SUSPENSION*,*HUBLOT*,*R?GLETTE*,SA ETANCHE*,GAMELLE*,BAES*,*PROJECTEUR*" "")
-    ("ÉCLAIRAGES ET COMMANDES"
+    ("ÉCLAIRAGE ET COMMANDES"
      "*DETECT*,D?TECT*,BOUTON*,*POUSSOIR*,*INTER*,*SONNETTE*,*ARRET_URGENCE*,AU,*COUPURE*" "")
-    ("RAILS"
+    ("ÉCLAIRAGE ET COMMANDES"
      "RAIL *,ANGLE DE RAIL,T DE RAIL*,CONNECTEUR DE RAIL,BOUCHON DE RAIL,ALIMENTATION DE RAIL" "")
     ("FORCE"
-     "*PC*,PRISE*,ALIM*,*CONVECTEUR*,*BDERIV*" "")
-    ("ARMOIRES"
-     "TABLEAU*,ARMOIRE*,COFFRET*,*TGBT*" "*ARMOIRE*")
-    ("FROID"
-     "" "*EVAPORATEUR*,*?VAPORATEUR*,*FROID*,*FRIGO*")
+     "*PC*,PRISE*,*CONVECTEUR*,*BDERIV*" "")
+    ("ARMOIRES ET ALIMENTATIONS"
+     "TABLEAU*,ARMOIRE*,COFFRET*,*TGBT*,ALIM*,*ALIMENTATION*" "*ARMOIRE*")
     ("DIVERS" "*" "*")))
 
 ;;; Familles : les symboles sont regroupés par calque. Le nom de la famille
@@ -1085,6 +1087,7 @@
 (setq *IBA:LEGENDE-LARGEUR-VIERGE* 38.6)
 (setq *IBA:LEGENDE-CALQUE*  "_IBA - Légende")   ; calque de la légende et du tableau vierge (créé au besoin)
 (setq *IBA:LEGENDE-SIMPLE*  "1")      ; "1" (toujours, désormais) = tableau simplifié : symboles identiques regroupés, Symbole | Désignation | Qté
+(setq *IBA:LEGENDE-REFERENCE* "0")    ; "1" = colonne Référence dans la légende ; "0" = pas de colonne
 (setq *IBA:LEGENDE-LOGO*    "1")      ; "1" = logo IBA et « LÉGENDE » au-dessus du tableau ; "0" = rien
 (setq *IBA:LEGENDE-TITRE*   "")       ; titre au-dessus ("" = aucun, comme sur les plans IBA)
 (setq *IBA:LEGENDE-HAUTEUR* "2.5")    ; hauteur du texte en mm SUR LA FEUILLE (modifiable à chaque légende) ; dans l'objet, convertie avec l'échelle de la fenêtre de présentation
@@ -1481,7 +1484,9 @@
                        L (* (if (= role 'R3) 3.0 2.0) (if (< (cond ((cdr (assoc 41 ed))) (1.0)) 0.0) -1.0 1.0))
                        segs (cons (list p (gf:2d (polar p (cond ((cdr (assoc 50 ed))) (0.0)) L)) ray) segs))
                  (if (not (member (strcase lay) lays)) (setq lays (cons (strcase lay) lays)))))
-             (setq objs (cons (list ed eff role p ray) objs)))))
+             (if (or *iba-tableau-gf* role
+                     (not (or (wcmatch (strcase eff) *IBA:LEGENDE-JAMAIS*) (wcmatch (strcase lay) *IBA:LEGENDE-JAMAIS-CALQUES*))))
+               (setq objs (cons (list ed eff role p ray) objs))))))
         ((and (member typ '("TEXT" "MTEXT")) (setq L (gf:longueur-texte (cdr (assoc 1 ed)))))
          (setq coupes (cons (list (gf:2d (cdr (assoc 10 ed))) L lay) coupes))))))
   (if segs (setq segs (iba:segs-coupes segs lays)))
@@ -1901,9 +1906,10 @@
   ;; colonne du titre et colonne de la note : seulement si elles servent
   (if (not avf) (setq wf 0.0))
   (if (not avn) (setq wn 0.0))
+  (if (= *IBA:LEGENDE-REFERENCE* "0") (setq wr 0.0))
   (setq wt (+ wf wq ws wr wd wn)
         cols (iba:tableaux items tailles h rh)
-        xs (list (+ wf wq) (+ wf wq ws) (+ wf wq ws wr)))
+        xs (if (> wr 0.0) (list (+ wf wq) (+ wf wq ws) (+ wf wq ws wr)) (list (+ wf wq) (+ wf wq ws))))
   ;; traits verticaux : bords, colonnes, et les cases du titre et de la note si elles existent
   (if (> wf 0.0) (setq xs (cons wf xs)))
   (if (> wn 0.0) (setq xs (cons (- wt wn) xs)))
@@ -1930,7 +1936,7 @@
             (iba:leg-ligne (iba:uv (+ x0 dx) y) (iba:uv (+ x0 dx) (- y he))))
           (iba:leg-mtexte (iba:uv (+ x0 wf (/ wq 2.0)) (- y (/ he 2.0))) "Qté" h 5 0.0 T nil)
           (iba:leg-mtexte (iba:uv (+ x0 wf wq (/ ws 2.0)) (- y (/ he 2.0))) "Symbole" h 5 0.0 T nil)
-          (iba:leg-mtexte (iba:uv (+ x0 wf wq ws (/ wr 2.0)) (- y (/ he 2.0))) "Référence" h 5 0.0 T nil)
+          (if (> wr 0.0) (iba:leg-mtexte (iba:uv (+ x0 wf wq ws (/ wr 2.0)) (- y (/ he 2.0))) "Référence" h 5 0.0 T nil))
           (iba:leg-mtexte (iba:uv (+ x0 wf wq ws wr (/ wd 2.0)) (- y (/ he 2.0))) "Désignation" h 5 0.0 T nil)
           (setq y (- y he) premier nil)))
       ;; le titre vertical doit tenir dans la hauteur du tableau : sinon il passe
@@ -1951,7 +1957,7 @@
           (iba:leg-symbole it tl (iba:uv (+ x0 wf wq (/ ws 2.0)) (- y (/ hl 2.0)))))
         (iba:leg-mtexte (iba:uv (+ x0 wf (/ wq 2.0)) (- y (/ hl 2.0))) (itoa (cadr it)) h 5 0.0 nil
                         (if (member (nth 9 it) '(CLIP PLAQUE)) *IBA:LEGENDE-COULEUR-A-VERIFIER*))
-        (if (/= (iba:reference it) "")
+        (if (and (> wr 0.0) (/= (iba:reference it) ""))
           (iba:leg-mtexte (iba:uv (+ x0 wf wq ws (/ wr 2.0)) (- y (/ hl 2.0))) (iba:reference it) h 5 0.0 nil nil))
         (if (/= (iba:description it) "")
           (iba:leg-mtexte (iba:uv (+ x0 wf wq ws wr (* 1.6 h)) (- y (/ hl 2.0))) (iba:description it) h 4 0.0 nil (iba:designation-couleur it)))
@@ -2310,7 +2316,7 @@
 ;; ----- classement du tableau : *iba-leg-classe* "0" = sans titre, "1" = par type (l'éclairage
 ;; ensemble, les prises ensemble...), "2" = par calque (un même symbole sur deux calques = deux lignes)
 (if (null *iba-leg-classe*) (setq *iba-leg-classe* "1"))
-(setq *IBA:LEG-CLASSES* '("Sans titre" "Par type : éclairages et commandes, force, armoires..." "Par calque : compté à part, un titre par calque"))
+(setq *IBA:LEG-CLASSES* '("Sans titre" "Par type : éclairage et commandes, force, armoires et alimentations, divers" "Par calque : compté à part, un titre par calque"))
 ;; clé d'une ligne de la liste (en classement par calque, le calque en fait partie)
 (defun iba:leg-lcle (it)
   (if (= *iba-leg-classe* "2") (strcat (strcase (nth 3 it)) "|" (iba:leg-cle it)) (iba:leg-cle it))
@@ -2447,7 +2453,7 @@
   (foreach x *iba-leg-lig*
     (setq g (iba:leg-groupe (car (caddr x))))
     (if (and g (/= g g0))
-      (progn (add_list (strcat "\t\t" g)) (setq *iba-leg-map* (cons nil *iba-leg-map*))))
+      (progn (add_list (strcat "\t\t==  " g "  ==")) (setq *iba-leg-map* (cons nil *iba-leg-map*))))
     (setq g0 g)
     (add_list (iba:leg-texte x i))
     (setq *iba-leg-map* (cons i *iba-leg-map*) i (1+ i)))
@@ -2503,8 +2509,13 @@
                            (if inc (iba:coul-ecran (car s)) 253) w h)))
           (foreach s sg
             (setq a (car s) b (cadr s) c (if inc (iba:coul-ecran (caddr s)) 252))
-            (vector_image (fix (+ (/ w 2.0) (* k (- (car a) cx)))) (fix (- (/ h 2.0) (* k (- (cadr a) cy))))
-                          (fix (+ (/ w 2.0) (* k (- (car b) cx)))) (fix (- (/ h 2.0) (* k (- (cadr b) cy)))) c))))))
+            ;; trait de 2 pixels : plus lisible
+            (setq a (list (fix (+ (/ w 2.0) (* k (- (car a) cx)))) (fix (- (/ h 2.0) (* k (- (cadr a) cy)))))
+                  b (list (fix (+ (/ w 2.0) (* k (- (car b) cx)))) (fix (- (/ h 2.0) (* k (- (cadr b) cy))))))
+            (vector_image (car a) (cadr a) (car b) (cadr b) c)
+            (if (> (abs (- (car b) (car a))) (abs (- (cadr b) (cadr a))))
+              (vector_image (car a) (1+ (cadr a)) (car b) (1+ (cadr b)) c)
+              (vector_image (1+ (car a)) (cadr a) (1+ (car b)) (cadr b) c)))))))
   (if sel
     (foreach k '(0 1 2)
       (vector_image k k (- w 1 k) k 176) (vector_image k (- h 1 k) (- w 1 k) (- h 1 k) 176)
@@ -2545,7 +2556,7 @@
         (mode_tile key 0)
         (set_tile (strcat "gt" (itoa k))
                   (strcat (if (nth i *iba-leg-inc*) "" "(hors) ")
-                          (iba:leg-court (iba:nom-tableau (car (caddr x))) 11) " x" (itoa (cadr x)))))
+                          (itoa (cadr x)) " x " (iba:leg-court (iba:nom-tableau (car (caddr x))) 17))))
       (progn
         (start_image key) (fill_image 0 0 (dimx_tile key) (dimy_tile key) -15) (end_image)
         (mode_tile key 1)
@@ -2660,7 +2671,7 @@
         (setq *IBA:LEGENDE-HAUTEUR* (rtos v 2 2)))
       T))
 )
-(setq *IBA:LEG-GRILLE* '(5 4))   ; aperçus des blocs : colonnes, lignes (par page)
+(setq *IBA:LEG-GRILLE* '(4 4))   ; aperçus des blocs : colonnes, lignes (par page)
 ;; cases d'aperçu : une image cliquable et son nom en dessous
 (defun iba:dcl-leg-grille (/ l r c k)
   (setq k 0 r 0)
@@ -2668,8 +2679,8 @@
     (setq l (append l (list "      : row { fixed_width = true;")) c 0)
     (repeat (car *IBA:LEG-GRILLE*)
       (setq l (append l (list (strcat "        : column { : image_button { key = \"g" (itoa k)
-                                      "\"; width = 16; height = 5; color = -15; fixed_width = true; fixed_height = true; }"
-                                      " : text { key = \"gt" (itoa k) "\"; width = 16; fixed_width = true; } }")))
+                                      "\"; width = 21; height = 5.5; color = -15; fixed_width = true; fixed_height = true; }"
+                                      " : text { key = \"gt" (itoa k) "\"; width = 21; fixed_width = true; } }")))
             k (1+ k) c (1+ c)))
     (setq l (append l (list "      }")) r (1+ r)))
   l
@@ -2683,7 +2694,7 @@
     "  : boxed_column { label = \"Tableau\";"
     "    : row { : text { label = \"Hauteur du texte (mm sur la feuille) :\"; }"
     "            : edit_box { key = \"haut\"; edit_width = 6; fixed_width = true; } }"
-    "    : popup_list { key = \"classe\"; label = \"Classement :\"; width = 62; fixed_width = true; }"
+    "    : popup_list { key = \"classe\"; label = \"Classement :\"; width = 76; fixed_width = true; }"
     "    : popup_list { key = \"textedef\"; label = \"Désignation par défaut :\"; width = 62; fixed_width = true; } }"
     "  : row {"
     "    : column {"
