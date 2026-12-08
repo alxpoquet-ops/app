@@ -147,20 +147,7 @@
       "3. La fenêtre Tracer s'ouvre déjà réglée : OK, puis choisissez où enregistrer le PDF."
       ""
       "À SAVOIR"
-      "La mise en page d'avant est toujours remise après, même si vous annulez ou faites Échap."))
-    ("IBATEST" "IBATEST.lsp" "Rails, câblage et outils"
-     "Rails Grand Frais, vérification du câblage, câble automatique, fond de plan..."
-     ("CE QUE ÇA FAIT"
-      "Une fenêtre à onglets qui regroupe les outils de dessin et de contrôle."
-      ""
-      "LES ONGLETS"
-      "Pose sur un tracé : transforme vos tracés en rails IBA (angles, T, connecteurs, bouchons, alimentations)."
-      "Ajout manuel : rails posés en cochant les côtés d'un rectangle. Rails à commander : métré des rails."
-      "Vérification du câblage : contrôle le plan et entoure les erreurs."
-      "Autres outils : câble automatique (étiquette), fond de plan, tableau vierge, raccords multiples."
-      ""
-      "À SAVOIR"
-      "Version de test : contrôlez toujours le résultat. U annule le dernier outil."))))
+      "La mise en page d'avant est toujours remise après, même si vous annulez ou faites Échap."))))
 (defun iba:menu-fn (o) (eval (read (strcat "C:" (car o)))))
 (defun iba:menu-etat (o)
   (cond ((iba:menu-fn o) "prêt")
