@@ -111,43 +111,62 @@
   '(("IBALEGENDE" "IBALEGENDE.lsp" "Légende automatique"
      "Compte les symboles du plan et pose un tableau de légende IBA."
      ("CE QUE ÇA FAIT"
-      "Compte tous les symboles du plan et pose un tableau IBA : Qté, Symbole, Désignation. Les étiquettes, connexions et annotations ne sont jamais comptées."
+      "Compte tous les symboles du plan."
+      "Pose un tableau IBA : Qté, Symbole, Désignation."
+      "Les étiquettes, connexions et annotations ne sont jamais comptées."
       ""
       "COMMENT"
       "1. Lancez IBALEGENDE."
-      "2. Hauteur du texte : celle de vos textes dans le plan (ex. 0.25). Classement : sans titre, par type ou par calque."
-      "3. Dans la liste : Monter / Descendre / Retirer. Double-clic = dans ou hors du tableau. Désignation et sens modifiables à droite."
-      "4. Placer la légende < puis cliquez le coin haut-gauche du tableau."
+      "2. Hauteur du texte : celle de vos textes dans le plan (ex. 0.25)."
+      "3. Classement : sans titre, par type ou par calque."
+      "4. Liste : Monter / Descendre / Retirer."
+      "    Double-clic = dans ou hors du tableau."
+      "    Désignation et sens se modifient à droite."
+      "5. Placer la légende <, puis cliquez le coin haut-gauche du tableau."
       ""
       "À SAVOIR"
-      "Tout est posé sur le calque _IBA - Légende. Par type : symboles noirs, remplissages gris transparents. Par calque : couleurs d'origine."
+      "Tout est posé sur le calque _IBA - Légende."
+      "Par type : symboles noirs, remplissages gris transparents."
+      "Par calque : couleurs d'origine."
       "Relancer IBALEGENDE remplace l'ancienne légende."))
     ("IBASELECTION" "IBALEGENDE.lsp" "Sélection par visuel"
      "Sélectionne tous les symboles au même dessin : autre nom, autre calque, tourné."
      ("CE QUE ÇA FAIT"
-      "Un « sélectionner similaire » amélioré : il prend tous les symboles qui ont le même dessin, même si le bloc a un autre nom, est sur un autre calque (autre étage) ou est tourné."
+      "Un « sélectionner similaire » amélioré."
+      "Prend tous les symboles qui ont le même dessin :"
+      "    même si le bloc a un autre nom,"
+      "    même s'il est sur un autre calque (autre étage),"
+      "    même s'il est tourné."
       ""
       "COMMENT"
-      "1. Cliquez un symbole puis tapez IBASELECTION, ou lancez IBASELECTION puis cliquez un symbole."
-      "2. Tous les symboles identiques sont sélectionnés. Le nombre par calque s'affiche sur la ligne de commande (F2)."
-      "3. Enchaînez : Propriétés, Supprimer, Copier, Déplacer sur un calque..."
+      "1. Cliquez un symbole puis tapez IBASELECTION."
+      "    (ou lancez IBASELECTION puis cliquez un symbole)"
+      "2. Tous les symboles identiques sont sélectionnés."
+      "3. Le nombre par calque s'affiche sur la ligne de commande (F2)."
+      "4. Enchaînez : Propriétés, Supprimer, Copier..."
       ""
       "À SAVOIR"
-      "Marche aussi en cliquant un symbole de la légende (légende par calque : seulement ce calque)."
-      "Plusieurs symboles présélectionnés : tous leurs dessins sont pris. Un symbole en miroir n'est pas le même dessin."
+      "Marche aussi en cliquant un symbole de la légende."
+      "Légende par calque : seulement ce calque."
+      "Plusieurs symboles présélectionnés : tous leurs dessins sont pris."
+      "Un symbole en miroir n'est pas le même dessin."
       "Le cartouche et la légende sont ignorés. IBASEL est un raccourci."))
     ("IBAPDF" "IBAPDF.lsp" "Impression PDF"
      "Sur une présentation : trouve le cadre, règle le format, ouvre Tracer prêt."
      ("CE QUE ÇA FAIT"
-      "Prépare l'impression PDF d'une présentation : le cadre du cartouche est trouvé et le format PDF calculé."
+      "Prépare l'impression PDF d'une présentation."
+      "Le cadre du cartouche est trouvé."
+      "Le format PDF est calculé."
       ""
       "COMMENT"
       "1. Ouvrez la présentation à imprimer."
       "2. Lancez IBAPDF."
-      "3. La fenêtre Tracer s'ouvre déjà réglée : OK, puis choisissez où enregistrer le PDF."
+      "3. La fenêtre Tracer s'ouvre déjà réglée : cliquez OK."
+      "4. Choisissez où enregistrer le PDF."
       ""
       "À SAVOIR"
-      "La mise en page d'avant est toujours remise après, même si vous annulez ou faites Échap."))))
+      "La mise en page d'avant est toujours remise après."
+      "Même si vous annulez ou faites Échap."))))
 (defun iba:menu-fn (o) (eval (read (strcat "C:" (car o)))))
 (defun iba:menu-etat (o)
   (cond ((iba:menu-fn o) "prêt")
@@ -182,7 +201,7 @@
                 "iba_menu_aide : dialog { label = \"IBA - Aide\";"
                 *IBA:DCL-BANDEAU*)
           (progn (setq k 0 l nil)
-                 (repeat 16 (setq l (append l (list (strcat "  : text { key = \"a" (itoa k) "\"; width = 92; }"))) k (1+ k)))
+                 (repeat 21 (setq l (append l (list (strcat "  : text { key = \"a" (itoa k) "\"; width = 80; height = 1; }"))) k (1+ k)))
                  l)
           (list "  : row { : button { key = \"lancer\"; label = \"Lancer\"; width = 14; fixed_width = true; }"
                 "          : button { key = \"cancel\"; label = \"Retour\"; width = 14; is_cancel = true; is_default = true; fixed_width = true; } }"
@@ -197,8 +216,8 @@
       (iba:bandeau (car o))
       (setq n 0)
       (foreach p (nth 4 o)
-        (foreach s (if (= p "") (list "") (iba:accueil-lignes p 98))
-          (if (< n 16) (set_tile (strcat "a" (itoa n)) s))
+        (foreach s (if (= p "") (list "") (iba:accueil-lignes p 90))
+          (if (< n 21) (set_tile (strcat "a" (itoa n)) s))
           (setq n (1+ n))))
       (action_tile "lancer" "(done_dialog 1)")
       (action_tile "cancel" "(done_dialog 0)")
