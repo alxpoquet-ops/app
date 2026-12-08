@@ -1515,7 +1515,10 @@
           i (1+ i)))
   r
 )
-(defun iba:leg-copie (nom par / nc e ed l liste typ c sub base prec)
+(defun iba:leg-clair (tc)
+  (and tc (>= (lsh tc -16) 200) (>= (logand (lsh tc -8) 255) 200) (>= (logand tc 255) 200))
+)
+(defun iba:leg-copie (nom par / nc e ed l liste typ c sub base prec cl)
   (setq nc (strcat "IBA-LEG-" (if (= *iba-leg-classe* "2") (strcat "C" (itoa par)) "N") "-" (iba:leg-nom-sur nom)))
   (cond
     ((member nc *iba-leg-copies*) nc)
@@ -1526,17 +1529,18 @@
        (setq typ (cdr (assoc 0 ed)))
        (if (not (or (member typ '("ATTDEF" "ATTRIB")) (and (= typ "SEQEND") (/= prec "POLYLINE"))))
          (progn
-           (setq *iba-coul-par* par c (iba:ent-coul ed) sub nil)
+           (setq *iba-coul-par* par c (iba:ent-coul ed) sub nil cl (iba:leg-clair (cdr (assoc 420 ed))))
            (if (= typ "INSERT") (setq sub (iba:leg-copie (cdr (assoc 2 ed)) c)))
            (setq l nil)
            (foreach g ed
-             (cond ((member (car g) '(-1 5 8 62 66 102 330 360 420 430)) nil)
+             (cond ((and cl (= (car g) 420)) (setq l (cons g l)))
+                   ((member (car g) '(-1 5 8 62 66 102 330 360 420 430)) nil)
                    ((= (car g) 97) (setq l (cons '(97 . 0) l)))
                    ((and (= (car g) 71) (= typ "HATCH")) (setq l (cons '(71 . 0) l)))
                    ((and (= (car g) 2) sub) (setq l (cons (cons 2 sub) l)))
                    (T (setq l (cons g l)))))
            (setq l (reverse l)
-                 liste (cons (append (list (car l) '(8 . "0") (cons 62 (iba:leg-coul-finale c))) (cdr l)) liste))))
+                 liste (cons (append (list (car l) '(8 . "0") (cons 62 (if cl (if (member c '(0 256)) 7 c) (iba:leg-coul-finale c)))) (cdr l)) liste))))
        (if (not (member typ '("VERTEX" "SEQEND" "ATTRIB"))) (setq prec typ))
        (setq e (entnext e)))
      (entmake (list '(0 . "BLOCK") (cons 2 nc) '(70 . 0) (cons 10 base)))
