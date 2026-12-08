@@ -863,7 +863,7 @@
     (CONN . "Connecteur de rail") (BOU . "Bouchon de rail") (ALIM . "Alimentation de rail")))
 (setq *IBA:TYPES*
   '(("ÉCLAIRAGE ET COMMANDES"
-     "LUM*,ECL*,*SPOT*,LUXCAN*,96.18*,HOLH*,SUSPENSION*,*HUBLOT*,*R?GLETTE*,SA ETANCHE*,GAMELLE*,BAES*,*PROJECTEUR*" "")
+     "LUM*,ECL*,*SPOT*,LUXCAN*,96.18*,HOLH*,SUSPENSION*,*HUBLOT*,*R?GLETTE*,SA *,GAMELLE*,*BAES*,*PROJ*,*DOWNLIGHT*,*DIFFUSEUR*,BLOCPHARE*,*LUMINAIRE*,*APPLIQUE*,*PLAFONNIER*" "")
     ("ÉCLAIRAGE ET COMMANDES"
      "*DETECT*,D?TECT*,BOUTON*,*POUSSOIR*,*INTER*,*SONNETTE*,*ARRET_URGENCE*,AU,*COUPURE*" "")
     ("ÉCLAIRAGE ET COMMANDES"
@@ -883,6 +883,7 @@
 (setq *IBA:LEGENDE-LOGO*    "1")
 (setq *IBA:LEGENDE-TITRE*   "")
 (setq *IBA:LEGENDE-HAUTEUR* "2.5")
+(if (null *IBA:LEGENDE-HAUTEUR-PLAN*) (setq *IBA:LEGENDE-HAUTEUR-PLAN* "0.25"))
 (setq *IBA:LEGENDE-LIGNES*  30)
 (setq *IBA:LEGENDE-APPID*   "IBA_LEGENDE")
 (setq *IBA:LEGENDE-POLICE*  "Century Gothic")
@@ -1396,6 +1397,13 @@
     (setq i (1+ i)))
   n
 )
+(defun iba:leg-ltexte (s h / tb l)
+  (setq l (* h 0.72 (iba:long-ligne s)))
+  (if (and textbox (not (wcmatch s "*\\P*"))
+           (setq tb (textbox (list (cons 1 s) (cons 40 h) (cons 7 (getvar "TEXTSTYLE"))))))
+    (max l (* 1.05 (- (car (cadr tb)) (car (car tb)))))
+    l)
+)
 (defun iba:long-ligne (s / m n i)
   (setq m 0 n 0 i 1)
   (while (<= i (strlen s))
@@ -1495,9 +1503,54 @@
             f th))
     (list 0.0 0.0 0.0 0.0 1.0 0.0))
 )
+(setq *IBA:LEG-GRIS* '(8 9 250 251 252 253 254 255))
+(defun iba:leg-coul-finale (c)
+  (if (and (/= *iba-leg-classe* "2") (not (member c *IBA:LEG-GRIS*))) 0 c)
+)
+(defun iba:leg-nom-sur (s / r i ch)
+  (setq r "" i 1)
+  (while (<= i (strlen s))
+    (setq ch (substr s i 1)
+          r (strcat r (if (member ch '("<" ">" "/" "\\" "\"" ":" ";" "?" "*" "|" "," "=" "`" ".")) "_" ch))
+          i (1+ i)))
+  r
+)
+(defun iba:leg-copie (nom par / nc e ed l liste typ c sub base prec)
+  (setq nc (strcat "IBA-LEG-" (if (= *iba-leg-classe* "2") (strcat "C" (itoa par)) "N") "-" (iba:leg-nom-sur nom)))
+  (cond
+    ((member nc *iba-leg-copies*) nc)
+    ((null (setq e (tblobjname "BLOCK" nom))) nom)
+    (T
+     (setq *iba-leg-copies* (cons nc *iba-leg-copies*) base (cdr (assoc 10 (entget e))) e (entnext e))
+     (while (and e (/= (cdr (assoc 0 (setq ed (entget e)))) "ENDBLK"))
+       (setq typ (cdr (assoc 0 ed)))
+       (if (not (or (member typ '("ATTDEF" "ATTRIB")) (and (= typ "SEQEND") (/= prec "POLYLINE"))))
+         (progn
+           (setq *iba-coul-par* par c (iba:ent-coul ed) sub nil)
+           (if (= typ "INSERT") (setq sub (iba:leg-copie (cdr (assoc 2 ed)) c)))
+           (setq l nil)
+           (foreach g ed
+             (cond ((member (car g) '(-1 5 8 62 66 102 330 360 420 430)) nil)
+                   ((= (car g) 97) (setq l (cons '(97 . 0) l)))
+                   ((and (= (car g) 71) (= typ "HATCH")) (setq l (cons '(71 . 0) l)))
+                   ((and (= (car g) 2) sub) (setq l (cons (cons 2 sub) l)))
+                   (T (setq l (cons g l)))))
+           (setq l (reverse l)
+                 liste (cons (append (list (car l) '(8 . "0") (cons 62 (iba:leg-coul-finale c))) (cdr l)) liste))))
+       (if (not (member typ '("VERTEX" "SEQEND" "ATTRIB"))) (setq prec typ))
+       (setq e (entnext e)))
+     (entmake (list '(0 . "BLOCK") (cons 2 nc) '(70 . 0) (cons 10 base)))
+     (foreach l (reverse liste) (entmake l))
+     (if (entmake '((0 . "ENDBLK"))) nc nom)))
+)
+(defun iba:leg-par (it / c)
+  (setq c (nth 8 it))
+  (cond ((and c (/= c 0) (/= c 256)) (abs c))
+        ((and (nth 3 it) (setq c (tblsearch "LAYER" (nth 3 it)))) (abs (cdr (assoc 62 c))))
+        (T 7))
+)
 (defun iba:leg-symbole (it tl c)
-  (entmake (append (list '(0 . "INSERT") (cons 2 (nth 4 it)) (cons 8 (nth 3 it)))
-                   (if (nth 8 it) (list (cons 62 (nth 8 it))))
+  (entmake (append (list '(0 . "INSERT") (cons 2 (iba:leg-copie (nth 4 it) (iba:leg-par it))) (cons 8 *iba-cal-leg*))
                    (list (cons 10 (gf:3d (polar (polar c *iba-lec* (- (caddr tl)))
                                                 (+ *iba-lec* (* 0.5 pi)) (- (cadddr tl)))))
                          (cons 41 (* (nth 4 tl) (nth 5 it))) (cons 42 (* (nth 4 tl) (nth 6 it)))
@@ -1538,7 +1591,7 @@
   (foreach tl tailles (setq ws (max ws (+ (car tl) (* 2.0 h)))))
   (foreach it items
     (setq wr (max wr (* h (+ 0.6 (* 0.81 (iba:long-ligne (iba:reference it))))))
-          wd (max wd (* h (+ 3.2 (* 0.62 (iba:long-ligne (iba:description it)))))))
+          wd (max wd (+ (* 3.2 h) (iba:leg-ltexte (iba:description it) h))))
     (if (/= (nth 7 it) "") (setq avf T))
     (if (and (nth 9 it) (/= *IBA:LEGENDE-NOTE-RAILS* "")) (setq avn T)))
   (if (= *iba-desc-mode* "1") (setq wd (* h *IBA:LEGENDE-LARGEUR-VIERGE*)))
@@ -1651,6 +1704,7 @@
   (mapcar 'cadr (reverse fus))
 )
 (defun iba:legende-placer (/ items p n)
+  (setq *iba-leg-copies* nil)
   (foreach it *iba-leg* (if (caddr it) (setq items (append items (list it)))))
   (cond
     ((null items) (princ "\nAucun symbole à mettre dans la légende.") nil)
@@ -1725,6 +1779,7 @@
         ((setq c (cdr (assoc 62 (tblsearch "LAYER" l)))) (abs c))
         (T 7))
 )
+(defun iba:leg-coul-vue (c) (if (= (iba:leg-coul-finale c) 0) 7 c))
 (defun iba:coul-ecran (c)
   (cond ((member c '(nil 0 7 255 256)) 250) ((= c 2) 40) ((member c '(51 50 52)) 42) (T c))
 )
@@ -1799,12 +1854,15 @@
 (defun iba:espace-papier-p ()
   (and (/= (strcase (getvar "CTAB")) "MODEL") (= (getvar "CVPORT") 1))
 )
+(defun iba:leg-hval () (if (iba:espace-papier-p) *IBA:LEGENDE-HAUTEUR* *IBA:LEGENDE-HAUTEUR-PLAN*))
+(defun iba:leg-hfixer (v) (if (iba:espace-papier-p) (setq *IBA:LEGENDE-HAUTEUR* v) (setq *IBA:LEGENDE-HAUTEUR-PLAN* v)))
+(defun iba:leg-hunite () (if (iba:espace-papier-p) "mm sur la feuille" "dans le plan, comme vos textes"))
 (defun iba:leg-h (/ hp)
-  (setq hp (atof *IBA:LEGENDE-HAUTEUR*))
-  (if (<= hp 0.0) (setq hp 2.5))
+  (setq hp (atof (iba:leg-hval)))
   (if (iba:espace-papier-p)
-    (progn (setq *iba-leg-ks* (cond ((iba:vp-echelle (getvar "CTAB"))) ((iba:echelle-plan)))) hp)
-    (progn (setq *iba-leg-ks* 1.0) (/ hp (iba:echelle-plan))))
+    (progn (if (<= hp 0.0) (setq hp 2.5))
+           (setq *iba-leg-ks* (cond ((iba:vp-echelle (getvar "CTAB"))) ((iba:echelle-plan)))) hp)
+    (progn (if (<= hp 0.0) (setq hp 0.25)) (setq *iba-leg-ks* 1.0) hp))
 )
 (defun iba:leg-cle (it / n)
   (setq n (strcase (car it)))
@@ -2056,9 +2114,9 @@
           (foreach s pl
             (if (not (member (car s) '(nil 0 7 250 251 252 253 254 255 256)))
             (iba:leg-plein (mapcar '(lambda (b) (mapcar '(lambda (a) (list (+ (/ w 2.0) (* k (- (car a) cx))) (- (/ h 2.0) (* k (- (cadr a) cy))))) b)) (cdr s))
-                           (if inc (iba:coul-ecran (car s)) 253) w h)))
+                           (if inc (iba:coul-ecran (iba:leg-coul-vue (car s))) 253) w h)))
           (foreach s sg
-            (setq a (car s) b (cadr s) c (if inc (iba:coul-ecran (caddr s)) 252))
+            (setq a (car s) b (cadr s) c (if inc (iba:coul-ecran (iba:leg-coul-vue (caddr s))) 252))
             (setq a (list (fix (+ (/ w 2.0) (* k (- (car a) cx)))) (fix (- (/ h 2.0) (* k (- (cadr a) cy)))))
                   b (list (fix (+ (/ w 2.0) (* k (- (car b) cx)))) (fix (- (/ h 2.0) (* k (- (cadr b) cy))))))
             (vector_image (car a) (cadr a) (car b) (cadr b) c)
@@ -2148,7 +2206,7 @@
   (if (and *gf-dcl* (new_dialog "iba_legende" *gf-dcl*))
     (progn
       (iba:bandeau "LEGENDE")
-      (set_tile "haut" *IBA:LEGENDE-HAUTEUR*)
+      (set_tile "haut" (iba:leg-hval)) (set_tile "hunite" (strcat "(" (iba:leg-hunite) ")"))
       (start_list "sens")
       (foreach x '("0°" "90°" "180°" "270°") (add_list x))
       (end_list)
@@ -2176,20 +2234,20 @@
       (action_tile "sens" "(iba:leg-maj)")
       (action_tile "tous" "(iba:leg-tous T)")
       (action_tile "aucun" "(iba:leg-tous nil)")
-      (action_tile "accept" "(setq *iba-leg-haut* (get_tile \"haut\")) (cond ((<= (atof *iba-leg-haut*) 0.0) (set_tile \"err\" \"Indiquez la hauteur du texte, par exemple 2.5.\")) ((not (member T *iba-leg-inc*)) (set_tile \"err\" \"Cochez au moins une ligne.\")) (T (done_dialog 1)))")
+      (action_tile "accept" "(setq *iba-leg-haut* (get_tile \"haut\")) (cond ((<= (atof *iba-leg-haut*) 0.0) (set_tile \"err\" \"Indiquez la hauteur du texte, par exemple 0.25.\")) ((not (member T *iba-leg-inc*)) (set_tile \"err\" \"Cochez au moins une ligne.\")) (T (done_dialog 1)))")
       (action_tile "cancel" "(done_dialog 0)")
       (setq res (start_dialog))
       (if (= res 1)
         (progn
-          (setq *IBA:LEGENDE-HAUTEUR* *iba-leg-haut* i 0)
+          (iba:leg-hfixer *iba-leg-haut*) (setq i 0)
           (iba:leg-ordonner)
           (foreach x *iba-leg-lig*
             (iba:leg-cocher (caddr x) (nth i *iba-leg-inc*))
             (setq i (1+ i)))
           T)))
     (progn
-      (if (setq v (getreal (strcat "\nHauteur du texte en mm sur la feuille <" *IBA:LEGENDE-HAUTEUR* "> : ")))
-        (setq *IBA:LEGENDE-HAUTEUR* (rtos v 2 2)))
+      (if (setq v (getreal (strcat "\nHauteur du texte (" (iba:leg-hunite) ") <" (iba:leg-hval) "> : ")))
+        (iba:leg-hfixer (rtos v 2 3)))
       T))
 )
 (setq *IBA:DCL-LEGENDE*
@@ -2199,8 +2257,9 @@
     *IBA:DCL-BANDEAU*
     "  : text { label = \"La liste est le tableau, dans l'ordre : cliquez une ligne puis Monter / Descendre / Retirer. DOUBLE-CLIC : dans / hors du tableau.\"; }"
     "  : boxed_column { label = \"Tableau\";"
-    "    : row { : text { label = \"Hauteur du texte (mm sur la feuille) :\"; }"
-    "            : edit_box { key = \"haut\"; edit_width = 6; fixed_width = true; } }"
+    "    : row { : text { label = \"Hauteur du texte :\"; }"
+    "            : edit_box { key = \"haut\"; edit_width = 6; fixed_width = true; }"
+    "            : text { key = \"hunite\"; width = 34; } }"
     "    : popup_list { key = \"classe\"; label = \"Classement :\"; width = 76; fixed_width = true; }"
     "    : popup_list { key = \"textedef\"; label = \"Désignation par défaut :\"; width = 62; fixed_width = true; } }"
     "  : row {"
