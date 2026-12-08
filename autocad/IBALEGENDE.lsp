@@ -1108,7 +1108,7 @@
 ;;; près d'un rail (MAJUSCULES, jokers AutoCAD).
 (setq *IBA:LEGENDE-HORS-RAYON* "AFFICHE*,ALIM*,DANGER,REPERE*,CONNEX*")
 ;;; Note écrite à la verticale à droite des lignes de rails ("" = pas de note).
-(setq *IBA:LEGENDE-NOTE-RAILS* "3.2m en sous face du rail.")
+(setq *IBA:LEGENDE-NOTE-RAILS* "")   ; "" = pas de colonne de note
 ;;; Références et désignations des pièces de rail, comme sur les plans IBA.
 (setq *IBA:CATALOGUE-RAILS*
   '((R3     "05NAXTS4300-2CZ" "Rail noir triphasé de 3m.")
