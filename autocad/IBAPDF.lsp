@@ -2026,7 +2026,6 @@
   (set_tile "desc" (iba:nom-tableau (car (caddr x))))
   (set_tile "sens" (itoa (iba:leg-quart (car (caddr x)))))
   (foreach k '("dedans" "desc" "sens") (mode_tile k 0))
-  (setq *iba-leg-page* (/ i (iba:leg-ncase)))
   (iba:leg-grille)
 )
 (defun iba:leg-dessin (key it inc sel / w h nom th bp m sg pl x pts bb k cx cy s a b c)
@@ -2090,32 +2089,17 @@
     (setq y (1+ y)))
 )
 (defun iba:leg-ins (x l) (cond ((null l) (list x)) ((< x (car l)) (cons x l)) (T (cons (car l) (iba:leg-ins x (cdr l))))))
-(defun iba:leg-ncase () (* (car *IBA:LEG-GRILLE*) (cadr *IBA:LEG-GRILLE*)))
-(defun iba:leg-npages () (max 1 (/ (+ (length *iba-leg-lig*) (iba:leg-ncase) -1) (iba:leg-ncase))))
 (defun iba:leg-court (s n) (if (> (strlen s) n) (strcat (substr s 1 (- n 1)) "…") s))
-(defun iba:leg-grille (/ n k i x key)
-  (setq n (iba:leg-ncase) k 0)
-  (repeat n
-    (setq i (+ (* *iba-leg-page* n) k) key (strcat "g" (itoa k)))
-    (if (setq x (nth i *iba-leg-lig*))
-      (progn
-        (iba:leg-dessin key (car (caddr x)) (nth i *iba-leg-inc*) (eq i *iba-leg-cur*))
-        (mode_tile key 0)
-        (set_tile (strcat "gt" (itoa k))
-                  (strcat (if (nth i *iba-leg-inc*) "" "(hors) ")
-                          (itoa (cadr x)) " x " (iba:leg-court (iba:nom-tableau (car (caddr x))) 17))))
-      (progn
-        (start_image key) (fill_image 0 0 (dimx_tile key) (dimy_tile key) -15) (end_image)
-        (mode_tile key 1)
-        (set_tile (strcat "gt" (itoa k)) "")))
-    (setq k (1+ k)))
-  (set_tile "page" (strcat "Page " (itoa (1+ *iba-leg-page*)) " / " (itoa (iba:leg-npages))))
-  (mode_tile "prec" (if (> *iba-leg-page* 0) 0 1))
-  (mode_tile "suiv" (if (< (1+ *iba-leg-page*) (iba:leg-npages)) 0 1))
-)
-(defun iba:leg-page (d)
-  (setq *iba-leg-page* (max 0 (min (1- (iba:leg-npages)) (+ *iba-leg-page* d))))
-  (iba:leg-grille)
+(defun iba:leg-grille (/ x i)
+  (setq i *iba-leg-cur*)
+  (if (and i (setq x (nth i *iba-leg-lig*)))
+    (progn
+      (iba:leg-dessin "apercu" (car (caddr x)) (nth i *iba-leg-inc*) nil)
+      (set_tile "apt" (strcat (itoa (cadr x)) " x  " (iba:leg-court (iba:nom-tableau (car (caddr x))) 40)
+                              (if (nth i *iba-leg-inc*) "" "   (hors du tableau)"))))
+    (progn
+      (start_image "apercu") (fill_image 0 0 (dimx_tile "apercu") (dimy_tile "apercu") -15) (end_image)
+      (set_tile "apt" "Cliquez une ligne du tableau pour voir son symbole.")))
 )
 (defun iba:leg-basculer (i / r k x)
   (setq k 0)
@@ -2186,13 +2170,6 @@
       (action_tile "monter" "(iba:leg-deplacer -1)")
       (action_tile "descendre" "(iba:leg-deplacer 1)")
       (action_tile "retirer" "(iba:leg-retirer)")
-      (setq i 0)
-      (repeat (iba:leg-ncase)
-        (action_tile (strcat "g" (itoa i))
-                     (strcat "(iba:leg-clic (+ (* *iba-leg-page* (iba:leg-ncase)) " (itoa i) ") $reason)"))
-        (setq i (1+ i)))
-      (action_tile "prec" "(iba:leg-page -1)")
-      (action_tile "suiv" "(iba:leg-page 1)")
       (iba:leg-grille)
       (action_tile "dedans" "(iba:leg-maj)")
       (action_tile "desc" "(iba:leg-maj)")
@@ -2215,19 +2192,6 @@
         (setq *IBA:LEGENDE-HAUTEUR* (rtos v 2 2)))
       T))
 )
-(setq *IBA:LEG-GRILLE* '(4 4))
-(defun iba:dcl-leg-grille (/ l r c k)
-  (setq k 0 r 0)
-  (repeat (cadr *IBA:LEG-GRILLE*)
-    (setq l (append l (list "      : row { fixed_width = true;")) c 0)
-    (repeat (car *IBA:LEG-GRILLE*)
-      (setq l (append l (list (strcat "        : column { : image_button { key = \"g" (itoa k)
-                                      "\"; width = 21; height = 5.5; color = -15; fixed_width = true; fixed_height = true; }"
-                                      " : text { key = \"gt" (itoa k) "\"; width = 21; fixed_width = true; } }")))
-            k (1+ k) c (1+ c)))
-    (setq l (append l (list "      }")) r (1+ r)))
-  l
-)
 (setq *IBA:DCL-LEGENDE*
   (append
    (list
@@ -2243,24 +2207,22 @@
     "    : column {"
     "      : boxed_column { label = \"Lignes du tableau\";"
     "        : text { label = \"Dans     Qté      Désignation\"; }"
-    "        : list_box { key = \"liste\"; height = 17; width = 56; tabs = \"5 10\"; }"
+    "        : list_box { key = \"liste\"; height = 26; width = 62; tabs = \"5 10\"; }"
     "        : text { key = \"nb\"; width = 56; }"
     "        : row { : button { key = \"monter\"; label = \"Monter\"; fixed_width = true; }"
     "                : button { key = \"descendre\"; label = \"Descendre\"; fixed_width = true; }"
     "                : button { key = \"retirer\"; label = \"Retirer / Remettre\"; fixed_width = true; } }"
     "        : row { : button { key = \"tous\"; label = \"Tout cocher\"; fixed_width = true; }"
-    "                : button { key = \"aucun\"; label = \"Tout décocher\"; fixed_width = true; } } }"
+    "                : button { key = \"aucun\"; label = \"Tout décocher\"; fixed_width = true; } } } }"
+    "    : column {"
+    "      : boxed_column { label = \"Aperçu\";"
+    "        : image { key = \"apercu\"; width = 50; height = 15; color = -15; fixed_width = true; fixed_height = true; }"
+    "        : text { key = \"apt\"; width = 50; } }"
     "      : boxed_column { label = \"Ligne choisie\";"
-    "        : text { key = \"ligne\"; width = 56; }"
+    "        : text { key = \"ligne\"; width = 50; }"
     "        : toggle { key = \"dedans\"; label = \"Dans le tableau\"; }"
     "        : edit_box { key = \"desc\"; label = \"Désignation :\"; edit_width = 34; }"
-    "        : popup_list { key = \"sens\"; label = \"Sens du symbole :\"; width = 30; fixed_width = true; } } }"
-    "    : boxed_column { label = \"Tous les blocs (tels qu'ils seront dans le tableau) : clic = choisir, double-clic = dans / hors\";")
-   (iba:dcl-leg-grille)
-   (list
-    "      : row { : button { key = \"prec\"; label = \"<  Page précédente\"; fixed_width = true; }"
-    "              : text { key = \"page\"; width = 16; }"
-    "              : button { key = \"suiv\"; label = \"Page suivante  >\"; fixed_width = true; } } } }"
+    "        : popup_list { key = \"sens\"; label = \"Sens du symbole :\"; width = 30; fixed_width = true; } } } }"
     "  : text { key = \"err\"; width = 70; }"
     "  : row { : button { key = \"accept\"; label = \"   Placer la légende  <   \"; is_default = true; fixed_width = true; }"
     "          : button { key = \"cancel\"; label = \"  Annuler  \"; is_cancel = true; fixed_width = true; } }"
