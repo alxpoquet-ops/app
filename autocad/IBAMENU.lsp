@@ -129,7 +129,7 @@
       "Par type : symboles noirs, remplissages gris transparents."
       "Par calque : couleurs d'origine."
       "Relancer IBALEGENDE remplace l'ancienne légende."))
-    ("IBASELECTION" "IBALEGENDE.lsp" "Sélection par visuel"
+    ("IBASELECTION" "IBASELECTION.lsp" "Sélection par visuel"
      "Sélectionne tous les symboles au même dessin : autre nom, autre calque, tourné."
      ("CE QUE ÇA FAIT"
       "Un « sélectionner similaire » amélioré."
