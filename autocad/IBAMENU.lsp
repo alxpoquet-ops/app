@@ -1,7 +1,7 @@
-(setq *IBA:DCL-BANDEAU* "  : image { key = \"bandeau\"; width = 60; height = 2.8; fixed_height = true; color = -15; }")
-(setq *IBA:COULEUR-BANDEAU* -15)
-(setq *IBA:COULEUR-ACCENT*  176)
-(setq *IBA:LOGO*
+(setq *IBAMNU:DCL-BANDEAU* "  : image { key = \"bandeau\"; width = 60; height = 2.8; fixed_height = true; color = -15; }")
+(setq *IBAMNU:COULEUR-BANDEAU* -15)
+(setq *IBAMNU:COULEUR-ACCENT*  176)
+(setq *IBAMNU:LOGO*
   '((0.000 0.000 0.418 0.048 0.000 0.418)
     (0.000 0.516 1.029 0.048 0.520 1.117)
     (0.000 1.568 1.879 0.048 1.557 1.886)
@@ -51,7 +51,7 @@
     (0.956 0.524 1.139 1.000 0.516 1.092)
     (0.956 1.308 1.564 1.000 1.304 1.568)
     (0.956 1.886 2.158 1.000 1.890 2.158)))
-(setq *IBA:POLICE*
+(setq *IBAMNU:POLICE*
   '((65 "0602204246" "0343") (66 "00063645443303" "0030414233") (67 "4130100105163645")
     (68 "00062644422000") (69 "40000646" "0333") (70 "400006" "0333")
     (71 "41301001051636454323") (72 "0006" "4046" "0343") (73 "2026" "1030" "1636")
@@ -65,8 +65,8 @@
     (54 "30100105163645443303") (55 "004016") (56 "103041423313020110" "1304051636454433")
     (57 "43130201103041453616") (45 "1333") (47 "0640") (46 "2526") (39 "2021") (43 "1333" "2224")
     (33 "2024" "2526") (63 "011030414223" "2526")))
-(defun iba:glyphe (x y s code c gras / g i xa ya xb yb)
-  (foreach g (cdr (assoc code *IBA:POLICE*))
+(defun ibamnu:glyphe (x y s code c gras / g i xa ya xb yb)
+  (foreach g (cdr (assoc code *IBAMNU:POLICE*))
     (setq i 1 xa nil)
     (while (< i (strlen g))
       (setq xb (+ x (fix (+ 0.5 (* s (- (ascii (substr g i 1)) 48)))))
@@ -76,29 +76,29 @@
                (if gras (vector_image (1+ xa) ya (1+ xb) yb c))))
       (setq xa xb ya yb i (+ i 2))))
 )
-(defun iba:ecrire (x y s str c gras / i)
+(defun ibamnu:ecrire (x y s str c gras / i)
   (setq i 1)
   (repeat (strlen str)
-    (iba:glyphe x y s (ascii (substr str i 1)) c gras)
+    (ibamnu:glyphe x y s (ascii (substr str i 1)) c gras)
     (setq x (+ x (fix (+ 0.5 (* s 5.8)))) i (1+ i)))
   x
 )
-(defun iba:bandeau (titre / w h s st y L x)
+(defun ibamnu:bandeau (titre / w h s st y L x)
   (setq w (dimx_tile "bandeau") h (dimy_tile "bandeau")
         L (fix (* 0.66 h)) x (+ (fix (* 0.3 h)) (fix (* 2.165 L)) (fix (* 0.45 h)))
         s (/ (* 0.34 h) 6.0)
         st (min s (/ (- w x 10.0) (* 5.8 (max 1 (strlen titre)))))
         y (fix (* 0.33 h)))
   (start_image "bandeau")
-  (fill_image 0 0 w h *IBA:COULEUR-BANDEAU*)
-  (iba:logo-image (fix (* 0.3 h)) (fix (* 0.13 h)) L *IBA:COULEUR-ACCENT*)
-  (fill_image (- x (fix (* 0.22 h))) (fix (* 0.2 h)) 2 (fix (* 0.52 h)) *IBA:COULEUR-ACCENT*)
-  (fill_image 0 (- h 3) w 3 *IBA:COULEUR-ACCENT*)
-  (iba:ecrire x (+ y (fix (* 3.0 (- s st)))) st titre *IBA:COULEUR-ACCENT* T)
+  (fill_image 0 0 w h *IBAMNU:COULEUR-BANDEAU*)
+  (ibamnu:logo-image (fix (* 0.3 h)) (fix (* 0.13 h)) L *IBAMNU:COULEUR-ACCENT*)
+  (fill_image (- x (fix (* 0.22 h))) (fix (* 0.2 h)) 2 (fix (* 0.52 h)) *IBAMNU:COULEUR-ACCENT*)
+  (fill_image 0 (- h 3) w 3 *IBAMNU:COULEUR-ACCENT*)
+  (ibamnu:ecrire x (+ y (fix (* 3.0 (- s st)))) st titre *IBAMNU:COULEUR-ACCENT* T)
   (end_image)
 )
-(defun iba:logo-image (x0 y0 L c / q ya yb yy t1 xa xb)
-  (foreach q *IBA:LOGO*
+(defun ibamnu:logo-image (x0 y0 L c / q ya yb yy t1 xa xb)
+  (foreach q *IBAMNU:LOGO*
     (setq ya (+ y0 (fix (+ 0.5 (* L (car q))))) yb (+ y0 (fix (+ 0.5 (* L (nth 3 q))))) yy ya)
     (while (< yy yb)
       (setq t1 (/ (- yy ya -0.5) (max 1.0 (float (- yb ya))))
@@ -107,7 +107,7 @@
       (if (>= xb xa) (vector_image xa yy xb yy c))
       (setq yy (1+ yy))))
 )
-(setq *IBA:MENU*
+(setq *IBAMNU:MENU*
   '(("IBALEGENDE" "IBALEGENDE.lsp" "Légende automatique"
      "Compte les symboles du plan et pose un tableau de légende IBA."
      ("CE QUE ÇA FAIT"
@@ -167,23 +167,23 @@
       "À SAVOIR"
       "La mise en page d'avant est toujours remise après."
       "Même si vous annulez ou faites Échap."))))
-(defun iba:menu-fn (o) (eval (read (strcat "C:" (car o)))))
-(defun iba:menu-etat (o)
-  (cond ((iba:menu-fn o) "prêt")
+(defun ibamnu:menu-fn (o) (eval (read (strcat "C:" (car o)))))
+(defun ibamnu:menu-etat (o)
+  (cond ((ibamnu:menu-fn o) "prêt")
         ((findfile (cadr o)) (strcat "sera chargé depuis " (cadr o)))
         (T (strcat (cadr o) " introuvable : APPLOAD"))))
-(defun iba:menu-dcl (/ f fic k o)
+(defun ibamnu:menu-dcl (/ f fic k o)
   (setq fic (strcat (getvar "TEMPPREFIX") "LispIBAMENU.dcl"))
   (if (setq f (open fic "w"))
     (progn
       (foreach l
         (append
           (list "iba_menu : dialog { label = \"IBA - Menu des outils\";"
-                *IBA:DCL-BANDEAU*
+                *IBAMNU:DCL-BANDEAU*
                 "  : text { label = \"Cliquez un outil pour le lancer.   ?  =  à quoi il sert et comment l'utiliser.\"; }"
                 "  : spacer { height = 0.5; }")
           (progn (setq k 0 l nil)
-                 (foreach o *IBA:MENU*
+                 (foreach o *IBAMNU:MENU*
                    (setq l (append l
                      (list "  : boxed_row { label = \"\";"
                            (strcat "    : button { key = \"go" (itoa k) "\"; label = \"" (car o) "\"; width = 20; fixed_width = true; }")
@@ -199,7 +199,7 @@
                 "    : button { key = \"cancel\"; label = \"Fermer\"; width = 12; is_cancel = true; is_default = true; fixed_width = true; } }"
                 "}"
                 "iba_menu_aide : dialog { label = \"IBA - Aide\";"
-                *IBA:DCL-BANDEAU*)
+                *IBAMNU:DCL-BANDEAU*)
           (progn (setq k 0 l nil)
                  (repeat 21 (setq l (append l (list (strcat "  : text { key = \"a" (itoa k) "\"; width = 80; height = 1; }"))) k (1+ k)))
                  l)
@@ -208,15 +208,15 @@
                 "}"))
         (write-line l f))
       (close f)
-      (setq *gf-dcl* (load_dialog fic)))))
-(defun iba:menu-aide (k / o l n r)
-  (setq o (nth k *IBA:MENU*))
-  (if (new_dialog "iba_menu_aide" *gf-dcl*)
+      (setq *gfmnu-dcl* (load_dialog fic)))))
+(defun ibamnu:menu-aide (k / o l n r)
+  (setq o (nth k *IBAMNU:MENU*))
+  (if (new_dialog "iba_menu_aide" *gfmnu-dcl*)
     (progn
-      (iba:bandeau (car o))
+      (ibamnu:bandeau (car o))
       (setq n 0)
       (foreach p (nth 4 o)
-        (foreach s (if (= p "") (list "") (iba:accueil-lignes p 90))
+        (foreach s (if (= p "") (list "") (ibamnu:accueil-lignes p 90))
           (if (< n 21) (set_tile (strcat "a" (itoa n)) s))
           (setq n (1+ n))))
       (action_tile "lancer" "(done_dialog 1)")
@@ -224,32 +224,32 @@
       (setq r (start_dialog))
       (if (= r 1) (done_dialog (+ 100 k)))))
 )
-(defun iba:menu-lancer (o / f)
-  (if (and (null (iba:menu-fn o)) (setq f (findfile (cadr o)))) (load f))
-  (if (iba:menu-fn o)
-    (apply (iba:menu-fn o) nil)
+(defun ibamnu:menu-lancer (o / f)
+  (if (and (null (ibamnu:menu-fn o)) (setq f (findfile (cadr o)))) (load f))
+  (if (ibamnu:menu-fn o)
+    (apply (ibamnu:menu-fn o) nil)
     (alert (strcat (cadr o) " est introuvable.\n\nChargez-le avec APPLOAD, ou mettez-le dans le même dossier que vos dessins ou dans un chemin de recherche d'AutoCAD.")))
 )
-(defun iba:menu (/ k r)
-  (iba:menu-dcl)
-  (if (and *gf-dcl* (new_dialog "iba_menu" *gf-dcl*))
+(defun ibamnu:menu (/ k r)
+  (ibamnu:menu-dcl)
+  (if (and *gfmnu-dcl* (new_dialog "iba_menu" *gfmnu-dcl*))
     (progn
-      (iba:bandeau "MENU")
+      (ibamnu:bandeau "MENU")
       (setq k 0)
-      (foreach o *IBA:MENU*
-        (set_tile (strcat "ti" (itoa k)) (strcat (caddr o) "   (" (iba:menu-etat o) ")"))
+      (foreach o *IBAMNU:MENU*
+        (set_tile (strcat "ti" (itoa k)) (strcat (caddr o) "   (" (ibamnu:menu-etat o) ")"))
         (set_tile (strcat "de" (itoa k)) (cadddr o))
         (action_tile (strcat "go" (itoa k)) (strcat "(done_dialog " (itoa (+ 100 k)) ")"))
-        (action_tile (strcat "aide" (itoa k)) (strcat "(iba:menu-aide " (itoa k) ")"))
+        (action_tile (strcat "aide" (itoa k)) (strcat "(ibamnu:menu-aide " (itoa k) ")"))
         (setq k (1+ k)))
       (action_tile "cancel" "(done_dialog 0)")
       (setq r (start_dialog))
-      (unload_dialog *gf-dcl*)
-      (setq *gf-dcl* nil)
-      (if (>= r 100) (iba:menu-lancer (nth (- r 100) *IBA:MENU*)))))
+      (unload_dialog *gfmnu-dcl*)
+      (setq *gfmnu-dcl* nil)
+      (if (>= r 100) (ibamnu:menu-lancer (nth (- r 100) *IBAMNU:MENU*)))))
   (princ)
 )
-(defun iba:accueil-lignes (s n / l k)
+(defun ibamnu:accueil-lignes (s n / l k)
   (while (> (strlen s) n)
     (setq k n)
     (while (and (> k 1) (/= (substr s k 1) " ")) (setq k (1- k)))
@@ -258,9 +258,9 @@
   (reverse (cons s l))
 )
 (defun c:IBAMENU (/ *error*)
-  (defun *error* (m) (if *gf-dcl* (unload_dialog *gf-dcl*)) (setq *gf-dcl* nil) (princ))
-  (setq *gf-dcl* nil)
-  (iba:menu))
+  (defun *error* (m) (if *gfmnu-dcl* (unload_dialog *gfmnu-dcl*)) (setq *gfmnu-dcl* nil) (princ))
+  (setq *gfmnu-dcl* nil)
+  (ibamnu:menu))
 (setq c:IBASEL nil)
 (princ "\nIBA Menu chargé : tapez IBAMENU.")
 (princ)
