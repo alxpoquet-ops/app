@@ -8759,8 +8759,9 @@
           (ecl:ligne-outil "outil0" (car (nth 0 *IBA:OUTILS*)) (cadr (nth 0 *IBA:OUTILS*)))
           "  }"
           "  : boxed_column { label = \"LÉGENDE ET DESSIN\";"
-          (ecl:ligne-outil "go_leg" "Poser la légende" "Un clic pour la poser. Corrigez ensuite ses textes, déplacez ou effacez ses lignes sur le plan.")
-          (ecl:ligne-outil "go_legmaj" "Mettre à jour la légende" "Recompte le plan, garde vos corrections et remet le tableau au propre.")
+          "    : row { : button { key = \"go_leg\"; label = \"Poser la légende\"; width = 30; fixed_width = true; }"
+          "            : button { key = \"go_legmaj\"; label = \"Mettre à jour la légende\"; width = 30; fixed_width = true; }"
+          "            : text { label = \"Corrigez la légende sur le plan, puis Mettre à jour.\"; width = 47; } }"
           (ecl:ligne-outil "go_num" "Numéroter des textes" "Cliquez les textes : 1.01, 1.02, 1.03... ou posez de nouveaux textes numérotés.")
           (ecl:ligne-outil "outil1" (car (nth 1 *IBA:OUTILS*)) (cadr (nth 1 *IBA:OUTILS*)))
           (ecl:ligne-outil "outil2" (car (nth 2 *IBA:OUTILS*)) (cadr (nth 2 *IBA:OUTILS*)))
