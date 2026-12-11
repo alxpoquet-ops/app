@@ -2281,7 +2281,7 @@
 (setq *IBALGT:DCL-LEGENDE*
   (append
    (list
-    "iba_legende : dialog { label = \"IBA - Légende (TEST : se met à jour avec IBALEGMAJ, se range avec IBALEGRANGER)\";"
+    "iba_legende : dialog { label = \"IBA - Légende (TEST)\";"
     *IBALGT:DCL-BANDEAU*
     "  : text { label = \"La liste est le tableau, dans l'ordre : cliquez une ligne puis Monter / Descendre / Retirer. DOUBLE-CLIC : dans / hors du tableau.\"; }"
     "  : boxed_column { label = \"Tableau\";"
@@ -2569,11 +2569,14 @@
       (setq nc (1+ nc) na (if (ibalgt:designation-trouvee it) na (1+ na)))))
   (cond
     ((= nc 0) "Aucun symbole à mettre dans la légende : rien n'a été dessiné.")
-    ((not (ibalgt:leg-sous-menu)) "Légende : annulée, rien n'a été dessiné.")
+    ((not (ibalgt:leg-sous-menu))
+     (cond ((= *ibalgt-lgt-action* 1) (ibalgt:lgt-maj))
+           ((= *ibalgt-lgt-action* 2) (ibalgt:lgt-ranger))
+           (T "Légende : annulée, rien n'a été dessiné.")))
     ((setq n (ibalgt:legende-placer))
      (if (/= (ibalgt:leg-ecartes-texte) "") (princ (strcat "\n" (ibalgt:leg-ecartes-texte))))
      (if (> na 0) (princ (strcat "\n" (itoa na) " désignation(s) à compléter dans la légende (en orange).")))
-     (princ "\nEnsuite : IBALEGMAJ = mise à jour en un clic.  IBALEGRANGER = ranger les lignes sur le plan.")
+     (princ "\nPlus tard : relancez IBALEGTEST, boutons « Mettre à jour » et « Ranger ».")
      (strcat "Légende posée : " (itoa n) " lignes, calque " *ibalgt-cal-leg* "."))))
 (defun ibalgt:lgt-charger (rec / ss)
   (setq *ibalgt-lgt-rec* rec *ibalgt-leg-segs* nil)
@@ -2664,7 +2667,7 @@
 (defun ibalgt:lgt-bouger (a b / la lb ia ib l jb r i)
   (setq ia (ibalgt:lgt-pos a (mapcar 'car *ibalgt-leg-lig*)) ib (ibalgt:lgt-pos b (mapcar 'car *ibalgt-leg-lig*)))
   (cond
-    ((or (null ia) (null ib)) "\nLigne introuvable : relancez IBALEGRANGER.")
+    ((or (null ia) (null ib)) "\nLigne introuvable : relancez IBALEGTEST puis « Ranger ».")
     ((= ia ib) "\nC'est la même ligne : rien à déplacer.")
     ((not (equal (ibalgt:lgt-g (nth ia *ibalgt-leg-lig*)) (ibalgt:lgt-g (nth ib *ibalgt-leg-lig*))))
      (strcat "\nCes deux lignes ne sont pas dans le même groupe ("
@@ -2723,12 +2726,27 @@
       (ibalgt:lgt-charger rec)
       (setq e (ibalgt:lgt-ecarts (nth 14 rec)))
       (if (/= e "")
-        (princ (strcat "\nLégende IBA plus à jour (" e ") : tapez IBALEGMAJ pour la mettre à jour.")))
+        (princ (strcat "\nLégende IBA plus à jour (" e ") : relancez IBALEGTEST et cliquez « Mettre à jour la légende posée ».")))
       (setq *ibalgt-leg* nil *ibalgt-brut* nil *ibalgt-leg-lig* nil *ibalgt-lgt-angle* nil)))
 )
-(defun c:IBALEGMAJ () (ibalgt:commande '(lambda () (princ (strcat "\n" (ibalgt:lgt-maj)))) nil))
-(defun c:IBALEGRANGER () (ibalgt:commande '(lambda () (princ (strcat "\n" (ibalgt:lgt-ranger)))) nil))
+(setq *IBALGT:LGT-DCL-BASE* *IBALGT:DCL-LEGENDE*)
+(defun ibalgt:lgt-dcl-boutons (/ old)
+  (setq old "  : row { : button { key = \"accept\"; label = \"   Placer la légende  <   \"; is_default = true; fixed_width = true; }")
+  (setq *IBALGT:DCL-LEGENDE*
+    (if (ibalgt:lgt-lire)
+      (subst (strcat old
+                     " : button { key = \"lgtmaj\"; label = \"Mettre à jour la légende posée\"; fixed_width = true; action = \"(setq *ibalgt-lgt-action* 1) (done_dialog 0)\"; }"
+                     " : button { key = \"lgtranger\"; label = \"Ranger ses lignes sur le plan  <\"; fixed_width = true; action = \"(setq *ibalgt-lgt-action* 2) (done_dialog 0)\"; }")
+             old *IBALGT:LGT-DCL-BASE*)
+      *IBALGT:LGT-DCL-BASE*))
+)
+(defun c:IBALEGTEST ()
+  (setq *ibalgt-lgt-action* nil)
+  (ibalgt:lgt-dcl-boutons)
+  (ibalgt:commande '(lambda () (ibalgt:ligne-legende)) T)
+)
+(setq c:IBALEGMAJ nil c:IBALEGRANGER nil)
 (ibalgt:lgt-verifier)
 (setq c:IBASEL nil)
-(princ "\nIBA Légende TEST chargée : IBALEGTEST (poser), IBALEGMAJ (mettre à jour), IBALEGRANGER (ranger les lignes).")
+(princ "\nIBA Légende TEST chargée : tapez IBALEGTEST (poser, mettre à jour, ranger les lignes).")
 (princ)

@@ -5917,77 +5917,88 @@
             (reverse r))))
 (defun ibanum:lignes (l) (if l (ibanum:bandes l 3 2 T)))
 (defun ibanum:colonnes (l) (if l (ibanum:bandes l 2 3 nil)))
-(defun ibanum:plan (objs m deb pas ordre forcer / v tous avec sans n r)
+(defun ibanum:chaine (l prem / r cur best d dm reste)
+  (setq reste l cur (cond (prem) ((car (ibanum:lignes l)))))
+  (setq r (list cur) reste (ibanum:sauf cur reste))
+  (while reste
+    (setq best nil dm nil)
+    (foreach w reste
+      (setq d (distance (list (nth 2 (cdr cur)) (nth 3 (cdr cur))) (list (nth 2 (cdr w)) (nth 3 (cdr w)))))
+      (if (or (null dm) (< d dm)) (setq dm d best w)))
+    (setq r (cons best r) cur best reste (ibanum:sauf best reste)))
+  (reverse r)
+)
+(defun ibanum:sauf (x l / r) (foreach y l (if (not (eq y x)) (setq r (cons y r)))) (reverse r))
+(defun ibanum:a-partir (l n / r) (foreach w l (if (>= (car w) n) (setq r (cons w r)))) (reverse r))
+(defun ibanum:devant (x l) (if (member x l) (cons x (ibanum:sauf x l)) l))
+(defun ibanum:plan (objs m deb pas ordre prem / v tous avec sans p n r)
   (foreach o objs
-    (setq v (ibanum:lire (cadr o) m))
-    (cond ((and v (car v)) (setq tous (cons (cons (car v) o) tous) avec (cons (cons (car v) o) avec)))
-          ((or v (and forcer (null (nth 5 o)))) (setq tous (cons (cons nil o) tous) sans (cons (cons nil o) sans)))))
-  (setq tous (reverse tous) avec (reverse avec) sans (reverse sans)
-        tous (cond ((= ordre 0) (append (ibanum:tri avec (function (lambda (a b) (< (car a) (car b))))) (ibanum:lignes sans)))
-                   ((= ordre 1) (ibanum:lignes tous))
-                   ((= ordre 2) (ibanum:colonnes tous))
-                   (T tous))
-        n deb)
+    (if (setq v (ibanum:lire (cadr o) m))
+      (progn
+        (setq tous (cons (cons (car v) o) tous))
+        (if (eq o prem) (setq p (car tous)))
+        (if (car v) (setq avec (cons (car tous) avec)) (setq sans (cons (car tous) sans))))))
+  (setq tous (reverse tous) avec (reverse avec) sans (reverse sans))
+  (setq tous
+    (cond
+      ((= ordre 0)
+       (if (and p (car p)) (setq avec (ibanum:a-partir avec (car p))))
+       (ibanum:devant p (append (ibanum:tri avec (function (lambda (a b) (< (car a) (car b))))) (ibanum:lignes sans))))
+      ((= ordre 1) (ibanum:chaine tous p))
+      ((= ordre 2) (ibanum:devant p (ibanum:lignes tous)))
+      (T (ibanum:devant p (ibanum:colonnes tous)))))
+  (setq n deb)
   (foreach w tous
     (setq r (cons (list (cdr w) (strcat (car m) (ibanum:format n (cadr m)) (caddr m))) r) n (+ n pas)))
-  (reverse r))
-(setq *IBANUM:ORDRES* '("Suivre les numéros actuels (garde l'ordre)"
+  (reverse r)
+)
+(setq *IBANUM:ORDRES* '("Suivre les numéros actuels (à partir du premier cliqué)"
+                        "Le plus proche à chaque fois (en partant du premier cliqué)"
                         "Lignes : gauche à droite, puis haut en bas"
-                        "Colonnes : haut en bas, puis gauche à droite"
-                        "Ordre de sélection (textes cliqués un par un)"))
+                        "Colonnes : haut en bas, puis gauche à droite"))
 (defun ibanum:dcl (/ f fic)
   (setq fic (strcat (getvar "TEMPPREFIX") "LispIBANUMEROTE.dcl"))
   (if (setq f (open fic "w"))
     (progn
       (foreach l
         '("iba_numerote : dialog { label = \"IBA - Renuméroter des textes\";"
-          "  : text { key = \"info\"; width = 74; }"
+          "  : text { key = \"info\"; width = 70; }"
           "  : boxed_column { label = \"Ce qui change\";"
-          "    : text { key = \"exemple\"; width = 70; }"
-          "    : edit_box { key = \"modele\"; label = \"Modèle :\"; edit_width = 40; }"
-          "    : text { label = \"#  = le numéro.   ##  = sur 2 chiffres (01, 02...).   XX marche aussi.\"; }"
-          "    : text { label = \"Exemples :  PRISE ##    TC1-##    ECL ### A    P##\"; } }"
-          "  : boxed_row { label = \"Numérotation\";"
-          "    : edit_box { key = \"debut\"; label = \"Premier numéro :\"; edit_width = 6; fixed_width = true; }"
-          "    : edit_box { key = \"pas\"; label = \"Pas :\"; edit_width = 4; fixed_width = true; }"
-          "    : popup_list { key = \"ordre\"; label = \"Ordre :\"; width = 52; } }"
-          "  : toggle { key = \"forcer\"; label = \"Réécrire aussi les textes qui ne suivent pas le modèle\"; }"
-          "  : list_box { key = \"apercu\"; label = \"Aperçu (avant  »  après) :\"; width = 74; height = 14; }"
-          "  : text { key = \"bilan\"; width = 74; }"
-          "  : row { : button { key = \"maj\"; label = \"Actualiser l'aperçu\"; width = 22; fixed_width = true; }"
-          "          : spacer { width = 20; }"
-          "          : button { key = \"accept\"; label = \"Renuméroter\"; width = 16; fixed_width = true; is_default = true; }"
+          "    : text { key = \"exemple\"; width = 66; }"
+          "    : edit_box { key = \"modele\"; label = \"Modèle :\"; edit_width = 30; }"
+          "    : text { label = \"#  = le numéro.   ##  = sur 2 chiffres (01, 02...).\"; } }"
+          "  : boxed_column { label = \"Numérotation\";"
+          "    : row { : edit_box { key = \"debut\"; label = \"Premier numéro :\"; edit_width = 6; fixed_width = true; }"
+          "            : edit_box { key = \"pas\"; label = \"Pas :\"; edit_width = 4; fixed_width = true; } }"
+          "    : popup_list { key = \"ordre\"; label = \"Ordre :\"; width = 64; } }"
+          "  : text { key = \"bilan\"; width = 70; }"
+          "  : text { key = \"bilan2\"; width = 70; }"
+          "  : row { : button { key = \"accept\"; label = \"Renuméroter\"; width = 16; fixed_width = true; is_default = true; }"
           "          : button { key = \"cancel\"; label = \"Annuler\"; width = 12; fixed_width = true; is_cancel = true; } }"
           "}")
         (write-line l f))
       (close f)
       (load_dialog fic))))
-(defun ibanum:maj (/ m deb pas p nch k)
+(defun ibanum:maj (/ m deb pas p nch)
   (setq m (ibanum:modele (get_tile "modele"))
         deb (atoi (get_tile "debut"))
         pas (atoi (get_tile "pas"))
         *ibanum-plan* nil)
   (if (= pas 0) (setq pas 1))
-  (start_list "apercu")
+  (set_tile "bilan2" "")
   (cond
-    ((null m)
-     (end_list)
-     (set_tile "bilan" "Le modèle doit contenir # à la place du numéro (ex. : PRISE ##)."))
+    ((null m) (set_tile "bilan" "Le modèle doit contenir # à la place du numéro (ex. : PRISE ##)."))
     (T
-     (setq p (ibanum:plan *ibanum-objs* m deb pas (atoi (get_tile "ordre")) (= (get_tile "forcer") "1"))
-           nch 0 k 0)
-     (foreach x p
-       (if (/= (cadr x) (cadr (car x))) (setq nch (1+ nch)))
-       (if (< k 500)
-         (add_list (strcat (cadr (car x)) "   »   " (if (= (cadr x) (cadr (car x))) "(inchangé)" (cadr x)))))
-       (setq k (1+ k)))
-     (end_list)
+     (setq p (ibanum:plan *ibanum-objs* m deb pas (atoi (get_tile "ordre")) *ibanum-prem*) nch 0)
+     (foreach x p (if (/= (cadr x) (cadr (car x))) (setq nch (1+ nch))))
      (setq *ibanum-plan* p)
-     (set_tile "bilan"
-       (if p
-         (strcat (itoa (length p)) " texte(s) numéroté(s), " (itoa nch) " vont changer, "
-                 (itoa (- (length *ibanum-objs*) (length p))) " ignoré(s).")
-         "Aucun texte ne suit ce modèle : corrigez-le ou cochez « Réécrire aussi... ».")))))
+     (if p
+       (progn
+         (set_tile "bilan" (strcat (itoa (length p)) " texte(s) numéroté(s), " (itoa nch) " vont changer."))
+         (set_tile "bilan2" (strcat "Du premier :  " (cadr (car (car p))) "  »  " (cadr (car p))
+                                    "      au dernier :  " (cadr (car (last p))) "  »  " (cadr (last p)))))
+       (set_tile "bilan" "Aucun texte ne suit ce modèle : corrigez-le."))))
+)
 (defun ibanum:valider ()
   (ibanum:maj)
   (if *ibanum-plan* (done_dialog 1)))
@@ -6003,57 +6014,58 @@
         (setq n (1+ n)))))
   (command "_.UNDO" "_E")
   n)
-(defun ibanum:lancer (/ ss m nums deb id r k ex msg)
+(defun ibanum:premier (/ s e r)
+  (while (and (null r) (setq s (nentsel "\nCliquez le PREMIER texte (celui qui commence la numérotation) <Entrée = automatique> : ")))
+    (setq e (car s))
+    (foreach o *ibanum-objs* (if (equal (car o) e) (setq r o)))
+    (if (null r) (princ "\nCe texte n'est pas dans la sélection : cliquez un des textes choisis.")))
+  r
+)
+(defun ibanum:lancer (/ ss m nums deb id r k msg)
+  (setq *ibanum-prem* nil)
   (princ "\nSélectionnez les textes à renuméroter (textes, textes multilignes, blocs à attributs) : ")
   (if (setq ss (ssget '((0 . "TEXT,MTEXT,INSERT"))))
     (setq *ibanum-objs* (ibanum:objets ss)))
   (cond
     ((null ss) (setq msg "Renumérotation : rien de sélectionné."))
     ((null *ibanum-objs*) (setq msg "Renumérotation : aucun texte dans la sélection."))
-    ((not (and (setq id (ibanum:dcl)) (> id 0) (new_dialog "iba_numerote" id)))
-     (setq msg "Renumérotation : impossible d'ouvrir la fenêtre."))
     (T
-     (setq m (ibanum:deviner (mapcar 'cadr *ibanum-objs*)) ex (cadr (car *ibanum-objs*)))
-     (foreach o *ibanum-objs* (if (and (null (ibanum:blocs ex)) (ibanum:blocs (cadr o))) (setq ex (cadr o))))
+     (setq *ibanum-prem* (ibanum:premier)
+           m (ibanum:deviner (if *ibanum-prem*
+                               (cons (cadr *ibanum-prem*) (mapcar 'cadr (ibanum:sauf *ibanum-prem* *ibanum-objs*)))
+                               (mapcar 'cadr *ibanum-objs*))))
      (if (ibanum:modele m)
        (foreach o *ibanum-objs*
          (if (car (setq k (ibanum:lire (cadr o) (ibanum:modele m)))) (setq nums (cons (car k) nums)))))
-     (setq deb (if nums (apply 'min nums) 1))
-     (set_tile "info" (strcat (itoa (length *ibanum-objs*)) " texte(s) sélectionné(s). Remplacez la partie qui change par #."))
-     (set_tile "exemple" (strcat "Texte du plan :   " ex "      ->   modèle proposé :   " m))
-     (set_tile "modele" m)
-     (set_tile "debut" (itoa deb))
-     (set_tile "pas" (itoa (if *ibanum-pas* *ibanum-pas* 1)))
-     (start_list "ordre")
-     (foreach o *IBANUM:ORDRES* (add_list o))
-     (end_list)
-     (set_tile "ordre" (itoa (cond ((null nums) (if (and *ibanum-ordre* (> *ibanum-ordre* 0)) *ibanum-ordre* 1))
-                                   (*ibanum-ordre*)
-                                   (0))))
-     (set_tile "forcer" (if *ibanum-forcer* "1" "0"))
-     (ibanum:maj)
-     (foreach k '("modele" "debut" "pas" "ordre" "forcer" "maj") (action_tile k "(ibanum:maj)"))
-     (action_tile "accept" "(setq *ibanum-pas* (atoi (get_tile \"pas\")) *ibanum-ordre* (atoi (get_tile \"ordre\")) *ibanum-forcer* (= (get_tile \"forcer\") \"1\")) (ibanum:valider)")
-     (action_tile "cancel" "(done_dialog 0)")
-     (setq r (start_dialog))
-     (unload_dialog id)
-     (setq msg (if (and (= r 1) *ibanum-plan*)
-                 (strcat "Renumérotation : " (itoa (ibanum:appliquer *ibanum-plan*)) " texte(s) renuméroté(s). U pour annuler.")
-                 "Renumérotation annulée : rien n'a changé."))))
-  (setq *ibanum-objs* nil *ibanum-plan* nil)
+     (setq k (if (and *ibanum-prem* (ibanum:modele m)) (car (ibanum:lire (cadr *ibanum-prem*) (ibanum:modele m))))
+           deb (cond (k) ((and nums (null *ibanum-prem*)) (apply 'min nums)) (T 1)))
+     (if (not (and (setq id (ibanum:dcl)) (> id 0) (new_dialog "iba_numerote" id)))
+       (setq msg "Renumérotation : impossible d'ouvrir la fenêtre.")
+       (progn
+         (set_tile "info" (strcat (itoa (length *ibanum-objs*)) " texte(s) sélectionné(s)"
+                                  (if *ibanum-prem* (strcat ", premier cliqué : " (cadr *ibanum-prem*)) ", premier : automatique") "."))
+         (set_tile "exemple" (strcat "La partie qui change est remplacée par # :   " m))
+         (set_tile "modele" m)
+         (set_tile "debut" (itoa deb))
+         (set_tile "pas" (itoa (if *ibanum-pas* *ibanum-pas* 1)))
+         (start_list "ordre")
+         (foreach o *IBANUM:ORDRES* (add_list o))
+         (end_list)
+         (set_tile "ordre" (itoa (cond (nums (if *ibanum-ordre* *ibanum-ordre* 0))
+                                       ((and *ibanum-ordre* (> *ibanum-ordre* 0)) *ibanum-ordre*)
+                                       (1))))
+         (ibanum:maj)
+         (foreach k '("modele" "debut" "pas" "ordre") (action_tile k "(ibanum:maj)"))
+         (action_tile "accept" "(setq *ibanum-pas* (atoi (get_tile \"pas\")) *ibanum-ordre* (atoi (get_tile \"ordre\"))) (ibanum:valider)")
+         (action_tile "cancel" "(done_dialog 0)")
+         (setq r (start_dialog))
+         (unload_dialog id)
+         (setq msg (if (and (= r 1) *ibanum-plan*)
+                     (strcat "Renumérotation : " (itoa (ibanum:appliquer *ibanum-plan*)) " texte(s) renuméroté(s). U pour annuler.")
+                     "Renumérotation annulée : rien n'a changé."))))))
+  (setq *ibanum-objs* nil *ibanum-plan* nil *ibanum-prem* nil)
   (princ (strcat "\n" msg))
   msg)
-(defun c:IBANUMEROTE (/ *error* ce)
-  (defun *error* (msg)
-    (if ce (setvar "CMDECHO" ce))
-    (if (not (wcmatch (strcase msg) "*CANCEL*,*ANNUL*,*QUIT*,*EXIT*")) (princ (strcat "\nIBANUMEROTE : " msg)))
-    (setq *ibanum-objs* nil *ibanum-plan* nil)
-    (princ))
-  (setq ce (getvar "CMDECHO"))
-  (setvar "CMDECHO" 0)
-  (ibanum:lancer)
-  (setvar "CMDECHO" ce)
-  (princ))
 
 (defun ecl:ligne-outil (key nom desc)
   (strcat "    : row { : button { key = \"" key "\"; label = \"" nom "\"; width = 30; fixed_width = true; }"
@@ -6112,5 +6124,6 @@
   fin
 )
 (defun c:IBATEST () (ecl:lancer "accueil"))
+(setq c:IBANUMEROTE nil)
 (princ "\nIBA TEST chargé : tapez IBATEST (rails Grand Frais, luminaires, vérification du câblage, câble automatique, fond de plan, tableau vierge, raccords).")
 (princ)
