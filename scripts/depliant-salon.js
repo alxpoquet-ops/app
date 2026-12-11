@@ -87,14 +87,20 @@ h2 { margin: 0; font-size: 21pt; line-height: 1.05; font-weight: 800; letter-spa
 /* PAGE 2 : ce qu'un site change */
 .p2 .eti { top: 12mm; }
 .p2 h2 { top: 17mm; }
-.p2 .lead { top: 37mm; margin: 0; font-size: 10pt; line-height: 1.45; font-weight: 500; color: #3B3750; }
-.p2 ol { top: 56mm; margin: 0; padding: 0; list-style: none; }
-.p2 li { display: grid; grid-template-columns: 10mm 1fr; padding: 3.1mm 0; border-top: .25mm solid #DDD5C6; }
+.p2 .lead { top: 33mm; margin: 0; font-size: 10pt; line-height: 1.45; font-weight: 500; color: #3B3750; }
+.p2 ol { top: 47mm; margin: 0; padding: 0; list-style: none; }
+.p2 li { display: grid; grid-template-columns: 10mm 1fr; padding: 2.3mm 0; border-top: .25mm solid #DDD5C6; }
 .p2 li:first-child { border-top: 0; padding-top: 0; }
 .p2 li .n { font-size: 9pt; font-weight: 800; color: #5B3FC4; padding-top: .5mm; font-variant-numeric: tabular-nums; }
 .p2 li b { display: block; font-size: 11.5pt; font-weight: 800; letter-spacing: -.015em; line-height: 1.2; }
 .p2 li span.t { display: block; font-size: 9.2pt; line-height: 1.38; font-weight: 500; color: #4A4660; margin-top: .6mm; }
-.p2 .citation { bottom: 13mm; margin: 0; padding: 4mm 5mm; background: #EDE6FF; border-radius: 3mm; font-size: 10pt; line-height: 1.4; font-weight: 700; color: #3A2A86; }
+.p2 .jeu { bottom: 13mm; margin: 0; padding: 3.6mm 32mm 3.6mm 5mm; background: #FFF1C9; border: .35mm solid #F2B83A; border-radius: 3mm; }
+.p2 .jeu .eti { position: static; color: #9A6A00; }
+.p2 .jeu h3 { margin: .8mm 0 1.2mm; font-size: 14pt; line-height: 1.1; font-weight: 800; letter-spacing: -.02em; color: #1D1A2B; }
+.p2 .jeu p.t { margin: 0; font-size: 9.2pt; line-height: 1.4; font-weight: 500; color: #3B3750; }
+.p2 .jeu p.d { margin: 1.8mm 0 0; font-size: 9pt; line-height: 1.35; font-weight: 800; color: #1D1A2B; }
+.p2 .jeu svg.rm { position: absolute; right: 3.5mm; bottom: 3.5mm; width: 25mm; height: 25mm; }
+.p1 .atouts span.jeu { background: #F2B83A; border-color: #F2B83A; }
 
 /* PAGE 3 : tout est compris */
 .p3 .eti { top: 12mm; }
@@ -144,12 +150,14 @@ const p1 = `<section class="page p1">
   <h1 class="z"><span class="envie">Envie d’être vu&nbsp;?</span><span class="site">Votre site internet professionnel</span></h1>
   <div class="z prix"><b>${prix}<small>€</small></b><span>seulement</span></div>
   <p class="z sous">Créé pour vous par notre équipe, <b>avec vos photos et à vos couleurs</b>. Ensuite, vous le modifiez vous-même, <b>à l’infini</b>, depuis votre espace client.</p>
-  <div class="z atouts"><span>${pagesG} pages Google comprises</span><span>Modifiable à l’infini</span><span>${moisOff} mois d’hébergement offerts</span><span>Boutique possible</span></div>
+  <div class="z atouts"><span>${pagesG} pages Google comprises</span><span>Modifiable à l’infini</span><span>${moisOff} mois d’hébergement offerts</span><span>Boutique possible</span><span class="jeu">Un site à gagner, deux fois par an</span></div>
   <div class="bande">${m('mochi')}${m('chaton')}${m('dino')}${m('gelee')}${m('fantome')}</div>
   <div class="noir"></div>
   <div class="z bas"><p><b>Une petite équipe des Ardennes</b>, à votre service pour vous rendre visible sur internet.</p><div class="url">${site}</div></div>
 </section>`;
 
+// Le jeu des Rubans : deux tirages par an, le 1er juin et le 1er décembre à 18 h (heure de Paris), includes/concours.php
+const tirage = (() => { const n = new Date(), min = n.getTime() + 7 * 864e5; for (let y = n.getFullYear(); ; y++) for (const [m, nom] of [[5, 'juin'], [11, 'décembre']]) if (Date.UTC(y, m, 1, 16) >= min) return `1er ${nom} ${y}`; })();
 const gains = [
   ['On vous trouve sur Google', `Votre métier, votre ville, vos services : ${pagesG} pages écrites pour qu’on tombe sur vous sont comprises.`],
   ['Ouvert même quand vous êtes fermé', 'Horaires, adresse, photos, services : tout est là, jour et nuit, sur le téléphone de vos clients.'],
@@ -163,7 +171,12 @@ const p2 = `<section class="page p2">
   <h2 class="z">Ce qu’un site change pour vous</h2>
   <p class="z lead">Avant de pousser une porte ou de passer un appel, on cherche presque toujours sur son téléphone. Un site, c’est votre vitrine ouverte en permanence.</p>
   <ol class="z">${gains.map(([t, d], i) => `<li><span class="n">0${i + 1}</span><span><b>${t}</b><span class="t">${d}</span></span></li>`).join('')}</ol>
-  <p class="z citation">Une page Facebook ne suffit plus : sur votre site, c’est vous qui décidez de tout, et il travaille pour vous même pendant que vous dormez.</p>
+  <div class="z jeu">${petit('ruban', { cls: 'rm', humeur: 'ravi' })}
+    <p class="eti">Le jeu des Rubans</p>
+    <h3>Un site internet à gagner&nbsp;!</h3>
+    <p class="t">Dix Rubans, de petits monstres cadeaux, se cachent sur notre site. Créez votre espace client (c’est gratuit), trouvez-les tous et participez au tirage au sort.</p>
+    <p class="d">Deux tirages par an, le 1er juin et le 1er décembre. Prochain tirage le ${tirage}. Règlement sur le site.</p>
+  </div>
   <div class="num" style="left:9mm">2</div>
 </section>`;
 

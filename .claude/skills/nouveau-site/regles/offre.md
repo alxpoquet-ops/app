@@ -2,15 +2,15 @@
 
 `src/config.js` fait foi. Si un prix diffère entre ce fichier et la configuration, c'est la configuration qui a raison : corrige ce fichier.
 
-## Deux sites, « votre site dès 400 € »
+## Deux sites, « votre site dès 500 € »
 
 Le Site Maxi s'appelle **Site Ultra** depuis le 6 décembre 2026 (Alex). « Maxi » ne désigne plus que l'ancien abonnement (aujourd'hui « Évolution ») et un monstre : on ne dit plus « Site Maxi ».
 
-- **Site Starter : 400 € la création.** Le site comme avant : les parties essentielles (accueil, présentation, services et tarifs, galerie, questions fréquentes, contact), rempli avec les informations et les photos du client, **plus 5 pages de visibilité Google comprises**. Pas de boutique. Type de commande : `une-page`.
-- **Site Ultra : 800 € la création.** Tout le Starter, **la boutique en ligne complète** (produits et services en nombre illimité, panier, paiement sécurisé par carte bancaire, Apple Pay et Google Pay avec Stripe, aussi PayPal, virement, chèque ou paiement à la livraison au choix, achat sans compte obligatoire, e-mails de commande, livraison et retrait réglés par le client, catalogue, prix et promotions gérés par lui depuis « Ma boutique »), **20 pages de visibilité Google comprises**, et **le nom de domaine offert** s'il est libre. Type de commande : `boutique`.
+- **Site Starter : 500 € la création** (depuis le 11 décembre 2026, Alex : « un site à 500 euros et 250 l'option boutique » ; avant : 400 €). Le site comme avant : les parties essentielles (accueil, présentation, services et tarifs, galerie, questions fréquentes, contact), rempli avec les informations et les photos du client, **plus 5 pages de visibilité Google comprises**. Pas de boutique. Type de commande : `une-page`.
+- **Site Ultra : 750 € la création** (le Starter et la boutique à 250 € de plus ; avant : 800 €). Tout le Starter, **la boutique en ligne complète** (produits et services en nombre illimité, panier, paiement sécurisé par carte bancaire, Apple Pay et Google Pay avec Stripe, aussi PayPal, virement, chèque ou paiement à la livraison au choix, achat sans compte obligatoire, e-mails de commande, livraison et retrait réglés par le client, catalogue, prix et promotions gérés par lui depuis « Ma boutique »), **20 pages de visibilité Google comprises**, et **le nom de domaine offert** s'il est libre. Type de commande : `boutique`.
 - **Avec les deux : 6 mois de forfait Mini offerts.** Ils sont crédités tout seuls au paiement de la commande (seulement si le client prend le forfait Mini) ; le forfait démarre à la mise en ligne du site et ne coûte rien pendant ces 6 mois. Aucun agent n'a rien à faire pour ça : on le dit juste au client, sans se tromper. Plus de « première année offerte » ni de « 12 mois offerts ».
 - **Le nom de domaine.** Le client qui n'en a pas : **50 € de plus à la commande, une seule fois**, pour l'achat du nom de domaine à son nom, les réglages, la liaison avec le serveur des Minis Monstres et le https. **Offert avec le Site Ultra** si le nom est libre. Le client qui garde son nom de domaine ne paie rien de plus (et n'a plus de mois offert pour ça). Le renouvellement chaque année du nom de domaine acheté par nous est compris dans le forfait Mini.
-- **Offre de lancement : -20 %** sur la création avec le code **LANCEMENT20** (case « Code promo » en commandant), jusqu'au 31 janvier 2027 : Site Starter 320 €, Site Ultra 640 €. Un seul code par commande ; le nom de domaine (50 €) n'est pas remisé. Les prix affichés restent « dès 400 € » ; jamais de prix barré ni de « au lieu de ».
+- **Offre de lancement : -20 %** sur la création avec le code **LANCEMENT20** (case « Code promo » en commandant), jusqu'au 31 janvier 2027 : Site Starter 400 €, Site Ultra 600 €. Un seul code par commande ; le nom de domaine (50 €) n'est pas remisé. Les prix affichés restent « dès 500 € » ; jamais de prix barré ni de « au lieu de ».
 - **Les pages de visibilité Google comprises** (5 ou 20) sont faites par le constructeur **avec le site** et partent avec lui : le chantier les donne dans `pages_google_comprises` (0 pour une commande d'avant le 6 décembre 2026). Sujets choisis pour l'activité et la ville du client (règles de `google`, partie 2).
 - **Page de visibilité Google en plus : 10 € la page**, à l'unité ou en pack de 5 ou 10. Commandée depuis l'espace client, écrite et mise en ligne automatiquement par l'atelier, puis annoncée au client par e-mail.
 - Les anciennes commandes (Site Essentiel à 749 €, option e-commerce à + 200 €, ancien Site Visibilité, commandes d'avant le 6 décembre 2026) se font comme prévu à leur commande, avec les mois offerts qui leur ont été crédités.
@@ -37,7 +37,7 @@ Pour chaque commande, `GET /aled08/v1/atelier/chantiers` donne `type`, `pages_go
 
 ## Ce qu'on dit d'un prix
 
-Cerise, le Répondeur, Jarvis et tous les agents disent les mêmes prix, ceux-ci, et seulement ceux-ci : **Site Starter 400 €, Site Ultra 800 €, -20 % avec LANCEMENT20 jusqu'au 31 janvier 2027, nom de domaine 50 € (offert avec le Site Ultra), 6 mois de forfait Mini offerts, puis 9 € par mois sans engagement.** Le Répondeur ne dit que ce qui est dans ses `faits` (tirés de la même configuration). Un devis, un prix négocié, un cas particulier : c'est pour Alex (`escalade`).
+Cerise, le Répondeur, Jarvis et tous les agents disent les mêmes prix, ceux-ci, et seulement ceux-ci : **Site Starter 500 €, Site Ultra 750 €, -20 % avec LANCEMENT20 jusqu'au 31 janvier 2027, nom de domaine 50 € (offert avec le Site Ultra), 6 mois de forfait Mini offerts, puis 9 € par mois sans engagement.** Le Répondeur ne dit que ce qui est dans ses `faits` (tirés de la même configuration). Un devis, un prix négocié, un cas particulier : c'est pour Alex (`escalade`).
 
 ## Ce qu'on promet
 
@@ -50,7 +50,7 @@ Cerise, le Répondeur, Jarvis et tous les agents disent les mêmes prix, ceux-ci
 
 | On dit | On ne dit plus |
 |---|---|
-| « votre site dès 400 € », « le Site Starter », « le Site Ultra » | « Site Essentiel », « Site Maxi », « option e-commerce », « au lieu de », « première année offerte » |
+| « votre site dès 500 € », « le Site Starter », « le Site Ultra » | « Site Essentiel », « Site Maxi », « option e-commerce », « au lieu de », « première année offerte » |
 | « Mes modifications » (l'onglet) | « Mes demandes » |
 | « Modifier mon site moi-même » (le bouton) | |
 | « la boutique du Site Ultra » | « Site Boutique », « option e-commerce » |

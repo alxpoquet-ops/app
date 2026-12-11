@@ -188,7 +188,7 @@ function aled08e_px_offre_exclusive($r) {
     return (int) $r > $site;
 }
 function aled08e_px_remise_de($id) { $r = $id ? (int) aled08e_px_meta($id, 'remise', 0) : 0; return $r > 0 ? $r : aled08e_px_offre()['remise']; }
-/* Le prix de création du Site Starter (data.json, type une-page : « dès 400 € »), et le prix avec la remise du mail */
+/* Le prix de création du Site Starter (data.json, type une-page : « dès 500 € »), et le prix avec la remise du mail */
 function aled08e_px_prix() {
     $t = aled08e_type('une-page');
     $prix = (float) ($t['price'] ?? (aled08e_data()['creation']['prix'] ?? 0));

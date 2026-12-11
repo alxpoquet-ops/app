@@ -32,9 +32,9 @@ function aled08e_bsite_faits() {
     $f = [];
     $f[] = 'Les Minis Monstres : un petit studio français qui crée des sites internet pour les commerçants, artisans et associations. C’est l’équipe qui conçoit les sites et qui les met en ligne. La bande : Cerise la secrétaire, Bricou le constructeur, Plume la rédactrice, Mirette la spécialiste visibilité, Mochi l’organisateur.';
     $f[] = 'Phrase clé : avoir une activité sans site internet, c’est comme posséder une magnifique vitrine dans une rue où personne ne passe.';
-    // 6 décembre 2026 : deux offres, le Site Starter (400 €, 5 pages Google) et le Site Ultra (ex-Site Maxi : 800 €, boutique, 20 pages,
+    // 6 décembre 2026 : deux offres, le Site Starter (500 € depuis le 11 décembre 2026, 5 pages Google) et le Site Ultra (ex-Site Maxi : 750 €, boutique, 20 pages,
     // nom de domaine offert s'il est libre), chacun avec 6 mois de forfait Mini offerts ; le nom de domaine acheté par nous : 50 € avec le Starter
-    $f[] = 'Deux offres, « votre site dès ' . aled08e_euro_txt($c['prix'] ?? 400) . ' » :';
+    $f[] = 'Deux offres, « votre site dès ' . aled08e_euro_txt($c['prix'] ?? 500) . ' » :';
     foreach ((array) ($D['types'] ?? []) as $t) if (empty($t['retire']) && empty($t['horsOffre'])) $f[] = $t['name'] . ' : ' . aled08e_euro_txt($t['price']) . ' la création' . (!empty($t['but']) ? ' (pour ' . mb_strtolower($t['but']) . ')' : '') . '. Il comprend : ' . implode(', ', (array) ($t['inclus'] ?? [])) . '.';
     // Le transfert d'un site WordPress existant (30 novembre 2026)
     if ($trf = aled08e_type('transfert')) $f[] = 'Déjà un site WordPress qui plaît ? On le transfère chez nous tel qu’il est pour ' . aled08e_euro_txt($trf['price']) . ' une fois, puis le forfait Mini (' . aled08e_euro_txt((float) (aled08e_forfait('base')['month'] ?? 9)) . ' par mois, sans engagement). WordPress seulement. Page : ' . home_url('/transfert-de-site/');

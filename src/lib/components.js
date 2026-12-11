@@ -206,10 +206,10 @@ function payBox() {
 }
 
 // ---------------------------------------------------------------- l'offre (21 novembre 2026) : un site, une option e-commerce, puis Autonomie ou Mini
-// 6 décembre 2026 : deux offres. ESSENTIEL (nom gardé) = le Site Starter (400 €), BOUTIQUE_T = MAXI = le Site Ultra (800 €, ex-Maxi).
+// 6 décembre 2026 : deux offres. ESSENTIEL (nom gardé) = le Site Starter (500 € depuis le 11 décembre 2026), BOUTIQUE_T = MAXI = le Site Ultra (750 €, ex-Maxi).
 // ECOMMERCE : ce que l'Ultra ajoute (la boutique), pour les textes qui en parlent.
 const ESSENTIEL = offreSite.site, BOUTIQUE_T = offreSite.avecBoutique, MAXI = offreSite.maxi, ECOMMERCE = offreSite.option;
-// « Votre site dès 400 € »
+// « Votre site dès 500 € » (creation.prix)
 const DES = `dès ${euro(offreSite.starter.price)}`;
 // L'offre de lancement (config : lancement), sous le prix d'une carte : la date de fin et le prix d'après, sans prix barré.
 const enLancement = () => lancement.actif && new Date() <= new Date(lancement.jusquau + 'T23:59:59');

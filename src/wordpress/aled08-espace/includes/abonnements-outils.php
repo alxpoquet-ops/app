@@ -1062,7 +1062,7 @@ function aled08e_ateliers_cartes_html($uid, $site) {
 /* « Mon site » pour un compte sans site : une jolie porte vers /creer-mon-site/ */
 function aled08e_site_porte_html() {
     $D = aled08e_data();
-    $prix = (int) ($D['creation']['prix'] ?? 400);
+    $prix = (int) ($D['creation']['prix'] ?? 500);
     $mini = aled08e_forfait('base');
     $at = [];
     foreach ((array) ($D['ateliers'] ?? []) as $a) if (($a['id'] ?? '') === 'sites') $at = $a;

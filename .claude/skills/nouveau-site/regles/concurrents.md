@@ -69,11 +69,11 @@ Repères tirés de comparatifs publics. Ce ne sont pas des grilles officielles :
 | Un abonnement tout compris (Simplébo, Solocal et autres) | Environ 39 à 129 € par mois | On s'occupe de tout, mais on paie chaque mois, longtemps, et le site ne s'emporte pas toujours |
 | Un indépendant | Environ 1 500 à 3 000 € un site vitrine, puis l'entretien | Sur mesure, mais cher et plus long |
 | Une agence | Souvent 2 000 à 5 000 €, puis 100 à 300 € par mois | Une équipe, mais un budget hors de portée d'une petite activité |
-| **Les Minis Monstres** | **Dès 400 € la création** (Site Starter, 5 pages Google comprises ; Site Ultra 800 € avec la boutique, 20 pages Google et le nom de domaine offert), 6 mois de forfait Mini offerts, puis 0 ou 9 € par mois | Fait pour vous en moins d’une semaine, modifiable par vous-même, sans engagement, et le site s'emporte |
+| **Les Minis Monstres** | **Dès 500 € la création** (Site Starter, 5 pages Google comprises ; Site Ultra 750 € avec la boutique, 20 pages Google et le nom de domaine offert), 6 mois de forfait Mini offerts, puis 0 ou 9 € par mois | Fait pour vous en moins d’une semaine, modifiable par vous-même, sans engagement, et le site s'emporte |
 
 **Ce qui nous distingue, et que chaque site livré doit prouver :**
 
-1. **Le prix total.** Sur trois ans, 400 € plus 30 mois à 9 € (les 6 premiers sont offerts) font 670 €, 720 € avec le nom de domaine acheté par nous (50 €). Un abonnement à 39 € par mois en fait plus de 1 400.
+1. **Le prix total.** Sur trois ans, 500 € plus 30 mois à 9 € (les 6 premiers sont offerts) font 770 €, 820 € avec le nom de domaine acheté par nous (50 €). Un abonnement à 39 € par mois en fait plus de 1 400.
 2. **La vitesse.** En ligne en moins d’une semaine une fois le questionnaire rempli.
 3. **Le client garde la main.** Il modifie ses textes et ses photos lui-même, à volonté, et demande le reste.
 4. **Pas de piège.** Sans engagement, prix affichés, export du site possible.

@@ -465,16 +465,16 @@ En cas de désaccord, le client écrit d’abord par ${contact} : la plupart des
     path: '/jeu-concours/',
     name: 'Règlement du jeu-concours',
     title: `Règlement du jeu-concours des Rubans | Les Minis Monstres`,
-    description: `Chaque année, un site internet à gagner : trouvez les 10 Rubans cachés sur le site et participez au tirage au sort du 25 novembre. Gratuit, sans achat.`,
-    lead: 'Dix petits monstres cadeaux se cachent sur le site. Trouvez-les tous et tentez de gagner un site internet offert, au tirage du 25 novembre.',
-    updated: '2026-12-06', // 6 décembre 2026 : le lot est le Site Starter (le Site Ultra, ex-Maxi, en payant la différence). 26 novembre 2026 : une manche par an, tirage le 25 novembre (anniversaire des Minis Monstres), plus de compte à rebours
+    description: `Un site internet à gagner deux fois par an : trouvez les 10 Rubans cachés sur le site, tirages le 1er juin et le 1er décembre. Gratuit, sans achat.`,
+    lead: 'Dix petits monstres cadeaux se cachent sur le site. Trouvez-les tous et tentez de gagner un site internet offert : deux tirages par an, le 1er juin et le 1er décembre.',
+    updated: '2026-12-11', // 11 décembre 2026 : deux manches par an, tirages le 1er juin et le 1er décembre à 18 h. 6 décembre 2026 : le lot est le Site Starter (le Site Ultra, ex-Maxi, en payant la différence). 26 novembre 2026 : une manche par an, tirage le 25 novembre (anniversaire des Minis Monstres), plus de compte à rebours
     body: `## 1. Organisateur
 
 Le jeu est organisé par Les Minis Monstres, ${exploitant}, ${addr}, ${SIRET_PRET ? `SIRET ${L.siret}` : `SIREN ${L.siren}`}.
 
 ## 2. Le principe
 
-Le jeu se joue en **une manche par an**, avec **un tirage au sort chaque 25 novembre**, le jour anniversaire des Minis Monstres. Pendant une manche, **dix Rubans**, les petits monstres cadeaux, se cachent sur le site des Minis Monstres, deux dans chacune de ces catégories :
+Le jeu se joue en **deux manches par an**, avec **un tirage au sort le 1er juin et un autre le 1er décembre**. Pendant une manche, **dix Rubans**, les petits monstres cadeaux, se cachent sur le site des Minis Monstres, deux dans chacune de ces catégories :
 
 1. la page d’accueil du site ;
 2. l’espace client ;
@@ -486,7 +486,7 @@ Le jeu se joue en **une manche par an**, avec **un tirage au sort chaque 25 nove
 
 Quand vous avez trouvé les dix, vous donnez votre adresse e-mail et votre numéro de portable, et vous acceptez ce règlement : vous participez au tirage au sort de la manche.
 
-Le 25 novembre, le tirage a lieu automatiquement, puis une nouvelle manche commence pour l’année suivante : les Rubans changent de cachette, et il faut les retrouver tous les dix pour participer de nouveau.
+Le jour du tirage, il a lieu automatiquement, puis une nouvelle manche commence aussitôt : les Rubans changent de cachette, et il faut les retrouver tous les dix pour participer de nouveau.
 
 ## 3. Qui peut participer
 
@@ -503,7 +503,7 @@ Participer ne coûte rien et n’oblige à rien acheter. L’espace client se cr
 
 ## 5. Dates
 
-Chaque manche dure un an : le tirage a lieu le 25 novembre à 18 h, heure de Paris. La date du prochain tirage est affichée dans l’espace client et sur la page d’accueil du site. Le jeu peut être suspendu ou arrêté par l’organisateur ; il l’annonce alors sur le site.
+Chaque manche dure environ six mois : le tirage a lieu le 1er juin ou le 1er décembre, à 18 h, heure de Paris. La manche en cours le 11 décembre 2026 est tirée le 1er juin 2027. La date du prochain tirage est affichée dans l’espace client et sur la page d’accueil du site. Le jeu peut être suspendu ou arrêté par l’organisateur ; il l’annonce alors sur le site.
 
 ## 6. Le lot
 
@@ -522,7 +522,7 @@ Aucun lot ne peut être échangé contre de l’argent, ni cédé à une autre p
 
 ## 7. Le tirage au sort et le gagnant
 
-Chaque 25 novembre, un tirage au sort désigne un gagnant parmi les participations valables. Il est fait par ordinateur, entièrement au hasard.
+Le 1er juin et le 1er décembre, un tirage au sort désigne un gagnant parmi les participations valables. Il est fait par ordinateur, entièrement au hasard.
 
 **Le gagnant est prévenu par e-mail**, à l’adresse qu’il a donnée. S’il est déjà client, son année offerte est ajoutée le jour même. Sinon, cet e-mail contient un **code personnel, valable 30 jours**, utilisable seulement depuis son compte. Le gagnant commande son site sur la page « Créer mon site » en tapant ce code : il fait les mêmes démarches qu’un client (nom de domaine, coordonnées, puis le questionnaire de création), sans rien payer pour le ${ESS.name}, et son forfait ${mini.name} est offert pendant 6 mois. Sans commande dans les 30 jours, le lot est perdu.
 

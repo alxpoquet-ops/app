@@ -2,7 +2,8 @@
 /**
  * Le jeu-concours des Rubans, les petits monstres cadeaux (demandes d'Alex, 25 novembre 2026).
  *
- * LE JEU, UNE MANCHE PAR AN, TIRAGE LE 25 NOVEMBRE (l'anniversaire des Minis Monstres, Alex, 26 novembre 2026), 100 % AUTOMATIQUE
+ * LE JEU, DEUX MANCHES PAR AN, TIRAGES LE 1ER JUIN ET LE 1ER DÉCEMBRE À 18 H (Alex, 11 décembre 2026 ; avant : une manche par an,
+ *  tirage le 25 novembre), 100 % AUTOMATIQUE
  *  - Pendant une manche, DIX Rubans se cachent sur le site, deux par catégorie du règlement (/jeu-concours/) : la page d'accueil,
  *    l'espace client, les mini-tutos, la page Tarifs et les questions fréquentes. À chaque manche, leurs cachettes changent
  *    (tirées dans une réserve d'endroits bien visibles, jamais les mêmes que la manche d'avant).
@@ -11,7 +12,7 @@
  *  - Dans l'espace client, un compteur flottant montre les Rubans trouvés, un indice pour chacun et la date du tirage.
  *  - Les dix trouvés : le joueur donne son e-mail et son numéro de portable (une participation par compte, par e-mail et par
  *    numéro ; les doublons d'appareil ou d'adresse internet sont signalés).
- *  - À la fin des 100 jours, le tirage se fait tout seul (random_int). Le gagnant reçoit un e-mail « Félicitations » avec un code
+ *  - À la fin de la manche, le tirage se fait tout seul (random_int). Le gagnant reçoit un e-mail « Félicitations » avec un code
  *    personnel (GAGNANT-…), valable 30 jours, à taper dans « Créer mon site » : il suit le même parcours qu'un client, sans rien
  *    payer pour le Site Starter (le Site Ultra : seule la différence), et son forfait Mini est offert 6 mois (includes/commandes.php). Alex reçoit une copie.
  *    Puis une nouvelle manche commence, avec de nouvelles cachettes.
@@ -195,16 +196,23 @@ function aled08e_concours_inscrits($id) {
 }
 
 /* ---------- les manches et le tirage ---------- */
-/* Un tirage par an, le jour anniversaire des Minis Monstres : le 25 novembre à 18 h, heure de Paris (Alex, 26 novembre 2026).
-   Le prochain 25 novembre à venir (au moins 7 jours plus tard : une manche ouverte le 24 novembre se tire l'année d'après). */
+/* Deux tirages par an, le 1er juin et le 1er décembre à 18 h, heure de Paris (Alex, 11 décembre 2026 ; avant : le 25 novembre).
+   Le prochain de ces deux jours à venir, au moins 7 jours plus tard (une manche ouverte le 28 mai se tire le 1er décembre). */
+define('ALED08E_CONCOURS_TIRAGES', ['06-01', '12-01']);
 function aled08e_concours_prochain_tirage($depuis = null) {
-    $d = new DateTime('@' . (int) ($depuis ?: time()));
+    $depuis = (int) ($depuis ?: time());
+    $d = new DateTime('@' . $depuis);
     $d->setTimezone(wp_timezone());
-    $t = new DateTime($d->format('Y') . '-11-25 18:00:00', wp_timezone());
-    if ($t->getTimestamp() < (int) ($depuis ?: time()) + 7 * DAY_IN_SECONDS) $t->modify('+1 year');
-    return $t->getTimestamp();
+    $y = (int) $d->format('Y');
+    for ($a = $y; $a <= $y + 1; $a++) foreach (ALED08E_CONCOURS_TIRAGES as $md) {
+        $t = new DateTime($a . '-' . $md . ' 18:00:00', wp_timezone());
+        if ($t->getTimestamp() >= $depuis + 7 * DAY_IN_SECONDS) return $t->getTimestamp();
+    }
+    return $depuis + 180 * DAY_IN_SECONDS;
 }
-function aled08e_concours_date_tirage($fin) { return wp_date('j F Y', (int) $fin); }
+/* Les dates des tirages, en toutes lettres : « le 1er juin et le 1er décembre » */
+function aled08e_concours_dates_txt() { return 'le 1er juin et le 1er décembre'; }
+function aled08e_concours_date_tirage($fin) { $j = wp_date('j', (int) $fin); return ($j === '1' ? '1er' : $j) . ' ' . wp_date('F Y', (int) $fin); }
 function aled08e_concours_nouvelle_manche($e, $jours = 0) {
     $jours = $jours ?: (int) ($e['jours'] ?: ALED08E_MANCHE_JOURS);
     $e['manche'] = (int) $e['manche'] + 1;
@@ -212,7 +220,7 @@ function aled08e_concours_nouvelle_manche($e, $jours = 0) {
     $e['ouvert'] = true;
     $e['ouvert_le'] = current_time('mysql');
     $e['debut'] = time();
-    // un nombre de jours donné à la main (« ouvrir » avec { jours: N }) reste possible ; sinon, le prochain 25 novembre
+    // un nombre de jours donné à la main (« ouvrir » avec { jours: N }) reste possible ; sinon, le prochain 1er juin ou 1er décembre
     $e['fin'] = $jours !== ALED08E_MANCHE_JOURS && $jours > 0 ? time() + $jours * DAY_IN_SECONDS : aled08e_concours_prochain_tirage();
     $e['jours'] = $jours;
     $e['cachettes'] = aled08e_concours_choisir((array) $e['cachettes']);
@@ -373,10 +381,10 @@ function aled08e_concours_encart_html() {
     if (!aled08e_concours_ouvert() && !$g) return '';
     $h = '<div class="jr-encart">';
     $h .= '<span class="jr-art" aria-hidden="true">' . aled08e_monster('ruban') . '</span><div class="jr-corps">';
-    $h .= '<p class="jr-sur">Le jeu des Rubans</p><h2 class="jr-titre">Un site internet à gagner chaque année</h2>';
+    $h .= '<p class="jr-sur">Le jeu des Rubans</p><h2 class="jr-titre">Un site internet à gagner deux fois par an</h2>';
     if (aled08e_concours_ouvert()) {
         $h .= '<p>Dix Rubans, de petits monstres cadeaux, se cachent sur notre site. Créez votre espace client (c’est gratuit), trouvez-les tous et participez au tirage au sort. Déjà client ? Vous jouez aussi : à gagner, un an de forfait offert.</p>';
-        $h .= '<p class="jr-chrono">' . aled08e_icon('calendar-check') . '<span>Tirage au sort le <b>' . esc_html(aled08e_concours_date_tirage($e['fin'])) . '</b>, pour l’anniversaire des Minis Monstres</span></p>';
+        $h .= '<p class="jr-chrono">' . aled08e_icon('calendar-check') . '<span>Tirage au sort le <b>' . esc_html(aled08e_concours_date_tirage($e['fin'])) . '</b> (deux tirages par an, ' . aled08e_concours_dates_txt() . ')</span></p>';
         $h .= '<p class="jr-go"><a class="btn btn-primary" href="' . esc_url(aled08e_url() . '#inscription') . '">' . aled08e_icon('gift') . '<span>Je joue</span></a> <a class="jr-regl" href="' . esc_url(home_url('/jeu-concours/')) . '">Le règlement</a></p>';
     }
     if ($g) {
@@ -668,6 +676,18 @@ add_action('init', function () {
         aled08e_concours_sauver($e);
     }
 }, 45);
+
+/* Le passage aux deux tirages par an (11 décembre 2026) : la manche en cours est tirée au prochain 1er juin ou 1er décembre */
+add_action('init', function () {
+    if (get_option('aled08_concours_semestre') === '1') return;
+    $e = aled08e_concours_etat();
+    if (!empty($e['ouvert']) && (int) $e['fin'] > 0) {
+        $e['fin'] = aled08e_concours_prochain_tirage(time());
+        aled08e_concours_sauver($e);
+    }
+    update_option('aled08_concours_semestre', '1', false);
+    update_option('aled08_concours_annuel', '1', false);
+}, 46);
 
 /* Le passage au tirage annuel (26 novembre 2026) : une manche déjà ouverte sur 100 jours est tirée le prochain 25 novembre */
 add_action('init', function () {

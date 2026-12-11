@@ -1,7 +1,7 @@
 // Pages du site
 const { site, sections, types, typesOfferts, forfaits, annuel, lissage, delais, fidelite, paiement, jetonsLia, creation, marche, enService, limites, creationSeule, bande, ateliers, outilsOffre, modules } = require('../config');
 // L'ancien système d'outils à énergie est en pause (config enService) : la page /outils/ suit désormais config.outilsOffre.
-// DEUX OFFRES (6 décembre 2026). Créer le site, réglé à la commande : le Site Starter (400 €) ou le Site Ultra, ex-Maxi (800 €, boutique
+// DEUX OFFRES (6 décembre 2026). Créer le site, réglé à la commande : le Site Starter (500 €) ou le Site Ultra, ex-Maxi (750 €, boutique
 // comprise, nom de domaine offert), 6 mois de forfait Mini offerts avec les deux ; le nom de domaine acheté par nous : 50 € avec le Starter
 // (+ 200 €). Les pages de visibilité Google sont un extra (10 € la page). Le Site Visibilité est retiré (config.types, retire: true).
 // Ensuite, au choix : Autonomie (creationSeule, 0 € par mois, le client gère tout) ou Mini (forfaits[0], 10 € par mois, sans engagement).
@@ -15,7 +15,7 @@ const C = require('../lib/components');
 const FAQ = require('../content/faq');
 const legal = require('../content/legal');
 // Le site (Starter ou Ultra), et l'extra « page de visibilité Google » (10 € la page, payée une fois)
-// 6 décembre 2026 : ESS = le Site Starter (400 €), BOU = MAXI = le Site Ultra, ex-Maxi (800 €), ECO = la boutique que l'Ultra ajoute
+// 6 décembre 2026 : ESS = le Site Starter (500 €), BOU = MAXI = le Site Ultra, ex-Maxi (750 €), ECO = la boutique que l'Ultra ajoute
 const ESS = C.ESSENTIEL, BOU = C.BOUTIQUE_T, MAXI = C.MAXI, ECO = C.ECOMMERCE, DES = C.DES;
 // 6 décembre 2026 (2e décision) : les mois de forfait Mini offerts avec les deux sites, et le nom de domaine acheté et mis en place
 // par nous, réglé à la commande (offert avec l'Ultra si le nom est libre, rien si le client garde le sien)

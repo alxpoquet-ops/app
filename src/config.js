@@ -138,7 +138,9 @@ const lancement = { actif: false, nom: 'Offre de lancement', prix: 400, jusquau:
 // pagesStarter, pagesMaxi : les pages de visibilité Google comprises (Starter 5, Ultra 20), écrites par l'équipe avec le site.
 // moisOfferts : les mois de forfait Mini offerts avec chaque offre, crédités au paiement (extension : aled08e_cmd_mois_offre).
 // domaineCreation : le nom de domaine acheté et mis en place par nous, payé une fois à la commande (offert avec l'Ultra).
-const creation = { prix: lancement.actif ? lancement.prix : 400, prixNormal: 400, ecommerce: 400, boutique: 400, pagesStarter: 5, pagesMaxi: 20, moisOfferts: 6, domaineCreation: 50, pagePlus: 10, pagesPlusMax: 0, boutiqueProduits: 0, boutiqueSlot: 0 };
+// 11 décembre 2026 (Alex : « on passe à un site à 500 euros et 250 l'option boutique ») : Site Starter 500 €, la boutique
+// 250 € de plus (Site Ultra 750 €). Le reste ne change pas (5 et 20 pages Google, 6 mois offerts, nom de domaine 50 € ou offert avec l'Ultra).
+const creation = { prix: lancement.actif ? lancement.prix : 500, prixNormal: 500, ecommerce: 250, boutique: 250, pagesStarter: 5, pagesMaxi: 20, moisOfferts: 6, domaineCreation: 50, pagePlus: 10, pagesPlusMax: 0, boutiqueProduits: 0, boutiqueSlot: 0 };
 // Offre événement : un code donné sur une foire, un marché, un salon ou un événement professionnel.
 // remise : en %, sur la création du site (site et options payés une fois). Les codes valables se règlent dans
 // l'extension WordPress (Réglages, « Codes événement ») : le serveur vérifie le code et recalcule le prix.

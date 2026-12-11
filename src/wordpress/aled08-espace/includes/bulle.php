@@ -117,7 +117,7 @@ function aled08e_bulle_outils_faits() {
 function aled08e_offre_sites() {
     return array_values(array_filter((array) (aled08e_data()['types'] ?? []), function ($t) { return empty($t['retire']) && empty($t['horsOffre']); }));
 }
-/* Un site de l'offre en une phrase : « Site Starter : 400 € la création, … » */
+/* Un site de l'offre en une phrase : « Site Starter : 500 € la création, … » */
 function aled08e_offre_site_txt($t) {
     $mini = aled08e_forfait('base') ?: [];
     $l = $t['name'] . ' : ' . aled08e_euro_txt((float) $t['price']) . ' la création, '
