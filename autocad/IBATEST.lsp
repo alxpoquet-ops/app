@@ -5995,7 +5995,7 @@
          (setq *ibanum-plan* 'clics)
          (set_tile "bilan" (strcat "Après « Renuméroter », cliquez les textes un par un : le premier devient "
                                    (car m) (ibanum:format deb (cadr m)) (caddr m) "."))
-         (set_tile "bilan2" "Entrée pour finir. Un texte cliqué doit suivre le modèle."))
+         (set_tile "bilan2" "Chaque texte cliqué est remplacé par le numéro suivant. Entrée pour finir."))
        (progn
      (setq p (ibanum:plan *ibanum-objs* m deb pas (atoi (get_tile "ordre")) *ibanum-prem*) nch 0)
      (foreach x p (if (/= (cadr x) (cadr (car x))) (setq nch (1+ nch))))
@@ -6020,13 +6020,11 @@
       (setq n (+ n pas) k 1)))
   (while (not fin)
     (setq nv (strcat (car m) (ibanum:format n (cadr m)) (caddr m))
-          s (nentsel (strcat "\nCliquez le texte suivant (il deviendra " nv ") <Entrée = fini> : ")))
+          s (nentsel (strcat "\nCliquez le texte qui devient " nv " <Entrée = fini> : ")))
     (cond
       ((null s) (setq fin T))
       ((or (caddr s) (not (member (cdr (assoc 0 (setq d (entget (car s))))) '("TEXT" "MTEXT" "ATTRIB"))))
        (princ "\nCe n'est pas un texte du plan : cliquez un texte ou un attribut."))
-      ((not (ibanum:lire (cdr (assoc 1 d)) m))
-       (princ (strcat "\n« " (cdr (assoc 1 d)) " » ne suit pas le modèle : ignoré.")))
       (T (ibanum:ecrire (car s) d nv) (setq n (+ n pas) k (1+ k)))))
   (command "_.UNDO" "_E")
   k
@@ -6053,48 +6051,56 @@
     (if (null r) (princ "\nCe texte n'est pas dans la sélection : cliquez un des textes choisis.")))
   r
 )
-(defun ibanum:lancer (/ ss m nums deb id r k msg)
-  (setq *ibanum-prem* nil)
-  (princ "\nSélectionnez les textes à renuméroter (textes, textes multilignes, blocs à attributs) : ")
+(defun ibanum:lancer (/ ss m nums deb id r k msg clic)
+  (setq *ibanum-prem* nil *ibanum-objs* nil)
+  (princ "\nSélectionnez les textes à renuméroter <Entrée = je clique les textes un par un> : ")
   (if (setq ss (ssget '((0 . "TEXT,MTEXT,INSERT"))))
-    (setq *ibanum-objs* (ibanum:objets ss)))
+    (setq *ibanum-objs* (ibanum:objets ss))
+    (setq clic T))
   (cond
-    ((null ss) (setq msg "Renumérotation : rien de sélectionné."))
-    ((null *ibanum-objs*) (setq msg "Renumérotation : aucun texte dans la sélection."))
+    ((and ss (null *ibanum-objs*)) (setq msg "Renumérotation : aucun texte dans la sélection."))
     (T
-     (setq *ibanum-prem* (ibanum:premier)
-           m (ibanum:deviner (if *ibanum-prem*
-                               (cons (cadr *ibanum-prem*) (mapcar 'cadr (ibanum:sauf *ibanum-prem* *ibanum-objs*)))
-                               (mapcar 'cadr *ibanum-objs*))))
-     (if (ibanum:modele m)
-       (foreach o *ibanum-objs*
-         (if (car (setq k (ibanum:lire (cadr o) (ibanum:modele m)))) (setq nums (cons (car k) nums)))))
-     (setq k (if (and *ibanum-prem* (ibanum:modele m)) (car (ibanum:lire (cadr *ibanum-prem*) (ibanum:modele m))))
-           deb (cond (k) ((and nums (null *ibanum-prem*)) (apply 'min nums)) (T 1)))
+     (if clic
+       (setq m (cond (*ibanum-dernier*) ("##")) deb 1)
+       (progn
+         (setq *ibanum-prem* (ibanum:premier)
+               m (ibanum:deviner (if *ibanum-prem*
+                                   (cons (cadr *ibanum-prem*) (mapcar 'cadr (ibanum:sauf *ibanum-prem* *ibanum-objs*)))
+                                   (mapcar 'cadr *ibanum-objs*))))
+         (if (ibanum:modele m)
+           (foreach o *ibanum-objs*
+             (if (car (setq k (ibanum:lire (cadr o) (ibanum:modele m)))) (setq nums (cons (car k) nums)))))
+         (setq k (if (and *ibanum-prem* (ibanum:modele m)) (car (ibanum:lire (cadr *ibanum-prem*) (ibanum:modele m))))
+               deb (cond (k) ((and nums (null *ibanum-prem*)) (apply 'min nums)) (T 1)))))
      (if (not (and (setq id (ibanum:dcl)) (> id 0) (new_dialog "iba_numerote" id)))
        (setq msg "Renumérotation : impossible d'ouvrir la fenêtre.")
        (progn
-         (set_tile "info" (strcat (itoa (length *ibanum-objs*)) " texte(s) sélectionné(s)"
-                                  (if *ibanum-prem* (strcat ", premier cliqué : " (cadr *ibanum-prem*)) ", premier : automatique") "."))
-         (set_tile "exemple" (strcat "La partie qui change est remplacée par # :   " m))
+         (set_tile "info" (cond (clic "Vous cliquez les textes un par un : chaque texte cliqué prend le numéro suivant.")
+                                (T (strcat (itoa (length *ibanum-objs*)) " texte(s) sélectionné(s)"
+                                           (if *ibanum-prem* (strcat ", premier cliqué : " (cadr *ibanum-prem*)) ", premier : automatique") "."))))
+         (set_tile "exemple" (if clic "Tapez le modèle : 1.## donne 1.01, 1.02...   PRISE ## donne PRISE 01..."
+                                      (strcat "La partie qui change est remplacée par # :   " m)))
          (set_tile "modele" m)
          (set_tile "debut" (itoa deb))
          (set_tile "pas" (itoa (if *ibanum-pas* *ibanum-pas* 1)))
          (start_list "ordre")
          (foreach o *IBANUM:ORDRES* (add_list o))
          (end_list)
-         (set_tile "ordre" (itoa (cond (nums (if *ibanum-ordre* *ibanum-ordre* 0))
+         (set_tile "ordre" (itoa (cond (clic 4)
+                                       (nums (if *ibanum-ordre* *ibanum-ordre* 0))
                                        ((and *ibanum-ordre* (> *ibanum-ordre* 0)) *ibanum-ordre*)
                                        (1))))
+         (if clic (mode_tile "ordre" 1))
          (ibanum:maj)
          (foreach k '("modele" "debut" "pas" "ordre") (action_tile k "(ibanum:maj)"))
-         (action_tile "accept" "(setq *ibanum-pas* (max 1 (atoi (get_tile \"pas\"))) *ibanum-ordre* (atoi (get_tile \"ordre\")) *ibanum-m* (ibanum:modele (get_tile \"modele\")) *ibanum-deb* (atoi (get_tile \"debut\"))) (ibanum:valider)")
+         (action_tile "accept" "(setq *ibanum-pas* (max 1 (atoi (get_tile \"pas\"))) *ibanum-ordre* (atoi (get_tile \"ordre\")) *ibanum-m* (ibanum:modele (get_tile \"modele\")) *ibanum-deb* (atoi (get_tile \"debut\")) *ibanum-dernier* (get_tile \"modele\")) (ibanum:valider)")
          (action_tile "cancel" "(done_dialog 0)")
          (setq r (start_dialog))
          (unload_dialog id)
+         (if (and clic (= *ibanum-ordre* 4)) (setq *ibanum-ordre* nil))
          (setq msg (cond
                      ((and (= r 1) (eq *ibanum-plan* 'clics))
-                      (strcat "Renumérotation : " (itoa (ibanum:clics *ibanum-m* *ibanum-deb* *ibanum-pas*)) " texte(s) renuméroté(s). U pour annuler."))
+                      (strcat "Renumérotation : " (itoa (ibanum:clics *ibanum-m* *ibanum-deb* *ibanum-pas*)) " texte(s) numéroté(s). U pour annuler."))
                      ((and (= r 1) *ibanum-plan*)
                       (strcat "Renumérotation : " (itoa (ibanum:appliquer *ibanum-plan*)) " texte(s) renuméroté(s). U pour annuler."))
                      (T "Renumérotation annulée : rien n'a changé.")))))))
