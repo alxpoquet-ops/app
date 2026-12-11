@@ -8454,7 +8454,7 @@
           *ibalgt-groupe* *ibalgt-titre* *ibalgt-cal-leg* (getvar "CTAB") *ibalgt-leg-desc* *ibalgt-leg-sens*
           (mapcar 'car *ibalgt-leg-lig*) exclus
           (mapcar '(lambda (x) (cons (car x) (cadr x))) *ibalgt-leg-lig*)
-          (if (ibalgt:espace-papier-p) T nil) *ibalgt-lgt-poses*))
+          (if (ibalgt:espace-papier-p) T nil) *ibalgt-lgt-poses* *ibalgt-lgt-dposes*))
   (ibalgt:lgt-ecrire *ibalgt-lgt-rec*)
 )
 (defun ibalgt:lgt-reglages (rec tout)
@@ -8523,7 +8523,7 @@
                                              (cons 1011 (gflgt:3d c))))))))
 )
 (defun ibalgt:lgt-dessiner (p / items)
-  (setq *ibalgt-leg-copies* nil *ibalgt-lgt-poses* nil)
+  (setq *ibalgt-leg-copies* nil *ibalgt-lgt-poses* nil *ibalgt-lgt-dposes* nil)
   (foreach it *ibalgt-leg* (if (caddr it) (setq items (append items (list it)))))
   (ibalgt:legende-effacer)
   (if items
@@ -8544,24 +8544,34 @@
       (setq it *ibalgt-lgt-dit* *ibalgt-lgt-dit* nil)
       (if (not (tblsearch "APPID" *IBALGT:LGT-DICT*)) (regapp *IBALGT:LGT-DICT*))
       (list -3 (list *IBALGT:LEGENDE-APPID* (cons 1000 (cond (*ibalgt-marque*) ("1"))))
-            (list *IBALGT:LGT-DICT* (cons 1000 (substr (strcat "D:" (ibalgt:leg-cle it)) 1 250))
-                  (cons 1000 (substr (ibalgt:nom-tableau it) 1 250)))))
+            (progn
+              (setq *ibalgt-lgt-dposes* (cons (ibalgt:leg-lcle it) *ibalgt-lgt-dposes*))
+              (list *IBALGT:LGT-DICT* (cons 1000 (substr (strcat "D:" (ibalgt:leg-cle it)) 1 250))
+                    (cons 1000 (substr (ibalgt:nom-tableau it) 1 250))
+                    (cons 1000 (substr (strcat "L:" (ibalgt:leg-lcle it)) 1 250))))))
     (list -3 (list *IBALGT:LEGENDE-APPID* (cons 1000 (cond (*ibalgt-marque*) ("1"))))))
 )
-(defun ibalgt:lgt-brut (d / s i)
+(defun ibalgt:lgt-brut (d / s i c n r)
   (setq s "")
   (foreach g d (if (= (car g) 3) (setq s (strcat s (cdr g)))))
-  (setq s (strcat s (cond ((cdr (assoc 1 d))) (""))))
-  (if (= (substr s 1 2) "{\\")
-    (progn
-      (setq i 1)
-      (while (and (<= i (strlen s)) (/= (substr s i 1) ";")) (setq i (1+ i)))
-      (setq s (substr s (1+ i)))
-      (if (= (substr s (strlen s)) "}") (setq s (substr s 1 (1- (strlen s)))))))
-  s
+  (setq s (strcat s (cond ((cdr (assoc 1 d))) (""))) r "" i 1)
+  (while (<= i (strlen s))
+    (setq c (substr s i 1))
+    (cond
+      ((member c '("{" "}")) (setq i (1+ i)))
+      ((= c "\\")
+       (setq n (substr s (1+ i) 1))
+       (cond
+         ((member n '("f" "F" "H" "A" "C" "T" "Q" "W" "p"))
+          (while (and (<= i (strlen s)) (/= (substr s i 1) ";")) (setq i (1+ i)))
+          (setq i (1+ i)))
+         ((member n '("L" "l" "O" "o" "K" "k")) (setq i (+ i 2)))
+         (T (setq r (strcat r c n) i (+ i 2)))))
+      (T (setq r (strcat r c) i (1+ i)))))
+  r
 )
-(defun ibalgt:lgt-textes (/ ss i e d x k t0 t1 n)
-  (setq n 0)
+(defun ibalgt:lgt-textes (/ ss i e d x k t0 t1 n lk)
+  (setq n 0 *ibalgt-lgt-dvus* nil)
   (if (setq ss (ssget "_X" (list '(0 . "MTEXT,TEXT") (list -3 (list *IBALGT:LGT-DICT*)))))
     (progn
       (setq i 0)
@@ -8569,7 +8579,9 @@
         (setq e (ssname ss i) i (1+ i) d (entget e (list *IBALGT:LGT-DICT*))
               x (cdr (assoc *IBALGT:LGT-DICT* (cdr (assoc -3 d))))
               k (cdr (assoc 1000 x)) t0 (cdr (assoc 1000 (cdr (member (assoc 1000 x) x))))
+              lk (cdr (assoc 1000 (cdr (member (assoc 1000 (cdr (member (assoc 1000 x) x))) x))))
               t1 (ibalgt:lgt-brut d))
+        (if (and lk (= (substr lk 1 2) "L:")) (setq *ibalgt-lgt-dvus* (cons (substr lk 3) *ibalgt-lgt-dvus*)))
         (if (and k t0 (= (substr k 1 2) "D:") (/= t1 "") (/= t1 t0))
           (setq k (substr k 3) n (1+ n)
                 *ibalgt-leg-desc* (cons (cons k t1) (ibalgt:sans-cle k *ibalgt-leg-desc*)))))))
@@ -8623,7 +8635,7 @@
   (foreach x rec (setq r (cons (if (= k i) v x) r) k (1+ k)))
   (reverse r)
 )
-(defun ibalgt:lgt-plan (/ rec syms a o h l col u0 r ordre suppr exclus)
+(defun ibalgt:lgt-plan (/ rec syms a o h l col u0 r ordre suppr exclus dessines)
   (setq rec *ibalgt-lgt-rec* syms (ibalgt:lgt-symboles) *ibalgt-lgt-nsuppr* 0)
   (if syms
     (progn
@@ -8635,8 +8647,12 @@
         (if (and u0 (> (- (cadr x) u0) (* 5.0 h))) (setq col (1+ col)))
         (setq u0 (cadr x) r (cons (cons (- (* col 1.0e9) (caddr x)) (car x)) r)))
       (setq ordre (mapcar 'cdr (ibalgt:lgt-tri r)) exclus (nth 13 rec))
-      (foreach k (nth 16 rec)
+      (setq dessines (nth 16 rec))
+      (if (null dessines) (foreach k (nth 12 rec) (if (not (member k exclus)) (setq dessines (cons k dessines)))))
+      (foreach k dessines
         (if (and (not (member k ordre)) (not (member k exclus))) (setq suppr (cons k suppr) exclus (cons k exclus))))
+      (foreach k (nth 17 rec)
+        (if (and (not (member k *ibalgt-lgt-dvus*)) (not (member k exclus))) (setq suppr (cons k suppr) exclus (cons k exclus))))
       (foreach k (nth 12 rec) (if (not (member k ordre)) (setq ordre (append ordre (list k)))))
       (setq *ibalgt-lgt-nsuppr* (length suppr)
             *ibalgt-lgt-rec* (ibalgt:lgt-nth (ibalgt:lgt-nth rec 12 ordre) 13 exclus))))
@@ -8658,7 +8674,7 @@
     (if s (setq r (if (= r "") s (strcat r ", " s)))))
   (if (= r "") "" (strcat " (" r ")"))
 )
-(defun ibalgt:lgt-poser-legende (/ rec ss items p n e)
+(defun ibalgt:lgt-poser-legende (/ rec ss items p n e v)
   (setq *ibalgt-leg-segs* nil *ibalgt-lgt-angle* nil *ibalgt-lgt-ntextes* 0 *ibalgt-lgt-nsuppr* 0)
   (if (setq rec (ibalgt:lgt-lire))
     (progn
@@ -8676,6 +8692,8 @@
   (cond
     ((null items) "Aucun symbole à mettre dans la légende : rien n'a été dessiné.")
     (T
+     (initget 6)
+     (if (setq v (getreal (strcat "\nTaille du texte <" (ibalgt:leg-hval) "> : "))) (ibalgt:leg-hfixer (rtos v 2 3)))
      (setq p (getpoint (if rec
                          "\nCliquez le coin EN HAUT À GAUCHE de la légende <Entrée = à la même place> : "
                          "\nCliquez le coin EN HAUT À GAUCHE de la légende : ")))
