@@ -8635,8 +8635,8 @@
   (foreach x rec (setq r (cons (if (= k i) v x) r) k (1+ k)))
   (reverse r)
 )
-(defun ibalgt:lgt-plan (/ rec syms a o h l col u0 r ordre suppr exclus dessines)
-  (setq rec *ibalgt-lgt-rec* syms (ibalgt:lgt-symboles) *ibalgt-lgt-nsuppr* 0)
+(defun ibalgt:lgt-plan (/ rec syms a o h l col u0 r ordre suppr exclus dessines anc)
+  (setq rec *ibalgt-lgt-rec* syms (ibalgt:lgt-symboles) *ibalgt-lgt-nsuppr* 0 *ibalgt-lgt-bouge* nil)
   (if syms
     (progn
       (setq a (nth 2 rec) o (nth 1 rec) h (ibalgt:leg-h)
@@ -8646,7 +8646,9 @@
       (foreach x l
         (if (and u0 (> (- (cadr x) u0) (* 5.0 h))) (setq col (1+ col)))
         (setq u0 (cadr x) r (cons (cons (- (* col 1.0e9) (caddr x)) (car x)) r)))
-      (setq ordre (mapcar 'cdr (ibalgt:lgt-tri r)) exclus (nth 13 rec))
+      (setq ordre (mapcar 'cdr (ibalgt:lgt-tri r)) exclus (nth 13 rec) anc nil)
+      (foreach k (nth 12 rec) (if (member k ordre) (setq anc (cons k anc))))
+      (setq *ibalgt-lgt-bouge* (not (equal (reverse anc) ordre)))
       (setq dessines (nth 16 rec))
       (if (null dessines) (foreach k (nth 12 rec) (if (not (member k exclus)) (setq dessines (cons k dessines)))))
       (foreach k dessines
@@ -8670,7 +8672,8 @@
 (defun ibalgt:lgt-detail (e / r)
   (setq r e)
   (foreach s (list (if (> *ibalgt-lgt-ntextes* 0) (strcat (ibalgt:lgt-pluriel *ibalgt-lgt-ntextes* "texte") " corrigé(s) gardé(s)"))
-                   (if (> *ibalgt-lgt-nsuppr* 0) (strcat (ibalgt:lgt-pluriel *ibalgt-lgt-nsuppr* "ligne") " effacée(s) sur le plan")))
+                   (if (> *ibalgt-lgt-nsuppr* 0) (strcat (ibalgt:lgt-pluriel *ibalgt-lgt-nsuppr* "ligne") " retirée(s)"))
+                   (if *ibalgt-lgt-bouge* "ordre des lignes changé"))
     (if s (setq r (if (= r "") s (strcat r ", " s)))))
   (if (= r "") "" (strcat " (" r ")"))
 )
@@ -8716,7 +8719,9 @@
     (T
      (ibalgt:lgt-charger rec)
      (setq e (ibalgt:lgt-ecarts (nth 14 rec)) n (ibalgt:lgt-poser))
-     (strcat "Légende mise à jour : " (itoa n) " lignes" (ibalgt:lgt-detail e) ". U pour annuler."))))
+     (setq e (ibalgt:lgt-detail e))
+     (strcat "Légende mise à jour : " (itoa n) " lignes"
+             (if (= e "") ", aucun changement trouvé sur le plan" e) ". U pour annuler."))))
 (defun ibalgt:lgt-verifier (/ rec e)
   (if (setq rec (ibalgt:lgt-lire))
     (progn
@@ -8789,8 +8794,8 @@
     (setq *iba-info* nil)
     (cond ((>= res 100) (apply (caddr (nth (- res 100) *IBA:OUTILS*)) nil))
           ((= res 30) (setq *iba-info* (ibanum:lancer)))
-          ((= res 31) (setq *iba-info* (ibalgt:lgt-depuis-test 1)))
-          ((= res 32) (setq *iba-info* (ibalgt:lgt-depuis-test 2)))
+          ((= res 31) (princ (strcat "\n" (ibalgt:lgt-depuis-test 1))) (setq fin "fin"))
+          ((= res 32) (princ (strcat "\n" (ibalgt:lgt-depuis-test 2))) (setq fin "fin"))
           ((gf:onglet-code res) (setq fin (gf:onglet-code res)))
           (T (setq fin "fin"))))
   fin
