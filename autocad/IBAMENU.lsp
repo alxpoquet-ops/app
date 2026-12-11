@@ -108,27 +108,28 @@
       (setq yy (1+ yy))))
 )
 (setq *IBAMNU:MENU*
-  '(("IBALEGENDE" "IBALEGENDE.lsp" "Légende automatique"
-     "Compte les symboles du plan et pose un tableau de légende IBA."
+  '(("LÉGENDE" "IBALEGENDE.lsp" "Légende"
+     "Posez-la, corrigez-la sur le plan, puis Mettre à jour."
      ("CE QUE ÇA FAIT"
-      "Compte tous les symboles du plan."
-      "Pose un tableau IBA : Qté, Symbole, Désignation."
+      "Compte les symboles du plan et pose le tableau IBA : Qté, Symbole, Désignation."
       "Les étiquettes, connexions et annotations ne sont jamais comptées."
       ""
-      "COMMENT"
-      "1. Lancez IBALEGENDE."
-      "2. Hauteur du texte : celle de vos textes dans le plan (ex. 0.25)."
-      "3. Classement : sans titre, par type ou par calque."
-      "4. Liste : Monter / Descendre / Retirer."
-      "    Double-clic = dans ou hors du tableau."
-      "    Désignation et sens se modifient à droite."
-      "5. Placer la légende <, puis cliquez le coin haut-gauche du tableau."
+      "POSER LA LÉGENDE"
+      "1. Tapez la taille du texte (Entrée = celle proposée)."
+      "2. Cliquez le coin haut-gauche du tableau (Entrée = à la même place)."
+      ""
+      "LA CORRIGER SUR LE PLAN, PUIS « METTRE À JOUR LA LÉGENDE »"
+      "Texte : double-clic sur une désignation et réécrivez-la."
+      "Ordre : déplacez le symbole d'une ligne au-dessus ou en dessous d'une autre."
+      "Retirer une ligne : effacez son symbole ou sa désignation."
+      "Sens d'un symbole : tournez-le (ROTATION)."
+      "Toute la légende : déplacez-la ou tournez-la, elle reste là."
       ""
       "À SAVOIR"
-      "Tout est posé sur le calque _IBA - Légende."
-      "Par type : symboles noirs, remplissages gris transparents."
-      "Par calque : couleurs d'origine."
-      "Relancer IBALEGENDE remplace l'ancienne légende."))
+      "La mise à jour recompte le plan et garde toutes vos corrections."
+      "Poser la légende de nouveau remet les lignes retirées."
+      "U annule la dernière pose ou mise à jour.")
+     (("Poser la légende" . "ibaleg:menu-poser") ("Mettre à jour la légende" . "ibaleg:menu-maj")))
     ("IBASELECTION" "IBASELECTION.lsp" "Sélection par visuel"
      "Sélectionne tous les symboles au même dessin : autre nom, autre calque, tourné."
      ("CE QUE ÇA FAIT"
@@ -167,7 +168,7 @@
       "À SAVOIR"
       "La mise en page d'avant est toujours remise après."
       "Même si vous annulez ou faites Échap."))))
-(defun ibamnu:menu-fn (o) (eval (read (strcat "C:" (car o)))))
+(defun ibamnu:menu-fn (o) (eval (read (if (nth 5 o) (cdr (car (nth 5 o))) (strcat "C:" (car o))))))
 (defun ibamnu:menu-etat (o)
   (cond ((ibamnu:menu-fn o) "prêt")
         ((findfile (cadr o)) (strcat "sera chargé depuis " (cadr o)))
@@ -186,10 +187,13 @@
                  (foreach o *IBAMNU:MENU*
                    (setq l (append l
                      (list "  : boxed_row { label = \"\";"
-                           (strcat "    : button { key = \"go" (itoa k) "\"; label = \"" (car o) "\"; width = 20; fixed_width = true; }")
+                           (if (nth 5 o)
+                             (strcat "    : button { key = \"go" (itoa k) "\"; label = \"" (car (car (nth 5 o))) "\"; width = 20; fixed_width = true; }"
+                                     " : button { key = \"gb" (itoa k) "\"; label = \"" (car (cadr (nth 5 o))) "\"; width = 26; fixed_width = true; }")
+                             (strcat "    : button { key = \"go" (itoa k) "\"; label = \"" (car o) "\"; width = 20; fixed_width = true; }"))
                            "    : column {"
-                           (strcat "      : text { key = \"ti" (itoa k) "\"; width = 72; }")
-                           (strcat "      : text { key = \"de" (itoa k) "\"; width = 72; } }")
+                           (strcat "      : text { key = \"ti" (itoa k) "\"; width = " (if (nth 5 o) "46" "72") "; }")
+                           (strcat "      : text { key = \"de" (itoa k) "\"; width = " (if (nth 5 o) "46" "72") "; } }")
                            (strcat "    : button { key = \"aide" (itoa k) "\"; label = \"?\"; width = 5; fixed_width = true; } }"))))
                    (setq k (1+ k)))
                  l)
@@ -224,10 +228,11 @@
       (setq r (start_dialog))
       (if (= r 1) (done_dialog (+ 100 k)))))
 )
-(defun ibamnu:menu-lancer (o / f)
+(defun ibamnu:menu-lancer (o b / f g)
   (if (and (null (ibamnu:menu-fn o)) (setq f (findfile (cadr o)))) (load f))
-  (if (ibamnu:menu-fn o)
-    (apply (ibamnu:menu-fn o) nil)
+  (setq g (if (nth 5 o) (eval (read (cdr (nth b (nth 5 o))))) (ibamnu:menu-fn o)))
+  (if g
+    (apply g nil)
     (alert (strcat (cadr o) " est introuvable.\n\nChargez-le avec APPLOAD, ou mettez-le dans le même dossier que vos dessins ou dans un chemin de recherche d'AutoCAD.")))
 )
 (defun ibamnu:menu (/ k r)
@@ -240,13 +245,15 @@
         (set_tile (strcat "ti" (itoa k)) (strcat (caddr o) "   (" (ibamnu:menu-etat o) ")"))
         (set_tile (strcat "de" (itoa k)) (cadddr o))
         (action_tile (strcat "go" (itoa k)) (strcat "(done_dialog " (itoa (+ 100 k)) ")"))
+        (if (nth 5 o) (action_tile (strcat "gb" (itoa k)) (strcat "(done_dialog " (itoa (+ 200 k)) ")")))
         (action_tile (strcat "aide" (itoa k)) (strcat "(ibamnu:menu-aide " (itoa k) ")"))
         (setq k (1+ k)))
       (action_tile "cancel" "(done_dialog 0)")
       (setq r (start_dialog))
       (unload_dialog *gfmnu-dcl*)
       (setq *gfmnu-dcl* nil)
-      (if (>= r 100) (ibamnu:menu-lancer (nth (- r 100) *IBAMNU:MENU*)))))
+      (cond ((>= r 200) (ibamnu:menu-lancer (nth (- r 200) *IBAMNU:MENU*) 1))
+            ((>= r 100) (ibamnu:menu-lancer (nth (- r 100) *IBAMNU:MENU*) 0)))))
   (princ)
 )
 (defun ibamnu:accueil-lignes (s n / l k)
