@@ -9,7 +9,8 @@
 //   page 4 : la boutique, comment ça se passe, rejoignez-nous
 // Sorties dans flyers/ :
 //   depliant-a5-pages.pdf  → 4 pages A5 dans l'ordre 1, 2, 3, 4 (154 × 216 mm : 3 mm de fond perdu de chaque côté)
-//   depliant-a4-ouvert.pdf → 2 planches A4 ouvertes (302 × 216 mm, fond perdu compris) : extérieur 4 | 1, intérieur 2 | 3
+//   depliant-a4-ouvert.pdf → 2 planches A4 ouvertes (303 × 216 mm, 3 mm de fond perdu) : extérieur 4 | 1, intérieur 2 | 3
+//   depliant-a4-ouvert-onlineprinters.pdf → les mêmes avec 2 mm de fond perdu (301 × 214 mm), ce que demande Onlineprinters
 //   depliant-a4-maison.pdf → les mêmes planches au format A4 exact, pour imprimer chez soi en recto verso et plier
 //   depliant-page-1.png … page-4.png, depliant-exterieur.png, depliant-interieur.png → aperçus
 // Usage : node scripts/depliant-salon.js
@@ -203,18 +204,21 @@ const doc = (corps, extra = '') => `<!doctype html><html lang="fr"><head><meta c
 
 // une planche ouverte : deux pages côte à côte. bleed true : fond perdu de 3 mm sur le tour (302 × 216 mm) ;
 // false : format A4 exact (297 × 210 mm), pour imprimer chez soi.
-const planche = (g, d, bleed) => {
-  const fp = bleed ? 3 : 0;
-  const cw = 148 + fp, ch = 210 + 2 * fp;
-  return `<div class="planche"><div class="cadre" style="width:${cw}mm;height:${ch}mm">${g.replace('class="page', `style="position:absolute;left:0;top:${fp - 3}mm" class="page`)}</div><div class="cadre" style="width:${cw}mm;height:${ch}mm">${d.replace('class="page', `style="position:absolute;left:-3mm;top:${fp - 3}mm" class="page`)}</div></div>`;
+// une planche ouverte : deux volets de 148,5 mm côte à côte (A4 = 297 mm), fp mm de fond perdu sur le tour :
+// 3 (303 × 216 mm, la plupart des imprimeurs), 2 (301 × 214 mm, Onlineprinters), 0 (A4 exact, pour imprimer chez soi).
+// Les pages sont dessinées en 148 mm de large : le demi-millimètre de plus, côté pli, vient de leur fond perdu.
+const planche = (g, d, fp) => {
+  const cw = 148.5 + fp, ch = 210 + 2 * fp;
+  const pose = (x, gauche) => x.replace('class="page', `style="position:absolute;left:${gauche}mm;top:${fp - 3}mm" class="page`);
+  return `<div class="planche"><div class="cadre" style="width:${cw}mm;height:${ch}mm">${pose(g, fp - 3)}</div><div class="cadre" style="width:${cw}mm;height:${ch}mm">${pose(d, -2.5)}</div></div>`;
 };
-const planches = (bleed) => {
-  const w = bleed ? 302 : 297, h = bleed ? 216 : 210;
-  return doc(planche(p4, p1, bleed) + planche(p2, p3, bleed), `
+const planches = (fp) => {
+  const w = 297 + 2 * fp, h = 210 + 2 * fp;
+  return [w, h, doc(planche(p4, p1, fp) + planche(p2, p3, fp), `
 @page { size: ${w}mm ${h}mm; margin: 0; }
 .planche { width: ${w}mm; height: ${h}mm; display: flex; overflow: hidden; page-break-after: always; }
 .planche:last-child { page-break-after: auto; }
-.cadre { position: relative; overflow: hidden; flex: none; }`);
+.cadre { position: relative; overflow: hidden; flex: none; }`)];
 };
 
 (async () => {
@@ -226,8 +230,10 @@ const planches = (bleed) => {
     await p.close();
   };
   await pdf(doc(P.join('')), 'depliant-a5-pages.pdf', W, H);
-  await pdf(planches(true), 'depliant-a4-ouvert.pdf', 302, 216);
-  await pdf(planches(false), 'depliant-a4-maison.pdf', 297, 210);
+  for (const [fp, nom] of [[3, 'depliant-a4-ouvert.pdf'], [2, 'depliant-a4-ouvert-onlineprinters.pdf'], [0, 'depliant-a4-maison.pdf']]) {
+    const [w, h, html] = planches(fp);
+    await pdf(html, nom, w, h);
+  }
 
   // aperçus au format fini (fond perdu rogné)
   const px = (mm) => mm / 25.4 * 96;
@@ -237,8 +243,8 @@ const planches = (bleed) => {
     await v.screenshot({ path: path.join(OUT, `depliant-page-${i + 1}.png`), clip: { x: px(3), y: px(3), width: px(148), height: px(210) } });
   }
   for (const [nom, g, d] of [['exterieur', p4, p1], ['interieur', p2, p3]]) {
-    await v.setContent(doc(planche(g, d, false), '.planche{display:flex}.cadre{position:relative;overflow:hidden;flex:none}'), { waitUntil: 'load' });
-    await v.screenshot({ path: path.join(OUT, `depliant-${nom}.png`), clip: { x: 0, y: 0, width: px(296), height: px(210) } });
+    await v.setContent(doc(planche(g, d, 0), '.planche{display:flex}.cadre{position:relative;overflow:hidden;flex:none}'), { waitUntil: 'load' });
+    await v.screenshot({ path: path.join(OUT, `depliant-${nom}.png`), clip: { x: 0, y: 0, width: px(297), height: px(210) } });
   }
   await b.close();
   console.log('flyers/depliant-a5-pages.pdf, depliant-a4-ouvert.pdf, depliant-a4-maison.pdf, depliant-page-1..4.png, depliant-exterieur.png, depliant-interieur.png');
