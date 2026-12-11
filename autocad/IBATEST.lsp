@@ -5955,7 +5955,8 @@
 (setq *IBANUM:ORDRES* '("Suivre les numéros actuels (à partir du premier cliqué)"
                         "Le plus proche à chaque fois (en partant du premier cliqué)"
                         "Lignes : gauche à droite, puis haut en bas"
-                        "Colonnes : haut en bas, puis gauche à droite"))
+                        "Colonnes : haut en bas, puis gauche à droite"
+                        "Je clique les textes moi-même, un par un, dans l'ordre"))
 (defun ibanum:dcl (/ f fic)
   (setq fic (strcat (getvar "TEMPPREFIX") "LispIBANUMEROTE.dcl"))
   (if (setq f (open fic "w"))
@@ -5989,6 +5990,13 @@
   (cond
     ((null m) (set_tile "bilan" "Le modèle doit contenir # à la place du numéro (ex. : PRISE ##)."))
     (T
+     (if (= (get_tile "ordre") "4")
+       (progn
+         (setq *ibanum-plan* 'clics)
+         (set_tile "bilan" (strcat "Après « Renuméroter », cliquez les textes un par un : le premier devient "
+                                   (car m) (ibanum:format deb (cadr m)) (caddr m) "."))
+         (set_tile "bilan2" "Entrée pour finir. Un texte cliqué doit suivre le modèle."))
+       (progn
      (setq p (ibanum:plan *ibanum-objs* m deb pas (atoi (get_tile "ordre")) *ibanum-prem*) nch 0)
      (foreach x p (if (/= (cadr x) (cadr (car x))) (setq nch (1+ nch))))
      (setq *ibanum-plan* p)
@@ -5997,7 +6005,31 @@
          (set_tile "bilan" (strcat (itoa (length p)) " texte(s) numéroté(s), " (itoa nch) " vont changer."))
          (set_tile "bilan2" (strcat "Du premier :  " (cadr (car (car p))) "  »  " (cadr (car p))
                                     "      au dernier :  " (cadr (car (last p))) "  »  " (cadr (last p)))))
-       (set_tile "bilan" "Aucun texte ne suit ce modèle : corrigez-le."))))
+       (set_tile "bilan" "Aucun texte ne suit ce modèle : corrigez-le."))))))
+)
+(defun ibanum:ecrire (e d nv)
+  (entmod (subst (cons 1 nv) (assoc 1 d) d))
+  (if (= (cdr (assoc 0 d)) "ATTRIB") (entupd (cdr (assoc 330 d))))
+)
+(defun ibanum:clics (m deb pas / n k s d nv fin)
+  (setq n deb k 0)
+  (command "_.UNDO" "_BE")
+  (if *ibanum-prem*
+    (progn
+      (ibanum:ecrire (car *ibanum-prem*) (entget (car *ibanum-prem*)) (strcat (car m) (ibanum:format n (cadr m)) (caddr m)))
+      (setq n (+ n pas) k 1)))
+  (while (not fin)
+    (setq nv (strcat (car m) (ibanum:format n (cadr m)) (caddr m))
+          s (nentsel (strcat "\nCliquez le texte suivant (il deviendra " nv ") <Entrée = fini> : ")))
+    (cond
+      ((null s) (setq fin T))
+      ((or (caddr s) (not (member (cdr (assoc 0 (setq d (entget (car s))))) '("TEXT" "MTEXT" "ATTRIB"))))
+       (princ "\nCe n'est pas un texte du plan : cliquez un texte ou un attribut."))
+      ((not (ibanum:lire (cdr (assoc 1 d)) m))
+       (princ (strcat "\n« " (cdr (assoc 1 d)) " » ne suit pas le modèle : ignoré.")))
+      (T (ibanum:ecrire (car s) d nv) (setq n (+ n pas) k (1+ k)))))
+  (command "_.UNDO" "_E")
+  k
 )
 (defun ibanum:valider ()
   (ibanum:maj)
@@ -6056,13 +6088,16 @@
                                        (1))))
          (ibanum:maj)
          (foreach k '("modele" "debut" "pas" "ordre") (action_tile k "(ibanum:maj)"))
-         (action_tile "accept" "(setq *ibanum-pas* (atoi (get_tile \"pas\")) *ibanum-ordre* (atoi (get_tile \"ordre\"))) (ibanum:valider)")
+         (action_tile "accept" "(setq *ibanum-pas* (max 1 (atoi (get_tile \"pas\"))) *ibanum-ordre* (atoi (get_tile \"ordre\")) *ibanum-m* (ibanum:modele (get_tile \"modele\")) *ibanum-deb* (atoi (get_tile \"debut\"))) (ibanum:valider)")
          (action_tile "cancel" "(done_dialog 0)")
          (setq r (start_dialog))
          (unload_dialog id)
-         (setq msg (if (and (= r 1) *ibanum-plan*)
-                     (strcat "Renumérotation : " (itoa (ibanum:appliquer *ibanum-plan*)) " texte(s) renuméroté(s). U pour annuler.")
-                     "Renumérotation annulée : rien n'a changé."))))))
+         (setq msg (cond
+                     ((and (= r 1) (eq *ibanum-plan* 'clics))
+                      (strcat "Renumérotation : " (itoa (ibanum:clics *ibanum-m* *ibanum-deb* *ibanum-pas*)) " texte(s) renuméroté(s). U pour annuler."))
+                     ((and (= r 1) *ibanum-plan*)
+                      (strcat "Renumérotation : " (itoa (ibanum:appliquer *ibanum-plan*)) " texte(s) renuméroté(s). U pour annuler."))
+                     (T "Renumérotation annulée : rien n'a changé.")))))))
   (setq *ibanum-objs* nil *ibanum-plan* nil *ibanum-prem* nil)
   (princ (strcat "\n" msg))
   msg)
