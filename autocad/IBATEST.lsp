@@ -5726,7 +5726,7 @@
     (ecl:interface onglet)
     (progn
       (initget "Pose Manuel Commander Luminaires Verification Tableau Raccords Cable Renumeroter")
-      (setq onglet (getkword "\nQue voulez-vous faire ? [Pose de rails sur un tracé/Manuel (ajout de rails)/Commander (rails à commander)/Luminaires (placement)/Verification du câblage/Tableau vierge/Raccords multiples/Cable automatique/Renumeroter des textes] <Pose> : "))
+      (setq onglet (getkword "\nQue voulez-vous faire ? [Pose de rails sur un tracé/Manuel (ajout de rails)/Commander (rails à commander)/Luminaires (placement)/Verification du câblage/Tableau vierge/Raccords multiples/Cable automatique/Renumeroter (numéroter des textes)] <Pose> : "))
       (cond ((= onglet "Manuel")     (gf:ligne-manuel))
             ((= onglet "Cable")      (iba:ligne-tracer))
             ((= onglet "Renumeroter") (ibanum:lancer))
@@ -5875,236 +5875,121 @@
     (setq sc (+ (* nb 10000.0) (length vals)))
     (if (or (null bs) (>= sc bs)) (setq bs sc best (list (car m) lmin (caddr m)))))
   (if best (strcat (car best) (ibanum:dieses (cadr best)) (caddr best)) ref))
-(defun ibanum:obj (e d parent)
-  (list e (cdr (assoc 1 d)) (car (cdr (assoc 10 d))) (cadr (cdr (assoc 10 d))) (cdr (assoc 40 d)) parent))
-(defun ibanum:objets (ss / i e d r a ad)
-  (setq i 0)
-  (repeat (sslength ss)
-    (setq e (ssname ss i) d (entget e) i (1+ i))
-    (cond ((and (member (cdr (assoc 0 d)) '("TEXT" "MTEXT")) (not (assoc 3 d)))
-           (setq r (cons (ibanum:obj e d nil) r)))
-          ((and (= (cdr (assoc 0 d)) "INSERT") (= (cdr (assoc 66 d)) 1))
-           (setq a (entnext e))
-           (while (and a (= (cdr (assoc 0 (setq ad (entget a)))) "ATTRIB"))
-             (setq r (cons (ibanum:obj a ad e) r) a (entnext a))))))
-  (reverse r))
-(defun ibanum:tri (l f / a b n r)
-  (if (cdr l)
-    (progn
-      (setq n (/ (length l) 2))
-      (repeat n (setq a (cons (car l) a) l (cdr l)))
-      (setq a (ibanum:tri (reverse a) f) b (ibanum:tri l f))
-      (while (and a b)
-        (if (apply f (list (car b) (car a)))
-          (setq r (cons (car b) r) b (cdr b))
-          (setq r (cons (car a) r) a (cdr a))))
-      (append (reverse r) a b))
-    l))
-(defun ibanum:tol (l / s n)
-  (setq s 0.0 n 0)
-  (foreach w l (if (numberp (nth 4 (cdr w))) (setq s (+ s (nth 4 (cdr w))) n (1+ n))))
-  (if (> n 0) (* 0.6 (/ s n)) 0.1))
-(defun ibanum:bandes (l i j sens / tol r bande ref)
-  (setq tol (ibanum:tol l)
-        l (ibanum:tri l (function (lambda (a b) (if sens (> (nth i (cdr a)) (nth i (cdr b))) (< (nth i (cdr a)) (nth i (cdr b))))))))
-  (foreach w l
-    (if (and ref (> (abs (- (nth i (cdr w)) ref)) tol))
-      (setq r (cons bande r) bande nil))
-    (setq ref (nth i (cdr w)) bande (cons w bande)))
-  (if bande (setq r (cons bande r)))
-  (apply 'append
-    (mapcar (function (lambda (x) (ibanum:tri (reverse x) (function (lambda (a b) (if sens (< (nth j (cdr a)) (nth j (cdr b))) (> (nth j (cdr a)) (nth j (cdr b)))))))))
-            (reverse r))))
-(defun ibanum:lignes (l) (if l (ibanum:bandes l 3 2 T)))
-(defun ibanum:colonnes (l) (if l (ibanum:bandes l 2 3 nil)))
-(defun ibanum:chaine (l prem / r cur best d dm reste)
-  (setq reste l cur (cond (prem) ((car (ibanum:lignes l)))))
-  (setq r (list cur) reste (ibanum:sauf cur reste))
-  (while reste
-    (setq best nil dm nil)
-    (foreach w reste
-      (setq d (distance (list (nth 2 (cdr cur)) (nth 3 (cdr cur))) (list (nth 2 (cdr w)) (nth 3 (cdr w)))))
-      (if (or (null dm) (< d dm)) (setq dm d best w)))
-    (setq r (cons best r) cur best reste (ibanum:sauf best reste)))
-  (reverse r)
+(defun ibanum:texte (n) (strcat (car *ibanum-m*) (ibanum:format n (cadr *ibanum-m*)) (caddr *ibanum-m*)))
+(defun ibanum:ecrire (e d nv)
+  (entmod (subst (cons 1 nv) (assoc 1 d) d))
+  (if (= (cdr (assoc 0 d)) "ATTRIB") (entupd (cdr (assoc 330 d))))
 )
-(defun ibanum:sauf (x l / r) (foreach y l (if (not (eq y x)) (setq r (cons y r)))) (reverse r))
-(defun ibanum:a-partir (l n / r) (foreach w l (if (>= (car w) n) (setq r (cons w r)))) (reverse r))
-(defun ibanum:devant (x l) (if (member x l) (cons x (ibanum:sauf x l)) l))
-(defun ibanum:plan (objs m deb pas ordre prem / v tous avec sans p n r)
-  (foreach o objs
-    (if (setq v (ibanum:lire (cadr o) m))
-      (progn
-        (setq tous (cons (cons (car v) o) tous))
-        (if (eq o prem) (setq p (car tous)))
-        (if (car v) (setq avec (cons (car tous) avec)) (setq sans (cons (car tous) sans))))))
-  (setq tous (reverse tous) avec (reverse avec) sans (reverse sans))
-  (setq tous
-    (cond
-      ((= ordre 0)
-       (if (and p (car p)) (setq avec (ibanum:a-partir avec (car p))))
-       (ibanum:devant p (append (ibanum:tri avec (function (lambda (a b) (< (car a) (car b))))) (ibanum:lignes sans))))
-      ((= ordre 1) (ibanum:chaine tous p))
-      ((= ordre 2) (ibanum:devant p (ibanum:lignes tous)))
-      (T (ibanum:devant p (ibanum:colonnes tous)))))
-  (setq n deb)
-  (foreach w tous
-    (setq r (cons (list (cdr w) (strcat (car m) (ibanum:format n (cadr m)) (caddr m))) r) n (+ n pas)))
-  (reverse r)
+(defun ibanum:clic-texte (msg / s d r)
+  (while (and (null r) (setq s (nentsel msg)))
+    (if (or (caddr s) (not (member (cdr (assoc 0 (setq d (entget (car s))))) '("TEXT" "MTEXT" "ATTRIB"))))
+      (princ "\nCe n'est pas un texte du plan : cliquez un texte ou un attribut de bloc.")
+      (setq r (list (car s) d))))
+  r
 )
-(setq *IBANUM:ORDRES* '("Suivre les numéros actuels (à partir du premier cliqué)"
-                        "Le plus proche à chaque fois (en partant du premier cliqué)"
-                        "Lignes : gauche à droite, puis haut en bas"
-                        "Colonnes : haut en bas, puis gauche à droite"
-                        "Je clique les textes moi-même, un par un, dans l'ordre"))
+(defun ibanum:defaut (mode)
+  (if (= mode "creer") (+ (cond (*ibanum-n0*) (0)) (max 1 (atoi (get_tile "pas")))) (cond (*ibanum-n0*) (1)))
+)
+(defun ibanum:maj (/ m n)
+  (setq m (ibanum:modele (get_tile "modele")) n (atoi (get_tile "debut")))
+  (set_tile "bilan"
+    (cond ((null m) "Le modèle doit contenir # à la place du numéro (ex. : 1.## ou PRISE ##).")
+          ((= (get_tile "mode") "creer")
+           (strcat "Chaque clic pose un nouveau texte comme le premier : " (strcat (car m) (ibanum:format n (cadr m)) (caddr m)) ", puis le suivant..."))
+          (T (strcat "Le premier texte devient " (strcat (car m) (ibanum:format n (cadr m)) (caddr m)) ", puis chaque texte cliqué prend le numéro suivant."))))
+  m
+)
+(defun ibanum:mode (v / d)
+  (setq d (atoi (get_tile "debut")))
+  (if (= d (ibanum:defaut (if (= v "creer") "modif" "creer"))) (set_tile "debut" (itoa (ibanum:defaut v))))
+  (ibanum:maj)
+)
 (defun ibanum:dcl (/ f fic)
   (setq fic (strcat (getvar "TEMPPREFIX") "LispIBANUMEROTE.dcl"))
   (if (setq f (open fic "w"))
     (progn
       (foreach l
-        '("iba_numerote : dialog { label = \"IBA - Renuméroter des textes\";"
+        '("iba_numerote : dialog { label = \"IBA - Numéroter des textes\";"
           "  : text { key = \"info\"; width = 70; }"
-          "  : boxed_column { label = \"Ce qui change\";"
-          "    : text { key = \"exemple\"; width = 66; }"
+          "  : boxed_column { label = \"Le texte\";"
           "    : edit_box { key = \"modele\"; label = \"Modèle :\"; edit_width = 30; }"
-          "    : text { label = \"#  = le numéro.   ##  = sur 2 chiffres (01, 02...).\"; } }"
-          "  : boxed_column { label = \"Numérotation\";"
-          "    : row { : edit_box { key = \"debut\"; label = \"Premier numéro :\"; edit_width = 6; fixed_width = true; }"
-          "            : edit_box { key = \"pas\"; label = \"Pas :\"; edit_width = 4; fixed_width = true; } }"
-          "    : popup_list { key = \"ordre\"; label = \"Ordre :\"; width = 64; } }"
+          "    : text { label = \"#  = le numéro.   ##  = sur 2 chiffres :   1.##  donne  1.01, 1.02, 1.03...\"; } }"
+          "  : boxed_radio_column { key = \"mode\"; label = \"Que faire ?\";"
+          "    : radio_button { key = \"modif\"; label = \"Modifier des textes existants : je clique les textes\"; }"
+          "    : radio_button { key = \"creer\"; label = \"Créer de nouveaux textes comme le premier : je clique où les poser\"; } }"
+          "  : row { : edit_box { key = \"debut\"; label = \"Premier numéro :\"; edit_width = 6; fixed_width = true; }"
+          "          : edit_box { key = \"pas\"; label = \"Pas :\"; edit_width = 4; fixed_width = true; } }"
           "  : text { key = \"bilan\"; width = 70; }"
-          "  : text { key = \"bilan2\"; width = 70; }"
-          "  : row { : button { key = \"accept\"; label = \"Renuméroter\"; width = 16; fixed_width = true; is_default = true; }"
+          "  : row { : button { key = \"accept\"; label = \"Commencer  <\"; width = 16; fixed_width = true; is_default = true; }"
           "          : button { key = \"cancel\"; label = \"Annuler\"; width = 12; fixed_width = true; is_cancel = true; } }"
           "}")
         (write-line l f))
       (close f)
       (load_dialog fic))))
-(defun ibanum:maj (/ m deb pas p nch)
-  (setq m (ibanum:modele (get_tile "modele"))
-        deb (atoi (get_tile "debut"))
-        pas (atoi (get_tile "pas"))
-        *ibanum-plan* nil)
-  (if (= pas 0) (setq pas 1))
-  (set_tile "bilan2" "")
-  (cond
-    ((null m) (set_tile "bilan" "Le modèle doit contenir # à la place du numéro (ex. : PRISE ##)."))
-    (T
-     (if (= (get_tile "ordre") "4")
-       (progn
-         (setq *ibanum-plan* 'clics)
-         (set_tile "bilan" (strcat "Après « Renuméroter », cliquez les textes un par un : le premier devient "
-                                   (car m) (ibanum:format deb (cadr m)) (caddr m) "."))
-         (set_tile "bilan2" "Chaque texte cliqué est remplacé par le numéro suivant. Entrée pour finir."))
-       (progn
-     (setq p (ibanum:plan *ibanum-objs* m deb pas (atoi (get_tile "ordre")) *ibanum-prem*) nch 0)
-     (foreach x p (if (/= (cadr x) (cadr (car x))) (setq nch (1+ nch))))
-     (setq *ibanum-plan* p)
-     (if p
-       (progn
-         (set_tile "bilan" (strcat (itoa (length p)) " texte(s) numéroté(s), " (itoa nch) " vont changer."))
-         (set_tile "bilan2" (strcat "Du premier :  " (cadr (car (car p))) "  »  " (cadr (car p))
-                                    "      au dernier :  " (cadr (car (last p))) "  »  " (cadr (last p)))))
-       (set_tile "bilan" "Aucun texte ne suit ce modèle : corrigez-le."))))))
-)
-(defun ibanum:ecrire (e d nv)
-  (entmod (subst (cons 1 nv) (assoc 1 d) d))
-  (if (= (cdr (assoc 0 d)) "ATTRIB") (entupd (cdr (assoc 330 d))))
-)
-(defun ibanum:clics (m deb pas / n k s d nv fin)
-  (setq n deb k 0)
-  (command "_.UNDO" "_BE")
-  (if *ibanum-prem*
-    (progn
-      (ibanum:ecrire (car *ibanum-prem*) (entget (car *ibanum-prem*)) (strcat (car m) (ibanum:format n (cadr m)) (caddr m)))
-      (setq n (+ n pas) k 1)))
+(defun ibanum:modifier (ref n pas / k c fin)
+  (setq k 0)
+  (if (/= (cdr (assoc 1 (cadr ref))) (ibanum:texte n))
+    (progn (ibanum:ecrire (car ref) (cadr ref) (ibanum:texte n)) (setq k 1)))
+  (setq n (+ n pas))
   (while (not fin)
-    (setq nv (strcat (car m) (ibanum:format n (cadr m)) (caddr m))
-          s (nentsel (strcat "\nCliquez le texte qui devient " nv " <Entrée = fini> : ")))
-    (cond
-      ((null s) (setq fin T))
-      ((or (caddr s) (not (member (cdr (assoc 0 (setq d (entget (car s))))) '("TEXT" "MTEXT" "ATTRIB"))))
-       (princ "\nCe n'est pas un texte du plan : cliquez un texte ou un attribut."))
-      (T (ibanum:ecrire (car s) d nv) (setq n (+ n pas) k (1+ k)))))
-  (command "_.UNDO" "_E")
+    (if (setq c (ibanum:clic-texte (strcat "\nCliquez le texte qui devient " (ibanum:texte n) " <Entrée = fini> : ")))
+      (progn (ibanum:ecrire (car c) (cadr c) (ibanum:texte n)) (setq n (+ n pas) k (1+ k)))
+      (setq fin T)))
   k
 )
-(defun ibanum:valider ()
-  (ibanum:maj)
-  (if *ibanum-plan* (done_dialog 1)))
-(defun ibanum:appliquer (p / n d)
-  (setq n 0)
-  (command "_.UNDO" "_BE")
-  (foreach x p
-    (if (/= (cadr x) (cadr (car x)))
-      (progn
-        (setq d (entget (car (car x))))
-        (entmod (subst (cons 1 (cadr x)) (assoc 1 d) d))
-        (if (nth 5 (car x)) (entupd (nth 5 (car x))))
-        (setq n (1+ n)))))
-  (command "_.UNDO" "_E")
-  n)
-(defun ibanum:premier (/ s e r)
-  (while (and (null r) (setq s (nentsel "\nCliquez le PREMIER texte (celui qui commence la numérotation) <Entrée = automatique> : ")))
-    (setq e (car s))
-    (foreach o *ibanum-objs* (if (equal (car o) e) (setq r o)))
-    (if (null r) (princ "\nCe texte n'est pas dans la sélection : cliquez un des textes choisis.")))
+(defun ibanum:attribut (ins tag / a d r)
+  (setq a (entnext ins))
+  (while (and a (null r) (= (cdr (assoc 0 (setq d (entget a)))) "ATTRIB"))
+    (if (= (strcase (cdr (assoc 2 d))) (strcase tag)) (setq r (list a d)))
+    (setq a (entnext a)))
   r
 )
-(defun ibanum:lancer (/ ss m nums deb id r k msg clic)
-  (setq *ibanum-prem* nil *ibanum-objs* nil)
-  (princ "\nSélectionnez les textes à renuméroter <Entrée = je clique les textes un par un> : ")
-  (if (setq ss (ssget '((0 . "TEXT,MTEXT,INSERT"))))
-    (setq *ibanum-objs* (ibanum:objets ss))
-    (setq clic T))
+(defun ibanum:creer (ref n pas / d src base p prec k e a)
+  (setq d (cadr ref) k 0
+        src (if (= (cdr (assoc 0 d)) "ATTRIB") (cdr (assoc 330 d)) (car ref))
+        base (trans (cdr (assoc 10 (entget src))) src 1)
+        prec base)
+  (while (setq p (getpoint prec (strcat "\nCliquez où poser " (ibanum:texte n) " <Entrée = fini> : ")))
+    (command "_.COPY" src "" "_non" base "_non" p)
+    (setq e (entlast))
+    (if (= (cdr (assoc 0 d)) "ATTRIB")
+      (if (setq a (ibanum:attribut e (cdr (assoc 2 d)))) (ibanum:ecrire (car a) (cadr a) (ibanum:texte n)))
+      (ibanum:ecrire e (entget e) (ibanum:texte n)))
+    (setq n (+ n pas) k (1+ k) prec p))
+  k
+)
+(defun ibanum:lancer (/ ref m id r n msg)
+  (setq *ibanum-n0* nil)
   (cond
-    ((and ss (null *ibanum-objs*)) (setq msg "Renumérotation : aucun texte dans la sélection."))
+    ((null (setq ref (ibanum:clic-texte "\nCliquez le PREMIER texte (celui qui sert de modèle) : ")))
+     (setq msg "Numérotation : aucun texte cliqué."))
+    ((not (and (setq id (ibanum:dcl)) (> id 0) (new_dialog "iba_numerote" id)))
+     (setq msg "Numérotation : impossible d'ouvrir la fenêtre."))
     (T
-     (if clic
-       (setq m (cond (*ibanum-dernier*) ("##")) deb 1)
+     (setq m (ibanum:deviner (list (cdr (assoc 1 (cadr ref))))))
+     (if (not (ibanum:modele m)) (setq m (cond (*ibanum-dernier*) ("##"))))
+     (setq *ibanum-n0* (car (ibanum:lire (cdr (assoc 1 (cadr ref))) (ibanum:modele m))))
+     (set_tile "info" (strcat "Premier texte :   " (cdr (assoc 1 (cadr ref)))))
+     (set_tile "modele" m)
+     (set_tile "pas" (itoa (cond (*ibanum-pas*) (1))))
+     (set_tile "mode" (cond (*ibanum-mode*) ("modif")))
+     (set_tile "debut" (itoa (ibanum:defaut (get_tile "mode"))))
+     (ibanum:maj)
+     (foreach k '("modele" "debut" "pas") (action_tile k "(ibanum:maj)"))
+     (action_tile "mode" "(ibanum:mode $value)")
+     (action_tile "accept" "(if (ibanum:maj) (progn (setq *ibanum-m* (ibanum:modele (get_tile \"modele\")) *ibanum-dernier* (get_tile \"modele\") *ibanum-pas* (max 1 (atoi (get_tile \"pas\"))) *ibanum-mode* (get_tile \"mode\") *ibanum-deb* (atoi (get_tile \"debut\"))) (done_dialog 1)))")
+     (action_tile "cancel" "(done_dialog 0)")
+     (setq r (start_dialog))
+     (unload_dialog id)
+     (if (= r 1)
        (progn
-         (setq *ibanum-prem* (ibanum:premier)
-               m (ibanum:deviner (if *ibanum-prem*
-                                   (cons (cadr *ibanum-prem*) (mapcar 'cadr (ibanum:sauf *ibanum-prem* *ibanum-objs*)))
-                                   (mapcar 'cadr *ibanum-objs*))))
-         (if (ibanum:modele m)
-           (foreach o *ibanum-objs*
-             (if (car (setq k (ibanum:lire (cadr o) (ibanum:modele m)))) (setq nums (cons (car k) nums)))))
-         (setq k (if (and *ibanum-prem* (ibanum:modele m)) (car (ibanum:lire (cadr *ibanum-prem*) (ibanum:modele m))))
-               deb (cond (k) ((and nums (null *ibanum-prem*)) (apply 'min nums)) (T 1)))))
-     (if (not (and (setq id (ibanum:dcl)) (> id 0) (new_dialog "iba_numerote" id)))
-       (setq msg "Renumérotation : impossible d'ouvrir la fenêtre.")
-       (progn
-         (set_tile "info" (cond (clic "Vous cliquez les textes un par un : chaque texte cliqué prend le numéro suivant.")
-                                (T (strcat (itoa (length *ibanum-objs*)) " texte(s) sélectionné(s)"
-                                           (if *ibanum-prem* (strcat ", premier cliqué : " (cadr *ibanum-prem*)) ", premier : automatique") "."))))
-         (set_tile "exemple" (if clic "Tapez le modèle : 1.## donne 1.01, 1.02...   PRISE ## donne PRISE 01..."
-                                      (strcat "La partie qui change est remplacée par # :   " m)))
-         (set_tile "modele" m)
-         (set_tile "debut" (itoa deb))
-         (set_tile "pas" (itoa (if *ibanum-pas* *ibanum-pas* 1)))
-         (start_list "ordre")
-         (foreach o *IBANUM:ORDRES* (add_list o))
-         (end_list)
-         (set_tile "ordre" (itoa (cond (clic 4)
-                                       (nums (if *ibanum-ordre* *ibanum-ordre* 0))
-                                       ((and *ibanum-ordre* (> *ibanum-ordre* 0)) *ibanum-ordre*)
-                                       (1))))
-         (if clic (mode_tile "ordre" 1))
-         (ibanum:maj)
-         (foreach k '("modele" "debut" "pas" "ordre") (action_tile k "(ibanum:maj)"))
-         (action_tile "accept" "(setq *ibanum-pas* (max 1 (atoi (get_tile \"pas\"))) *ibanum-ordre* (atoi (get_tile \"ordre\")) *ibanum-m* (ibanum:modele (get_tile \"modele\")) *ibanum-deb* (atoi (get_tile \"debut\")) *ibanum-dernier* (get_tile \"modele\")) (ibanum:valider)")
-         (action_tile "cancel" "(done_dialog 0)")
-         (setq r (start_dialog))
-         (unload_dialog id)
-         (if (and clic (= *ibanum-ordre* 4)) (setq *ibanum-ordre* nil))
-         (setq msg (cond
-                     ((and (= r 1) (eq *ibanum-plan* 'clics))
-                      (strcat "Renumérotation : " (itoa (ibanum:clics *ibanum-m* *ibanum-deb* *ibanum-pas*)) " texte(s) numéroté(s). U pour annuler."))
-                     ((and (= r 1) *ibanum-plan*)
-                      (strcat "Renumérotation : " (itoa (ibanum:appliquer *ibanum-plan*)) " texte(s) renuméroté(s). U pour annuler."))
-                     (T "Renumérotation annulée : rien n'a changé.")))))))
-  (setq *ibanum-objs* nil *ibanum-plan* nil *ibanum-prem* nil)
+         (command "_.UNDO" "_BE")
+         (setq n (if (= *ibanum-mode* "creer")
+                   (ibanum:creer ref *ibanum-deb* *ibanum-pas*)
+                   (ibanum:modifier ref *ibanum-deb* *ibanum-pas*)))
+         (command "_.UNDO" "_E")
+         (setq msg (strcat "Numérotation : " (itoa n) (if (= *ibanum-mode* "creer") " texte(s) créé(s)." " texte(s) modifié(s).") " U pour annuler.")))
+       (setq msg "Numérotation annulée : rien n'a changé."))))
   (princ (strcat "\n" msg))
   msg)
 (setq *GFLGT:GAMMES*
@@ -8879,7 +8764,7 @@
           "  }"
           "  : boxed_column { label = \"LÉGENDE ET DESSIN\";"
           (ecl:ligne-outil "go_leg" "Légende (test)" "Se met à jour en un clic, se range sur le plan, garde sa place et son sens.")
-          (ecl:ligne-outil "go_num" "Renuméroter des textes" "PRISE 01, 02... : refait les numéros après un ajout ou un retrait.")
+          (ecl:ligne-outil "go_num" "Numéroter des textes" "Cliquez les textes : 1.01, 1.02, 1.03... ou posez de nouveaux textes numérotés.")
           (ecl:ligne-outil "outil1" (car (nth 1 *IBA:OUTILS*)) (cadr (nth 1 *IBA:OUTILS*)))
           (ecl:ligne-outil "outil2" (car (nth 2 *IBA:OUTILS*)) (cadr (nth 2 *IBA:OUTILS*)))
           (ecl:ligne-outil "outil3" (car (nth 3 *IBA:OUTILS*)) (cadr (nth 3 *IBA:OUTILS*)))
