@@ -8,7 +8,7 @@
 // étincelles, trames de points, cartes avec ombre douce, bandeau sombre en vague. Tout en vectoriel, sauf les ombres.
 //   page 2 : ce qu'un site change pour vous
 //   page 3 : tout ce qui est compris (le site, l'espace client pour le modifier à l'infini, on s'occupe de tout)
-//   page 4 : la boutique, comment ça se passe, rejoignez-nous
+//   page 4 : la boutique, pourquoi si peu cher et nos atouts (Alex, 11 décembre 2026), rejoignez-nous
 // Sorties dans flyers/ :
 //   depliant-a5-pages.pdf  → 4 pages A5 dans l'ordre 1, 2, 3, 4 (154 × 216 mm : 3 mm de fond perdu de chaque côté)
 //   depliant-a4-ouvert.pdf → 2 planches A4 ouvertes (303 × 216 mm, 3 mm de fond perdu) : extérieur 4 | 1, intérieur 2 | 3
@@ -155,27 +155,31 @@ h2 { margin: 0; font-size: 21pt; line-height: 1.05; font-weight: 800; letter-spa
 .p3 .plein .ck-l li { break-inside: avoid; }
 
 /* PAGE 4 : la boutique et rejoignez-nous */
-.p4 .boutique { top: 12mm; padding: 6mm 6mm 4.5mm; background: linear-gradient(160deg, #fff 55%, #F1EBFF); }
+.p4 .boutique { top: 11mm; padding: 5mm 6mm 3.4mm; background: linear-gradient(160deg, #fff 55%, #F1EBFF); }
 .p4 .boutique h2 { font-size: 19pt; }
-.p4 .boutique p { margin: 2mm 0 4mm; font-size: 10pt; line-height: 1.42; font-weight: 500; color: #3B3750; }
+.p4 .boutique p { margin: 1.6mm 0 3mm; font-size: 9.6pt; line-height: 1.42; font-weight: 500; color: #3B3750; }
 .p4 .boutique .ck-l { columns: 2; column-gap: 5mm; }
-.p4 .boutique .ck-l li { break-inside: avoid; font-size: 8.8pt; }
+.p4 .boutique .ck-l li { break-inside: avoid; font-size: 8.6pt; margin-bottom: 1.1mm; }
 .p4 .boutique .ck { color: #5B3FC4; }
 .p4 .boutique p.eti { margin: 0 0 1.5mm; color: #5B3FC4; }
 .p4 .boutique .bm { position: absolute; right: 4mm; top: -6mm; width: 20mm; height: 20mm; }
-.p4 .etapes-t { top: 86mm; }
-.p4 .etapes { top: 92mm; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; }
-.p4 .etapes div { font-size: 9pt; line-height: 1.36; font-weight: 600; color: #3B3750; }
-.p4 .etapes div i { display: flex; align-items: center; justify-content: center; width: 9mm; height: 9mm; border-radius: 50%; font-style: normal; font-size: 13pt; font-weight: 800; color: #1D1A2B; line-height: 1; margin-bottom: 2mm; box-shadow: 0 .8mm 2mm rgba(58,42,134,.14); }
-.p4 .etapes div:nth-child(1) i { background: #FFD45E; }
-.p4 .etapes div:nth-child(2) i { background: #FFB3CF; }
-.p4 .etapes div:nth-child(3) i { background: #A9EFD4; }
-.p4 .chat { position: absolute; z-index: 2; right: 10mm; top: 109mm; width: 19mm; height: 19mm; }
-.p4 .rej { top: 138mm; color: #fff; }
-.p4 .rej h2 { font-size: 24pt; color: #fff; }
+.p4 .pourquoi { top: 78.5mm; padding-right: 2mm; }
+.p4 .pourquoi .eti { margin-bottom: 1.2mm; }
+.p4 .pourquoi h3 { margin: 0 0 1.6mm; font-size: 13pt; line-height: 1.12; font-weight: 800; letter-spacing: -.02em; }
+.p4 .pourquoi p.t { margin: 0; font-size: 9pt; line-height: 1.42; font-weight: 500; color: #3B3750; }
+.p4 .pourquoi p.t b { font-weight: 800; color: #1D1A2B; }
+.p4 .atouts { top: 108mm; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.6mm; }
+.p4 .atouts > div { padding: 2.8mm 2.8mm 3mm; }
+.p4 .atouts i { display: flex; align-items: center; justify-content: center; width: 7mm; height: 7mm; border-radius: 2.2mm; margin-bottom: 1.6mm; }
+.p4 .atouts i svg { width: 4mm; height: 4mm; }
+.p4 .atouts b { display: block; font-size: 9.2pt; line-height: 1.15; font-weight: 800; letter-spacing: -.01em; }
+.p4 .atouts span { display: block; margin-top: .6mm; font-size: 7.8pt; line-height: 1.3; font-weight: 500; color: #4A4660; }
+.p4 .chat { position: absolute; z-index: 2; right: 12mm; top: 131.5mm; width: 17mm; height: 17mm; }
+.p4 .rej { top: 153mm; color: #fff; }
+.p4 .rej h2 { font-size: 22pt; color: #fff; }
 .p4 .rej h2 em { font-style: normal; color: #F2B83A; }
-.p4 .cta { top: 154mm; display: flex; gap: 5mm; align-items: center; color: #fff; }
-.p4 .qr { width: 25mm; height: 25mm; background: #fff; border-radius: 2.4mm; padding: 2mm; flex: none; box-shadow: 0 0 0 1.2mm rgba(242,184,58,.9); }
+.p4 .cta { top: 166mm; display: flex; gap: 5mm; align-items: center; color: #fff; }
+.p4 .qr { width: 23mm; height: 23mm; background: #fff; border-radius: 2.4mm; padding: 2mm; flex: none; box-shadow: 0 0 0 1.2mm rgba(242,184,58,.9); }
 .p4 .qr-svg { display: block; width: 100%; height: 100%; }
 .p4 .cta .va { font-size: 7pt; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #A9A3C4; margin-bottom: 1mm; }
 .p4 .cta .url { font-size: 14pt; font-weight: 800; letter-spacing: -.01em; white-space: nowrap; }
@@ -256,8 +260,8 @@ const p3 = `<section class="page p3">
 </section>`;
 
 const deco4 = decor(
-  papier(-6, 92, 22, 41, 'peche') + papier(152, 82, 20, 43, 'menthe') + trame(16, 12, 12, 7) +
-  etincelle(112, 82, 2.2, '#F2B83A') + etincelle(122, 88, 1.3, '#5B3FC4') + rond(70, 84, 1, '#FFB3CF') + rond(96, 80, 1.1, '#A9EFD4'));
+  papier(-9, 60, 16, 41, 'peche') + papier(156, 84, 16, 43, 'menthe') + trame(16, 12, 12, 7) +
+  etincelle(140, 77, 2.2, '#F2B83A') + etincelle(146, 71, 1.3, '#5B3FC4') + rond(60, 136, 1, '#FFB3CF') + rond(30, 135, 1.1, '#A9EFD4'));
 const p4 = `<section class="page p4">
   ${deco4}
   <div class="z boutique carte">${petit('etoile', { cls: 'bm', humeur: 'ravi' })}
@@ -266,16 +270,20 @@ const p4 = `<section class="page p4">
     <p>Votre site peut avoir sa boutique, et vous la gérez vous-même, même depuis votre téléphone.</p>
     ${liste(['Produits et services en nombre illimité', 'Carte bancaire, Apple Pay, Google Pay', 'PayPal, virement, chèque, au choix', 'Livraison ou retrait, réglés par vous', 'Codes promo et soldes', 'E-mails de commande automatiques'])}
   </div>
-  <p class="z eti etapes-t">Comment ça se passe</p>
-  <div class="z etapes">
-    <div><i>1</i>Vous commandez sur le site et répondez à quelques questions.</div>
-    <div><i>2</i>Notre équipe crée votre site avec vos informations et vos photos.</div>
-    <div><i>3</i>Il est en ligne, et vous le gérez depuis votre espace client.</div>
+  <div class="z pourquoi">
+    <p class="eti">Pourquoi si peu cher&nbsp;?</p>
+    <h3>Nos outils s’occupent de la technique, nous de votre site</h3>
+    <p class="t">Le nom de domaine, les réglages, la sécurité, les sauvegardes et les soucis techniques sont <b>gérés automatiquement</b> par nos outils. Tout ce temps gagné, nous le passons sur l’essentiel&nbsp;: <b>créer le site de vos rêves</b>.</p>
+  </div>
+  <div class="z atouts">
+    <div class="carte">${bi('download', '#ECE4FF', '#5B3FC4')}<b>Téléchargeable</b><span>Votre site, à vous, quand vous le voulez</span></div>
+    <div class="carte">${bi('pencil', '#FFE3EE', '#C2346E')}<b>Les outils en main</b><span>Pour modifier votre site vous-même</span></div>
+    <div class="carte">${bi('badge-euro', '#DDF8EC', '#1F8A5C')}<b>Pas de frais cachés</b><span>Tous nos prix sont sur le site</span></div>
   </div>
   ${petit('chaton', { cls: 'chat', humeur: 'ravi' })}
-  ${noir(127, etincelle(146, 10, 2.2, '#F2B83A') + etincelle(96, 9, 1.3, '#FF9EC4') + rond(118, 8, .9, '#A9EFD4') + rond(8, 50, .8, '#FFD45E') + trame(146, 56, 16, 12, true))}
+  ${noir(145, etincelle(146, 10, 2.2, '#F2B83A') + etincelle(96, 3, 1.3, '#FF9EC4') + rond(118, 2.5, .9, '#A9EFD4') + rond(8, 50, .8, '#FFD45E') + trame(151, 36, 10, 12, true))}
   <div class="z rej"><h2>Envie d’être vu&nbsp;? <em>Rejoignez-nous.</em></h2></div>
-  <div class="z cta"><div class="qr">${qr}</div><div><div class="va">Scannez ou tapez</div><div class="url">${site}</div><p>Votre site en quelques questions, et toutes les réponses aux vôtres.</p><div class="mail">${mail}</div></div></div>
+  <div class="z cta"><div class="qr">${qr}</div><div><div class="va">Scannez ou tapez</div><div class="url">${site}</div><p>Vous commandez, vous répondez à quelques questions, et notre équipe crée votre site.</p><div class="mail">${mail}</div></div></div>
   <p class="z legal">${prix} € : création du site (Site Starter). Hébergement et suivi par abonnement sans engagement, ${moisOff} premiers mois offerts. Boutique, nom de domaine et abonnement : tarifs sur le site. Les Minis Monstres, une petite équipe des Ardennes. Ne pas jeter sur la voie publique.</p>
 </section>`;
 
