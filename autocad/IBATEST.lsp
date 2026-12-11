@@ -1022,13 +1022,7 @@
 (setq *GF:DCL-ONGLETS*
   (list
     *IBA:DCL-BANDEAU*
-    "  : row { fixed_width = true; alignment = centered;"
-    "    : button { key = \"ong_pose\";   label = \"  Pose sur un tracé  \"; }"
-    "    : button { key = \"ong_manuel\"; label = \"  Ajout manuel  \"; }"
-    "    : button { key = \"ong_metre\";  label = \"  Rails à commander  \"; }"
-    "    : button { key = \"ong_lisp\";   label = \"  Placement de luminaires  \"; }"
-    "    : button { key = \"ong_verif\";  label = \"  Vérification du câblage  \"; }"
-    "    : button { key = \"ong_outils\"; label = \"  Autres outils  \"; } }"
+    "  : row { : button { key = \"ong_accueil\"; label = \"<  Retour à l'accueil IBA TEST\"; fixed_width = true; } }"
     "  : spacer { height = 0.5; }"))
 (setq *GF:DCL-CALQUES*
   (list
@@ -1136,7 +1130,7 @@
             "  : toggle { key = \"suppr\"; label = \"Supprimer le tracé d'origine (décochez pour le garder)\"; }"
             "  : button { key = \"accept\"; label = \"   Terminer   \"; is_default = true; is_cancel = true; fixed_width = true; alignment = centered; }"
             "}")
-          *IBA:DCL-NOUVEAUX* *ECL:DCL-VERIF* *ECL:DCL-OUTILS* *IBA:DCL-FOND*)
+          *IBA:DCL-NOUVEAUX* *ECL:DCL-VERIF* *ECL:DCL-OUTILS* *IBA:DCL-FOND* *ECL:DCL-ACCUEIL*)
         (if (wcmatch l "  : boxed_*")
           (write-line "  : image { height = 0.25; fixed_height = true; color = 176; }" f))
         (write-line l f))
@@ -1147,16 +1141,10 @@
   (start_list key) (foreach x lst (add_list x)) (end_list)
 )
 (defun gf:init-onglets (actuel)
-  (mode_tile (strcat "ong_" actuel) 1)
-  (action_tile "ong_lisp"   "(gf:lire-tiles) (done_dialog 21)")
-  (action_tile "ong_pose"   "(gf:lire-tiles) (done_dialog 10)")
-  (action_tile "ong_manuel" "(gf:lire-tiles) (done_dialog 11)")
-  (action_tile "ong_metre"  "(gf:lire-tiles) (done_dialog 12)")
-  (action_tile "ong_verif"  "(gf:lire-tiles) (done_dialog 13)")
-  (action_tile "ong_outils" "(gf:lire-tiles) (done_dialog 14)")
+  (action_tile "ong_accueil" "(gf:lire-tiles) (done_dialog 20)")
 )
 (defun gf:onglet-code (res)
-  (cond ((= res 10) "pose") ((= res 11) "manuel") ((= res 12) "metre") ((= res 13) "verif") ((= res 14) "outils") ((= res 21) "lisp") (T nil))
+  (cond ((= res 10) "pose") ((= res 11) "manuel") ((= res 12) "metre") ((= res 13) "verif") ((= res 14) "outils") ((= res 20) "accueil") ((= res 21) "lisp") (T nil))
 )
 (defun gf:init-calques ()
   (gf:remplir "gamme" (gf:noms-gammes))
@@ -2920,11 +2908,7 @@
     (new_dialog "iba_luminaires" *gf-dcl*)
     (iba:bandeau "ECLAIRAGE - LUMINAIRES")
     (gf:init-onglets "lisp")
-    (action_tile "ong_pose"   "(iba:lum-lire) (done_dialog 10)")
-    (action_tile "ong_manuel" "(iba:lum-lire) (done_dialog 11)")
-    (action_tile "ong_metre"  "(iba:lum-lire) (done_dialog 12)")
-    (action_tile "ong_verif"  "(iba:lum-lire) (done_dialog 13)")
-    (action_tile "ong_outils" "(iba:lum-lire) (done_dialog 14)")
+    (action_tile "ong_accueil" "(iba:lum-lire) (done_dialog 20)")
     (set_tile "col" *lum-col*) (set_tile "lig" *lum-lig*)
     (iba:lum-afficher)
     (if info (set_tile "info" info))
@@ -2947,7 +2931,7 @@
        (setq info (if (setq n (iba:lum-placer))
                     (strcat (itoa n) " luminaires posés. Vous pouvez dessiner une autre zone.")
                     "Placement annulé.")))
-      ((member res '(10 11 12 13 14)) (setq fin (gf:onglet-code res)))
+      ((member res '(10 11 12 13 14 20)) (setq fin (gf:onglet-code res)))
       (T (setq fin "fin"))))
   fin
 )
@@ -5724,6 +5708,7 @@
             ((= *gf-onglet* "metre")  (gf:onglet-metre))
             ((= *gf-onglet* "verif")  (ecl:page-verif))
             ((= *gf-onglet* "outils") (ecl:page-outils))
+            ((= *gf-onglet* "accueil") (ecl:page-accueil))
             (T                        (cond ((iba:page-luminaires)) ("fin"))))))
   (unload_dialog *gf-dcl*)
 )
@@ -5740,10 +5725,11 @@
   (if (ecl:dcl)
     (ecl:interface onglet)
     (progn
-      (initget "Pose Manuel Commander Luminaires Verification Tableau Raccords Cable")
-      (setq onglet (getkword "\nQue voulez-vous faire ? [Pose de rails sur un tracé/Manuel (ajout de rails)/Commander (rails à commander)/Luminaires (placement)/Verification du câblage/Tableau vierge/Raccords multiples/Cable automatique] <Pose> : "))
+      (initget "Pose Manuel Commander Luminaires Verification Tableau Raccords Cable Renumeroter")
+      (setq onglet (getkword "\nQue voulez-vous faire ? [Pose de rails sur un tracé/Manuel (ajout de rails)/Commander (rails à commander)/Luminaires (placement)/Verification du câblage/Tableau vierge/Raccords multiples/Cable automatique/Renumeroter des textes] <Pose> : "))
       (cond ((= onglet "Manuel")     (gf:ligne-manuel))
             ((= onglet "Cable")      (iba:ligne-tracer))
+            ((= onglet "Renumeroter") (ibanum:lancer))
             ((= onglet "Tableau")    (iba:ligne-tableau))
             ((= onglet "Raccords")   (iba:ligne-raccords))
             ((= onglet "Commander")  (gf:ligne-metre))
@@ -5758,7 +5744,7 @@
     (new_dialog "gf_verif" *gf-dcl*)
     (iba:bandeau "VERIFICATION DU CABLAGE")
     (gf:init-onglets "verif")
-    (foreach x '(("ong_pose" . 10) ("ong_manuel" . 11) ("ong_metre" . 12) ("ong_lisp" . 21))
+    (foreach x '(("ong_accueil" . 20))
       (action_tile (car x) (strcat "(ecl:verif-lire) (done_dialog " (itoa (cdr x)) ")")))
     (set_tile "arcs" (if (= *IBA:CAB-ARCS* "0") "0" "1"))
     (iba:accueil-afficher (cond (*iba-info*) ("Pas encore lancée : cliquez sur « Lancer la vérification ».")))
@@ -5769,7 +5755,7 @@
     (cond
       ((= res 1) (setq *iba-info* nil) (iba:outil-cablage))
       ((= res 9) (iba:voir-plan))
-      ((member res '(10 11 12 14 21)) (setq fin (gf:onglet-code res)))
+      ((member res '(10 11 12 14 21 20)) (setq fin (gf:onglet-code res)))
       (T (setq fin "fin"))))
   fin
 )
@@ -5809,7 +5795,7 @@
     (new_dialog "ecl_outils" *gf-dcl*)
     (iba:bandeau "IBA TEST - AUTRES OUTILS")
     (gf:init-onglets "outils")
-    (foreach o '(("ong_pose" . 10) ("ong_manuel" . 11) ("ong_metre" . 12) ("ong_verif" . 13) ("ong_lisp" . 21))
+    (foreach o '(("ong_accueil" . 20))
       (action_tile (car o) (strcat "(iba:accueil-lire) (done_dialog " (itoa (cdr o)) ")")))
     (setq k 0)
     (foreach o *IBA:OUTILS*
@@ -5824,10 +5810,307 @@
     (setq res (start_dialog))
     (setq *iba-info* nil)
     (cond ((>= res 100) (apply (caddr (nth (- res 100) *IBA:OUTILS*)) nil))
-          ((member res '(10 11 12 13 21)) (setq fin (gf:onglet-code res)))
+          ((member res '(10 11 12 13 21 20)) (setq fin (gf:onglet-code res)))
           (T (setq fin "fin"))))
   fin
 )
-(defun c:IBATEST () (ecl:lancer "pose"))
+(defun ibanum:chiffre-p (c) (and (/= c "") (<= 48 (ascii c) 57)))
+(defun ibanum:que-chiffres (s / i ok)
+  (setq i 1 ok (> (strlen s) 0))
+  (while (and ok (<= i (strlen s)))
+    (setq ok (ibanum:chiffre-p (substr s i 1)) i (1+ i)))
+  ok)
+(defun ibanum:que-car (s ch / i ok)
+  (setq i 1 ok (> (strlen s) 0))
+  (while (and ok (<= i (strlen s)))
+    (setq ok (= (strcase (substr s i 1)) ch) i (1+ i)))
+  ok)
+(defun ibanum:blocs (s / i n r d)
+  (setq i 1 n (strlen s))
+  (while (<= i n)
+    (if (ibanum:chiffre-p (substr s i 1))
+      (if (not d) (setq d i))
+      (if d (setq r (cons (list d (- i d)) r) d nil)))
+    (setq i (1+ i)))
+  (if d (setq r (cons (list d (- i d)) r)))
+  (reverse r))
+(defun ibanum:suite (m ch kmin / i n d r)
+  (setq i 1 n (strlen m))
+  (while (and (<= i n) (not r))
+    (if (= (strcase (substr m i 1)) ch)
+      (progn
+        (setq d i)
+        (while (and (<= i n) (= (strcase (substr m i 1)) ch)) (setq i (1+ i)))
+        (if (>= (- i d) kmin) (setq r (list d (- i d)))))
+      (setq i (1+ i))))
+  r)
+(defun ibanum:modele (m / p)
+  (if (setq p (cond ((ibanum:suite m "#" 1)) ((ibanum:suite m "X" 2))))
+    (list (substr m 1 (1- (car p))) (cadr p) (substr m (+ (car p) (cadr p))))))
+(defun ibanum:lire (s m / lp ls n mil)
+  (setq lp (strlen (car m)) ls (strlen (caddr m)) n (strlen s))
+  (if (and (> n (+ lp ls))
+           (= (strcase (substr s 1 lp)) (strcase (car m)))
+           (= (strcase (substr s (1+ (- n ls)))) (strcase (caddr m))))
+    (progn
+      (setq mil (substr s (1+ lp) (- n lp ls)))
+      (cond ((ibanum:que-chiffres mil) (list (atoi mil) (strlen mil)))
+            ((or (ibanum:que-car mil "#") (ibanum:que-car mil "X")) (list nil (strlen mil)))))))
+(defun ibanum:dieses (n / s) (setq s "") (repeat (max n 1) (setq s (strcat s "#"))) s)
+(defun ibanum:format (n l / s)
+  (setq s (itoa (abs n)))
+  (while (< (strlen s) l) (setq s (strcat "0" s)))
+  (if (< n 0) (strcat "-" s) s))
+(defun ibanum:deviner (strs / ref m v nb vals lmin sc bs best)
+  (setq ref (car strs))
+  (foreach s strs (if (and (null (ibanum:blocs ref)) (ibanum:blocs s)) (setq ref s)))
+  (foreach b (ibanum:blocs ref)
+    (setq m (list (substr ref 1 (1- (car b))) (cadr b) (substr ref (+ (car b) (cadr b))))
+          nb 0 vals nil lmin (cadr b))
+    (foreach s strs
+      (if (and (setq v (ibanum:lire s m)) (car v))
+        (progn
+          (setq nb (1+ nb) lmin (min lmin (cadr v)))
+          (if (not (member (car v) vals)) (setq vals (cons (car v) vals))))))
+    (setq sc (+ (* nb 10000.0) (length vals)))
+    (if (or (null bs) (>= sc bs)) (setq bs sc best (list (car m) lmin (caddr m)))))
+  (if best (strcat (car best) (ibanum:dieses (cadr best)) (caddr best)) ref))
+(defun ibanum:obj (e d parent)
+  (list e (cdr (assoc 1 d)) (car (cdr (assoc 10 d))) (cadr (cdr (assoc 10 d))) (cdr (assoc 40 d)) parent))
+(defun ibanum:objets (ss / i e d r a ad)
+  (setq i 0)
+  (repeat (sslength ss)
+    (setq e (ssname ss i) d (entget e) i (1+ i))
+    (cond ((and (member (cdr (assoc 0 d)) '("TEXT" "MTEXT")) (not (assoc 3 d)))
+           (setq r (cons (ibanum:obj e d nil) r)))
+          ((and (= (cdr (assoc 0 d)) "INSERT") (= (cdr (assoc 66 d)) 1))
+           (setq a (entnext e))
+           (while (and a (= (cdr (assoc 0 (setq ad (entget a)))) "ATTRIB"))
+             (setq r (cons (ibanum:obj a ad e) r) a (entnext a))))))
+  (reverse r))
+(defun ibanum:tri (l f / a b n r)
+  (if (cdr l)
+    (progn
+      (setq n (/ (length l) 2))
+      (repeat n (setq a (cons (car l) a) l (cdr l)))
+      (setq a (ibanum:tri (reverse a) f) b (ibanum:tri l f))
+      (while (and a b)
+        (if (apply f (list (car b) (car a)))
+          (setq r (cons (car b) r) b (cdr b))
+          (setq r (cons (car a) r) a (cdr a))))
+      (append (reverse r) a b))
+    l))
+(defun ibanum:tol (l / s n)
+  (setq s 0.0 n 0)
+  (foreach w l (if (numberp (nth 4 (cdr w))) (setq s (+ s (nth 4 (cdr w))) n (1+ n))))
+  (if (> n 0) (* 0.6 (/ s n)) 0.1))
+(defun ibanum:bandes (l i j sens / tol r bande ref)
+  (setq tol (ibanum:tol l)
+        l (ibanum:tri l (function (lambda (a b) (if sens (> (nth i (cdr a)) (nth i (cdr b))) (< (nth i (cdr a)) (nth i (cdr b))))))))
+  (foreach w l
+    (if (and ref (> (abs (- (nth i (cdr w)) ref)) tol))
+      (setq r (cons bande r) bande nil))
+    (setq ref (nth i (cdr w)) bande (cons w bande)))
+  (if bande (setq r (cons bande r)))
+  (apply 'append
+    (mapcar (function (lambda (x) (ibanum:tri (reverse x) (function (lambda (a b) (if sens (< (nth j (cdr a)) (nth j (cdr b))) (> (nth j (cdr a)) (nth j (cdr b)))))))))
+            (reverse r))))
+(defun ibanum:lignes (l) (if l (ibanum:bandes l 3 2 T)))
+(defun ibanum:colonnes (l) (if l (ibanum:bandes l 2 3 nil)))
+(defun ibanum:plan (objs m deb pas ordre forcer / v tous avec sans n r)
+  (foreach o objs
+    (setq v (ibanum:lire (cadr o) m))
+    (cond ((and v (car v)) (setq tous (cons (cons (car v) o) tous) avec (cons (cons (car v) o) avec)))
+          ((or v (and forcer (null (nth 5 o)))) (setq tous (cons (cons nil o) tous) sans (cons (cons nil o) sans)))))
+  (setq tous (reverse tous) avec (reverse avec) sans (reverse sans)
+        tous (cond ((= ordre 0) (append (ibanum:tri avec (function (lambda (a b) (< (car a) (car b))))) (ibanum:lignes sans)))
+                   ((= ordre 1) (ibanum:lignes tous))
+                   ((= ordre 2) (ibanum:colonnes tous))
+                   (T tous))
+        n deb)
+  (foreach w tous
+    (setq r (cons (list (cdr w) (strcat (car m) (ibanum:format n (cadr m)) (caddr m))) r) n (+ n pas)))
+  (reverse r))
+(setq *IBANUM:ORDRES* '("Suivre les numéros actuels (garde l'ordre)"
+                        "Lignes : gauche à droite, puis haut en bas"
+                        "Colonnes : haut en bas, puis gauche à droite"
+                        "Ordre de sélection (textes cliqués un par un)"))
+(defun ibanum:dcl (/ f fic)
+  (setq fic (strcat (getvar "TEMPPREFIX") "LispIBANUMEROTE.dcl"))
+  (if (setq f (open fic "w"))
+    (progn
+      (foreach l
+        '("iba_numerote : dialog { label = \"IBA - Renuméroter des textes\";"
+          "  : text { key = \"info\"; width = 74; }"
+          "  : boxed_column { label = \"Ce qui change\";"
+          "    : text { key = \"exemple\"; width = 70; }"
+          "    : edit_box { key = \"modele\"; label = \"Modèle :\"; edit_width = 40; }"
+          "    : text { label = \"#  = le numéro.   ##  = sur 2 chiffres (01, 02...).   XX marche aussi.\"; }"
+          "    : text { label = \"Exemples :  PRISE ##    TC1-##    ECL ### A    P##\"; } }"
+          "  : boxed_row { label = \"Numérotation\";"
+          "    : edit_box { key = \"debut\"; label = \"Premier numéro :\"; edit_width = 6; fixed_width = true; }"
+          "    : edit_box { key = \"pas\"; label = \"Pas :\"; edit_width = 4; fixed_width = true; }"
+          "    : popup_list { key = \"ordre\"; label = \"Ordre :\"; width = 52; } }"
+          "  : toggle { key = \"forcer\"; label = \"Réécrire aussi les textes qui ne suivent pas le modèle\"; }"
+          "  : list_box { key = \"apercu\"; label = \"Aperçu (avant  »  après) :\"; width = 74; height = 14; }"
+          "  : text { key = \"bilan\"; width = 74; }"
+          "  : row { : button { key = \"maj\"; label = \"Actualiser l'aperçu\"; width = 22; fixed_width = true; }"
+          "          : spacer { width = 20; }"
+          "          : button { key = \"accept\"; label = \"Renuméroter\"; width = 16; fixed_width = true; is_default = true; }"
+          "          : button { key = \"cancel\"; label = \"Annuler\"; width = 12; fixed_width = true; is_cancel = true; } }"
+          "}")
+        (write-line l f))
+      (close f)
+      (load_dialog fic))))
+(defun ibanum:maj (/ m deb pas p nch k)
+  (setq m (ibanum:modele (get_tile "modele"))
+        deb (atoi (get_tile "debut"))
+        pas (atoi (get_tile "pas"))
+        *ibanum-plan* nil)
+  (if (= pas 0) (setq pas 1))
+  (start_list "apercu")
+  (cond
+    ((null m)
+     (end_list)
+     (set_tile "bilan" "Le modèle doit contenir # à la place du numéro (ex. : PRISE ##)."))
+    (T
+     (setq p (ibanum:plan *ibanum-objs* m deb pas (atoi (get_tile "ordre")) (= (get_tile "forcer") "1"))
+           nch 0 k 0)
+     (foreach x p
+       (if (/= (cadr x) (cadr (car x))) (setq nch (1+ nch)))
+       (if (< k 500)
+         (add_list (strcat (cadr (car x)) "   »   " (if (= (cadr x) (cadr (car x))) "(inchangé)" (cadr x)))))
+       (setq k (1+ k)))
+     (end_list)
+     (setq *ibanum-plan* p)
+     (set_tile "bilan"
+       (if p
+         (strcat (itoa (length p)) " texte(s) numéroté(s), " (itoa nch) " vont changer, "
+                 (itoa (- (length *ibanum-objs*) (length p))) " ignoré(s).")
+         "Aucun texte ne suit ce modèle : corrigez-le ou cochez « Réécrire aussi... ».")))))
+(defun ibanum:valider ()
+  (ibanum:maj)
+  (if *ibanum-plan* (done_dialog 1)))
+(defun ibanum:appliquer (p / n d)
+  (setq n 0)
+  (command "_.UNDO" "_BE")
+  (foreach x p
+    (if (/= (cadr x) (cadr (car x)))
+      (progn
+        (setq d (entget (car (car x))))
+        (entmod (subst (cons 1 (cadr x)) (assoc 1 d) d))
+        (if (nth 5 (car x)) (entupd (nth 5 (car x))))
+        (setq n (1+ n)))))
+  (command "_.UNDO" "_E")
+  n)
+(defun ibanum:lancer (/ ss m nums deb id r k ex msg)
+  (princ "\nSélectionnez les textes à renuméroter (textes, textes multilignes, blocs à attributs) : ")
+  (if (setq ss (ssget '((0 . "TEXT,MTEXT,INSERT"))))
+    (setq *ibanum-objs* (ibanum:objets ss)))
+  (cond
+    ((null ss) (setq msg "Renumérotation : rien de sélectionné."))
+    ((null *ibanum-objs*) (setq msg "Renumérotation : aucun texte dans la sélection."))
+    ((not (and (setq id (ibanum:dcl)) (> id 0) (new_dialog "iba_numerote" id)))
+     (setq msg "Renumérotation : impossible d'ouvrir la fenêtre."))
+    (T
+     (setq m (ibanum:deviner (mapcar 'cadr *ibanum-objs*)) ex (cadr (car *ibanum-objs*)))
+     (foreach o *ibanum-objs* (if (and (null (ibanum:blocs ex)) (ibanum:blocs (cadr o))) (setq ex (cadr o))))
+     (if (ibanum:modele m)
+       (foreach o *ibanum-objs*
+         (if (car (setq k (ibanum:lire (cadr o) (ibanum:modele m)))) (setq nums (cons (car k) nums)))))
+     (setq deb (if nums (apply 'min nums) 1))
+     (set_tile "info" (strcat (itoa (length *ibanum-objs*)) " texte(s) sélectionné(s). Remplacez la partie qui change par #."))
+     (set_tile "exemple" (strcat "Texte du plan :   " ex "      ->   modèle proposé :   " m))
+     (set_tile "modele" m)
+     (set_tile "debut" (itoa deb))
+     (set_tile "pas" (itoa (if *ibanum-pas* *ibanum-pas* 1)))
+     (start_list "ordre")
+     (foreach o *IBANUM:ORDRES* (add_list o))
+     (end_list)
+     (set_tile "ordre" (itoa (cond ((null nums) (if (and *ibanum-ordre* (> *ibanum-ordre* 0)) *ibanum-ordre* 1))
+                                   (*ibanum-ordre*)
+                                   (0))))
+     (set_tile "forcer" (if *ibanum-forcer* "1" "0"))
+     (ibanum:maj)
+     (foreach k '("modele" "debut" "pas" "ordre" "forcer" "maj") (action_tile k "(ibanum:maj)"))
+     (action_tile "accept" "(setq *ibanum-pas* (atoi (get_tile \"pas\")) *ibanum-ordre* (atoi (get_tile \"ordre\")) *ibanum-forcer* (= (get_tile \"forcer\") \"1\")) (ibanum:valider)")
+     (action_tile "cancel" "(done_dialog 0)")
+     (setq r (start_dialog))
+     (unload_dialog id)
+     (setq msg (if (and (= r 1) *ibanum-plan*)
+                 (strcat "Renumérotation : " (itoa (ibanum:appliquer *ibanum-plan*)) " texte(s) renuméroté(s). U pour annuler.")
+                 "Renumérotation annulée : rien n'a changé."))))
+  (setq *ibanum-objs* nil *ibanum-plan* nil)
+  (princ (strcat "\n" msg))
+  msg)
+(defun c:IBANUMEROTE (/ *error* ce)
+  (defun *error* (msg)
+    (if ce (setvar "CMDECHO" ce))
+    (if (not (wcmatch (strcase msg) "*CANCEL*,*ANNUL*,*QUIT*,*EXIT*")) (princ (strcat "\nIBANUMEROTE : " msg)))
+    (setq *ibanum-objs* nil *ibanum-plan* nil)
+    (princ))
+  (setq ce (getvar "CMDECHO"))
+  (setvar "CMDECHO" 0)
+  (ibanum:lancer)
+  (setvar "CMDECHO" ce)
+  (princ))
+
+(defun ecl:ligne-outil (key nom desc)
+  (strcat "    : row { : button { key = \"" key "\"; label = \"" nom "\"; width = 30; fixed_width = true; }"
+          " : text { label = \"" desc "\"; width = 78; } }"))
+(setq *ECL:DCL-ACCUEIL*
+  (append
+    (list "ecl_accueil : dialog { label = \"IBA - Outils en test\";"
+          *IBA:DCL-BANDEAU*
+          "  : text { label = \"Outils en cours de test : cliquez sur un outil pour l'ouvrir. Dites-nous ce qui ne va pas !\"; }"
+          "  : boxed_column { label = \"RAILS GRAND FRAIS\";"
+          (ecl:ligne-outil "go_pose" "Pose sur un tracé" "Vos tracés deviennent des rails IBA : angles, T, connecteurs, bouchons.")
+          (ecl:ligne-outil "go_manuel" "Ajout manuel" "Un rectangle ou un U de rails, à partir de ses longueurs.")
+          (ecl:ligne-outil "go_metre" "Rails à commander" "Compte les rails d'une zone ou du dessin : tableau ou fichier Excel.")
+          (ecl:ligne-outil "go_lisp" "Placement de luminaires" "Reproduit un luminaire en colonnes et lignes régulières dans une pièce.")
+          "  }"
+          "  : boxed_column { label = \"CÂBLAGE\";"
+          (ecl:ligne-outil "go_verif" "Vérification du câblage" "Contrôle tout le dessin : point rouge = anomalie, orange = à voir.")
+          (ecl:ligne-outil "outil0" (car (nth 0 *IBA:OUTILS*)) (cadr (nth 0 *IBA:OUTILS*)))
+          "  }"
+          "  : boxed_column { label = \"DESSIN\";"
+          (ecl:ligne-outil "go_num" "Renuméroter des textes" "PRISE 01, 02... : refait les numéros après un ajout ou un retrait.")
+          (ecl:ligne-outil "outil1" (car (nth 1 *IBA:OUTILS*)) (cadr (nth 1 *IBA:OUTILS*)))
+          (ecl:ligne-outil "outil2" (car (nth 2 *IBA:OUTILS*)) (cadr (nth 2 *IBA:OUTILS*)))
+          (ecl:ligne-outil "outil3" (car (nth 3 *IBA:OUTILS*)) (cadr (nth 3 *IBA:OUTILS*)))
+          "    : row { : spacer { width = 30; fixed_width = true; }"
+          "            : edit_box { key = \"rgrand\"; label = \"Rayons des raccords en m :   grand\"; edit_width = 5; fixed_width = true; }"
+          "            : edit_box { key = \"rpetit\"; label = \"petit\"; edit_width = 5; fixed_width = true; } }"
+          "  }"
+          "  : boxed_column { label = \"DERNIER RÉSULTAT\";"
+          "    : text { key = \"info\"; width = 110; }"
+          "    : text { key = \"info2\"; width = 110; } }"
+          "  : row {"
+          "    : text { label = \"Usage interne IBA : l'outil aide, il ne remplace pas votre contrôle du plan.\"; }"
+          "    : button { key = \"cancel\"; label = \"Fermer\"; width = 12; is_cancel = true; is_default = true; fixed_width = true; } }"
+          "}")))
+(defun ecl:page-accueil (/ res fin k)
+  (while (not fin)
+    (new_dialog "ecl_accueil" *gf-dcl*)
+    (iba:bandeau "IBA TEST")
+    (foreach o '(("go_pose" . 10) ("go_manuel" . 11) ("go_metre" . 12) ("go_lisp" . 21) ("go_verif" . 13) ("go_num" . 30))
+      (action_tile (car o) (strcat "(iba:accueil-lire) (done_dialog " (itoa (cdr o)) ")")))
+    (setq k 0)
+    (repeat 4
+      (action_tile (strcat "outil" (itoa k)) (strcat "(iba:accueil-ouvrir " (itoa k) ")"))
+      (setq k (1+ k)))
+    (set_tile "rgrand" *iba-rac-grand*)
+    (set_tile "rpetit" *iba-rac-petit*)
+    (iba:accueil-afficher (cond (*iba-info*) ("Choisissez un outil : son bilan s'affichera ici quand il revient.")))
+    (action_tile "cancel" "(iba:accueil-lire) (done_dialog 0)")
+    (setq res (start_dialog))
+    (setq *iba-info* nil)
+    (cond ((>= res 100) (apply (caddr (nth (- res 100) *IBA:OUTILS*)) nil))
+          ((= res 30) (setq *iba-info* (ibanum:lancer)))
+          ((gf:onglet-code res) (setq fin (gf:onglet-code res)))
+          (T (setq fin "fin"))))
+  fin
+)
+(defun c:IBATEST () (ecl:lancer "accueil"))
 (princ "\nIBA TEST chargé : tapez IBATEST (rails Grand Frais, luminaires, vérification du câblage, câble automatique, fond de plan, tableau vierge, raccords).")
 (princ)
