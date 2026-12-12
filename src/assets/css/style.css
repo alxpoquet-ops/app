@@ -166,6 +166,7 @@ mark { color: inherit; background: linear-gradient(transparent 56%, #BFF0DA 56% 
 .hero-ctas.centered { justify-content: center; margin-top: 0; }
 .hero-points { list-style: none; padding: 0; margin: 24px 0 0; display: flex; flex-wrap: wrap; gap: 8px 20px; font-weight: 800; color: var(--ink); font-size: .96rem; }
 .hero-points li { display: inline-flex; align-items: center; gap: 7px; }
+.hero-points li > span { min-width: 0; }
 .hero-points .ico { color: var(--mint-d); width: 1.3em; height: 1.3em; padding: 3px; border-radius: 50%; background: var(--mint); }
 .hero-art { position: relative; justify-self: center; width: min(340px, 100%); }
 .hero-tag { position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%) rotate(-3deg); margin: 0; display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; background: var(--card); color: var(--ink); font-weight: 900; font-size: .9rem; white-space: nowrap; box-shadow: var(--shadow); }
@@ -2741,8 +2742,10 @@ main > .section.section-citation + .section { padding-top: 48px; }
   .page-accueil .hero-art.hero-vitrine { order: 4; width: min(200px, 54vw); margin: 14px auto 6px; }
   .page-accueil .hero-ctas { order: 5; flex-direction: column; gap: 6px; margin-top: 10px; }
   .page-accueil .hero-ctas .btn { width: 100%; min-height: 54px; }
-  .page-accueil .hero-points { order: 6; flex-direction: row; flex-wrap: wrap; justify-content: center; margin-top: 12px; gap: 6px; }
-  .page-accueil .hero-points li { font-size: .8rem; padding: 5px 10px; }
+  /* téléphone : quatre petites cartes, deux par ligne ; le texte reste d'un seul bloc (le « ? » d'un mot expliqué ne le coupe plus en colonnes) */
+  .page-accueil .hero-points { order: 6; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; text-align: left; }
+  .page-accueil .hero-points li { align-items: center; gap: 8px; padding: 10px 11px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow-sm); font-size: .82rem; line-height: 1.25; }
+  .page-accueil .hero-points li .ico { flex: none; width: 22px; height: 22px; }
 }
 @media (max-width: 380px) { .page-accueil .hero h1 { font-size: 1.9rem; } }
 /* la case « Je ne mets pas de prix » : une vraie case à cocher, à gauche de son texte */

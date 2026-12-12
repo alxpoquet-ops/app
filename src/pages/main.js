@@ -192,10 +192,10 @@ function home() {
       ${C.codeLancement({ cls: 'hero-code' })}
       <div class="hero-ctas">${C.btnCreer('btn-primary btn-lg')}<a class="hero-lien" href="#compris">Tout ce qui est compris${icon('arrow-right')}</a></div>
       <ul class="hero-points">
-        <li>${icon('check')}${MOIS_OFF} mois d’hébergement offerts</li>
-        <li>${icon('check')}Nom de domaine offert avec le ${esc(MAXI.name)}</li>
-        <li>${icon('check')}La main sur tout</li>
-        <li>${icon('check')}Sans abonnement obligatoire</li>
+        <li>${icon('check')}<span>${MOIS_OFF} mois d’hébergement offerts</span></li>
+        <li>${icon('check')}<span>Nom de domaine offert avec le ${esc(MAXI.name)}</span></li>
+        <li>${icon('check')}<span>La main sur tout</span></li>
+        <li>${icon('check')}<span>Sans abonnement obligatoire</span></li>
       </ul>
     </div>
     <div class="hero-art hero-vitrine" aria-hidden="true">
