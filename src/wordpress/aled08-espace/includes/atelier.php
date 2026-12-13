@@ -533,6 +533,16 @@ function aled08e_essai_faire(WP_REST_Request $req) {
         if (!empty($p['sans_delai'])) aled08e_essai_sans_delai($cid);
         return new WP_REST_Response(['ok' => true], 200);
     }
+    if ($faire === 'mails_commande') {
+        // ce qu'un vrai paiement envoie (aled08e_cmd_set_statut, payee) : « Merci, c'est payé ! » au client, « Commande payée » à Alex,
+        // et les mois offerts de l'offre ; sans Stripe ni achat, et sans toucher au statut de l'essai
+        if (!get_post_meta($cid, '_aled08_paye_le', true)) update_post_meta($cid, '_aled08_paye_le', time());
+        aled08e_cmd_mois_offre($c);
+        aled08e_cmd_mail_client_payee(aled08e_cmd_get($cid));
+        aled08e_cmd_mail_owner_payee(aled08e_cmd_get($cid));
+        aled08e_cmd_journal($cid, 'Essai : e-mails du paiement envoyés (client et Alex), rien n’est encaissé.');
+        return new WP_REST_Response(['ok' => true, 'envoye_a' => $c['email']], 200);
+    }
     if ($faire === 'pour_les_agents') {
         // les agents ignorent les références « ESSAI- » ; « TEST- » leur confie l'essai comme une vraie commande (comme TEST-FOURNIL-1),
         // la commande reste marquée essai : rien n'est payé ni acheté
