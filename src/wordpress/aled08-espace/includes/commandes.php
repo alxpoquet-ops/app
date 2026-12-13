@@ -712,9 +712,9 @@ function aled08e_cmd_mail_client_nouvelle($c, $compte, $stripe) {
         . "Ce qui se passe ensuite :\n"
         . ($stripe
             ? "1. Votre paiement est confirmé par e-mail dans les minutes qui suivent (un peu plus pour un prélèvement).\n"
-            : "1. Je vous envoie le lien de paiement sous 24 heures.\n")
-        . ($c['domaine'] && !$c['domaine_mien'] ? '2. Je réserve le nom de domaine ' . $c['domaine'] . " à votre nom.\n" : "2. Je prépare l’hébergement de votre site.\n")
-        . "3. Remplissez votre questionnaire dans votre espace client : c’est lui qui lance la création. Je vous écris quand tout est configuré, puis quand votre site est en ligne.\n"
+            : "1. Nous vous envoyons le lien de paiement sous 24 heures.\n")
+        . ($c['domaine'] && !$c['domaine_mien'] ? '2. Nous réservons le nom de domaine ' . $c['domaine'] . " à votre nom.\n" : "2. Nous préparons l’hébergement de votre site.\n")
+        . "3. Remplissez votre questionnaire dans votre espace client : c’est lui qui lance la création. Nous vous écrivons quand tout est configuré, puis quand votre site est en ligne.\n"
         . "4. Vous suivez tout dans votre espace client : " . aled08e_url() . "\n"
         . "   Connectez-vous avec l’adresse e-mail et le mot de passe choisis à la commande.\n\n"
         . "Une question ? Répondez à cet e-mail.\n\nÀ bientôt,\nLa bande des Minis Monstres\n";
@@ -938,7 +938,7 @@ function aled08e_cmd_mail_client_en_ligne($c, $vers = '') {
         . aled08e_mail_bouton($espace, 'Ouvrir mon application', '#FFFFFF'), 'mascotte', aled08e_mail_etiquette('Tout se règle depuis votre application', '#176A4C'));
     if ($soldeDu) {
         // la création est souvent déjà payée en entier : il ne reste alors qu'à démarrer le forfait (jamais « Il reste 0 € »)
-        $h .= aled08e_mail_carte('rose', '<p style="margin:6px 0 0;font-size:15px;line-height:1.6;color:#4B4668;">' . ($solde > 0 ? 'Il reste ' . esc_html(aled08e_euro_txt($solde)) . ' pour la création : en une fois, ou ' . esc_html(aled08e_fois_txt()) . '. Votre forfait démarre à ce moment-là. ' : 'Votre création est payée, merci ! Il ne reste qu’à démarrer votre forfait, pour l’hébergement et le suivi de votre site. ') . (aled08e_stripe_ready() ? 'Tout se fait dans votre application, onglet « Ma commande ».' : 'Je vous envoie le lien de paiement dans un e-mail séparé.') . '</p>', '', aled08e_mail_etiquette($solde > 0 ? 'Le solde de la création' : 'Votre forfait'));
+        $h .= aled08e_mail_carte('rose', '<p style="margin:6px 0 0;font-size:15px;line-height:1.6;color:#4B4668;">' . ($solde > 0 ? 'Il reste ' . esc_html(aled08e_euro_txt($solde)) . ' pour la création : en une fois, ou ' . esc_html(aled08e_fois_txt()) . '. Votre forfait démarre à ce moment-là. ' : 'Votre création est payée, merci ! Il ne reste qu’à démarrer votre forfait, pour l’hébergement et le suivi de votre site' . (($mo = !empty($c['id']) ? (int) get_post_meta($c['id'], '_aled08_mois_offre', true) : 0) > 0 && !empty($c['montants']['mensuel_forfait']) ? ' : ' . esc_html(aled08e_mois_txt($mo)) . ' offerts, puis ' . esc_html(aled08e_euro_txt($c['montants']['mensuel_forfait'])) . ' par mois, sans engagement' : '') . '. ') . (aled08e_stripe_ready() ? 'Tout se fait dans votre application, onglet « Ma commande ».' : 'Nous vous envoyons le lien de paiement dans un e-mail séparé.') . '</p>', '', aled08e_mail_etiquette($solde > 0 ? 'Le solde de la création' : 'Votre forfait'));
     }
     $h .= $p('Votre site existe en deux apparences, claire et sombre. Il s’ouvre en clair, et vos visiteurs passent en sombre d’un geste avec le petit soleil ou la lune en haut du site.', 15)
         . '<p style="margin:16px 0 0;font-size:16px;line-height:1.6;color:#2E2A47;">Merci pour votre confiance,<br><b>La bande des Minis Monstres</b></p>';
