@@ -543,6 +543,10 @@ function aled08e_essai_faire(WP_REST_Request $req) {
         aled08e_cmd_journal($cid, 'Essai : e-mails du paiement envoyés (client et Alex), rien n’est encaissé.');
         return new WP_REST_Response(['ok' => true, 'envoye_a' => $c['email']], 200);
     }
+    if ($faire === 'boutique') {
+        $r = aled08e_pose_boutique_essai($cid);
+        return is_wp_error($r) ? new WP_Error('aled08_essai', $r->get_error_message(), ['status' => 502]) : new WP_REST_Response(['ok' => true] + (array) $r, 200);
+    }
     if ($faire === 'pour_les_agents') {
         // les agents ignorent les références « ESSAI- » ; « TEST- » leur confie l'essai comme une vraie commande (comme TEST-FOURNIL-1),
         // la commande reste marquée essai : rien n'est payé ni acheté

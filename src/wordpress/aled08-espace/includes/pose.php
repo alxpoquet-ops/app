@@ -316,3 +316,59 @@ function aled08e_pose_connecteur($cid) {
     aled08e_cmd_journal($cid, 'Connecteur mis à jour en ' . $d['version'] . ' (sécurité de base, mises à jour automatiques ensuite).');
     return $d['version'];
 }
+
+/* =========================================================================
+ *  La boutique sur un site d'essai déjà posé (13 décembre 2026, essai Étoile et Vague sur aled08.fr en Site Ultra).
+ *  Le site d'essai a été posé en Starter : WooCommerce n'y est pas, et les agents ne touchent pas aux extensions. Un petit
+ *  fichier est déposé par cPanel (comme pour la livraison), installe WooCommerce depuis wordpress.org, le règle pour la France
+ *  (comme l'étape 7 de minis-site), crée ses pages, puis s'efface. Aucun moyen de paiement n'est ajouté : rien ne peut être
+ *  encaissé. Essais seulement. POST /aled08/v1/atelier/essai {faire: "boutique", commande}.
+ * ========================================================================= */
+function aled08e_pose_boutique_essai($cid) {
+    $c = aled08e_cmd_get($cid);
+    if (!$c || !$c['domaine'] || !get_post_meta($cid, '_aled08_essai', true)) return new WP_Error('aled08_pose', 'Commande d’essai ou domaine introuvable.');
+    if (aled08e_hebergeur() !== 'cpanel') return new WP_Error('aled08_pose', 'Hébergement cPanel introuvable.');
+    $g = aled08e_cp_entrer(aled08e_cp_de_commande($cid));
+    $jeton = wp_generate_password(40, false, false);
+    $code = "<?php\nerror_reporting(0);\nset_time_limit(180);\nheader('Content-Type: application/json; charset=utf-8');\nheader('Cache-Control: no-store');\n"
+        . "if (!hash_equals('" . hash('sha256', $jeton) . "', hash('sha256', (string) (\$_POST['t'] ?? '')))) { http_response_code(403); echo '{\"ok\":false}'; exit; }\n"
+        . "\$fin = !empty(\$_POST['fin']);\n"
+        . "\$dit = function (\$a) use (&\$fin) { if (\$fin || empty(\$a['ok'])) @unlink(__FILE__); echo json_encode(\$a); exit; };\n"
+        . "require __DIR__ . '/wp-load.php';\nrequire_once ABSPATH . 'wp-admin/includes/admin.php';\n"
+        . "\$ad = get_users(['role' => 'administrator', 'number' => 1, 'fields' => 'ID']); if (\$ad) wp_set_current_user((int) \$ad[0]);\n"
+        . "\$wc = 'woocommerce/woocommerce.php';\n"
+        . "if (!\$fin) {\n"
+        . "  if (!is_file(WP_PLUGIN_DIR . '/' . \$wc)) {\n"
+        . "    \$z = __DIR__ . '/minis-wc.zip'; \$f = fopen(\$z, 'w'); \$h = curl_init('https://downloads.wordpress.org/plugin/woocommerce.latest-stable.zip');\n"
+        . "    curl_setopt_array(\$h, [CURLOPT_FILE => \$f, CURLOPT_FOLLOWLOCATION => true, CURLOPT_TIMEOUT => 150, CURLOPT_USERAGENT => 'minis-pose']); \$ok = curl_exec(\$h); \$http = (int) curl_getinfo(\$h, CURLINFO_HTTP_CODE); curl_close(\$h); fclose(\$f);\n"
+        . "    if (!\$ok || \$http !== 200) { @unlink(\$z); \$dit(['ok' => false, 'message' => 'téléchargement de WooCommerce raté (' . \$http . ')']); }\n"
+        . "    \$a = new ZipArchive(); if (\$a->open(\$z) !== true || !\$a->extractTo(WP_PLUGIN_DIR)) { @unlink(\$z); \$dit(['ok' => false, 'message' => 'archive WooCommerce illisible']); } \$a->close(); @unlink(\$z);\n"
+        . "  }\n"
+        . "  wp_clean_plugins_cache(true);\n"
+        . "  \$r = activate_plugin(\$wc); if (is_wp_error(\$r)) \$dit(['ok' => false, 'message' => \$r->get_error_message()]);\n"
+        . "  \$dit(['ok' => true, 'etape' => 'active', 'suite' => true]);\n"
+        . "}\n"
+        . "if (!class_exists('WooCommerce')) \$dit(['ok' => false, 'message' => 'WooCommerce n’est pas actif']);\n"
+        . "foreach (['woocommerce_default_country' => 'FR', 'woocommerce_currency' => 'EUR', 'woocommerce_currency_pos' => 'right_space', 'woocommerce_price_thousand_sep' => ' ', 'woocommerce_price_decimal_sep' => ',', 'woocommerce_price_num_decimals' => 2,\n"
+        . "  'woocommerce_weight_unit' => 'kg', 'woocommerce_dimension_unit' => 'cm', 'woocommerce_allowed_countries' => 'specific', 'woocommerce_specific_allowed_countries' => ['FR'], 'woocommerce_calc_taxes' => 'no',\n"
+        . "  'woocommerce_enable_guest_checkout' => 'yes', 'woocommerce_enable_reviews' => 'no', 'woocommerce_allow_tracking' => 'no', 'woocommerce_show_marketplace_suggestions' => 'no', 'woocommerce_coming_soon' => 'no'] as \$k => \$v) update_option(\$k, \$v);\n"
+        . "update_option('woocommerce_onboarding_profile', ['skipped' => true]); update_option('woocommerce_task_list_hidden', 'yes');\n"
+        . "delete_transient('_wc_activation_redirect');\n"
+        . "if (class_exists('WC_Install')) WC_Install::create_pages();\n"
+        . "\$cgv = get_page_by_path('conditions-generales-de-vente'); if (\$cgv) update_option('woocommerce_terms_page_id', \$cgv->ID);\n"
+        . "\$dit(['ok' => true, 'etape' => 'reglee', 'version' => defined('WC_VERSION') ? WC_VERSION : '', 'pages' => ['boutique' => (int) wc_get_page_id('shop'), 'panier' => (int) wc_get_page_id('cart'), 'commande' => (int) wc_get_page_id('checkout')]]);\n";
+    $r = aled08e_pose_uapi_post('Fileman', 'save_file_content', ['dir' => aled08e_pose_dossier($c['domaine']), 'file' => 'minis-boutique.php', 'content' => $code, 'from_charset' => 'UTF-8', 'to_charset' => 'UTF-8', 'fallback' => 0]);
+    if (is_wp_error($r)) return $r;
+    $url = 'https://' . $c['domaine'] . '/minis-boutique.php';
+    $d = null;
+    foreach ([0, 1] as $fin) {
+        $rep = wp_remote_post($url, ['timeout' => 170, 'body' => ['t' => $jeton, 'fin' => $fin]]);
+        $d = is_wp_error($rep) ? ['ok' => false, 'message' => $rep->get_error_message()] : json_decode((string) wp_remote_retrieve_body($rep), true);
+        if (!is_array($d) || empty($d['ok'])) {
+            aled08e_cmd_journal($cid, 'Essai : boutique non posée (' . (is_array($d) ? ($d['message'] ?? '?') : 'réponse ' . (int) wp_remote_retrieve_response_code($rep)) . ').');
+            return new WP_Error('aled08_pose', 'Boutique non posée : ' . (is_array($d) ? ($d['message'] ?? '?') : 'réponse illisible'));
+        }
+    }
+    aled08e_cmd_journal($cid, 'Essai : WooCommerce ' . ($d['version'] ?? '') . ' posé et réglé pour la France, sans moyen de paiement.');
+    return $d;
+}
