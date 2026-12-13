@@ -539,7 +539,7 @@ function aled08e_essai_faire(WP_REST_Request $req) {
         if (!get_post_meta($cid, '_aled08_paye_le', true)) update_post_meta($cid, '_aled08_paye_le', time());
         aled08e_cmd_mois_offre($c);
         aled08e_cmd_mail_client_payee(aled08e_cmd_get($cid));
-        aled08e_cmd_mail_owner_payee(aled08e_cmd_get($cid));
+        if (empty($p['client_seul'])) aled08e_cmd_mail_owner_payee(aled08e_cmd_get($cid));
         aled08e_cmd_journal($cid, 'Essai : e-mails du paiement envoyés (client et Alex), rien n’est encaissé.');
         return new WP_REST_Response(['ok' => true, 'envoye_a' => $c['email']], 200);
     }

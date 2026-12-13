@@ -735,7 +735,9 @@ function aled08e_cmd_mail_client_payee($c) {
         . $ligne('Votre site', esc_html($type ? $type['label'] : $c['type']))
         . $ligne('Nom de domaine', $dom)
         . $ligne('Payé aujourd’hui', esc_html(aled08e_euro_txt($m['total_jour'] ?? $m['creation'])))
-        . ($seule ? '' : $ligne('Votre forfait', esc_html(aled08e_euro_txt($m['mensuel_forfait'])) . ' par mois, à partir de la mise en ligne'))
+        // Alex, 13 décembre 2026 : « 6 mois offerts, puis 9 € par mois sans engagement » (les mois offerts sont crédités juste avant cet e-mail)
+        . ($seule ? '' : $ligne('Votre forfait', (($mo = (int) get_post_meta($c['id'], '_aled08_mois_offre', true)) > 0 ? esc_html(aled08e_mois_txt($mo)) . ' offerts à partir de la mise en ligne, puis ' : '')
+            . esc_html(aled08e_euro_txt($m['mensuel_forfait'])) . ' par mois' . ($mo > 0 ? '' : ' à partir de la mise en ligne') . ', sans engagement'))
         . $ligne('Référence', esc_html($c['ref']))
         . '</table>';
     $etape = function ($n, $titre, $texte) { return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 10px;"><tr>'
