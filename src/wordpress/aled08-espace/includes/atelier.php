@@ -472,6 +472,12 @@ function aled08e_jauge_html($cmd) {
 add_action('rest_api_init', function () {
     register_rest_route('aled08/v1', '/atelier/essai', ['methods' => 'POST', 'permission_callback' => function () { return current_user_can('manage_options'); }, 'callback' => 'aled08e_essai_faire']);
 });
+/* Commande d'essai : les informations sont réputées complètes depuis 12 heures, donc la livraison part dès le contrôle bon */
+function aled08e_essai_sans_delai($cid) {
+    if (!get_post_meta((int) $cid, '_aled08_essai', true)) return;
+    update_post_meta((int) $cid, '_aled08_infos_le', time() - ALED08E_DELAI_LIVRAISON);
+    aled08e_cmd_journal($cid, 'Essai : sans délai de livraison, le site part dès qu’il est contrôlé.');
+}
 function aled08e_essai_faire(WP_REST_Request $req) {
     $p = (array) $req->get_json_params();
     $faire = sanitize_key((string) ($p['faire'] ?? ''));
@@ -524,7 +530,21 @@ function aled08e_essai_faire(WP_REST_Request $req) {
         delete_post_meta($cid, '_aled08_brief_brouillon');
         update_post_meta($cid, '_aled08_brief_le', current_time('mysql'));
         aled08e_cmd_journal($cid, 'Essai : questionnaire rempli.');
+        if (!empty($p['sans_delai'])) aled08e_essai_sans_delai($cid);
         return new WP_REST_Response(['ok' => true], 200);
+    }
+    if ($faire === 'pour_les_agents') {
+        // les agents ignorent les références « ESSAI- » ; « TEST- » leur confie l'essai comme une vraie commande (comme TEST-FOURNIL-1),
+        // la commande reste marquée essai : rien n'est payé ni acheté
+        update_post_meta($cid, '_aled08_ref', 'TEST-' . $cid);
+        aled08e_cmd_journal($cid, 'Essai : confié à la bande comme une vraie commande (référence TEST-' . $cid . ').');
+        return new WP_REST_Response(['ok' => true, 'ref' => 'TEST-' . $cid], 200);
+    }
+    if ($faire === 'sans_delai') {
+        // essai seulement (Alex, 13 décembre 2026 : « lance tout maintenant, on n'attend pas le délai ») : le site part dès qu'il est contrôlé
+        aled08e_essai_sans_delai($cid);
+        if (aled08e_chantier_etat($cid) === 'pret_livraison') { update_post_meta($cid, '_aled08_livrer_le', time() - 1); aled08e_livraison_due($cid); }
+        return new WP_REST_Response(['ok' => true, 'etat' => aled08e_chantier_etat($cid)], 200);
     }
     if ($faire === 'livraison') {
         // l'e-mail « Votre site est en ligne » tel que le client le recevrait, sans changer le statut
