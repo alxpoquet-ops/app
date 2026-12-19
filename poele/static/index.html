@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1b1f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Mon Poêle</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="top-title">
+      <span class="logo">🔥</span>
+      <div>
+        <h1 id="device-name">Mon Poêle</h1>
+        <div id="device-sub" class="muted small">Connexion…</div>
+      </div>
+    </div>
+    <button id="btn-refresh" class="icon-btn" aria-label="Actualiser">⟳</button>
+  </header>
+
+  <div id="banner" class="banner hidden"></div>
+
+  <main>
+    <!-- ============================== POÊLE ============================== -->
+    <section id="page-home" class="page active">
+      <div id="status" class="status off">
+        <span id="status-icon" class="status-icon">●</span>
+        <span id="status-text">…</span>
+      </div>
+
+      <div class="card temp-card">
+        <div class="muted">Température de la pièce</div>
+        <div class="big-temp"><span id="room-temp">--</span><span class="deg">°C</span></div>
+        <div id="room-source" class="muted small"></div>
+      </div>
+
+      <button id="btn-power" class="power-btn on" disabled>
+        <span class="power-icon">⏻</span><span id="power-label">ALLUMER</span>
+      </button>
+
+      <div class="card">
+        <div class="card-title">Température voulue</div>
+        <div class="stepper">
+          <button class="round-btn" id="target-minus" aria-label="Moins chaud">−</button>
+          <div class="stepper-value"><span id="target-value">--</span><span class="deg">°C</span></div>
+          <button class="round-btn hot" id="target-plus" aria-label="Plus chaud">+</button>
+        </div>
+        <div id="target-hint" class="muted small center"></div>
+      </div>
+
+      <div class="card" id="power-card">
+        <div class="card-title">Puissance du poêle</div>
+        <div id="power-levels" class="levels"></div>
+        <div class="muted small center">1 = doux · 5 = fort</div>
+      </div>
+
+      <div class="card" id="program-card">
+        <div class="card-title">📅 Programme</div>
+        <div id="program-now" class="big-line"></div>
+        <div id="program-next" class="muted"></div>
+        <button id="btn-resume" class="wide-btn secondary hidden">↺ Reprendre le programme</button>
+        <div id="regulation" class="note hidden"></div>
+        <div id="last-action" class="muted small"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📈 Dernières 24 heures</div>
+        <svg id="chart" viewBox="0 0 340 160" preserveAspectRatio="none"></svg>
+        <div class="legend">
+          <span><i style="background:#f07c1e"></i>Sonde poêle</span>
+          <span><i style="background:#4fc3f7"></i>Thermomètre</span>
+          <span><i style="background:#8bc34a"></i>Objectif</span>
+        </div>
+      </div>
+
+      <div class="card" id="sensors-card">
+        <div class="card-title">Informations</div>
+        <div id="sensors" class="sensors"></div>
+      </div>
+      <div id="footer-info" class="muted small center"></div>
+    </section>
+
+    <!-- ============================ PROGRAMME ============================ -->
+    <section id="page-program" class="page">
+      <div class="card">
+        <label class="toggle-row">
+          <span><b>Programmation automatique</b><br>
+            <span class="muted small">Le poêle suit vos horaires tout seul</span></span>
+          <input type="checkbox" id="prog-enabled" class="switch">
+        </label>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Ma semaine</div>
+        <div id="week" class="week"></div>
+      </div>
+
+      <div id="slots"></div>
+      <button id="btn-add-slot" class="wide-btn secondary">＋ Ajouter un créneau</button>
+
+      <div class="card">
+        <div class="card-title">En dehors des créneaux</div>
+        <div class="choice">
+          <button data-outside="off" class="choice-btn">❄️<br>Poêle éteint</button>
+          <button data-outside="temp" class="choice-btn">🌙<br>Température réduite</button>
+        </div>
+        <div id="outside-temp-row" class="stepper small-stepper hidden">
+          <button class="round-btn" id="outside-minus">−</button>
+          <div class="stepper-value"><span id="outside-temp">17</span><span class="deg">°C</span></div>
+          <button class="round-btn hot" id="outside-plus">+</button>
+        </div>
+      </div>
+      <div class="sticky-save"><button id="btn-save-program" class="wide-btn primary">✔ Enregistrer le programme</button></div>
+    </section>
+
+    <!-- ============================= RÉGLAGES ============================ -->
+    <section id="page-settings" class="page">
+      <div class="card">
+        <label class="toggle-row">
+          <span><b>🌡️ Utiliser un thermomètre externe</b><br>
+            <span class="muted small">Plus juste que la sonde du poêle</span></span>
+          <input type="checkbox" id="th-enabled" class="switch">
+        </label>
+        <div id="th-reading" class="reading"></div>
+      </div>
+
+      <div id="th-options">
+        <div class="card">
+          <div class="card-title">Comment piloter le poêle ?</div>
+          <div class="choice vertical">
+            <button data-mode="offset" class="choice-btn">
+              <b>🎯 Corriger la consigne</b> (conseillé)<br>
+              <span class="small">Le poêle reste allumé et module sa puissance. L'appli ajuste sa consigne
+              pour que la pièce atteigne la bonne température au thermomètre.</span>
+            </button>
+            <button data-mode="onoff" class="choice-btn">
+              <b>🔁 Thermostat marche / arrêt</b><br>
+              <span class="small">L'appli allume le poêle quand il fait trop froid et l'éteint quand la
+              température est atteinte. Durées minimales pour ménager le poêle.</span>
+            </button>
+          </div>
+          <div id="onoff-options" class="form-grid hidden">
+            <label>Écart toléré (°C)<input type="number" id="th-hyst" step="0.1" min="0.1" max="3"></label>
+            <label>Marche minimale (min)<input type="number" id="th-minon" min="0" step="5"></label>
+            <label>Arrêt minimal (min)<input type="number" id="th-minoff" min="0" step="5"></label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📶 Thermomètre Bluetooth</div>
+          <p class="muted small">Xiaomi (firmware ATC/pvvx), Shelly BLU H&amp;T, Govee… Le serveur doit avoir
+            le Bluetooth (Raspberry Pi, PC) et être à portée du thermomètre.</p>
+          <label class="field">Nom<input type="text" id="th-name" maxlength="40"></label>
+          <label class="field">Adresse MAC<input type="text" id="th-mac" placeholder="A4:C1:38:12:34:56"></label>
+          <button id="btn-scan" class="wide-btn secondary">🔍 Rechercher les thermomètres</button>
+          <div id="scan-results"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">🌐 Ou envoyer la température par Internet</div>
+          <p class="muted small">Pour tout autre thermomètre (Home Assistant, Shelly H&amp;T wifi, ESP32,
+            raccourci iPhone…) : appeler cette adresse avec la température à la fin.</p>
+          <div class="copy-row"><code id="push-url">…</code><button id="btn-copy" class="small-btn">Copier</button></div>
+          <p class="muted small">Exemple : <code id="push-example"></code></p>
+        </div>
+      </div>
+      <div class="sticky-save"><button id="btn-save-th" class="wide-btn primary">✔ Enregistrer</button></div>
+
+      <div class="card">
+        <div class="card-title">ℹ️ Mon poêle</div>
+        <div id="device-info" class="sensors"></div>
+      </div>
+
+      <details class="card">
+        <summary class="card-title">🛠️ Avancé : tous les registres</summary>
+        <input type="search" id="reg-filter" placeholder="Filtrer…" class="field-input">
+        <div id="registers" class="registers"></div>
+      </details>
+    </section>
+  </main>
+
+  <nav class="tabs">
+    <button data-page="home" class="tab active"><span>🔥</span>Poêle</button>
+    <button data-page="program" class="tab"><span>📅</span>Programme</button>
+    <button data-page="settings" class="tab"><span>⚙️</span>Réglages</button>
+  </nav>
+
+  <div id="login" class="overlay hidden">
+    <form id="login-form" class="card login">
+      <div class="logo big">🔥</div>
+      <h2>Mon Poêle</h2>
+      <input type="password" id="login-password" placeholder="Mot de passe" autocomplete="current-password">
+      <button class="wide-btn primary" type="submit">Entrer</button>
+      <div id="login-error" class="error"></div>
+    </form>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

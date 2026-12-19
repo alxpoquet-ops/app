@@ -1,0 +1,139 @@
+"""Poêle simulé, pour essayer l'application sans poêle ni compte."""
+
+from __future__ import annotations
+
+import time
+
+from .agua import DeviceInfo
+
+
+def _enc(pairs):
+    out = []
+    for value, eng, fre in pairs:
+        out.append({"value": value, "description": eng, "lang": "ENG"})
+        out.append({"value": value, "description": fre, "lang": "FRE"})
+    return out
+
+
+def _reg(key, name, offset, formula="#", inverse="#", set_min=0, set_max=255, enc=None, step=1):
+    reg = {
+        "reg_key": key,
+        "reg_name_app": name,
+        "offset": offset,
+        "mask": 255 if offset >= 32768 else 65535,
+        "formula": formula,
+        "formula_inverse": inverse,
+        "set_min": set_min,
+        "set_max": set_max,
+        "is_hex": False,
+        "eeprom": offset >= 32768,
+        "step": step,
+    }
+    if enc:
+        reg["enc_val"] = _enc(enc)
+    return reg
+
+
+STATUS = [
+    (0, "Off", "Éteint"),
+    (1, "Ignition", "Allumage"),
+    (2, "Awaiting flame", "Attente flamme"),
+    (3, "Starting", "Démarrage"),
+    (4, "On", "Allumé"),
+    (5, "Cleaning", "Nettoyage"),
+    (6, "Shut Off", "Extinction"),
+    (7, "Stand-by", "Veille"),
+    (8, "Alarm", "Alarme"),
+    (9, "Mem. Alarm", "Mémoire alarme"),
+]
+
+REGISTERS = {
+    r["reg_key"]: r
+    for r in [
+        _reg("status_get", "État", 33, enc=STATUS),
+        _reg("status_managed_get", "Marche/Arrêt", 232, enc=[(85, "ON", "ON"), (170, "OFF", "OFF")]),
+        _reg("temp_air_get", "Température ambiante", 1, "#/2", "#*2"),
+        _reg("temp_air_set", "Consigne", 32893, set_min=5, set_max=35),
+        _reg("power_set", "Puissance", 32894, set_min=1, set_max=5),
+        _reg("real_power_get", "Puissance réelle", 34),
+        _reg("temp_gas_flue_get", "Température fumées", 2),
+        _reg("alarms_get", "Alarmes", 51, enc=[(0, "OK", "OK"), (8, "A01", "A01")]),
+        _reg("ore_lavoro_tot_get", "Heures de fonctionnement", 100),
+    ]
+}
+
+
+class DemoStove:
+    """Imite le cloud : même interface que AguaCloud."""
+
+    def __init__(self):
+        self.device = DeviceInfo(
+            id_device="DEMO",
+            id_product="DEMO",
+            name="Maison (démo)",
+            serial="58BF25B9BCE0",
+            online=True,
+            product="Free Point (simulé)",
+            registers_map_id="demo",
+            registers=REGISTERS,
+        )
+        self.status = 0
+        self.status_since = time.monotonic()
+        self.room = 17.5
+        self.flue = 22.0
+        self.target = 21
+        self.power = 3
+        self.hours = 1234
+        self.last = time.monotonic()
+
+    async def close(self):
+        pass
+
+    async def devices(self):
+        return [self.device]
+
+    def _simulate(self):
+        now = time.monotonic()
+        dt = min(now - self.last, 600)
+        self.last = now
+        elapsed = now - self.status_since
+        # Enchaînement des phases (accéléré).
+        nxt = {1: (2, 20), 2: (3, 20), 3: (4, 20), 6: (0, 30)}
+        if self.status in nxt and elapsed > nxt[self.status][1]:
+            self.status, self.status_since = nxt[self.status][0], now
+        heating = self.status in (3, 4)
+        if heating and self.room < self.target + 0.5:
+            self.room += dt * 0.004 * self.power
+        else:
+            self.room -= dt * 0.002 * (self.room - 12) / 10
+        flue_goal = 60 + self.power * 25 if heating else 20
+        self.flue += (flue_goal - self.flue) * min(1, dt / 120)
+
+    async def read(self, device):
+        self._simulate()
+        real_power = 0 if self.status not in (3, 4) else (1 if self.room >= self.target else self.power)
+        return {
+            33: self.status,
+            232: 85 if self.status in (1, 2, 3, 4) else 170,
+            1: round(self.room * 2),
+            32893: self.target,
+            32894: self.power,
+            34: real_power,
+            2: round(self.flue),
+            51: 0,
+            100: self.hours,
+        }
+
+    async def write(self, device, raw_values):
+        self._simulate()
+        now = time.monotonic()
+        for key, value in raw_values.items():
+            if key == "status_managed_get":
+                if value == 85 and self.status in (0, 6, 7):
+                    self.status, self.status_since = 1, now
+                elif value == 170 and self.status in (1, 2, 3, 4, 7):
+                    self.status, self.status_since = 6, now
+            elif key == "temp_air_set":
+                self.target = value
+            elif key == "power_set":
+                self.power = value

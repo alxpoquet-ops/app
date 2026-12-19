@@ -1,0 +1,480 @@
+"use strict";
+
+const $ = (sel) => document.querySelector(sel);
+const DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+let state = null;
+let settings = null;
+let program = null;   // copie modifiable du programme
+let thermo = null;    // copie modifiable des réglages thermomètre
+let pendingTarget = null;
+let targetTimer = null;
+let busy = false;
+
+// ------------------------------------------------------------------ outils
+const fmt = (v, digits = 1) => {
+  if (v === null || v === undefined || v === "") return "--";
+  const n = Number(v);
+  if (Number.isNaN(n)) return String(v);
+  return (Number.isInteger(n) ? String(n) : n.toFixed(digits)).replace(".", ",");
+};
+
+function toast(text, error = false) {
+  const el = $("#toast");
+  el.textContent = text;
+  el.className = "toast" + (error ? " err" : "");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.add("hidden"), error ? 6000 : 2500);
+}
+
+async function api(path, options = {}) {
+  const opts = { headers: { "Content-Type": "application/json" }, ...options };
+  if (opts.body && typeof opts.body !== "string") opts.body = JSON.stringify(opts.body);
+  const res = await fetch(path, opts);
+  if (res.status === 401 && path !== "/api/login") {
+    showLogin();
+    throw new Error("Mot de passe requis");
+  }
+  let data = null;
+  try { data = await res.json(); } catch { /* vide */ }
+  if (!res.ok) throw new Error((data && data.detail) || `Erreur ${res.status}`);
+  return data;
+}
+
+async function action(promise, okText) {
+  busy = true;
+  try {
+    const data = await promise;
+    if (data && data.stove) { state = data; render(); }
+    if (okText) toast(okText);
+    return data;
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    busy = false;
+  }
+}
+
+// ----------------------------------------------------------------- onglets
+document.querySelectorAll(".tab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t === tab));
+    document.querySelectorAll(".page").forEach((p) => p.classList.toggle("active", p.id === "page-" + tab.dataset.page));
+    window.scrollTo(0, 0);
+    if (tab.dataset.page === "settings") loadThermometerInfo();
+  });
+});
+
+// ------------------------------------------------------------------ rendu
+const PHASE_ICON = { off: "⏻", heating: "🔥", starting: "✨", idle: "💤", cleaning: "🧹", alarm: "⚠️", unknown: "…" };
+
+function thermostatMode() {
+  const t = state.automation.thermometer;
+  return t.used && t.mode === "onoff";
+}
+
+function render() {
+  if (!state) return;
+  const s = state.stove;
+  const a = state.automation;
+
+  $("#device-name").textContent = s.device ? s.device.name : "Mon Poêle";
+  $("#device-sub").textContent = s.updated_at
+    ? `Mis à jour à ${s.updated_at.slice(11, 16)}${state.demo ? " · mode démo" : ""}`
+    : (s.error ? "Pas de connexion" : "Connexion au poêle…");
+
+  // bandeau
+  const banner = $("#banner");
+  if (s.error) {
+    banner.className = "banner";
+    banner.textContent = "⚠️ " + s.error;
+  } else if (s.alarm && s.alarm.active) {
+    banner.className = "banner";
+    banner.textContent = `⚠️ Alarme du poêle : ${s.alarm.label || s.alarm.code}. Vérifiez le poêle.`;
+  } else if (a.error) {
+    banner.className = "banner";
+    banner.textContent = "⚠️ Programme : " + a.error;
+  } else if (state.demo) {
+    banner.className = "banner info";
+    banner.textContent = "Mode démo : poêle simulé. Renseignez vos identifiants Easy Connect Plus pour piloter le vrai poêle.";
+  } else {
+    banner.className = "banner hidden";
+  }
+
+  // état
+  const phase = s.status.phase;
+  $("#status").className = "status " + phase;
+  $("#status-icon").textContent = PHASE_ICON[phase] || "●";
+  $("#status-text").textContent = s.status.label || "Inconnu";
+
+  // température
+  const th = a.thermometer;
+  if (th.used) {
+    $("#room-temp").textContent = fmt(th.temperature);
+    $("#room-source").textContent = `${th.name || "Thermomètre"}${th.humidity != null ? " · " + fmt(th.humidity, 0) + " %" : ""} · sonde du poêle : ${fmt(s.room_temp)} °C`;
+  } else {
+    $("#room-temp").textContent = fmt(s.room_temp);
+    $("#room-source").textContent = th.enabled ? "⚠️ Thermomètre sans nouvelles : sonde du poêle utilisée" : "Sonde du poêle";
+  }
+
+  // bouton marche
+  const wantOn = thermostatMode() ? a.goal.on === true : s.on;
+  const btn = $("#btn-power");
+  btn.disabled = !s.connected || busy;
+  btn.className = "power-btn " + (wantOn ? "off" : "on");
+  $("#power-label").textContent = wantOn ? "ÉTEINDRE" : "ALLUMER";
+
+  // consigne
+  const target = pendingTarget ?? a.goal.temp ?? s.target_temp;
+  $("#target-value").textContent = fmt(target);
+  let hint = "";
+  if (th.used && th.mode === "offset" && s.target_temp != null && a.goal.temp != null && s.target_temp !== a.goal.temp) {
+    hint = `Consigne envoyée au poêle : ${fmt(s.target_temp)} °C (corrigée)`;
+  } else if (thermostatMode()) {
+    hint = "Le thermostat allume et éteint le poêle pour tenir cette température.";
+  }
+  if (a.program_enabled) hint = (hint ? hint + " · " : "") + "Modifier ici = jusqu'au prochain créneau";
+  $("#target-hint").textContent = hint;
+
+  // puissance
+  const levels = $("#power-levels");
+  if (s.power) {
+    $("#power-card").classList.remove("hidden");
+    if (levels.childElementCount !== s.power.max - s.power.min + 1) {
+      levels.innerHTML = "";
+      for (let i = s.power.min; i <= s.power.max; i++) {
+        const b = document.createElement("button");
+        b.textContent = i;
+        b.dataset.level = i;
+        b.addEventListener("click", () => action(api("/api/power-level", { method: "POST", body: { value: i } }), `Puissance ${i}`));
+        levels.appendChild(b);
+      }
+    }
+    levels.querySelectorAll("button").forEach((b) => b.classList.toggle("active", Number(b.dataset.level) === s.power.value));
+  } else {
+    $("#power-card").classList.add("hidden");
+  }
+
+  // programme
+  if (a.program_enabled) {
+    $("#program-now").textContent = `${a.goal.reason} → ${a.goal.text}`;
+    $("#program-next").textContent = a.next ? "Ensuite : " + a.next.text : "";
+  } else {
+    $("#program-now").textContent = "Programmation désactivée";
+    $("#program-next").textContent = "Activez-la dans l'onglet Programme.";
+  }
+  $("#btn-resume").classList.toggle("hidden", !a.override);
+  $("#regulation").classList.toggle("hidden", !a.regulation);
+  $("#regulation").textContent = a.regulation ? "🌡️ " + a.regulation : "";
+  $("#last-action").textContent = a.last_action ? "Dernière action : " + a.last_action : "";
+
+  // capteurs
+  const rows = s.sensors.map((x) => `<div>${x.label}</div><div>${fmt(x.value)} ${x.unit}</div>`);
+  if (th.enabled && th.battery != null) rows.push(`<div>Pile thermomètre</div><div>${th.battery} %</div>`);
+  $("#sensors").innerHTML = rows.join("") || '<div class="muted">Aucune</div><div></div>';
+  $("#sensors-card").classList.toggle("hidden", rows.length === 0);
+  $("#footer-info").textContent = `Modifications mémorisées aujourd'hui : ${s.writes.used} / ${s.writes.limit}`;
+
+  // infos poêle
+  if (s.device) {
+    $("#device-info").innerHTML = [
+      ["Nom", s.device.name], ["Modèle", s.device.product || "—"], ["N° de série", s.device.serial],
+      ["En ligne", s.device.online ? "Oui" : "Non"],
+    ].map(([k, v]) => `<div>${k}</div><div>${v}</div>`).join("");
+  }
+}
+
+// ----------------------------------------------------------------- commandes
+$("#btn-power").addEventListener("click", () => {
+  const s = state.stove;
+  const wantOn = thermostatMode() ? state.automation.goal.on === true : s.on;
+  if (wantOn && !confirm("Éteindre le poêle ?")) return;
+  action(api("/api/power", { method: "POST", body: { on: !wantOn } }),
+    wantOn ? "Extinction demandée" : "Allumage demandé");
+});
+
+function changeTarget(delta) {
+  const s = state.stove;
+  const current = pendingTarget ?? state.automation.goal.temp ?? s.target_temp ?? 20;
+  const step = s.target.step || 1;
+  pendingTarget = Math.min(s.target.max, Math.max(s.target.min, Math.round((current + delta * step) / step) * step));
+  render();
+  clearTimeout(targetTimer);
+  targetTimer = setTimeout(async () => {
+    const value = pendingTarget;
+    await action(api("/api/target", { method: "POST", body: { value } }), `Température voulue : ${fmt(value)} °C`);
+    pendingTarget = null;
+    render();
+  }, 1300);
+}
+$("#target-minus").addEventListener("click", () => changeTarget(-1));
+$("#target-plus").addEventListener("click", () => changeTarget(1));
+$("#btn-resume").addEventListener("click", () => action(api("/api/override/cancel", { method: "POST" }), "Programme repris"));
+
+$("#btn-refresh").addEventListener("click", async () => {
+  const b = $("#btn-refresh");
+  b.classList.add("spin");
+  await action(api("/api/refresh", { method: "POST" }), "Données à jour");
+  b.classList.remove("spin");
+  loadHistory();
+});
+
+// ------------------------------------------------------------------ courbe
+async function loadHistory() {
+  let points = [];
+  try { points = await api("/api/history"); } catch { return; }
+  const svg = $("#chart");
+  const W = 340, H = 160, P = 22;
+  const since = Date.now() / 1000 - 24 * 3600;
+  points = points.filter((p) => p.t >= since);
+  if (points.length < 2) {
+    svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" fill="#888" font-size="12" text-anchor="middle">La courbe se remplit au fil des heures…</text>`;
+    return;
+  }
+  const vals = points.flatMap((p) => [p.room, p.ext, p.goal]).filter((v) => v != null);
+  let lo = Math.floor(Math.min(...vals) - 1), hi = Math.ceil(Math.max(...vals) + 1);
+  const t0 = points[0].t, t1 = points[points.length - 1].t;
+  const x = (t) => P + ((t - t0) / Math.max(1, t1 - t0)) * (W - P - 4);
+  const y = (v) => H - 16 - ((v - lo) / (hi - lo)) * (H - 26);
+  const line = (key, color, dash = "") => {
+    let d = "", pen = false;
+    for (const p of points) {
+      if (p[key] == null) { pen = false; continue; }
+      d += `${pen ? "L" : "M"}${x(p.t).toFixed(1)},${y(p[key]).toFixed(1)}`;
+      pen = true;
+    }
+    return d ? `<path d="${d}" fill="none" stroke="${color}" stroke-width="2.2" ${dash}/>` : "";
+  };
+  let bands = "";
+  for (let i = 0; i < points.length - 1; i++) {
+    if (points[i].on) bands += `<rect x="${x(points[i].t)}" y="0" width="${x(points[i + 1].t) - x(points[i].t) + 0.5}" height="${H - 16}" fill="#f07c1e" opacity=".08"/>`;
+  }
+  let grid = "";
+  for (let v = lo; v <= hi; v += Math.max(1, Math.round((hi - lo) / 4))) {
+    grid += `<line x1="${P}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#2c2c33"/><text x="2" y="${y(v) + 4}" fill="#777" font-size="10">${v}°</text>`;
+  }
+  const hours = [t0, (t0 + t1) / 2, t1].map((t) => {
+    const d = new Date(t * 1000);
+    return `<text x="${x(t)}" y="${H - 3}" fill="#777" font-size="10" text-anchor="middle">${String(d.getHours()).padStart(2, "0")}h${String(d.getMinutes()).padStart(2, "0")}</text>`;
+  });
+  svg.innerHTML = bands + grid + hours.join("") + line("goal", "#8bc34a", 'stroke-dasharray="5 4"') + line("room", "#f07c1e") + line("ext", "#4fc3f7");
+}
+
+// --------------------------------------------------------------- programme
+function minutes(hhmm) { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; }
+
+function renderWeek() {
+  const week = $("#week");
+  const offMode = program.outside.mode === "off";
+  let html = "";
+  for (let d = 0; d < 7; d++) {
+    let spans = "";
+    for (const s of program.slots) {
+      if (!s.enabled) continue;
+      const a = minutes(s.start), b = minutes(s.end);
+      const pieces = [];
+      if (a < b) { if (s.days.includes(d)) pieces.push([a, b]); }
+      else if (a > b) {
+        if (s.days.includes(d)) pieces.push([a, 1440]);
+        if (s.days.includes((d + 6) % 7)) pieces.push([0, b]);
+      } else if (s.days.includes(d)) pieces.push([0, 1440]);
+      for (const [p, q] of pieces) {
+        spans += `<span style="left:${(p / 1440) * 100}%;width:${((q - p) / 1440) * 100}%">${q - p > 150 ? fmt(s.temp) + "°" : ""}</span>`;
+      }
+    }
+    html += `<div class="week-row"><b>${DAYS[d]}</b><div class="week-bar ${offMode ? "off" : ""}">${spans}</div></div>`;
+  }
+  html += `<div class="week-scale"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div>`;
+  week.innerHTML = html;
+}
+
+function renderProgram() {
+  $("#prog-enabled").checked = program.enabled;
+  const box = $("#slots");
+  box.innerHTML = "";
+  program.slots.forEach((slot, idx) => {
+    const el = document.createElement("div");
+    el.className = "slot" + (slot.enabled ? "" : " disabled");
+    el.innerHTML = `
+      <div class="slot-head">
+        <b>Créneau ${idx + 1}</b>
+        <input type="checkbox" class="switch" ${slot.enabled ? "checked" : ""} aria-label="Activer">
+      </div>
+      <div class="days">${DAYS.map((d, i) => `<button data-day="${i}" class="${slot.days.includes(i) ? "active" : ""}">${d}</button>`).join("")}</div>
+      <div class="times">
+        <label>De<input type="time" class="t-start" value="${slot.start}"></label>
+        <label>À<input type="time" class="t-end" value="${slot.end}"></label>
+      </div>
+      <div class="stepper">
+        <button class="round-btn t-minus">−</button>
+        <div class="stepper-value"><span>${fmt(slot.temp)}</span><span class="deg">°C</span></div>
+        <button class="round-btn hot t-plus">+</button>
+      </div>
+      <button class="delete-btn wide-btn">🗑 Supprimer ce créneau</button>`;
+    el.querySelector(".switch").addEventListener("change", (e) => { slot.enabled = e.target.checked; renderProgram(); });
+    el.querySelectorAll(".days button").forEach((b) => b.addEventListener("click", () => {
+      const d = Number(b.dataset.day);
+      slot.days = slot.days.includes(d) ? slot.days.filter((x) => x !== d) : [...slot.days, d].sort();
+      renderProgram();
+    }));
+    el.querySelector(".t-start").addEventListener("change", (e) => { if (e.target.value) { slot.start = e.target.value; renderWeek(); } });
+    el.querySelector(".t-end").addEventListener("change", (e) => { if (e.target.value) { slot.end = e.target.value; renderWeek(); } });
+    el.querySelector(".t-minus").addEventListener("click", () => { slot.temp = Math.max(5, slot.temp - 0.5); renderProgram(); });
+    el.querySelector(".t-plus").addEventListener("click", () => { slot.temp = Math.min(35, slot.temp + 0.5); renderProgram(); });
+    el.querySelector(".delete-btn").addEventListener("click", () => {
+      if (confirm("Supprimer ce créneau ?")) { program.slots.splice(idx, 1); renderProgram(); }
+    });
+    box.appendChild(el);
+  });
+  document.querySelectorAll("[data-outside]").forEach((b) => b.classList.toggle("active", b.dataset.outside === program.outside.mode));
+  $("#outside-temp-row").classList.toggle("hidden", program.outside.mode !== "temp");
+  $("#outside-temp").textContent = fmt(program.outside.temp);
+  renderWeek();
+}
+
+$("#prog-enabled").addEventListener("change", (e) => { program.enabled = e.target.checked; });
+$("#btn-add-slot").addEventListener("click", () => {
+  program.slots.push({ id: "c" + Date.now(), enabled: true, days: [0, 1, 2, 3, 4, 5, 6], start: "18:00", end: "22:00", temp: 20 });
+  renderProgram();
+  window.scrollTo(0, document.body.scrollHeight);
+});
+document.querySelectorAll("[data-outside]").forEach((b) => b.addEventListener("click", () => {
+  program.outside.mode = b.dataset.outside; renderProgram();
+}));
+$("#outside-minus").addEventListener("click", () => { program.outside.temp = Math.max(5, program.outside.temp - 0.5); renderProgram(); });
+$("#outside-plus").addEventListener("click", () => { program.outside.temp = Math.min(35, program.outside.temp + 0.5); renderProgram(); });
+$("#btn-save-program").addEventListener("click", async () => {
+  const bad = program.slots.find((s) => s.enabled && s.days.length === 0);
+  if (bad) return toast("Choisissez au moins un jour pour chaque créneau", true);
+  const res = await action(api("/api/settings", { method: "PUT", body: { program } }), "Programme enregistré ✔");
+  if (res) { applySettings(res); refreshState(); }
+});
+
+// -------------------------------------------------------------- thermomètre
+function renderThermo() {
+  $("#th-enabled").checked = thermo.enabled;
+  $("#th-options").classList.toggle("hidden", !thermo.enabled);
+  document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b.dataset.mode === thermo.mode));
+  $("#onoff-options").classList.toggle("hidden", thermo.mode !== "onoff");
+  $("#th-hyst").value = thermo.hysteresis;
+  $("#th-minon").value = thermo.min_on_minutes;
+  $("#th-minoff").value = thermo.min_off_minutes;
+  $("#th-name").value = thermo.name;
+  $("#th-mac").value = thermo.ble_mac;
+}
+
+function renderReading() {
+  if (!state) return;
+  const t = state.automation.thermometer;
+  $("#th-reading").innerHTML = t.temperature == null
+    ? '<span class="muted">Aucune mesure reçue pour l\'instant.</span>'
+    : `Dernière mesure : <b>${fmt(t.temperature)} °C</b>${t.humidity != null ? ` · ${fmt(t.humidity, 0)} %` : ""}
+       <span class="muted small">(${t.source}, il y a ${fmt(t.age_minutes, 0)} min)</span>`;
+}
+
+$("#th-enabled").addEventListener("change", (e) => { thermo.enabled = e.target.checked; renderThermo(); });
+document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => { thermo.mode = b.dataset.mode; renderThermo(); }));
+$("#btn-save-th").addEventListener("click", async () => {
+  thermo.hysteresis = Number($("#th-hyst").value) || 0.5;
+  thermo.min_on_minutes = Number($("#th-minon").value) || 0;
+  thermo.min_off_minutes = Number($("#th-minoff").value) || 0;
+  thermo.name = $("#th-name").value.trim() || "Thermomètre";
+  thermo.ble_mac = $("#th-mac").value.trim().toUpperCase();
+  const res = await action(api("/api/settings", { method: "PUT", body: { thermometer: thermo } }), "Réglages enregistrés ✔");
+  if (res) { applySettings(res); refreshState(); }
+});
+
+$("#btn-scan").addEventListener("click", async () => {
+  const box = $("#scan-results");
+  box.innerHTML = '<p class="muted">Recherche pendant 8 secondes…</p>';
+  try {
+    const found = await api("/api/thermometre/scan");
+    if (!found.length) { box.innerHTML = '<p class="muted">Aucun thermomètre compatible trouvé.</p>'; return; }
+    box.innerHTML = "";
+    for (const d of found) {
+      const row = document.createElement("div");
+      row.className = "scan-item";
+      row.innerHTML = `<div><b>${d.name || "Thermomètre"}</b><br><span class="small muted">${d.mac} · ${fmt(d.temperature)} °C</span></div><button class="small-btn">Choisir</button>`;
+      row.querySelector("button").addEventListener("click", () => {
+        $("#th-mac").value = d.mac;
+        if (d.name) $("#th-name").value = d.name;
+        toast("Thermomètre choisi : pensez à Enregistrer");
+      });
+      box.appendChild(row);
+    }
+  } catch (err) {
+    box.innerHTML = `<p class="error">${err.message}</p>`;
+  }
+});
+
+async function loadThermometerInfo() {
+  try {
+    const info = await api("/api/thermometre");
+    $("#push-url").textContent = info.push_url;
+    $("#push-example").textContent = info.push_url + "20.5";
+  } catch { /* ignore */ }
+  loadRegisters();
+}
+$("#btn-copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("#push-url").textContent); toast("Adresse copiée"); }
+  catch { toast("Copie impossible : sélectionnez le texte", true); }
+});
+
+// --------------------------------------------------------------- registres
+let registers = [];
+async function loadRegisters() {
+  try { registers = await api("/api/registers"); renderRegisters(); } catch { /* ignore */ }
+}
+function renderRegisters() {
+  const q = $("#reg-filter").value.toLowerCase();
+  $("#registers").innerHTML = registers
+    .filter((r) => !q || r.key.includes(q) || String(r.name).toLowerCase().includes(q))
+    .map((r) => `<div><span>${r.name}<b>${r.key}</b></span><span>${r.label ?? "—"}</span></div>`).join("");
+}
+$("#reg-filter").addEventListener("input", renderRegisters);
+
+// ------------------------------------------------------------- démarrage
+function applySettings(s) {
+  settings = s;
+  program = JSON.parse(JSON.stringify(s.program));
+  thermo = JSON.parse(JSON.stringify(s.thermometer));
+  renderProgram();
+  renderThermo();
+}
+
+async function refreshState() {
+  if (busy) return;
+  try {
+    state = await api("/api/state");
+    render();
+    renderReading();
+  } catch (err) {
+    $("#device-sub").textContent = "Serveur injoignable";
+  }
+}
+
+function showLogin() { $("#login").classList.remove("hidden"); $("#login-password").focus(); }
+
+$("#login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await api("/api/login", { method: "POST", body: { password: $("#login-password").value } });
+    $("#login").classList.add("hidden");
+    start();
+  } catch (err) {
+    $("#login-error").textContent = err.message;
+  }
+});
+
+async function start() {
+  const session = await api("/api/session");
+  if (session.auth_required && !session.authenticated) return showLogin();
+  applySettings(await api("/api/settings"));
+  await refreshState();
+  loadHistory();
+  setInterval(refreshState, 15000);
+  setInterval(loadHistory, 5 * 60000);
+}
+
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshState(); });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+start().catch((err) => toast(err.message, true));

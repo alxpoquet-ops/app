@@ -1,0 +1,12 @@
+services:
+  poele:
+    build: .
+    container_name: mon-poele
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/data
+      # Bluetooth : accès au service Bluetooth de la machine (Raspberry Pi, PC Linux)
+      - /var/run/dbus:/var/run/dbus:ro
+    # « host » est nécessaire pour le Bluetooth ; l'application écoute sur le port 8000.
+    network_mode: host

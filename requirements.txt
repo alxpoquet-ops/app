@@ -1,0 +1,6 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+httpx>=0.27
+simpleeval>=1.0
+# Thermomètre Bluetooth (optionnel, Linux / Raspberry Pi / Windows / macOS)
+bleak>=0.22

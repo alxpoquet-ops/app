@@ -1,1 +1,216 @@
-# app
+# 🔥 Mon Poêle — application pour poêle à granulés Free Point (Easy Connect Plus)
+
+Une application simple, avec de **gros boutons**, pour piloter votre poêle Free Point
+depuis le téléphone, et faire ce que l'application Easy Connect Plus ne sait pas faire :
+
+| | Easy Connect Plus | Mon Poêle |
+|---|:---:|:---:|
+| Allumer / éteindre | ✅ | ✅ gros bouton |
+| Changer la température | ✅ | ✅ boutons − / + |
+| Puissance 1 à 5 | ✅ | ✅ |
+| **Programmation « de telle heure à telle heure, telle température »** | ❌ | ✅ |
+| **Thermomètre externe (Bluetooth ou wifi)** | ❌ | ✅ |
+| Courbe des températures sur 24 h | ❌ | ✅ |
+| S'installe comme une appli sur le téléphone | ✅ | ✅ |
+
+<p>
+<img src="docs/accueil.png" width="230"> <img src="docs/programme.png" width="230"> <img src="docs/thermometre.png" width="230">
+</p>
+
+L'application utilise **le même cloud que l'appli officielle** (Micronova), avec votre e-mail
+et votre mot de passe Easy Connect Plus. Rien à brancher sur le poêle.
+
+---
+
+## Comment ça marche ?
+
+Pour que la programmation et le thermomètre fonctionnent **même quand le téléphone est éteint**,
+l'application tourne sur un petit ordinateur **toujours allumé à la maison** :
+un **Raspberry Pi** (idéal, ~50 €, et il a le Bluetooth), un NAS (Synology…) ou un vieux PC.
+
+```
+ Téléphone  ──wifi──▶  Raspberry Pi (Mon Poêle)  ──internet──▶  cloud Micronova  ──▶  🔥 Poêle
+                            ▲
+           Thermomètre Bluetooth (ou wifi)
+```
+
+Vous ouvrez ensuite l'application sur le téléphone à l'adresse `http://ADRESSE-DU-PI:8000`
+et vous l'**ajoutez à l'écran d'accueil** : elle s'ouvre alors comme une vraie appli.
+
+---
+
+## Installation (Raspberry Pi ou PC Linux, avec Docker)
+
+1. Installez Docker (une seule fois) :
+   ```sh
+   curl -fsSL https://get.docker.com | sh
+   ```
+2. Récupérez l'application et créez le fichier de réglages :
+   ```sh
+   git clone <adresse-de-ce-dépôt> mon-poele
+   cd mon-poele
+   cp .env.example .env
+   nano .env        # mettez votre e-mail et mot de passe Easy Connect Plus
+   ```
+3. Démarrez :
+   ```sh
+   docker compose up -d --build
+   ```
+4. Sur le téléphone (même wifi), ouvrez `http://ADRESSE-DU-PI:8000`
+   (l'adresse s'obtient avec `hostname -I` sur le Pi).
+5. **Ajoutez à l'écran d'accueil** :
+   - Android (Chrome) : menu ⋮ → « Ajouter à l'écran d'accueil » / « Installer l'application ».
+   - iPhone (Safari) : bouton Partager → « Sur l'écran d'accueil ».
+
+L'application redémarre toute seule après une coupure de courant.
+
+### Sans Docker (Windows, macOS, Linux)
+
+Il faut Python 3.10 ou plus récent :
+```sh
+cp .env.example .env      # puis remplissez-le
+./run.sh                  # Windows : voir ci-dessous
+```
+Sous Windows :
+```bat
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+set STOVE_EMAIL=mon@email.fr
+set STOVE_PASSWORD=monmotdepasse
+.venv\Scripts\uvicorn poele.main:create_app --factory --host 0.0.0.0 --port 8000
+```
+
+### Essayer d'abord en démo
+
+Sans e-mail dans `.env`, l'application démarre en **mode démo** avec un poêle simulé :
+pratique pour découvrir l'interface sans risque.
+
+---
+
+## 📅 La programmation
+
+Onglet **Programme** :
+
+1. Activez **« Programmation automatique »**.
+2. Pour chaque créneau : touchez les **jours**, choisissez **De** / **À**, réglez la
+   **température** avec − / +. Ex. : *Lun → Ven, de 06:30 à 08:30, 20 °C*.
+   Un créneau peut passer minuit (ex. de 22:00 à 02:00).
+3. Choisissez ce qui se passe **en dehors des créneaux** : poêle **éteint**,
+   ou **température réduite** (ex. 17 °C la nuit).
+4. Appuyez sur **Enregistrer**. Le dessin « Ma semaine » montre tout d'un coup d'œil.
+
+Si vous changez la température ou appuyez sur Allumer / Éteindre pendant que le programme
+tourne, votre choix est gardé **jusqu'au prochain créneau**, puis le programme reprend
+(ou appuyez sur « ↺ Reprendre le programme »).
+
+---
+
+## 🌡️ Le thermomètre externe
+
+La sonde du poêle est juste à côté du feu : elle chauffe vite, et le poêle se met au ralenti
+alors que le reste de la pièce est encore froid. Avec un thermomètre posé **au bon endroit**
+(salon, loin du poêle), l'application pilote le poêle d'après la **vraie** température.
+
+Onglet **Réglages** → « Utiliser un thermomètre externe », puis choisissez :
+
+- **🎯 Corriger la consigne (conseillé)** : le poêle reste allumé et module tout seul.
+  L'application compare sa sonde au thermomètre et ajuste la consigne envoyée au poêle.
+  Ex. : vous voulez 21 °C, le poêle mesure 23 °C mais le thermomètre 20 °C
+  → l'application règle le poêle à 24 °C. Correction au plus toutes les 20 minutes.
+- **🔁 Thermostat marche / arrêt** : l'application allume le poêle quand il fait trop froid
+  et l'éteint quand la température est atteinte, avec une **durée minimale de marche
+  (45 min)** et **d'arrêt (30 min)** pour ne pas user la bougie d'allumage.
+
+Si le thermomètre ne donne plus de nouvelles pendant 30 minutes, l'application revient
+automatiquement à la sonde du poêle.
+
+### Option 1 : thermomètre Bluetooth (le plus simple avec un Raspberry Pi)
+
+Thermomètres compatibles :
+- **Xiaomi LYWSD03MMC** (~5 €) ou MHO-C401, après installation du firmware gratuit
+  **pvvx** depuis le téléphone : <https://pvvx.github.io/ATC_MiThermometer/TelinkMiFlasher.html>
+  (format « BTHome » ou « pvvx »).
+- **Shelly BLU H&T** (format BTHome, rien à modifier).
+- **Govee** H5075, H5072, H5101, H5102, H5174, H5177.
+
+Dans Réglages → « 🔍 Rechercher les thermomètres » → **Choisir** → **Enregistrer**.
+Le Raspberry Pi doit être à portée Bluetooth du thermomètre (≈ 10 m, moins à travers les murs).
+
+### Option 2 : envoyer la température par le réseau
+
+Tout appareil capable d'appeler une adresse web peut envoyer la température.
+L'adresse (avec sa clé secrète) est affichée dans Réglages, par exemple :
+```
+http://ADRESSE-DU-PI:8000/api/thermometre/push?token=VOTRE_CLE&temperature=20.5
+```
+Paramètres acceptés : `temperature` (ou `temp`), `humidity` (ou `hum`), `battery`.
+
+- **Home Assistant** (n'importe quel capteur) :
+  ```yaml
+  rest_command:
+    poele_temperature:
+      url: "http://ADRESSE-DU-PI:8000/api/thermometre/push?token=VOTRE_CLE&temperature={{ states('sensor.salon_temperature') }}"
+  automation:
+    - alias: Température salon vers le poêle
+      trigger: [{ platform: state, entity_id: sensor.salon_temperature }]
+      action: [{ service: rest_command.poele_temperature }]
+  ```
+- **Shelly H&T wifi** : dans ses réglages « Actions / Sensors URL », mettez
+  `http://ADRESSE-DU-PI:8000/api/thermometre/push?token=VOTRE_CLE` (le Shelly ajoute `temp` et `hum`).
+- **Ligne de commande** : `curl "http://…/api/thermometre/push?token=VOTRE_CLE&temperature=20.5"`.
+
+---
+
+## Utiliser l'application hors de la maison
+
+Le plus simple et le plus sûr : **Tailscale** (gratuit) sur le Raspberry Pi et sur le téléphone ;
+vous ouvrez alors l'appli de partout, sans rien ouvrir sur la box.
+Si vous exposez quand même l'application sur Internet, mettez **obligatoirement**
+`APP_PASSWORD` dans `.env` (et idéalement un HTTPS).
+
+## Protection du poêle
+
+- Chaque changement de température ou de puissance est écrit dans la mémoire (EEPROM) de la
+  carte du poêle, qui supporte un nombre limité d'écritures. L'application limite donc ces
+  changements à **20 par jour** (réglable : `EEPROM_DAILY_LIMIT`). Allumer / éteindre ne compte pas.
+- Aucune commande automatique n'est envoyée quand le poêle est en **alarme**.
+- Pour éteindre, l'application demande une confirmation.
+
+## Réglages (`.env`)
+
+| Variable | Rôle | Défaut |
+|---|---|---|
+| `STOVE_EMAIL` / `STOVE_PASSWORD` | identifiants Easy Connect Plus (vides = démo) | — |
+| `STOVE_BRAND` | `easyconnectplus`, `easyconnect` ou `easyconnectpoele` | `easyconnectplus` |
+| `STOVE_DEVICE` | nom du poêle s'il y en a plusieurs | le premier |
+| `APP_PASSWORD` | mot de passe pour ouvrir l'application | aucun |
+| `POLL_INTERVAL` | lecture du poêle toutes les N secondes | `60` |
+| `EEPROM_DAILY_LIMIT` | changements de consigne/puissance max par jour | `20` |
+| `TZ` | fuseau horaire de la programmation | `Europe/Paris` |
+| `BLUETOOTH` | `0` pour désactiver le Bluetooth | `1` |
+
+Les réglages faits dans l'application (programme, thermomètre) sont gardés dans le dossier `data/`.
+
+## Dépannage
+
+- **« Connexion refusée »** : vérifiez l'e-mail / mot de passe en vous connectant à
+  l'appli Easy Connect Plus. Si votre appli officielle s'appelle « Easy Connect » ou
+  « Easy Connect Poêle », changez `STOVE_BRAND`.
+- **« Le poêle ne répond pas »** : le poêle doit apparaître « en ligne » dans Easy Connect Plus.
+- **Le Bluetooth ne trouve rien** : thermomètre Xiaomi non flashé (firmware d'origine chiffré),
+  trop loin, ou Docker lancé sans `network_mode: host` et `/var/run/dbus`.
+- Journal : `docker compose logs -f`.
+
+## Pour les curieux
+
+- `poele/agua.py` : dialogue avec le cloud Micronova (même protocole que l'appli officielle).
+- `poele/stove.py` : état du poêle et commandes.
+- `poele/automation.py` : programmation horaire et régulation au thermomètre.
+- `poele/thermometer.py` : réception des mesures (réseau et Bluetooth).
+- `poele/static/` : l'interface (HTML/CSS/JS, installable sur le téléphone).
+- Tests : `pip install -r requirements-dev.txt && pytest`.
+
+Application non officielle, sans lien avec Free Point, MCZ ou Micronova. Le protocole du cloud
+est documenté grâce au projet libre
+[home_assistant_micronova_agua_iot](https://github.com/vincentwolsink/home_assistant_micronova_agua_iot).
+Utilisation à vos risques ; gardez la surveillance habituelle de votre poêle.
