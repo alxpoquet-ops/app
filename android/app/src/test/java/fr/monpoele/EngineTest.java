@@ -226,7 +226,7 @@ public class EngineTest {
                 if (!s.getHeaders().getOrDefault("authorization", "").startsWith("x.")) return ok(401, "{}");
                 switch (s.getUri()) {
                     case "/deviceList":
-                        return ok(200, "{\"device\":[{\"id\":1,\"id_device\":\"D1\",\"id_product\":\"P1\",\"product_serial\":\"58BF25B9BCE0\","
+                        return ok(200, "{\"device\":[{\"id\":1,\"id_device\":\"D1\",\"id_product\":\"P1\",\"product_serial\":\"0000DEMO0001\","
                             + "\"name\":\"Maison\",\"is_online\":true,\"name_product\":\"Free Point\"}]}");
                     case "/deviceGetInfo":
                         return ok(200, "{\"device_info\":[{\"id_registers_map\":\"M1\"}]}");

@@ -236,8 +236,9 @@ Les réglages faits dans l'application (programme, thermomètre) sont gardés da
 - `android/` : l'appli Android (Java). Elle reprend la même interface (`poele/static`, copiée à la
   construction) et la même logique, avec un petit serveur local et un service en arrière-plan.
   Construire : installer le SDK Android, puis `cd android && gradle assembleRelease`
-  (l'APK sort dans `android/app/build/outputs/apk/release/`). La clé `android/app/monpoele.keystore`
-  signe l'appli : gardez la même pour que les mises à jour s'installent par-dessus.
+  (l'APK sort dans `android/app/build/outputs/apk/release/`). La clé de signature n'est pas dans le
+  dépôt : elle est décrite dans `android/keystore.properties` (à créer, ignoré par git) ; sans elle,
+  l'APK est signé avec la clé de débogage.
 - Tests : `pip install -r requirements-dev.txt && pytest` ; Android : `cd android && gradle testReleaseUnitTest`.
 
 Application non officielle, sans lien avec Free Point, MCZ ou Micronova. Le protocole du cloud

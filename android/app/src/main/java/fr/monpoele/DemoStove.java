@@ -22,7 +22,7 @@ final class DemoStove implements Backend {
         device.idDevice = "DEMO";
         device.idProduct = "DEMO";
         device.name = "Maison (démo)";
-        device.serial = "58BF25B9BCE0";
+        device.serial = "0000DEMO0001";
         device.online = true;
         device.product = "Free Point (simulé)";
         device.mapId = "demo";

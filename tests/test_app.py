@@ -185,7 +185,7 @@ class FakeCloud:
         assert request.headers["authorization"].startswith("x.")
         if path == "/deviceList":
             return httpx.Response(200, json={"device": [{
-                "id": 1, "id_device": "D1", "id_product": "P1", "product_serial": "58BF25B9BCE0",
+                "id": 1, "id_device": "D1", "id_product": "P1", "product_serial": "0000DEMO0001",
                 "name": "Maison", "is_online": True, "name_product": "Free Point"}]})
         if path == "/deviceGetInfo":
             return httpx.Response(200, json={"device_info": [{"id_registers_map": "M1"}]})

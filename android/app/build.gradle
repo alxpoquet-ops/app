@@ -22,20 +22,28 @@ android {
         versionName '1.0'
     }
 
+    // Clé de signature : décrite dans android/keystore.properties (jamais publiée sur GitHub).
+    // Sans ce fichier, l'APK est signé avec la clé de débogage (installable, mais les mises à jour
+    // devront alors être installées après avoir désinstallé l'ancienne version).
+    def keyProps = new Properties()
+    def keyFile = rootProject.file('keystore.properties')
+    if (keyFile.exists()) keyFile.withInputStream { keyProps.load(it) }
+
     signingConfigs {
         release {
-            // Clé de signature de l'appli : garder la même pour pouvoir installer les mises à jour.
-            storeFile file('monpoele.keystore')
-            storePassword 'monpoele'
-            keyAlias 'monpoele'
-            keyPassword 'monpoele'
+            if (keyFile.exists()) {
+                storeFile file(keyProps['storeFile'])
+                storePassword keyProps['storePassword']
+                keyAlias keyProps['keyAlias']
+                keyPassword keyProps['keyPassword']
+            }
         }
     }
 
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.release
+            signingConfig keyFile.exists() ? signingConfigs.release : signingConfigs.debug
         }
     }
 

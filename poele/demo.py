@@ -71,7 +71,7 @@ class DemoStove:
             id_device="DEMO",
             id_product="DEMO",
             name="Maison (démo)",
-            serial="58BF25B9BCE0",
+            serial="0000DEMO0001",
             online=True,
             product="Free Point (simulé)",
             registers_map_id="demo",
