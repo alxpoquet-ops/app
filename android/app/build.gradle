@@ -1,0 +1,70 @@
+plugins {
+    id 'com.android.application'
+}
+
+// L'interface est la même que la version serveur : on copie poele/static dans l'appli.
+def webSource = file("$rootDir/../poele/static")
+def webOut = layout.buildDirectory.dir("generated/webassets")
+tasks.register('copyWeb', Copy) {
+    from webSource
+    into webOut.map { it.dir("www") }
+}
+
+android {
+    namespace 'fr.monpoele'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'fr.monpoele'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        release {
+            // Clé de signature de l'appli : garder la même pour pouvoir installer les mises à jour.
+            storeFile file('monpoele.keystore')
+            storePassword 'monpoele'
+            keyAlias 'monpoele'
+            keyPassword 'monpoele'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+
+    lint {
+        checkReleaseBuilds false
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    sourceSets {
+        main.assets.srcDirs += webOut
+    }
+}
+
+preBuild.dependsOn copyWeb
+
+dependencies {
+    implementation 'org.nanohttpd:nanohttpd:2.3.1'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}

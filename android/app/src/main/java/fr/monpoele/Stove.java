@@ -1,0 +1,347 @@
+package fr.monpoele;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.concurrent.locks.ReentrantLock;
+
+/** État du poêle et commandes (voir poele/stove.py). */
+final class Stove {
+    static final Set<String> STATUS_OFF = new HashSet<>(Arrays.asList("OFF", "FINAL CLEANING", "CLEANING FINAL", "FINAL CLEAN", "STOP", "SHUT OFF", "0", "6"));
+    static final Set<String> STATUS_IDLE = new HashSet<>(Arrays.asList("ECO STOP", "STANDBY", "STAND BY", "STAND-BY", "7"));
+    static final Set<String> STATUS_ALARM = new HashSet<>(Arrays.asList("ALARM", "ALLARM", "MEMORY ALARM", "ALARM MEMORY", "ALARM MEM.", "MEM.ALM", "MEM. ALARM", "MEM-ALARM", "M. ALLARM", "8", "9"));
+    static final Set<String> STATUS_STARTING = new HashSet<>(Arrays.asList("IGNITION", "AWAITING FLAME", "STARTING", "PRELOAD", "PREHEATING", "CHECK UP", "IGNITION FAILED", "1", "2", "3"));
+    static final Set<String> STATUS_CLEANING = new HashSet<>(Arrays.asList("CLEANING", "BRAZIER CLEANING", "5"));
+    static final String[] ROOM_GET = {"temp_air_get", "temp_air2_get", "temp_air_palm_get", "temp_air_palm2_get"};
+    static final String[] ROOM_SET = {"temp_air_set", "temp_air2_set", "temp_air_palm_set"};
+    static final String[][] EXTRA = {
+        {"temp_gas_flue_get", "Fumées", "°C"}, {"real_power_get", "Puissance réelle", ""}, {"temp_water_get", "Eau", "°C"},
+        {"pres_h2o_get", "Pression eau", "bar"}, {"pellet_level_get", "Niveau pellets", ""},
+        {"giri_estrattore_get", "Extracteur", "tr/min"}, {"ore_lavoro_tot_get", "Heures de fonctionnement", "h"}};
+
+    interface Listener {
+        void afterRefresh();
+    }
+
+    static final class WriteLimitException extends Backend.StoveException {
+        WriteLimitException(String m) {
+            super(m);
+        }
+    }
+
+    final Backend backend;
+    final Store store;
+    final String language = "FRE";
+    final int eepromLimit;
+    final String deviceName;
+    final ReentrantLock net = new ReentrantLock();
+    final List<Listener> listeners = new ArrayList<>();
+    Runnable refreshRequester = () -> { };
+
+    Backend.Device device;
+    List<Backend.Device> allDevices = new ArrayList<>();
+    Map<String, Double> values = new HashMap<>();
+    long updatedAt;
+    String error;
+    private long onSince, offSince = System.currentTimeMillis();
+
+    Stove(Backend backend, Store store, int eepromLimit, String deviceName) {
+        this.backend = backend;
+        this.store = store;
+        this.eepromLimit = eepromLimit;
+        this.deviceName = deviceName;
+    }
+
+    // ------------------------------------------------------------------ cycle
+    void connect() throws Exception {
+        net.lock();
+        try {
+            allDevices = backend.devices();
+        } finally {
+            net.unlock();
+        }
+        if (allDevices.isEmpty()) throw new Backend.StoveException("Aucun poêle trouvé sur ce compte");
+        Backend.Device chosen = allDevices.get(0);
+        for (Backend.Device d : allDevices) {
+            if (deviceName != null && !deviceName.isEmpty() && d.name.equalsIgnoreCase(deviceName)) chosen = d;
+        }
+        device = chosen;
+    }
+
+    void refresh() throws Exception {
+        if (device == null) connect();
+        Map<Integer, Integer> raw;
+        net.lock();
+        try {
+            raw = backend.read(device);
+        } finally {
+            net.unlock();
+        }
+        synchronized (this) {
+            Map<String, Double> v = new HashMap<>();
+            for (Map.Entry<String, JSONObject> e : device.registers.entrySet()) {
+                if (e.getValue().has("offset")) v.put(e.getKey(), Registers.decode(e.getValue(), raw.get(e.getValue().optInt("offset"))));
+            }
+            Boolean wasOn = values.isEmpty() ? null : isOn();
+            values = v;
+            updatedAt = System.currentTimeMillis();
+            error = null;
+            boolean nowOn = isOn();
+            if (wasOn == null || nowOn != wasOn) {
+                if (nowOn) {
+                    onSince = System.currentTimeMillis();
+                    offSince = 0;
+                } else {
+                    offSince = System.currentTimeMillis();
+                    onSince = 0;
+                }
+            }
+        }
+        for (Listener l : new ArrayList<>(listeners)) {
+            try {
+                l.afterRefresh();
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- lecture
+    synchronized JSONObject register(String key) {
+        return device == null || key == null ? null : device.registers.get(key);
+    }
+
+    synchronized String find(String[] keys, boolean needValue) {
+        if (device == null) return null;
+        for (String k : keys) {
+            if (device.registers.containsKey(k) && (!needValue || values.get(k) != null)) return k;
+        }
+        return null;
+    }
+
+    synchronized String statusEng() {
+        Double v = values.get("status_get");
+        if (v == null) return null;
+        return String.valueOf(label(register("status_get"), v, "ENG")).trim().toUpperCase();
+    }
+
+    private static Object label(JSONObject reg, Double v, String lang) {
+        Object d = Registers.describe(reg, v, lang);
+        if (d instanceof Double) return Num.plain((Double) d);
+        return d;
+    }
+
+    synchronized String phase() {
+        String eng = statusEng();
+        if (eng == null) return "unknown";
+        if (STATUS_ALARM.contains(eng)) return "alarm";
+        Double code = values.get("status_get");
+        if (STATUS_OFF.contains(eng) || (code != null && code == 0)) return "off";
+        if (STATUS_IDLE.contains(eng)) return "idle";
+        if (STATUS_STARTING.contains(eng)) return "starting";
+        if (STATUS_CLEANING.contains(eng)) return "cleaning";
+        return "heating";
+    }
+
+    synchronized boolean isOn() {
+        String p = phase();
+        return p.equals("starting") || p.equals("heating") || p.equals("idle") || p.equals("cleaning");
+    }
+
+    synchronized long onDurationMs() {
+        return onSince == 0 ? 0 : System.currentTimeMillis() - onSince;
+    }
+
+    synchronized long offDurationMs() {
+        return offSince == 0 ? 0 : System.currentTimeMillis() - offSince;
+    }
+
+    synchronized Double roomTemp() {
+        String k = find(ROOM_GET, true);
+        return k == null ? null : values.get(k);
+    }
+
+    synchronized String targetKey() {
+        return find(ROOM_SET, false);
+    }
+
+    synchronized Double targetTemp() {
+        String k = targetKey();
+        return k == null ? null : values.get(k);
+    }
+
+    /** {min, max, pas} de la consigne. */
+    synchronized double[] targetLimits() {
+        JSONObject reg = register(targetKey());
+        if (reg == null) return new double[]{5, 35, 1};
+        return new double[]{reg.optDouble("set_min", 5), reg.optDouble("set_max", 35), Registers.step(reg)};
+    }
+
+    double roundTarget(double value) {
+        double[] l = targetLimits();
+        double v = Math.round(value / l[2]) * l[2];
+        return Math.min(Math.max(v, l[0]), l[1]);
+    }
+
+    synchronized JSONObject state() throws Exception {
+        JSONObject s = new JSONObject();
+        s.put("connected", updatedAt != 0);
+        s.put("error", error == null ? JSONObject.NULL : error);
+        s.put("updated_at", updatedAt == 0 ? JSONObject.NULL
+            : LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(updatedAt), ZoneId.systemDefault())
+                .format(DateTimeFormatter.ISO_LOCAL_DATE_TIME).substring(0, 19));
+        if (device != null) {
+            JSONArray others = new JSONArray();
+            for (Backend.Device d : allDevices) others.put(d.name);
+            s.put("device", new JSONObject().put("name", device.name).put("serial", device.serial)
+                .put("online", device.online).put("product", device.product).put("others", others));
+        } else {
+            s.put("device", JSONObject.NULL);
+        }
+        JSONObject statusReg = register("status_get");
+        Double code = values.get("status_get");
+        s.put("status", new JSONObject().put("code", Num.json(code))
+            .put("label", statusReg == null || code == null ? JSONObject.NULL : label(statusReg, code, language))
+            .put("phase", phase()));
+        s.put("on", isOn());
+        s.put("room_temp", Num.json(roomTemp()));
+        s.put("target_temp", Num.json(targetTemp()));
+        double[] l = targetLimits();
+        s.put("target", new JSONObject().put("min", Num.json(l[0])).put("max", Num.json(l[1])).put("step", l[2]));
+        JSONObject power = register("power_set");
+        s.put("power", power == null ? JSONObject.NULL : new JSONObject().put("value", Num.json(values.get("power_set")))
+            .put("min", power.optInt("set_min", 1)).put("max", power.optInt("set_max", 5)));
+        Double alarm = values.get("alarms_get");
+        JSONObject alarmReg = register("alarms_get");
+        s.put("alarm", new JSONObject().put("code", Num.json(alarm))
+            .put("label", alarmReg == null || alarm == null ? JSONObject.NULL : label(alarmReg, alarm, language))
+            .put("active", (alarm != null && alarm != 0) || phase().equals("alarm")));
+        JSONArray sensors = new JSONArray();
+        for (String[] x : EXTRA) {
+            Double v = values.get(x[0]);
+            if (v != null) {
+                sensors.put(new JSONObject().put("key", x[0]).put("label", x[1]).put("unit", x[2])
+                    .put("value", Num.json(Registers.describe(register(x[0]), v, language))));
+            }
+        }
+        s.put("sensors", sensors);
+        s.put("writes", writeBudget());
+        return s;
+    }
+
+    synchronized JSONArray allRegisters() throws Exception {
+        JSONArray out = new JSONArray();
+        if (device == null) return out;
+        for (Map.Entry<String, JSONObject> e : new TreeMap<>(device.registers).entrySet()) {
+            JSONObject reg = e.getValue();
+            Double v = values.get(e.getKey());
+            String name = reg.optString("reg_name_app", "");
+            if (name.isEmpty()) name = reg.optString("reg_name", e.getKey());
+            out.put(new JSONObject().put("key", e.getKey()).put("name", name).put("value", Num.json(v))
+                .put("label", Num.json(Registers.describe(reg, v, language)))
+                .put("eeprom", Registers.isEeprom(reg)));
+        }
+        return out;
+    }
+
+    // --------------------------------------------------------------- écriture
+    JSONObject writeBudget() throws Exception {
+        JSONObject d = store.object("eeprom");
+        int used = LocalDate.now().toString().equals(d.optString("date")) ? d.optInt("count", 0) : 0;
+        return new JSONObject().put("used", used).put("limit", eepromLimit);
+    }
+
+    private synchronized void consume(int count) throws Exception {
+        int used = writeBudget().getInt("used");
+        if (used + count > eepromLimit) {
+            throw new WriteLimitException("Limite de " + eepromLimit + " modifications par jour atteinte "
+                + "(protection de la mémoire du poêle). Réessayez demain.");
+        }
+        store.save("eeprom", new JSONObject().put("date", LocalDate.now().toString()).put("count", used + count));
+    }
+
+    void write(LinkedHashMap<String, Double> items) throws Exception {
+        if (device == null) throw new Backend.StoveException("Poêle non connecté");
+        LinkedHashMap<String, Integer> raw = new LinkedHashMap<>();
+        int eeprom = 0;
+        for (Map.Entry<String, Double> e : items.entrySet()) {
+            JSONObject reg = register(e.getKey());
+            if (reg == null) throw new Backend.StoveException("Ce poêle n'a pas de registre « " + e.getKey() + " »");
+            double v = e.getValue();
+            boolean described = Registers.options(reg, "ENG").containsKey(v);
+            if (!described && (v < reg.optDouble("set_min", 0) || v > reg.optDouble("set_max", 255))) {
+                throw new IllegalArgumentException("Valeur hors limites pour " + e.getKey() + " : " + Num.plain(v));
+            }
+            raw.put(e.getKey(), Registers.encode(reg, v));
+            if (Registers.isEeprom(reg)) eeprom++;
+        }
+        if (eeprom > 0) consume(eeprom);
+        net.lock();
+        try {
+            backend.write(device, raw);
+        } finally {
+            net.unlock();
+        }
+        synchronized (this) {
+            values.putAll(items);
+        }
+        refreshRequester.run();
+    }
+
+    private double optionValue(String key, String wanted, double fallback) {
+        for (Map.Entry<Double, String> e : Registers.options(register(key), "ENG").entrySet()) {
+            if (e.getValue().trim().equalsIgnoreCase(wanted)) return e.getKey();
+        }
+        return fallback;
+    }
+
+    private static LinkedHashMap<String, Double> one(String k, double v) {
+        LinkedHashMap<String, Double> m = new LinkedHashMap<>();
+        m.put(k, v);
+        return m;
+    }
+
+    void turnOn() throws Exception {
+        write(one("status_managed_get", optionValue("status_managed_get", "ON", 85)));
+        synchronized (this) {
+            onSince = System.currentTimeMillis();
+            offSince = 0;
+        }
+    }
+
+    void turnOff() throws Exception {
+        write(one("status_managed_get", optionValue("status_managed_get", "OFF", 170)));
+        synchronized (this) {
+            offSince = System.currentTimeMillis();
+            onSince = 0;
+        }
+    }
+
+    double setTarget(double value) throws Exception {
+        String key = targetKey();
+        if (key == null) throw new Backend.StoveException("Ce poêle n'expose pas de consigne de température");
+        value = roundTarget(value);
+        Double current = values.get(key);
+        if (current != null && current == value) return value;
+        write(one(key, value));
+        return value;
+    }
+
+    void setPower(int value) throws Exception {
+        Double current = values.get("power_set");
+        if (current != null && current == value) return;
+        write(one("power_set", value));
+    }
+}

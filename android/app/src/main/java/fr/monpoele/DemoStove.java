@@ -1,0 +1,129 @@
+package fr.monpoele;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Poêle simulé pour essayer l'appli sans compte (voir poele/demo.py). */
+final class DemoStove implements Backend {
+    private final Device device = new Device();
+    private int status = 0;
+    private long statusSince = System.currentTimeMillis();
+    private double room = 17.5, flue = 22, target = 21;
+    private int power = 3;
+    private long last = System.currentTimeMillis();
+
+    DemoStove() {
+        device.idDevice = "DEMO";
+        device.idProduct = "DEMO";
+        device.name = "Maison (démo)";
+        device.serial = "58BF25B9BCE0";
+        device.online = true;
+        device.product = "Free Point (simulé)";
+        device.mapId = "demo";
+        try {
+            String[][] status = {{"0", "Off", "Éteint"}, {"1", "Ignition", "Allumage"}, {"2", "Awaiting flame", "Attente flamme"},
+                {"3", "Starting", "Démarrage"}, {"4", "On", "Allumé"}, {"5", "Cleaning", "Nettoyage"}, {"6", "Shut Off", "Extinction"},
+                {"7", "Stand-by", "Veille"}, {"8", "Alarm", "Alarme"}, {"9", "Mem. Alarm", "Mémoire alarme"}};
+            add("status_get", "État", 33, "#", "#", 0, 255, status);
+            add("status_managed_get", "Marche/Arrêt", 232, "#", "#", 0, 255, new String[][]{{"85", "ON", "ON"}, {"170", "OFF", "OFF"}});
+            add("temp_air_get", "Température ambiante", 1, "#/2", "#*2", 0, 255, null);
+            add("temp_air_set", "Consigne", 32893, "#", "#", 5, 35, null);
+            add("power_set", "Puissance", 32894, "#", "#", 1, 5, null);
+            add("real_power_get", "Puissance réelle", 34, "#", "#", 0, 255, null);
+            add("temp_gas_flue_get", "Température fumées", 2, "#", "#", 0, 255, null);
+            add("alarms_get", "Alarmes", 51, "#", "#", 0, 255, new String[][]{{"0", "OK", "OK"}, {"8", "A01", "A01"}});
+            add("ore_lavoro_tot_get", "Heures de fonctionnement", 100, "#", "#", 0, 65535, null);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private void add(String key, String name, int offset, String f, String inv, int min, int max, String[][] enc) throws Exception {
+        JSONObject r = new JSONObject().put("reg_key", key).put("reg_name_app", name).put("offset", offset)
+            .put("mask", offset >= 32768 ? 255 : 65535).put("formula", f).put("formula_inverse", inv)
+            .put("set_min", min).put("set_max", max).put("is_hex", false).put("eeprom", offset >= 32768).put("step", 1);
+        if (enc != null) {
+            JSONArray a = new JSONArray();
+            for (String[] e : enc) {
+                a.put(new JSONObject().put("value", Integer.parseInt(e[0])).put("description", e[1]).put("lang", "ENG"));
+                a.put(new JSONObject().put("value", Integer.parseInt(e[0])).put("description", e[2]).put("lang", "FRE"));
+            }
+            r.put("enc_val", a);
+        }
+        device.registers.put(key, r);
+    }
+
+    @Override
+    public List<Device> devices() {
+        return Collections.singletonList(device);
+    }
+
+    private synchronized void simulate() {
+        long now = System.currentTimeMillis();
+        double dt = Math.min((now - last) / 1000.0, 600);
+        last = now;
+        double elapsed = (now - statusSince) / 1000.0;
+        int[][] next = {{1, 2, 20}, {2, 3, 20}, {3, 4, 20}, {6, 0, 30}};
+        for (int[] n : next) {
+            if (status == n[0] && elapsed > n[2]) {
+                status = n[1];
+                statusSince = now;
+                break;
+            }
+        }
+        boolean heating = status == 3 || status == 4;
+        if (heating && room < target + 0.5) room += dt * 0.004 * power;
+        else room -= dt * 0.002 * (room - 12) / 10;
+        double goal = heating ? 60 + power * 25 : 20;
+        flue += (goal - flue) * Math.min(1, dt / 120);
+    }
+
+    @Override
+    public synchronized Map<Integer, Integer> read(Device d) {
+        simulate();
+        Map<Integer, Integer> m = new HashMap<>();
+        m.put(33, status);
+        m.put(232, status >= 1 && status <= 4 ? 85 : 170);
+        m.put(1, (int) Math.round(room * 2));
+        m.put(32893, (int) target);
+        m.put(32894, power);
+        m.put(34, status != 3 && status != 4 ? 0 : (room >= target ? 1 : power));
+        m.put(2, (int) Math.round(flue));
+        m.put(51, 0);
+        m.put(100, 1234);
+        return m;
+    }
+
+    @Override
+    public synchronized void write(Device d, LinkedHashMap<String, Integer> raw) {
+        simulate();
+        long now = System.currentTimeMillis();
+        for (Map.Entry<String, Integer> e : raw.entrySet()) {
+            int v = e.getValue();
+            switch (e.getKey()) {
+                case "status_managed_get":
+                    if (v == 85 && (status == 0 || status == 6 || status == 7)) {
+                        status = 1;
+                        statusSince = now;
+                    } else if (v == 170 && status >= 1 && status <= 7 && status != 5 && status != 6) {
+                        status = 6;
+                        statusSince = now;
+                    }
+                    break;
+                case "temp_air_set":
+                    target = v;
+                    break;
+                case "power_set":
+                    power = v;
+                    break;
+                default:
+            }
+        }
+    }
+}

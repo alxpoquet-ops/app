@@ -104,7 +104,7 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
     @app.get("/api/session")
     async def session(request: Request):
         return {"auth_required": bool(config.app_password), "authenticated": authenticated(request),
-                "demo": config.demo}
+                "demo": config.demo, "platform": "server", "needs_setup": False}
 
     @app.post("/api/login")
     async def login(body: Login):

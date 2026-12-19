@@ -121,6 +121,14 @@
 
     <!-- ============================= RÉGLAGES ============================ -->
     <section id="page-settings" class="page">
+      <div class="card hidden" id="android-card">
+        <div class="card-title">📱 Cette application</div>
+        <div class="sensors"><div>Compte</div><div id="acc-current">…</div></div>
+        <button id="btn-account" class="wide-btn secondary">👤 Changer de compte</button>
+        <button id="btn-battery" class="wide-btn secondary">🔋 Rester actif en arrière-plan</button>
+        <p id="battery-hint" class="muted small"></p>
+      </div>
+
       <div class="card">
         <label class="toggle-row">
           <span><b>🌡️ Utiliser un thermomètre externe</b><br>
@@ -154,8 +162,8 @@
 
         <div class="card">
           <div class="card-title">📶 Thermomètre Bluetooth</div>
-          <p class="muted small">Xiaomi (firmware ATC/pvvx), Shelly BLU H&amp;T, Govee… Le serveur doit avoir
-            le Bluetooth (Raspberry Pi, PC) et être à portée du thermomètre.</p>
+          <p class="muted small">Xiaomi (firmware ATC/pvvx), Shelly BLU H&amp;T, Govee… L'appareil qui fait tourner
+            l'appli (ce téléphone, ou le Raspberry Pi) doit être à portée du thermomètre.</p>
           <label class="field">Nom<input type="text" id="th-name" maxlength="40"></label>
           <label class="field">Adresse MAC<input type="text" id="th-mac" placeholder="A4:C1:38:12:34:56"></label>
           <button id="btn-scan" class="wide-btn secondary">🔍 Rechercher les thermomètres</button>
@@ -198,6 +206,25 @@
       <input type="password" id="login-password" placeholder="Mot de passe" autocomplete="current-password">
       <button class="wide-btn primary" type="submit">Entrer</button>
       <div id="login-error" class="error"></div>
+    </form>
+  </div>
+
+  <div id="setup" class="overlay hidden">
+    <form id="setup-form" class="card login">
+      <div class="logo big">🔥</div>
+      <h2>Bienvenue !</h2>
+      <p class="muted">Entrez le compte de l'application <b>Easy Connect Plus</b><br>(même e-mail, même mot de passe).</p>
+      <input type="email" id="acc-email" placeholder="E-mail" autocomplete="username" autocapitalize="off">
+      <input type="password" id="acc-password" placeholder="Mot de passe" autocomplete="current-password">
+      <select id="acc-brand" class="field-input">
+        <option value="easyconnectplus">Appli « Easy Connect Plus »</option>
+        <option value="easyconnect">Appli « Easy Connect »</option>
+        <option value="easyconnectpoele">Appli « Easy Connect Poêle »</option>
+      </select>
+      <button class="wide-btn primary" type="submit" id="btn-setup-ok">Se connecter</button>
+      <button class="wide-btn secondary" type="button" id="btn-demo">Essayer en démo</button>
+      <button class="wide-btn secondary hidden" type="button" id="btn-setup-cancel">Annuler</button>
+      <div id="setup-error" class="error"></div>
     </form>
   </div>
 

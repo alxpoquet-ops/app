@@ -9,6 +9,8 @@ let thermo = null;    // copie modifiable des réglages thermomètre
 let pendingTarget = null;
 let targetTimer = null;
 let busy = false;
+let session = {};
+const isAndroid = () => session.platform === "android";
 
 // ------------------------------------------------------------------ outils
 const fmt = (v, digits = 1) => {
@@ -95,7 +97,9 @@ function render() {
     banner.textContent = "⚠️ Programme : " + a.error;
   } else if (state.demo) {
     banner.className = "banner info";
-    banner.textContent = "Mode démo : poêle simulé. Renseignez vos identifiants Easy Connect Plus pour piloter le vrai poêle.";
+    banner.textContent = isAndroid()
+      ? "Mode démo : poêle simulé. Réglages → « Changer de compte » pour piloter votre vrai poêle."
+      : "Mode démo : poêle simulé. Renseignez vos identifiants Easy Connect Plus pour piloter le vrai poêle.";
   } else {
     banner.className = "banner hidden";
   }
@@ -385,6 +389,10 @@ $("#btn-save-th").addEventListener("click", async () => {
 
 $("#btn-scan").addEventListener("click", async () => {
   const box = $("#scan-results");
+  if (window.AndroidApp && AndroidApp.requestBluetooth() !== "ok") {
+    box.innerHTML = '<p class="muted">Autorisez « Appareils à proximité », puis appuyez à nouveau sur Rechercher.</p>';
+    return;
+  }
   box.innerHTML = '<p class="muted">Recherche pendant 8 secondes…</p>';
   try {
     const found = await api("/api/thermometre/scan");
@@ -452,6 +460,66 @@ async function refreshState() {
   }
 }
 
+// ------------------------------------------------------ compte (Android)
+async function loadAccount() {
+  if (!isAndroid()) return;
+  $("#android-card").classList.remove("hidden");
+  try {
+    const acc = await api("/api/account");
+    $("#acc-current").textContent = acc.demo ? "Démo" : acc.email;
+    $("#acc-email").value = acc.email || "";
+    $("#acc-brand").value = acc.brand || "easyconnectplus";
+  } catch { /* ignore */ }
+  updateBatteryHint();
+}
+
+function updateBatteryHint() {
+  if (!window.AndroidApp) return;
+  const ok = AndroidApp.batteryExempt();
+  $("#battery-hint").textContent = ok
+    ? "✅ L'appli peut rester active : le programme fonctionne même téléphone en veille."
+    : "⚠️ Conseillé : autorisez l'appli à rester active, sinon le téléphone peut la mettre en pause.";
+  $("#btn-battery").classList.toggle("hidden", ok);
+}
+
+function showSetup(cancelable) {
+  $("#setup-error").textContent = "";
+  $("#btn-setup-cancel").classList.toggle("hidden", !cancelable);
+  $("#setup").classList.remove("hidden");
+}
+
+async function saveAccount(body) {
+  $("#setup-error").textContent = "";
+  $("#btn-setup-ok").disabled = true;
+  $("#btn-setup-ok").textContent = "Connexion au poêle…";
+  try {
+    await api("/api/account", { method: "PUT", body });
+    $("#setup").classList.add("hidden");
+    session = await api("/api/session");
+    applySettings(await api("/api/settings"));
+    await loadAccount();
+    await refreshState();
+    toast(body.demo ? "Mode démo" : "Compte connecté ✔");
+  } catch (err) {
+    $("#setup-error").textContent = err.message;
+  } finally {
+    $("#btn-setup-ok").disabled = false;
+    $("#btn-setup-ok").textContent = "Se connecter";
+  }
+}
+
+$("#setup-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  saveAccount({ email: $("#acc-email").value.trim(), password: $("#acc-password").value, brand: $("#acc-brand").value, demo: false });
+});
+$("#btn-demo").addEventListener("click", () => saveAccount({ demo: true }));
+$("#btn-setup-cancel").addEventListener("click", () => $("#setup").classList.add("hidden"));
+$("#btn-account").addEventListener("click", () => showSetup(true));
+$("#btn-battery").addEventListener("click", () => {
+  AndroidApp.requestBattery();
+  setTimeout(updateBatteryHint, 4000);
+});
+
 function showLogin() { $("#login").classList.remove("hidden"); $("#login-password").focus(); }
 
 $("#login-form").addEventListener("submit", async (e) => {
@@ -466,8 +534,10 @@ $("#login-form").addEventListener("submit", async (e) => {
 });
 
 async function start() {
-  const session = await api("/api/session");
+  session = await api("/api/session");
   if (session.auth_required && !session.authenticated) return showLogin();
+  if (session.needs_setup) showSetup(false);
+  loadAccount();
   applySettings(await api("/api/settings"));
   await refreshState();
   loadHistory();
@@ -475,6 +545,6 @@ async function start() {
   setInterval(loadHistory, 5 * 60000);
 }
 
-document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshState(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { refreshState(); updateBatteryHint(); } });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 start().catch((err) => toast(err.message, true));

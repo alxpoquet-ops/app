@@ -22,6 +22,31 @@ et votre mot de passe Easy Connect Plus. Rien à brancher sur le poêle.
 
 ---
 
+## 📱 Application Android (le plus simple)
+
+**Téléchargez [`telechargement/MonPoele.apk`](telechargement/MonPoele.apk)** sur le téléphone, puis :
+
+1. Ouvrez le fichier téléchargé. Android demande d'**autoriser l'installation** depuis cette source
+   (Chrome ou « Fichiers ») : acceptez, puis **Installer**.
+   Si Play Protect affiche « appli inconnue », touchez « Plus de détails → Installer quand même ».
+2. Ouvrez **Mon Poêle** : entrez l'e-mail et le mot de passe d'**Easy Connect Plus**
+   (ou « Essayer en démo »).
+3. Autorisez les **notifications** et, dans Réglages, touchez **« Rester actif en arrière-plan »** :
+   le programme et le thermomètre continuent alors de fonctionner appli fermée
+   (une petite notification « Mon Poêle » le montre). L'appli redémarre seule avec le téléphone.
+
+Tout tourne dans le téléphone : **pas besoin de Raspberry Pi**.
+
+Bon à savoir :
+- **Un seul téléphone doit avoir la programmation activée** (sinon deux téléphones donneraient des
+  ordres différents). Les autres peuvent garder l'appli Easy Connect Plus ou Mon Poêle sans programme.
+- **Thermomètre Bluetooth** : le téléphone doit rester à portée (≈ 10 m). Si vous emportez le téléphone,
+  l'appli revient d'elle-même à la sonde du poêle. L'idéal : un **ancien téléphone Android** resté
+  branché à la maison, qui sert de « box » du poêle.
+- Android 8 ou plus récent ; Android 12+ conseillé pour le Bluetooth.
+
+---
+
 ## Comment ça marche ?
 
 Pour que la programmation et le thermomètre fonctionnent **même quand le téléphone est éteint**,
@@ -39,7 +64,7 @@ et vous l'**ajoutez à l'écran d'accueil** : elle s'ouvre alors comme une vraie
 
 ---
 
-## Installation (Raspberry Pi ou PC Linux, avec Docker)
+## Autre possibilité : Raspberry Pi ou PC Linux, avec Docker
 
 1. Installez Docker (une seule fois) :
    ```sh
@@ -208,7 +233,12 @@ Les réglages faits dans l'application (programme, thermomètre) sont gardés da
 - `poele/automation.py` : programmation horaire et régulation au thermomètre.
 - `poele/thermometer.py` : réception des mesures (réseau et Bluetooth).
 - `poele/static/` : l'interface (HTML/CSS/JS, installable sur le téléphone).
-- Tests : `pip install -r requirements-dev.txt && pytest`.
+- `android/` : l'appli Android (Java). Elle reprend la même interface (`poele/static`, copiée à la
+  construction) et la même logique, avec un petit serveur local et un service en arrière-plan.
+  Construire : installer le SDK Android, puis `cd android && gradle assembleRelease`
+  (l'APK sort dans `android/app/build/outputs/apk/release/`). La clé `android/app/monpoele.keystore`
+  signe l'appli : gardez la même pour que les mises à jour s'installent par-dessus.
+- Tests : `pip install -r requirements-dev.txt && pytest` ; Android : `cd android && gradle testReleaseUnitTest`.
 
 Application non officielle, sans lien avec Free Point, MCZ ou Micronova. Le protocole du cloud
 est documenté grâce au projet libre
