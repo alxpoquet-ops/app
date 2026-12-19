@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from poele import registers as R
-from poele.agua import AguaCloud
+from poele.agua import AguaAuthError, AguaCloud
 from poele.automation import Automation, desired, next_change, slot_active
 from poele.demo import REGISTERS, DemoStove
 from poele.main import Config, create_app
@@ -180,7 +180,7 @@ class FakeCloud:
             return httpx.Response(201, json={})
         if path == "/userLogin":
             if body.get("password") != "secret":
-                return httpx.Response(401, json={})
+                return httpx.Response(403, json={"Success": False, "Error": "1104", "Text": "LOGIN_INVALID_PASSWORD"})
             return httpx.Response(200, json={"token": _jwt(time.time() + 3600), "refresh_token": "r"})
         assert request.headers["authorization"].startswith("x.")
         if path == "/deviceList":
@@ -203,6 +203,12 @@ class FakeCloud:
         if path == "/deviceJobStatus/W1":
             return httpx.Response(200, json={"jobAnswerStatus": "completed", "jobAnswerData": {"Cmd": 1}})
         return httpx.Response(404)
+
+
+def test_login_error_message(tmp_path):
+    cloud = AguaCloud("me@example.com", "faux", "app-id", transport=httpx.MockTransport(FakeCloud()))
+    with pytest.raises(AguaAuthError, match="Mot de passe incorrect"):
+        asyncio.new_event_loop().run_until_complete(cloud.login())
 
 
 def test_cloud_protocol(tmp_path, monkeypatch):

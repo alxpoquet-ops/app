@@ -70,6 +70,17 @@ def _jwt_expiry(token: str) -> float:
         return time.time() + 300
 
 
+def login_error(body: str) -> str:
+    """Message clair selon la réponse du cloud à la connexion."""
+    if "LOGIN_INVALID_PASSWORD" in body:
+        return ("Mot de passe incorrect pour ce compte Easy Connect Plus. Utilisez « Mot de passe oublié » "
+                "dans l'appli Easy Connect Plus si besoin.")
+    if "LOGIN_USER_NOT_FOUND" in body:
+        return ("Aucun compte avec cet e-mail sur cette appli. Vérifiez l'e-mail, ou choisissez "
+                "« Easy Connect » / « Easy Connect Poêle » si c'est l'appli que vous utilisez.")
+    return "Connexion refusée : vérifiez l'e-mail et le mot de passe Easy Connect Plus"
+
+
 class AguaCloud:
     """Accès au poêle via le cloud Micronova."""
 
@@ -165,7 +176,7 @@ class AguaCloud:
             self._headers(local="true", Authorization=self.app_id),
         )
         if response.status_code != 200:
-            raise AguaAuthError("Connexion refusée : vérifiez l'e-mail et le mot de passe Easy Connect Plus")
+            raise AguaAuthError(login_error(response.text))
         data = response.json()
         self.token = data["token"]
         self.refresh_token = data.get("refresh_token")

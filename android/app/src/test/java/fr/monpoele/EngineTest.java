@@ -219,7 +219,7 @@ public class EngineTest {
                     case "/appSignup":
                         return ok(201, "{}");
                     case "/userLogin":
-                        if (!"secret".equals(b.optString("password"))) return ok(401, "{}");
+                        if (!"secret".equals(b.optString("password"))) return ok(403, "{\"Success\":false,\"Error\":\"1104\",\"Text\":\"LOGIN_INVALID_PASSWORD\"}");
                         return ok(200, new JSONObject().put("token", jwt()).put("refresh_token", "r").toString());
                     default:
                 }
@@ -265,7 +265,7 @@ public class EngineTest {
                 bad.refresh();
                 fail();
             } catch (Backend.AuthException expected) {
-                // ok
+                assertTrue(expected.getMessage().startsWith("Mot de passe incorrect"));
             }
             Stove s = new Stove(new AguaCloud("me@example.com", "secret", "app", "easyconnectplus", url), store, 20, "");
             s.refresh();

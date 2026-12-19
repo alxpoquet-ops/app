@@ -145,7 +145,7 @@ final class AguaCloud implements Backend {
             h.put("local", "true");
             h.put("Authorization", appId);
             Resp r = http("POST", "/userLogin", new JSONObject().put("email", email).put("password", password), h);
-            if (r.code != 200) throw new AuthException("Connexion refusée : vérifiez l'e-mail et le mot de passe Easy Connect Plus");
+            if (r.code != 200) throw new AuthException(loginError(r.body));
             JSONObject data = r.json();
             token = data.getString("token");
             refreshToken = data.optString("refresh_token", null);
@@ -153,6 +153,20 @@ final class AguaCloud implements Backend {
         } catch (org.json.JSONException e) {
             throw new StoveException("Réponse de connexion illisible");
         }
+    }
+
+    /** Message clair selon la réponse du cloud à la connexion. */
+    static String loginError(String body) {
+        if (body == null) body = "";
+        if (body.contains("LOGIN_INVALID_PASSWORD")) {
+            return "Mot de passe incorrect pour ce compte Easy Connect Plus. Utilisez « Mot de passe oublié » "
+                + "dans l'appli Easy Connect Plus si besoin.";
+        }
+        if (body.contains("LOGIN_USER_NOT_FOUND")) {
+            return "Aucun compte avec cet e-mail sur cette appli. Vérifiez l'e-mail, ou choisissez "
+                + "« Easy Connect » / « Easy Connect Poêle » si c'est l'appli que vous utilisez.";
+        }
+        return "Connexion refusée : vérifiez l'e-mail et le mot de passe Easy Connect Plus";
     }
 
     private void refresh() throws StoveException {
