@@ -39,6 +39,9 @@ final class DemoStove implements Backend {
             add("temp_gas_flue_get", "Température fumées", 2, "#", "#", 0, 255, null);
             add("alarms_get", "Alarmes", 51, "#", "#", 0, 255, new String[][]{{"0", "OK", "OK"}, {"8", "A01", "A01"}});
             add("ore_lavoro_tot_get", "Heures de fonctionnement", 100, "#", "#", 0, 65535, null);
+            // Comme sur les vrais poêles : allumage permis seulement à l'arrêt complet (état 0).
+            enable("status_managed_on_enable", 0);
+            enable("status_managed_off_enable", 1, 2, 3, 4, 5, 7);
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
@@ -57,6 +60,18 @@ final class DemoStove implements Backend {
             r.put("enc_val", a);
         }
         device.registers.put(key, r);
+    }
+
+    private void enable(String key, int... allowed) throws Exception {
+        add(key, key, 33, "#", "#", 0, 255, null);
+        JSONArray a = new JSONArray();
+        for (int v : allowed) a.put(new JSONObject().put("value", v));
+        device.registers.get(key).put("reg_type", "ENABLE").put("enable_val", a);
+    }
+
+    /** Tests : ajoute un registre au poêle simulé. */
+    void addRegister(String key, JSONObject reg) {
+        device.registers.put(key, reg);
     }
 
     @Override
@@ -106,6 +121,14 @@ final class DemoStove implements Backend {
         statusSince = System.currentTimeMillis();
     }
 
+    synchronized void setPower(int p) {
+        power = p;
+    }
+
+    synchronized void setFlue(double f) {
+        flue = f;
+    }
+
     synchronized int status() {
         return status;
     }
@@ -139,7 +162,7 @@ final class DemoStove implements Backend {
             int v = e.getValue();
             switch (e.getKey()) {
                 case "status_managed_get":
-                    if (v == 85 && (status == 0 || status == 6 || status == 7)) {
+                    if (v == 85 && status == 0) {
                         status = 1;
                         statusSince = now;
                     } else if (v == 170 && status >= 1 && status <= 7 && status != 5 && status != 6) {

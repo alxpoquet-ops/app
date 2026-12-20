@@ -63,6 +63,14 @@ def describe(register: dict, value, language: str = "FRE"):
     return options(register, language).get(value, value)
 
 
+def enable_ok(register: dict, value) -> bool | None:
+    """Registre de type ENABLE : la commande associée est-elle autorisée pour cette valeur ?"""
+    if value is None:
+        return None
+    allowed = [item.get("value") for item in register.get("enable_val") or []]
+    return value in allowed if allowed else value == 1
+
+
 def is_eeprom(register: dict) -> bool:
     """Vrai si l'écriture de ce registre use la mémoire EEPROM du poêle."""
     return bool(register.get("eeprom")) or int(register.get("offset", 0)) >= EEPROM_OFFSET_THRESHOLD

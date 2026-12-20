@@ -114,6 +114,20 @@ function render() {
     banner.className = "banner hidden";
   }
 
+  // messages du poêle
+  $("#notice").classList.toggle("hidden", !a.notice);
+  $("#notice").textContent = a.notice ? "ℹ️ " + a.notice : "";
+  $("#btn-alarm-reset").classList.toggle("hidden", !(s.alarm && s.alarm.active && s.alarm.resettable) || wifiDown);
+  $("#burnout-card").classList.toggle("hidden", !a.burnout);
+  if (a.burnout) $("#burnout-text").innerHTML = `Extinction automatique à <b>${a.burnout.until}</b>.`;
+  const ash = a.ash;
+  $("#ash-card").classList.toggle("hidden", !ash || !!a.burnout);
+  if (ash) {
+    $("#ash-text").textContent = ash.cold
+      ? `✅ Le poêle a refroidi${ash.flue != null ? ` (fumées ${fmt(ash.flue)} °C)` : ""} : vous pouvez vider le brasier.`
+      : `🔥 Cendres encore chaudes${ash.flue != null ? ` (fumées ${fmt(ash.flue)} °C)` : ""} : attendez avant de vider (éteint depuis ${ash.minutes} min).`;
+  }
+
   // état
   const phase = s.status.phase;
   $("#status").className = "status " + phase;
@@ -131,13 +145,13 @@ function render() {
   }
 
   // bouton marche
-  const wantOn = thermostatMode() ? a.goal.on === true : s.on;
+  const wantOn = wantsHeat();
   const btn = $("#btn-power");
   btn.disabled = !s.connected || busy || wifiDown;
   ["#target-minus", "#target-plus"].forEach((id) => { $(id).disabled = wifiDown; });
   $("#power-levels").querySelectorAll("button").forEach((b) => { b.disabled = wifiDown; });
   btn.className = "power-btn " + (wantOn ? "off" : "on");
-  $("#power-label").textContent = wantOn ? "ÉTEINDRE" : "ALLUMER";
+  $("#power-label").textContent = wantOn ? (a.pending_on && !s.on ? "ANNULER L'ALLUMAGE" : "ÉTEINDRE") : "ALLUMER";
 
   // consigne
   const target = pendingTarget ?? a.goal.temp ?? s.target_temp;
@@ -191,6 +205,10 @@ function render() {
     pause: "💤 Pause courte : le poêle reste au ralenti plutôt que de s'éteindre et se rallumer" }[a.eco_mode];
   $("#eco-note").classList.toggle("hidden", !ecoText);
   $("#eco-note").textContent = ecoText || "";
+  if (a.mild_pause && !ecoText) {
+    $("#eco-note").classList.remove("hidden");
+    $("#eco-note").textContent = "🍂 Intersaison : même au minimum le poêle chauffait trop, il redémarrera quand la pièce refroidira";
+  }
   $("#regulation").classList.toggle("hidden", !a.regulation);
   $("#regulation").textContent = a.regulation ? "🌡️ " + a.regulation : "";
   $("#last-action").textContent = a.last_action ? "Dernière action : " + a.last_action : "";
@@ -203,6 +221,7 @@ function render() {
   $("#footer-info").textContent = `Modifications mémorisées aujourd'hui : ${s.writes.used} / ${s.writes.limit}`;
 
   if (state.efficiency) renderEco(state.efficiency);
+  renderDosage(s.dosage || []);
 
   // infos poêle
   if (s.device) {
@@ -214,12 +233,60 @@ function render() {
 }
 
 // ----------------------------------------------------------------- commandes
-$("#btn-power").addEventListener("click", () => {
-  const s = state.stove;
-  const wantOn = thermostatMode() ? state.automation.goal.on === true : s.on;
-  if (wantOn && !confirm("Éteindre le poêle ?")) return;
-  action(api("/api/power", { method: "POST", body: { on: !wantOn } }),
+function wantsHeat() {
+  const s = state.stove, a = state.automation;
+  if (thermostatMode()) return a.goal.on === true;
+  return (s.on && !a.burnout) || !!a.pending_on;
+}
+
+$("#btn-power").addEventListener("click", async () => {
+  const wantOn = wantsHeat();
+  if (wantOn && !confirm(state.automation.pending_on && !state.stove.on ? "Annuler l'allumage prévu ?" : "Éteindre le poêle ?")) return;
+  await action(api("/api/power", { method: "POST", body: { on: !wantOn } }),
     wantOn ? "Extinction demandée" : "Allumage demandé");
+  const a = state && state.automation;
+  if (!wantOn && a && a.notice) toast(a.notice, true);
+});
+
+$("#btn-off-now").addEventListener("click", () => {
+  if (!confirm("Éteindre tout de suite, sans finir de brûler les granulés ?")) return;
+  action(api("/api/power", { method: "POST", body: { on: false, now: true } }), "Extinction demandée");
+});
+
+$("#btn-alarm-reset").addEventListener("click", () => {
+  if (!confirm("Avez-vous vérifié le poêle (granulés, brasier vide et bien en place, porte fermée) ?")) return;
+  action(api("/api/alarm/reset", { method: "POST" }), "Alarme réarmée");
+});
+
+let dosageKey = "";
+function renderDosage(list) {
+  const key = JSON.stringify(list.map((d) => [d.key, d.value]));
+  if (key === dosageKey) return;
+  dosageKey = key;
+  if (!list.length) {
+    $("#dosage").innerHTML = `<p class="muted small">Votre poêle ne permet pas de régler le dosage à distance
+      (c'est le cas de la plupart des poêles). Ce sont donc les automatismes ci-dessus qui évitent l'excès de
+      granulés : puissance la plus basse qui suffit, et mode intersaison quand même la puissance mini chauffe trop.
+      Si des granulés s'accumulent encore dans le brasier, réduisez le dosage (« recette » ou « correction
+      granulés ») dans le menu du poêle, d'un seul cran à la fois, ou faites-le régler par votre installateur.</p>`;
+    return;
+  }
+  $("#dosage").innerHTML = list.map((d) => `<div class="dosage-row"><span>${d.label}</span>
+      <div class="stepper small-stepper">
+        <button class="round-btn" data-dose="${d.key}" data-delta="-1">−</button>
+        <div class="stepper-value"><span>${d.value == null ? "--" : fmt(d.value, 0)}</span></div>
+        <button class="round-btn hot" data-dose="${d.key}" data-delta="1">+</button>
+      </div><span class="muted small">Réglage du fabricant : de ${d.min ?? "?"} à ${d.max ?? "?"}</span></div>`).join("")
+    + `<p class="muted small">Baissez d'un cran si des granulés s'accumulent, montez d'un cran si le feu s'éteint.
+      Les limites du fabricant ne peuvent pas être dépassées (sécurité).</p>`;
+}
+$("#dosage").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-dose]");
+  if (!b) return;
+  const d = (state.stove.dosage || []).find((x) => x.key === b.dataset.dose);
+  if (!d || d.value == null) return;
+  const value = d.value + Number(b.dataset.delta) * (d.step || 1);
+  action(api("/api/dosage", { method: "POST", body: { key: d.key, value } }), `Dosage : ${fmt(value, 0)}`);
 });
 
 function changeTarget(delta) {
@@ -583,6 +650,7 @@ $("#wifi-step").addEventListener("click", async (e) => {
 const eur = (v) => (v == null ? "--" : Number(v).toFixed(2).replace(".", ","));
 const ECO_FIELDS = [
   ["#eco-pause", "min_pause_minutes"], ["#eco-preheat", "max_preheat_minutes"], ["#eco-early-max", "max_early_stop_minutes"],
+  ["#eco-burnout", "burnout_minutes"], ["#eco-mild-over", "mild_overshoot"],
   ["#eco-price", "bag_price"], ["#eco-bag", "bag_kg"], ["#eco-kgmin", "kg_per_hour_min"], ["#eco-kgmax", "kg_per_hour_max"],
 ];
 
@@ -649,6 +717,8 @@ function renderEcoSettings() {
   $("#eco-auto-power").checked = !!eco.auto_power;
   $("#eco-anticipate").checked = !!eco.anticipate;
   $("#eco-early").checked = !!eco.early_stop;
+  $("#eco-clean-shutdown").checked = !!eco.clean_shutdown;
+  $("#eco-mild").checked = !!eco.mild_cycle;
   for (const [sel, key] of ECO_FIELDS) $(sel).value = eco[key];
   $("#eco-city").value = eco.city || "";
 }
@@ -657,6 +727,8 @@ $("#btn-save-eco").addEventListener("click", async () => {
   eco.auto_power = $("#eco-auto-power").checked;
   eco.anticipate = $("#eco-anticipate").checked;
   eco.early_stop = $("#eco-early").checked;
+  eco.clean_shutdown = $("#eco-clean-shutdown").checked;
+  eco.mild_cycle = $("#eco-mild").checked;
   for (const [sel, key] of ECO_FIELDS) {
     const v = Number(String($(sel).value).replace(",", "."));
     if (!Number.isNaN(v)) eco[key] = v;

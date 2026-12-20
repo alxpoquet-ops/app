@@ -46,6 +46,11 @@ DEFAULT_SETTINGS = {
         "bag_price": 7.0,              # € le sac
         "bag_kg": 15,
         "flue_alert": 15,              # °C de dérive des fumées avant de conseiller un nettoyage
+        "clean_shutdown": True,        # fin de chauffe : puissance mini avant d'éteindre (brasier vidé)
+        "burnout_minutes": 15,
+        "mild_cycle": True,            # intersaison : couper quand même la puissance mini chauffe trop
+        "mild_overshoot": 1.0,         # °C au-dessus de l'objectif, à puissance mini…
+        "mild_minutes": 20,            # … pendant ce temps → pause
         "city": "",                    # ville pour la température extérieure (météo)
     },
 }

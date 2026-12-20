@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -210,6 +211,12 @@ final class Stove {
         return offSince == 0 ? 0 : System.currentTimeMillis() - offSince;
     }
 
+    /** Tests : fait comme si le poêle était allumé / éteint depuis plus longtemps. */
+    synchronized void age(long ms) {
+        if (onSince != 0) onSince -= ms;
+        if (offSince != 0) offSince -= ms;
+    }
+
     synchronized Double roomTemp() {
         String k = find(ROOM_GET, true);
         return k == null ? null : values.get(k);
@@ -251,6 +258,74 @@ final class Stove {
         if (real != null && real > 0) return real.intValue();
         Double p = values.get("power_set");
         return p == null ? null : p.intValue();
+    }
+
+    // ------------------------------------------------- autorisations du poêle
+    /** Le poêle autorise-t-il la commande base (registre base_enable) ? null si inconnu. */
+    synchronized Boolean enabled(String base) {
+        JSONObject reg = register(base + "_enable");
+        return reg == null ? null : Registers.enableOk(reg, values.get(base + "_enable"));
+    }
+
+    synchronized boolean canTurnOn() {
+        Boolean allowed = enabled("status_managed_on");
+        if (allowed != null) return allowed;
+        String eng = statusEng() == null ? "" : statusEng();
+        Double code = values.get("status_get");
+        return phase().equals("off") && (code == null || code != 6) && !eng.contains("CLEAN");
+    }
+
+    /** Explication en clair quand le poêle refuse de s'allumer maintenant. */
+    synchronized String whyNotOn() {
+        String p = phase();
+        Object l = register("status_get") == null ? null : Registers.describe(register("status_get"), values.get("status_get"), language);
+        String label = l instanceof String && !((String) l).toLowerCase(Locale.FRANCE).contains("extinction") ? (String) l : null;
+        if (p.equals("alarm")) {
+            String alarm = alarmLabel();
+            return "Le poêle est en alarme" + (alarm != null ? " (" + alarm + ")" : "") + " : il refuse de s'allumer. "
+                + "Corrigez la cause (granulés, brasier, porte…), puis réarmez-le.";
+        }
+        if (p.equals("idle")) return "Le poêle est en veille (ECO) : il repartira tout seul quand la pièce refroidira.";
+        if (p.equals("starting") || p.equals("heating")) return "Le poêle est déjà allumé.";
+        return "Le poêle termine son extinction" + (label != null ? " (" + label + ")" : "") + ". "
+            + "Il ne peut pas se rallumer avant la fin (souvent 10 à 20 min) : l'appli l'allumera toute seule juste après.";
+    }
+
+    synchronized String alarmLabel() {
+        Double v = values.get("alarms_get");
+        JSONObject reg = register("alarms_get");
+        if (reg == null || v == null || v == 0) return null;
+        return String.valueOf(label(reg, v, language));
+    }
+
+    synchronized boolean canResetAlarm() {
+        return register("allarm_reset_set") != null && Boolean.TRUE.equals(enabled("allarm_reset"));
+    }
+
+    void resetAlarm() throws Exception {
+        if (!canResetAlarm()) throw new Backend.StoveException("Ce poêle ne permet pas de réarmer l'alarme à distance : faites-le sur le poêle.");
+        write(one("allarm_reset_set", 0));
+    }
+
+    /** Réglages de dosage des granulés que le fabricant rend accessibles à distance (souvent aucun). */
+    synchronized JSONArray dosageRegisters() throws Exception {
+        JSONArray out = new JSONArray();
+        if (device == null) return out;
+        String[] words = {"ricett", "recipe", "recette", "correz", "pellet_corr", "corr_pellet", "coclea_corr", "dosag"};
+        for (String key : new java.util.TreeSet<>(device.registers.keySet())) {
+            JSONObject reg = device.registers.get(key);
+            String name = reg.optString("reg_name_app", reg.optString("reg_name", key));
+            String text = (key + " " + name).toLowerCase(Locale.ROOT);
+            if (!"SET".equals(reg.optString("reg_type", "SET")) || key.startsWith("chrono")) continue;
+            boolean match = false;
+            for (String w : words) match |= text.contains(w);
+            if (!match) continue;
+            out.put(new JSONObject().put("key", key).put("label", name).put("value", Num.json(values.get(key)))
+                .put("min", reg.has("set_min") ? reg.get("set_min") : JSONObject.NULL)
+                .put("max", reg.has("set_max") ? reg.get("set_max") : JSONObject.NULL)
+                .put("step", Registers.step(reg)));
+        }
+        return out;
     }
 
     synchronized Double flueTemp() {
@@ -309,7 +384,9 @@ final class Stove {
         JSONObject alarmReg = register("alarms_get");
         s.put("alarm", new JSONObject().put("code", Num.json(alarm))
             .put("label", alarmReg == null || alarm == null ? JSONObject.NULL : label(alarmReg, alarm, language))
-            .put("active", (alarm != null && alarm != 0) || phase().equals("alarm")));
+            .put("active", (alarm != null && alarm != 0) || phase().equals("alarm"))
+            .put("resettable", canResetAlarm()));
+        s.put("dosage", dosageRegisters());
         JSONArray sensors = new JSONArray();
         for (String[] x : EXTRA) {
             Double v = values.get(x[0]);

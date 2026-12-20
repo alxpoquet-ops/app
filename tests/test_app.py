@@ -383,3 +383,100 @@ def test_wifi_offline(tmp_path):
         assert client.get("/api/state").json()["stove"]["wifi"]["online"] is False
         stove.backend.device.online = True                  # reconnecté avec Easy Connect Plus
         assert client.post("/api/wifi/check").json()["stove"]["wifi"]["online"] is True
+
+
+# ------------------------------------------------- allumage, fin de chauffe
+def _state(stove, status, room=None, power=None):
+    stove.backend.status = status
+    if room is not None:
+        stove.backend.room = room
+    if power is not None:
+        stove.backend.power = power
+    run(stove.refresh())
+
+
+def test_turn_on_waits_for_shutdown(service):
+    stove, thermometer, auto, store = service
+    _state(stove, 6)                                   # extinction (nettoyage final) en cours
+    assert not stove.can_turn_on()
+    run(auto.user_power(True))
+    assert stove.backend.status == 6 and auto.pending_on and "extinction" in auto.notice
+    _state(stove, 0)                                   # le poêle a fini : l'appli l'allume
+    assert stove.backend.status == 1 and auto.pending_on is None
+
+
+def test_alarm_blocks_turn_on(service):
+    stove, thermometer, auto, store = service
+    _state(stove, 8)
+    run(auto.user_power(True))
+    assert stove.backend.status == 8 and not auto.pending_on and "alarme" in auto.notice
+
+
+def test_clean_shutdown_and_ash(service):
+    stove, thermometer, auto, store = service
+    _state(stove, 4, room=20, power=4)
+    run(auto.user_power(False))
+    assert stove.backend.status == 4 and stove.backend.power == 1     # fin de chauffe : puissance mini
+    assert auto.state()["burnout"]
+    auto.burnout["until"] = 0
+    run(stove.refresh())
+    assert stove.backend.status == 6 and auto.state()["ash"]["cold"] is False
+    stove.backend.status, stove.backend.flue = 0, 40
+    run(stove.refresh())
+    assert auto.state()["ash"]["cold"] is False                     # trop tôt, par prudence
+    auto.ash_watch -= 50 * 60
+    assert auto.state()["ash"]["cold"] is True
+    # « Éteindre tout de suite »
+    _state(stove, 4)
+    run(auto.user_power(False, now=True))
+    assert stove.backend.status == 6
+
+
+def test_mild_weather_cycle(service):
+    stove, thermometer, auto, store = service
+    auto.manual_target = 21
+    _state(stove, 4, room=22.5)                        # puissance réelle 1 (mini) et déjà 1,5 °C de trop
+    assert stove.power_level() == 1 and auto.mild_since
+    auto.mild_since -= 3600
+    stove._on_since = time.time() - 3 * 3600
+    run(stove.refresh())
+    assert auto.burnout and auto.mild_pause == 21     # arrêt propre lancé
+    auto.burnout["until"] = 0
+    run(stove.refresh())
+    assert stove.backend.status == 6
+    stove.backend.status, stove.backend.room = 0, 20.4
+    run(stove.refresh())
+    stove._off_since = time.time() - 3600
+    run(stove.refresh())
+    assert stove.backend.status == 1 and auto.mild_pause is None   # relancé quand la pièce refroidit
+
+
+def test_dosage_registers(service):
+    stove, thermometer, auto, store = service
+    run(stove.refresh())
+    assert stove.dosage_registers() == []              # la plupart des poêles ne l'exposent pas
+    stove.device.registers = dict(stove.device.registers)
+    stove.device.registers["ricetta_pellet_set"] = {
+        "reg_key": "ricetta_pellet_set", "reg_type": "SET", "reg_name_app": "Ricetta pellet", "offset": 32900,
+        "mask": 255, "formula": "#", "formula_inverse": "#", "set_min": 0, "set_max": 6}
+    assert stove.dosage_registers()[0]["max"] == 6
+
+
+def test_power_alarm_dosage_api(tmp_path):
+    config = Config()
+    config.demo, config.data_dir, config.bluetooth = True, str(tmp_path), False
+    with TestClient(create_app(config)) as client:
+        state = client.post("/api/refresh").json()
+        assert state["stove"]["dosage"] == [] and state["automation"]["notice"] is None
+        assert client.post("/api/dosage", json={"key": "x", "value": 1}).status_code == 400
+        r = client.post("/api/alarm/reset")
+        assert r.status_code == 502 and "sur le poêle" in r.json()["detail"]
+        r = client.put("/api/settings", json={"economy": {"burnout_minutes": 500, "clean_shutdown": False,
+                                                          "mild_overshoot": 0}})
+        eco = r.json()["economy"]
+        assert eco["burnout_minutes"] == 45 and eco["clean_shutdown"] is False and eco["mild_overshoot"] == 0.3
+        stove = client.app.state.stove
+        stove.backend.status = 4
+        client.post("/api/refresh")
+        client.post("/api/power", json={"on": False, "now": True})
+        assert stove.backend.status == 6

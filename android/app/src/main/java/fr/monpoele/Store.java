@@ -75,7 +75,8 @@ final class Store {
                 + "\"min_off_minutes\":30,\"max_age_minutes\":30,\"ble_mac\":\"\",\"name\":\"Thermomètre salon\"},"
                 + "\"economy\":{\"auto_power\":true,\"anticipate\":true,\"max_preheat_minutes\":120,\"early_stop\":true,"
                 + "\"max_early_stop_minutes\":30,\"min_pause_minutes\":60,\"pause_drop\":2,\"kg_per_hour_min\":0.6,"
-                + "\"kg_per_hour_max\":2.0,\"bag_price\":7.0,\"bag_kg\":15,\"flue_alert\":15,\"city\":\"\"}}");
+                + "\"kg_per_hour_max\":2.0,\"bag_price\":7.0,\"bag_kg\":15,\"flue_alert\":15,\"city\":\"\","
+                + "\"clean_shutdown\":true,\"burnout_minutes\":15,\"mild_cycle\":true,\"mild_overshoot\":1.0,\"mild_minutes\":20}}");
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }

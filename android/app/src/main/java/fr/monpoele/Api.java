@@ -93,8 +93,27 @@ final class Api extends NanoHTTPD {
             case "/api/state":
                 return state();
             case "/api/power":
-                auto.userPower(body.getBoolean("on"));
+                auto.userPower(body.getBoolean("on"), body.optBoolean("now", false));
                 return state();
+            case "/api/alarm/reset":
+                stove.resetAlarm();
+                auto.notice = "Alarme réarmée : vous pouvez rallumer le poêle.";
+                return state();
+            case "/api/dosage": {
+                JSONObject reg = null;
+                JSONArray list = stove.dosageRegisters();
+                for (int i = 0; i < list.length(); i++) {
+                    if (list.getJSONObject(i).getString("key").equals(body.optString("key"))) reg = list.getJSONObject(i);
+                }
+                if (reg == null) throw new IllegalArgumentException("Réglage de dosage inconnu pour ce poêle");
+                double value = body.getDouble("value");
+                if (!reg.isNull("min")) value = Math.max(reg.getDouble("min"), value);
+                if (!reg.isNull("max")) value = Math.min(reg.getDouble("max"), value); // limites du fabricant
+                java.util.LinkedHashMap<String, Double> w = new java.util.LinkedHashMap<>();
+                w.put(reg.getString("key"), value);
+                stove.write(w);
+                return state();
+            }
             case "/api/target":
                 auto.userSetTarget(body.getDouble("value"));
                 return state();
@@ -191,6 +210,11 @@ final class Api extends NanoHTTPD {
             .put("bag_price", clamp(e.optDouble("bag_price", 7), 0, 50))
             .put("bag_kg", clamp(e.optDouble("bag_kg", 15), 5, 30))
             .put("flue_alert", clamp(e.optDouble("flue_alert", 15), 5, 60))
+            .put("clean_shutdown", e.optBoolean("clean_shutdown", true))
+            .put("burnout_minutes", (int) clamp(e.optDouble("burnout_minutes", 15), 0, 45))
+            .put("mild_cycle", e.optBoolean("mild_cycle", true))
+            .put("mild_overshoot", clamp(e.optDouble("mild_overshoot", 1.0), 0.3, 3))
+            .put("mild_minutes", (int) clamp(e.optDouble("mild_minutes", 20), 5, 120))
             .put("city", city);
     }
 

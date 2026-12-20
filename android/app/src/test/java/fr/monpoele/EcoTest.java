@@ -165,4 +165,106 @@ public class EcoTest {
         s.refresh();
         assertTrue(s.state().getJSONObject("wifi").getBoolean("online"));
     }
+
+    // ------------------------------------------------- allumage, fin de chauffe
+    @Test
+    public void turnOnWaitsForShutdown() throws Exception {
+        DemoStove demo = new DemoStove();
+        demo.set(6, 17.5);                      // extinction (nettoyage final) en cours
+        Stove s = new Stove(demo, store, 50, "");
+        Automation a = new Automation(s, new Thermometer(), store);
+        s.refresh();
+        assertFalse(s.canTurnOn());
+        a.userPower(true);
+        assertEquals(6, demo.status());
+        assertTrue(a.pendingOn != null && a.notice.contains("extinction"));
+        demo.set(0, 17.5);                      // le poêle a fini : l'appli l'allume
+        s.refresh();
+        assertEquals(1, demo.status());
+        assertNull(a.pendingOn);
+    }
+
+    @Test
+    public void alarmBlocksTurnOn() throws Exception {
+        DemoStove demo = new DemoStove();
+        demo.set(8, 17.5);
+        Stove s = new Stove(demo, store, 50, "");
+        Automation a = new Automation(s, new Thermometer(), store);
+        s.refresh();
+        a.userPower(true);
+        assertEquals(8, demo.status());
+        assertNull(a.pendingOn);
+        assertTrue(a.notice.contains("alarme"));
+        assertFalse(s.state().getJSONObject("alarm").getBoolean("resettable"));
+    }
+
+    @Test
+    public void cleanShutdownAndAsh() throws Exception {
+        DemoStove demo = new DemoStove();
+        demo.set(4, 20);
+        demo.setPower(4);
+        Stove s = new Stove(demo, store, 50, "");
+        Automation a = new Automation(s, new Thermometer(), store);
+        s.refresh();
+        a.userPower(false);
+        assertEquals(4, demo.status());
+        assertEquals(1, demo.power());          // fin de chauffe : puissance mini
+        assertFalse(a.state().isNull("burnout"));
+        a.burnoutUntil = 0L;
+        s.refresh();
+        assertEquals(6, demo.status());
+        assertFalse(a.state().getJSONObject("ash").getBoolean("cold"));
+        demo.set(0, 20);
+        demo.setFlue(30);
+        s.refresh();
+        assertFalse(a.state().getJSONObject("ash").getBoolean("cold"));   // trop tôt, par prudence
+        a.ashWatch -= 50 * 60_000L;
+        assertTrue(a.state().getJSONObject("ash").getBoolean("cold"));
+        demo.set(4, 20);                        // « Éteindre tout de suite »
+        s.refresh();
+        a.userPower(false, true);
+        assertEquals(6, demo.status());
+    }
+
+    @Test
+    public void mildWeatherCycle() throws Exception {
+        DemoStove demo = new DemoStove();
+        demo.set(4, 22.5);                      // déjà 1,5 °C de trop, le poêle module au minimum
+        Stove s = new Stove(demo, store, 50, "");
+        Automation a = new Automation(s, new Thermometer(), store);
+        a.manualTarget = 21.0;
+        s.refresh();
+        assertEquals(Integer.valueOf(1), s.powerLevel());
+        assertTrue(a.mildSince != null);
+        a.mildSince -= 3_600_000L;
+        s.age(3 * 3_600_000L);
+        s.refresh();
+        assertTrue(a.burnoutUntil != null && a.mildPause == 21.0);   // arrêt propre lancé
+        a.burnoutUntil = 0L;
+        s.refresh();
+        assertEquals(6, demo.status());
+        demo.set(0, 20.4);
+        s.refresh();
+        s.age(3_600_000L);
+        s.refresh();
+        assertEquals(1, demo.status());         // relancé quand la pièce refroidit
+        assertNull(a.mildPause);
+    }
+
+    @Test
+    public void dosageAndNewSettings() throws Exception {
+        DemoStove demo = new DemoStove();
+        Stove s = new Stove(demo, store, 50, "");
+        s.refresh();
+        assertEquals(0, s.dosageRegisters().length());     // la plupart des poêles ne l'exposent pas
+        demo.addRegister("ricetta_pellet_set", new JSONObject().put("reg_key", "ricetta_pellet_set").put("reg_type", "SET")
+            .put("reg_name_app", "Ricetta pellet").put("offset", 32900).put("mask", 255).put("formula", "#")
+            .put("formula_inverse", "#").put("set_min", 0).put("set_max", 6));
+        assertEquals(6, s.dosageRegisters().getJSONObject(0).getInt("max"));
+        JSONObject e = Api.validateEconomy(new JSONObject().put("burnout_minutes", 500).put("clean_shutdown", false).put("mild_overshoot", 0));
+        assertEquals(45, e.getInt("burnout_minutes"));
+        assertFalse(e.getBoolean("clean_shutdown"));
+        assertEquals(0.3, e.getDouble("mild_overshoot"), 1e-9);
+        assertTrue(Api.validateEconomy(new JSONObject()).getBoolean("mild_cycle"));
+    }
 }

@@ -213,3 +213,9 @@ code { background: #111; padding: 6px 8px; border-radius: 8px; font-size: .78rem
 .wizard-body .wide-btn { margin-top: 10px; }
 .wizard-nav { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 10px; margin-top: 16px; }
 .wizard-nav .wide-btn { margin: 0; }
+
+/* fin de chauffe, cendres, dosage */
+.card.burnout { border: 1px solid #4fc3f7; }
+#btn-alarm-reset { margin: 0 0 12px; }
+.dosage-row { display: grid; gap: 6px; padding: 8px 0; border-bottom: 1px solid #2a2a31; }
+.dosage-row .small-stepper { margin-top: 0; }

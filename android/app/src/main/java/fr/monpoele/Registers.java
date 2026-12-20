@@ -62,6 +62,18 @@ final class Registers {
         return label != null ? label : value;
     }
 
+    /** Registre ENABLE : la commande associée est-elle autorisée pour cette valeur ? null si inconnu. */
+    static Boolean enableOk(JSONObject reg, Double value) {
+        if (value == null) return null;
+        org.json.JSONArray allowed = reg.optJSONArray("enable_val");
+        if (allowed == null || allowed.length() == 0) return value == 1;
+        for (int i = 0; i < allowed.length(); i++) {
+            JSONObject o = allowed.optJSONObject(i);
+            if (o != null && o.has("value") && o.optDouble("value") == value) return true;
+        }
+        return false;
+    }
+
     static boolean isEeprom(JSONObject reg) {
         return reg.optBoolean("eeprom", false) || reg.optInt("offset", 0) >= EEPROM_OFFSET_THRESHOLD;
     }

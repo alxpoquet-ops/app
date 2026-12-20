@@ -35,6 +35,12 @@ class Login(BaseModel):
 
 class Power(BaseModel):
     on: bool
+    now: bool = False
+
+
+class Dosage(BaseModel):
+    key: str
+    value: float
 
 
 class Value(BaseModel):
@@ -128,7 +134,7 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
             raise HTTPException(502, str(err)) from err
 
     def full_state():
-        return {"stove": stove.state(), "automation": automation.state(),
+        return {"stove": {**stove.state(), "dosage": stove.dosage_registers()}, "automation": automation.state(),
                 "efficiency": automation.efficiency_state(), "demo": config.demo}
 
     @app.get("/api/state")
@@ -137,7 +143,26 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
 
     @app.post("/api/power")
     async def power(body: Power):
-        await run(automation.user_power(body.on))
+        await run(automation.user_power(body.on, now=body.now))
+        return full_state()
+
+    @app.post("/api/alarm/reset")
+    async def alarm_reset():
+        await run(stove.reset_alarm())
+        automation.notice = "Alarme réarmée : vous pouvez rallumer le poêle."
+        return full_state()
+
+    @app.post("/api/dosage")
+    async def dosage(body: Dosage):
+        reg = next((d for d in stove.dosage_registers() if d["key"] == body.key), None)
+        if reg is None:
+            raise HTTPException(400, "Réglage de dosage inconnu pour ce poêle")
+        value = body.value
+        if reg["min"] is not None:
+            value = max(float(reg["min"]), value)
+        if reg["max"] is not None:
+            value = min(float(reg["max"]), value)   # jamais hors des limites prévues par le fabricant
+        await run(stove.write({body.key: value}))
         return full_state()
 
     @app.post("/api/target")
@@ -289,6 +314,11 @@ def validate_economy(e: dict) -> dict:
         "bag_price": _clamp(e.get("bag_price", 7), 0, 50),
         "bag_kg": _clamp(e.get("bag_kg", 15), 5, 30),
         "flue_alert": _clamp(e.get("flue_alert", 15), 5, 60),
+        "clean_shutdown": bool(e.get("clean_shutdown", True)),
+        "burnout_minutes": int(_clamp(e.get("burnout_minutes", 15), 0, 45)),
+        "mild_cycle": bool(e.get("mild_cycle", True)),
+        "mild_overshoot": _clamp(e.get("mild_overshoot", 1.0), 0.3, 3),
+        "mild_minutes": int(_clamp(e.get("mild_minutes", 20), 5, 120)),
         "city": str(e.get("city", "")).strip()[:60],
     }
 

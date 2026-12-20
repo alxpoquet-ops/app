@@ -125,6 +125,13 @@ class Automation:
         self.last_power_change = 0.0
         self.power_note: str | None = None
         self._next_cache = {}
+        self.pending_on = None      # allumage demandé mais refusé pour l'instant par le poêle (timestamp)
+        self.ignition_check = None  # vérifier que l'allumage a bien démarré
+        self.notice: str | None = None
+        self.burnout = None         # fin de chauffe en cours : {"until": ts, "reason": str}
+        self.ash_watch = None       # surveillance du refroidissement des cendres (timestamp d'extinction)
+        self.mild_since = None
+        self.mild_pause = None      # objectif (°C) pendant une pause intersaison
         stove.listeners.append(self.tick)
 
     # ------------------------------------------------------------ réglages
@@ -278,6 +285,8 @@ class Automation:
                 short_pause = back is not None and after["on"]
             if not short_pause:
                 window = min(float(eco.get("max_early_stop_minutes", 30)), self.efficiency.coast_minutes(room))
+                if eco.get("clean_shutdown"):
+                    window += float(eco.get("burnout_minutes", 15))
                 if self.early_for == at_ts or (room is not None and room >= cur_temp - 0.2 and left <= window):
                     if commit and self.early_for != at_ts:
                         self.early_for = at_ts
@@ -293,6 +302,9 @@ class Automation:
         if not self.eco.get("auto_power") or stove.register("power_set") is None:
             return
         if stove.phase() != "heating" or goal.get("on") is False or goal.get("temp") is None:
+            return
+        if self.burnout:
+            self.power_note = "Fin de chauffe : puissance minimale pour brûler les granulés restants"
             return
         if self.power_hold_until and time.time() < self.power_hold_until:
             self.power_note = "Puissance choisie à la main : l'automatique reprend au prochain changement de programme"
@@ -375,7 +387,7 @@ class Automation:
         self._save_state()
         await self.stove.set_power(int(level))
 
-    async def user_power(self, on: bool):
+    async def user_power(self, on: bool, now: bool = False):
         self.manual_heat = bool(on)
         until = self._hold_until()
         if until:
@@ -384,14 +396,98 @@ class Automation:
                 self.override["temp"] = None
         self._save_state()
         thermostat = self.external_temp() is not None and self.therm.get("mode") == "onoff"
-        if on and thermostat:
-            pass  # le thermostat allumera le poêle si la pièce est trop froide
-        elif on and not self.stove.is_on():
-            await self.stove.turn_on()
-        elif not on and self.stove.is_on():
-            await self.stove.turn_off()
+        self.notice = None
+        self.mild_pause = self.mild_since = None
+        if on:
+            self.burnout = None
+            if thermostat:
+                pass  # le thermostat allumera le poêle si la pièce est trop froide
+            elif not self.stove.is_on():
+                await self._turn_on("demandé")
+        else:
+            self.pending_on = None
+            if self.burnout and now:
+                self.burnout["until"] = 0  # « Éteindre tout de suite »
+                await self._finish_burnout()
+            elif self.stove.is_on():
+                await self._turn_off("demandé", immediate=now)
         self.last_goal = None
         self.stove.request_refresh()
+
+    # ---------------------------------------------------- allumer / éteindre
+    async def _turn_on(self, reason: str):
+        """Allume si le poêle l'accepte ; sinon explique et allume dès que possible."""
+        stove = self.stove
+        self.burnout = None
+        if stove.phase() == "alarm":
+            self.pending_on = None
+            self.notice = stove.why_not_on()
+            return False
+        if not stove.can_turn_on():
+            if not self.pending_on:
+                self.pending_on = time.time()
+                self._action(f"Allumage en attente ({reason}) : le poêle n'est pas encore prêt")
+            self.notice = stove.why_not_on()
+            return False
+        await stove.turn_on()
+        self.pending_on = None
+        self.ash_watch = None
+        self.ignition_check = time.time()
+        self.notice = None
+        self._action(f"Allumage ({reason})")
+        return True
+
+    async def _turn_off(self, reason: str, immediate: bool = False):
+        """Éteint ; avec la fin de chauffe propre, passe d'abord à la puissance mini."""
+        stove = self.stove
+        self.pending_on = None
+        eco = self.eco
+        minutes = float(eco.get("burnout_minutes", 15))
+        if (not immediate and eco.get("clean_shutdown") and minutes > 0 and stove.phase() == "heating"
+                and stove.register("power_set") is not None):
+            if self.burnout:
+                return
+            pmin, _ = stove.power_limits()
+            current = stove.values.get("power_set")
+            budget = stove.write_budget()
+            if isinstance(current, (int, float)) and int(current) != pmin and budget["used"] < budget["limit"] - 2:
+                await stove.set_power(pmin)
+            self.burnout = {"until": time.time() + minutes * 60, "reason": reason}
+            at = dt.datetime.fromtimestamp(self.burnout["until"]).strftime("%H:%M")
+            self._action(f"Fin de chauffe ({reason}) : puissance mini, extinction à {at}")
+            return
+        await stove.turn_off()
+        self.burnout = None
+        self.ash_watch = time.time()
+        self._action(f"Extinction ({reason})")
+
+    async def _finish_burnout(self):
+        if self.burnout and time.time() >= self.burnout["until"]:
+            reason = self.burnout["reason"]
+            self.burnout = None
+            if self.stove.is_on():
+                await self.stove.turn_off()
+                self.ash_watch = time.time()
+                self._action(f"Extinction ({reason}) : le poêle souffle pour finir de brûler le brasier")
+
+    def _ash_state(self):
+        """Refroidissement après extinction : quand peut-on vider le brasier ?"""
+        if not self.ash_watch:
+            return None
+        stove = self.stove
+        elapsed = (time.time() - self.ash_watch) / 60
+        if stove.phase() in ("starting", "heating") and elapsed > 3:
+            self.ash_watch = None       # rallumé : plus rien à surveiller
+            return None
+        flue = stove.flue_temp()
+        if elapsed > 6 * 60:
+            self.ash_watch = None
+            return None
+        stopped = stove.phase() == "off" and stove.values.get("status_get") != 6 \
+            and "CLEAN" not in (stove.status_eng() or "")
+        # Prudence : même fumées froides, on attend au moins 45 min (2 h sans sonde de fumées).
+        cold = stopped and ((flue is not None and flue <= 45 and elapsed >= 45) or (flue is None and elapsed >= 120))
+        return {"cold": cold, "flue": flue, "minutes": int(elapsed)}
 
     def cancel_override(self):
         self.override = None
@@ -408,7 +504,12 @@ class Automation:
         self._sample(goal)
         self._record_history(goal)
         if stove.phase() in ("alarm", "unknown"):
+            if stove.phase() == "alarm":
+                self.pending_on = self.burnout = None
+                self.notice = stove.why_not_on()
             return
+        if self.notice and stove.phase() in ("starting", "heating"):
+            self.notice = None
         if self.power_hold_until and time.time() >= self.power_hold_until:
             self.power_hold_until = None
             self._save_state()
@@ -418,20 +519,40 @@ class Automation:
         mode = self.therm.get("mode")
         self.regulation = None
         try:
+            # 0) commandes en attente : allumage refusé, fin de chauffe, démarrage raté
+            if goal["on"] is False:
+                self.pending_on = None
+            if self.pending_on:
+                if time.time() - self.pending_on > 2 * 3600:
+                    self.pending_on = None
+                elif stove.can_turn_on():
+                    await self._turn_on("en attente")
+            if self.burnout:
+                wants_heat = goal["on"] is True and transition
+                if wants_heat:
+                    self.burnout = None
+                    self._action("Fin de chauffe annulée : le programme redemande du chauffage")
+                else:
+                    await self._finish_burnout()
+            if self.ignition_check and time.time() - self.ignition_check > 240:
+                self.ignition_check = None
+                if stove.phase() == "off":
+                    self.notice = ("Le poêle n'a pas démarré. Vérifiez sur le poêle : granulés dans le réservoir, "
+                                   "porte et cendrier bien fermés, aucune alarme à l'écran.")
             # 1) consigne envoyée au poêle
             if goal["temp"] is not None and goal["on"] is not False:
                 await self._apply_setpoint(goal["temp"], ext, mode, transition)
             # 2) marche / arrêt
             if goal["on"] is False:
                 if transition and stove.is_on():
-                    await stove.turn_off()
-                    self._action(f"Extinction ({goal['reason'].lower()})")
+                    await self._turn_off(goal["reason"].lower())
             elif goal["on"] is True:
                 if ext is not None and mode == "onoff" and goal["temp"] is not None:
                     await self._thermostat(goal["temp"], ext)
                 elif transition and not stove.is_on():
-                    await stove.turn_on()
-                    self._action(f"Allumage ({goal['reason'].lower()})")
+                    await self._turn_on(goal["reason"].lower())
+            # 2 bis) intersaison : même la puissance mini chauffe trop
+            await self._mild_cycle(goal, ext, mode)
             # 3) puissance
             await self._auto_power(goal, ext)
             self.last_goal = key
@@ -478,23 +599,60 @@ class Automation:
         if stove.is_on():
             if ext >= target + hyst:
                 if stove.on_duration() >= min_on:
-                    await stove.turn_off()
-                    self._action(f"Extinction : {_fmt(ext)} °C atteint (objectif {_fmt(target)} °C)")
+                    await self._turn_off(f"{_fmt(ext)} °C atteint, objectif {_fmt(target)} °C")
                 else:
                     wait = int((min_on - stove.on_duration()) / 60) + 1
                     self.regulation = f"Température atteinte, extinction dans {wait} min (durée minimale de marche)"
             else:
+                if self.burnout and ext <= target - hyst:
+                    self.burnout = None  # il refait froid : on continue de chauffer
                 self.regulation = f"Chauffe : {_fmt(ext)} °C / objectif {_fmt(target)} °C"
         else:
             if ext <= target - hyst:
                 if stove.off_duration() >= min_off:
-                    await stove.turn_on()
-                    self._action(f"Allumage : {_fmt(ext)} °C (objectif {_fmt(target)} °C)")
+                    await self._turn_on(f"{_fmt(ext)} °C, objectif {_fmt(target)} °C")
                 else:
                     wait = int((min_off - stove.off_duration()) / 60) + 1
                     self.regulation = f"Trop froid, allumage dans {wait} min (durée minimale d'arrêt)"
             else:
                 self.regulation = f"En attente : {_fmt(ext)} °C / objectif {_fmt(target)} °C"
+
+    async def _mild_cycle(self, goal, ext, mode):
+        """Intersaison : à puissance mini le poêle chauffe encore trop (granulés qui s'accumulent).
+        Plutôt que de le laisser couver, on l'arrête proprement et on le relance quand la pièce refroidit."""
+        stove, eco = self.stove, self.eco
+        target = goal.get("temp")
+        if not eco.get("mild_cycle") or (ext is not None and mode == "onoff") or goal.get("on") is False or target is None:
+            self.mild_since = self.mild_pause = None
+            return
+        room = self.control_temp()
+        if room is None:
+            return
+        min_on = float(self.therm.get("min_on_minutes", 45)) * 60
+        min_off = float(self.therm.get("min_off_minutes", 30)) * 60
+        if self.mild_pause is not None:
+            if stove.is_on() and stove.on_duration() > 0 and not self.burnout:
+                self.mild_pause = None  # rallumé (programme, vous…)
+            elif float(target) != self.mild_pause:
+                self.mild_pause = None
+            elif not stove.is_on() and room <= target - 0.5 and stove.off_duration() >= min_off:
+                if await self._turn_on(f"intersaison, {_fmt(room)} °C"):
+                    self.mild_pause = None
+            else:
+                self.regulation = (f"Pause intersaison : même au minimum le poêle chauffait trop. "
+                                   f"Redémarrage vers {_fmt(target - 0.5)} °C (pièce : {_fmt(room)} °C)")
+            return
+        pmin, _ = stove.power_limits()
+        at_min = stove.phase() == "heating" and stove.power_level() == pmin
+        if at_min and room >= float(target) + float(eco.get("mild_overshoot", 1.0)):
+            self.mild_since = self.mild_since or time.time()
+            waited = time.time() - self.mild_since >= float(eco.get("mild_minutes", 20)) * 60
+            if waited and stove.on_duration() >= min_on:
+                self.mild_pause = float(target)
+                self.mild_since = None
+                await self._turn_off(f"intersaison : {_fmt(room)} °C à puissance mini")
+        else:
+            self.mild_since = None
 
     def _action(self, text):
         self.last_action = f"{dt.datetime.now():%H:%M} · {text}"
@@ -558,6 +716,12 @@ class Automation:
             },
             "regulation": self.regulation,
             "power_note": self.power_note,
+            "notice": self.notice,
+            "pending_on": bool(self.pending_on),
+            "burnout": {"until": dt.datetime.fromtimestamp(self.burnout["until"]).strftime("%H:%M")}
+            if self.burnout else None,
+            "ash": self._ash_state(),
+            "mild_pause": self.mild_pause is not None,
             "eco_mode": goal.get("eco"),
             "last_action": self.last_action,
             "error": self.last_error,

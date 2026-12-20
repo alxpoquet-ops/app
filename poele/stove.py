@@ -209,6 +209,65 @@ class StoveService:
         value = min(max(value, lo), hi)
         return int(value) if float(value).is_integer() else value
 
+    # ------------------------------------------------ autorisations du poêle
+    def enabled(self, base: str):
+        """Le poêle autorise-t-il la commande `base` (registre `<base>_enable`) ? None si inconnu."""
+        reg = self.register(f"{base}_enable")
+        if not reg:
+            return None
+        return R.enable_ok(reg, self.values.get(f"{base}_enable"))
+
+    def can_turn_on(self) -> bool:
+        allowed = self.enabled("status_managed_on")
+        if allowed is not None:
+            return allowed
+        eng = self.status_eng() or ""
+        return self.phase() == "off" and self.values.get("status_get") != 6 and "CLEAN" not in eng
+
+    def why_not_on(self) -> str:
+        """Explication en clair quand le poêle refuse de s'allumer maintenant."""
+        phase = self.phase()
+        label = R.describe(self.register("status_get"), self.values.get("status_get"), self.language) \
+            if self.register("status_get") else None
+        if phase == "alarm":
+            alarm = self.state_alarm_label()
+            return (f"Le poêle est en alarme{f' ({alarm})' if alarm else ''} : il refuse de s'allumer. "
+                    "Corrigez la cause (granulés, brasier, porte…), puis réarmez-le.")
+        if phase == "idle":
+            return "Le poêle est en veille (ECO) : il repartira tout seul quand la pièce refroidira."
+        if phase in ("starting", "heating"):
+            return "Le poêle est déjà allumé."
+        if label and "extinction" in label.lower():
+            label = None
+        return (f"Le poêle termine son extinction{f' ({label})' if label else ''}. "
+                "Il ne peut pas se rallumer avant la fin (souvent 10 à 20 min) : l'appli l'allumera toute seule juste après.")
+
+    def state_alarm_label(self):
+        reg = self.register("alarms_get")
+        value = self.values.get("alarms_get")
+        return R.describe(reg, value, self.language) if reg and value else None
+
+    def can_reset_alarm(self) -> bool:
+        return self.register("allarm_reset_set") is not None and bool(self.enabled("allarm_reset"))
+
+    async def reset_alarm(self):
+        if not self.can_reset_alarm():
+            raise AguaError("Ce poêle ne permet pas de réarmer l'alarme à distance : faites-le sur le poêle.")
+        await self.write({"allarm_reset_set": 0})
+
+    def dosage_registers(self) -> list:
+        """Réglages de dosage des granulés que le fabricant rend accessibles à distance (souvent aucun)."""
+        out = []
+        words = ("ricett", "recipe", "recette", "correz", "pellet_corr", "corr_pellet", "coclea_corr", "dosag")
+        for key, reg in sorted((self.device.registers if self.device else {}).items()):
+            name = str(reg.get("reg_name_app") or reg.get("reg_name") or key)
+            text = (key + " " + name).lower()
+            if reg.get("reg_type", "SET") != "SET" or key.startswith("chrono") or not any(w in text for w in words):
+                continue
+            out.append({"key": key, "label": name, "value": self.values.get(key),
+                        "min": reg.get("set_min"), "max": reg.get("set_max"), "step": R.step(reg)})
+        return out
+
     def power_limits(self):
         reg = self.register("power_set")
         if not reg:
@@ -285,6 +344,7 @@ class StoveService:
                 "code": alarm_value,
                 "label": alarm_label,
                 "active": bool(alarm_value) or self.phase() == "alarm",
+                "resettable": self.can_reset_alarm(),
             },
             "sensors": sensors,
             "writes": self.write_budget(),

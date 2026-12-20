@@ -38,6 +38,15 @@ final class Automation implements Stove.Listener {
     long lastPowerChange;
     private final java.util.LinkedHashMap<String, Object[]> nextCache = new java.util.LinkedHashMap<>();
     Runnable onAction = () -> { };
+    // Allumage refusé, fin de chauffe, cendres, intersaison (voir poele/automation.py).
+    volatile String notice;          // message à afficher (allumage refusé, démarrage raté…)
+    volatile Long pendingOn;         // allumage demandé mais refusé par le poêle (ms)
+    volatile Long ignitionCheck;     // vérifier que l'allumage a bien pris (ms)
+    volatile Long burnoutUntil;      // fin de chauffe en cours : extinction à (ms)
+    volatile String burnoutReason;
+    volatile Long ashWatch;          // extinction (ms) : surveillance du refroidissement des cendres
+    volatile Long mildSince;         // intersaison : depuis quand le poêle chauffe trop au minimum
+    volatile Double mildPause;       // intersaison : arrêt en cours pour cette consigne
 
     Automation(Stove stove, Thermometer thermometer, Store store) {
         this.stove = stove;
@@ -340,6 +349,7 @@ final class Automation implements Stove.Listener {
             }
             if (!shortPause) {
                 double window = Math.min(eco.optDouble("max_early_stop_minutes", 30), efficiency.coastMinutes(room));
+                if (eco.optBoolean("clean_shutdown", true)) window += eco.optDouble("burnout_minutes", 15);
                 boolean latched = earlyFor != null && earlyFor == atTs;
                 if (latched || (room != null && room >= curTemp - 0.2 && left <= window)) {
                     if (commit && !latched) {
@@ -362,6 +372,10 @@ final class Automation implements Stove.Listener {
         if (!eco().optBoolean("auto_power", true) || stove.register("power_set") == null) return;
         Double temp = Num.opt(goal, "temp");
         if (!"heating".equals(stove.phase()) || Boolean.FALSE.equals(goalOn(goal)) || temp == null) return;
+        if (burnoutUntil != null) {
+            powerNote = "Fin de chauffe : puissance minimale pour brûler les granulés restants";
+            return;
+        }
         if (powerHoldUntil != null && System.currentTimeMillis() / 1000.0 < powerHoldUntil) {
             powerNote = "Puissance choisie à la main : l'automatique reprend au prochain changement de programme";
             return;
@@ -453,6 +467,10 @@ final class Automation implements Stove.Listener {
     }
 
     void userPower(boolean on) throws Exception {
+        userPower(on, false);
+    }
+
+    void userPower(boolean on, boolean now) throws Exception {
         synchronized (this) {
             manualHeat = on;
             Double until = holdUntil();
@@ -465,8 +483,21 @@ final class Automation implements Stove.Listener {
             saveState();
         }
         boolean thermostat = externalTemp() != null && "onoff".equals(therm().optString("mode"));
-        if (on && !thermostat && !stove.isOn()) stove.turnOn();
-        else if (!on && stove.isOn()) stove.turnOff();
+        notice = null;
+        mildPause = null;
+        mildSince = null;
+        if (on) {
+            burnoutUntil = null;
+            if (!thermostat && !stove.isOn()) turnOn("demandé");
+        } else {
+            pendingOn = null;
+            if (burnoutUntil != null && now) {
+                burnoutUntil = 0L; // « Éteindre tout de suite »
+                finishBurnout();
+            } else if (stove.isOn()) {
+                turnOff("demandé", now);
+            }
+        }
         synchronized (this) {
             lastGoal = null;
         }
@@ -496,7 +527,13 @@ final class Automation implements Stove.Listener {
         sample(g);
         recordHistory(g);
         String phase = stove.phase();
+        if (phase.equals("alarm")) {
+            pendingOn = null;
+            burnoutUntil = null;
+            notice = stove.whyNotOn();
+        }
         if (phase.equals("alarm") || phase.equals("unknown")) return;
+        if (notice != null && (phase.equals("starting") || phase.equals("heating"))) notice = null;
         synchronized (this) {
             if (powerHoldUntil != null && System.currentTimeMillis() / 1000.0 >= powerHoldUntil) {
                 powerHoldUntil = null;
@@ -515,19 +552,40 @@ final class Automation implements Stove.Listener {
         String reason = g.optString("reason").toLowerCase(Locale.FRANCE);
         regulation = null;
         try {
-            if (temp != null && !Boolean.FALSE.equals(on)) applySetpoint(temp, ext, mode, transition);
-            if (Boolean.FALSE.equals(on)) {
-                if (transition && stove.isOn()) {
-                    stove.turnOff();
-                    action("Extinction (" + reason + ")");
-                }
-            } else if (Boolean.TRUE.equals(on)) {
-                if (ext != null && "onoff".equals(mode) && temp != null) thermostat(temp, ext);
-                else if (transition && !stove.isOn()) {
-                    stove.turnOn();
-                    action("Allumage (" + reason + ")");
+            // 0) commandes en attente : allumage refusé, fin de chauffe, démarrage raté
+            long nowMs = System.currentTimeMillis();
+            if (Boolean.FALSE.equals(on)) pendingOn = null;
+            Long pending = pendingOn;
+            if (pending != null) {
+                if (nowMs - pending > 2 * 3600_000L) pendingOn = null;
+                else if (stove.canTurnOn()) turnOn("en attente");
+            }
+            if (burnoutUntil != null) {
+                if (Boolean.TRUE.equals(on) && transition) {
+                    burnoutUntil = null;
+                    action("Fin de chauffe annulée : le programme redemande du chauffage");
+                } else {
+                    finishBurnout();
                 }
             }
+            Long check = ignitionCheck;
+            if (check != null && nowMs - check > 240_000) {
+                ignitionCheck = null;
+                if (stove.phase().equals("off")) {
+                    notice = "Le poêle n'a pas démarré. Vérifiez sur le poêle : granulés dans le réservoir, "
+                        + "porte et cendrier bien fermés, aucune alarme à l'écran.";
+                }
+            }
+            // 1) consigne, 2) marche / arrêt
+            if (temp != null && !Boolean.FALSE.equals(on)) applySetpoint(temp, ext, mode, transition);
+            if (Boolean.FALSE.equals(on)) {
+                if (transition && stove.isOn()) turnOff(reason, false);
+            } else if (Boolean.TRUE.equals(on)) {
+                if (ext != null && "onoff".equals(mode) && temp != null) thermostat(temp, ext);
+                else if (transition && !stove.isOn()) turnOn(reason);
+            }
+            // 2 bis) intersaison, 3) puissance
+            mildCycle(g, ext, mode);
             autoPower(g, ext);
             synchronized (this) {
                 lastGoal = k;
@@ -575,20 +633,19 @@ final class Automation implements Stove.Listener {
         if (stove.isOn()) {
             if (ext >= target + hyst) {
                 if (stove.onDurationMs() >= minOn) {
-                    stove.turnOff();
-                    action("Extinction : " + Num.fr(ext) + " °C atteint (objectif " + Num.fr(target) + " °C)");
+                    turnOff(Num.fr(ext) + " °C atteint, objectif " + Num.fr(target) + " °C", false);
                 } else {
                     long wait = (minOn - stove.onDurationMs()) / 60000 + 1;
                     regulation = "Température atteinte, extinction dans " + wait + " min (durée minimale de marche)";
                 }
             } else {
+                if (burnoutUntil != null && ext <= target - hyst) burnoutUntil = null; // il refait froid
                 regulation = "Chauffe : " + Num.fr(ext) + " °C / objectif " + Num.fr(target) + " °C";
             }
         } else {
             if (ext <= target - hyst) {
                 if (stove.offDurationMs() >= minOff) {
-                    stove.turnOn();
-                    action("Allumage : " + Num.fr(ext) + " °C (objectif " + Num.fr(target) + " °C)");
+                    turnOn(Num.fr(ext) + " °C, objectif " + Num.fr(target) + " °C");
                 } else {
                     long wait = (minOff - stove.offDurationMs()) / 60000 + 1;
                     regulation = "Trop froid, allumage dans " + wait + " min (durée minimale d'arrêt)";
@@ -596,6 +653,140 @@ final class Automation implements Stove.Listener {
             } else {
                 regulation = "En attente : " + Num.fr(ext) + " °C / objectif " + Num.fr(target) + " °C";
             }
+        }
+    }
+
+    // ---------------------------------------------------- allumer / éteindre
+    /** Allume si le poêle l'accepte ; sinon explique et allume dès que possible. */
+    boolean turnOn(String reason) throws Exception {
+        burnoutUntil = null;
+        if (stove.phase().equals("alarm")) {
+            pendingOn = null;
+            notice = stove.whyNotOn();
+            return false;
+        }
+        if (!stove.canTurnOn()) {
+            if (pendingOn == null) {
+                pendingOn = System.currentTimeMillis();
+                action("Allumage en attente (" + reason + ") : le poêle n'est pas encore prêt");
+            }
+            notice = stove.whyNotOn();
+            return false;
+        }
+        stove.turnOn();
+        pendingOn = null;
+        ashWatch = null;
+        ignitionCheck = System.currentTimeMillis();
+        notice = null;
+        action("Allumage (" + reason + ")");
+        return true;
+    }
+
+    /** Éteint ; avec la fin de chauffe propre, passe d'abord à la puissance mini. */
+    void turnOff(String reason, boolean immediate) throws Exception {
+        pendingOn = null;
+        JSONObject eco = eco();
+        double minutes = eco.optDouble("burnout_minutes", 15);
+        if (!immediate && eco.optBoolean("clean_shutdown", true) && minutes > 0 && stove.phase().equals("heating")
+            && stove.register("power_set") != null) {
+            if (burnoutUntil != null) return;
+            int pmin = stove.powerLimits()[0];
+            Double current = stove.values.get("power_set");
+            JSONObject budget = stove.writeBudget();
+            if (current != null && current.intValue() != pmin && budget.optInt("used") < budget.optInt("limit") - 2) {
+                stove.setPower(pmin);
+            }
+            burnoutUntil = System.currentTimeMillis() + (long) (minutes * 60_000);
+            burnoutReason = reason;
+            action("Fin de chauffe (" + reason + ") : puissance mini, extinction à " + hhmm(burnoutUntil));
+            return;
+        }
+        stove.turnOff();
+        burnoutUntil = null;
+        ashWatch = System.currentTimeMillis();
+        action("Extinction (" + reason + ")");
+    }
+
+    void finishBurnout() throws Exception {
+        Long until = burnoutUntil;
+        if (until == null || System.currentTimeMillis() < until) return;
+        burnoutUntil = null;
+        if (stove.isOn()) {
+            stove.turnOff();
+            ashWatch = System.currentTimeMillis();
+            action("Extinction (" + burnoutReason + ") : le poêle souffle pour finir de brûler le brasier");
+        }
+    }
+
+    private static String hhmm(long ms) {
+        LocalDateTime t = LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), ZoneId.systemDefault());
+        return String.format(Locale.FRANCE, "%02d:%02d", t.getHour(), t.getMinute());
+    }
+
+    /** Refroidissement après extinction : quand peut-on vider le brasier ? */
+    JSONObject ashState() throws Exception {
+        Long since = ashWatch;
+        if (since == null) return null;
+        double elapsed = (System.currentTimeMillis() - since) / 60000.0;
+        String phase = stove.phase();
+        if ((phase.equals("starting") || phase.equals("heating")) && elapsed > 3) {
+            ashWatch = null; // rallumé
+            return null;
+        }
+        if (elapsed > 6 * 60) {
+            ashWatch = null;
+            return null;
+        }
+        Double flue = stove.flueTemp();
+        Double code = stove.values.get("status_get");
+        String eng = stove.statusEng() == null ? "" : stove.statusEng();
+        boolean stopped = phase.equals("off") && (code == null || code != 6) && !eng.contains("CLEAN");
+        // Prudence : même fumées froides, on attend au moins 45 min (2 h sans sonde de fumées).
+        boolean cold = stopped && ((flue != null && flue <= 45 && elapsed >= 45) || (flue == null && elapsed >= 120));
+        return new JSONObject().put("cold", cold).put("flue", Num.json(flue)).put("minutes", (int) elapsed);
+    }
+
+    /** Intersaison : à puissance mini le poêle chauffe encore trop (granulés qui s'accumulent).
+     *  Plutôt que de le laisser couver, on l'arrête proprement et on le relance quand la pièce refroidit. */
+    private void mildCycle(JSONObject g, Double ext, String mode) throws Exception {
+        JSONObject eco = eco();
+        Double target = Boolean.FALSE.equals(goalOn(g)) ? null : Num.opt(g, "temp");
+        if (!eco.optBoolean("mild_cycle", true) || (ext != null && "onoff".equals(mode)) || target == null) {
+            mildSince = null;
+            mildPause = null;
+            return;
+        }
+        Double room = controlTemp();
+        if (room == null) return;
+        long minOn = (long) (therm().optDouble("min_on_minutes", 45) * 60000);
+        long minOff = (long) (therm().optDouble("min_off_minutes", 30) * 60000);
+        Double paused = mildPause;
+        if (paused != null) {
+            if (stove.isOn() && stove.onDurationMs() > 0 && burnoutUntil == null) {
+                mildPause = null; // rallumé (programme, vous…)
+            } else if (target.doubleValue() != paused) {
+                mildPause = null;
+            } else if (!stove.isOn() && room <= target - 0.5 && stove.offDurationMs() >= minOff) {
+                if (turnOn("intersaison, " + Num.fr(room) + " °C")) mildPause = null;
+            } else {
+                regulation = "Pause intersaison : même au minimum le poêle chauffait trop. Redémarrage vers "
+                    + Num.fr(target - 0.5) + " °C (pièce : " + Num.fr(room) + " °C)";
+            }
+            return;
+        }
+        int pmin = stove.powerLimits()[0];
+        Integer level = stove.powerLevel();
+        boolean atMin = stove.phase().equals("heating") && level != null && level == pmin;
+        if (atMin && room >= target + eco.optDouble("mild_overshoot", 1.0)) {
+            if (mildSince == null) mildSince = System.currentTimeMillis();
+            boolean waited = System.currentTimeMillis() - mildSince >= eco.optDouble("mild_minutes", 20) * 60000;
+            if (waited && stove.onDurationMs() >= minOn) {
+                mildPause = target;
+                mildSince = null;
+                turnOff("intersaison : " + Num.fr(room) + " °C à puissance mini", false);
+            }
+        } else {
+            mildSince = null;
         }
     }
 
@@ -647,6 +838,7 @@ final class Automation implements Stove.Listener {
             }
         }
         Boolean on = goalOn(g);
+        JSONObject ash = ashState();
         JSONObject th = thermometer.state();
         th.put("enabled", therm().optBoolean("enabled")).put("mode", therm().optString("mode"))
             .put("name", therm().optString("name")).put("used", externalTemp() != null);
@@ -661,6 +853,11 @@ final class Automation implements Stove.Listener {
             .put("power_note", powerNote == null ? JSONObject.NULL : powerNote)
             .put("eco_mode", g.has("eco") ? g.get("eco") : JSONObject.NULL)
             .put("last_action", lastAction == null ? JSONObject.NULL : lastAction)
+            .put("notice", notice == null ? JSONObject.NULL : notice)
+            .put("pending_on", pendingOn != null)
+            .put("burnout", burnoutUntil == null ? JSONObject.NULL : new JSONObject().put("until", hhmm(burnoutUntil)))
+            .put("ash", ash == null ? JSONObject.NULL : ash)
+            .put("mild_pause", mildPause != null)
             .put("error", lastError == null ? JSONObject.NULL : lastError);
     }
 }

@@ -61,6 +61,9 @@ REGISTERS = {
         _reg("ore_lavoro_tot_get", "Heures de fonctionnement", 100),
     ]
 }
+# Comme sur les vrais poêles : allumage permis seulement à l'arrêt complet (état 0).
+for _key, _vals in (("status_managed_on_enable", [0]), ("status_managed_off_enable", [1, 2, 3, 4, 5, 7])):
+    REGISTERS[_key] = {**_reg(_key, _key, 33), "reg_type": "ENABLE", "enable_val": [{"value": v} for v in _vals]}
 
 
 class DemoStove:
@@ -139,7 +142,7 @@ class DemoStove:
         now = time.monotonic()
         for key, value in raw_values.items():
             if key == "status_managed_get":
-                if value == 85 and self.status in (0, 6, 7):
+                if value == 85 and self.status == 0:
                     self.status, self.status_since = 1, now
                 elif value == 170 and self.status in (1, 2, 3, 4, 7):
                     self.status, self.status_since = 6, now

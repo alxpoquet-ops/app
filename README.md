@@ -171,6 +171,37 @@ et votre ville pour connaître la température extérieure (service météo grat
 Les kilos sont **estimés** à partir de la puissance réelle du poêle et du temps passé à chaque puissance.
 Le rendement est **indicatif** : il est calculé à partir de la température des fumées, sans mesure d'oxygène.
 
+## 🔥 Allumage, intersaison, fin de chauffe
+
+**Le poêle ne veut pas s'allumer ?** Le poêle n'accepte l'ordre d'allumage que s'il est **complètement
+arrêté**. Pendant le nettoyage final qui suit une extinction (souvent 10 à 20 min), en veille ECO ou en
+alarme, il ignore l'ordre sans rien dire. L'appli explique maintenant pourquoi (encadré jaune). Si le
+poêle termine son extinction, elle **retient la demande et l'allume toute seule** dès qu'il est prêt.
+Si l'allumage ne prend pas dans les 4 minutes, elle vous le signale. En cas d'alarme, corrigez la cause
+(granulés, brasier encrassé, porte ou cendrier ouvert), puis réarmez-la sur le poêle, ou avec le bouton
+« Réarmer » quand le poêle le permet à distance.
+Vérifiez aussi que l'appli n'est pas en **mode démo** (bandeau bleu) : dans ce cas, elle pilote un poêle simulé.
+
+**🍂 Intersaison (granulés qui s'accumulent).** Quand il fait doux, même la puissance 1 peut chauffer
+trop : le poêle module au minimum, les granulés brûlent mal et s'entassent dans le brasier. L'appli
+repère ce cas : si elle est déjà à la puissance mini et que la pièce dépasse l'objectif de 1 °C pendant
+20 minutes, elle **arrête le poêle proprement**. Elle le relance ensuite quand la pièce est redescendue
+0,5 °C sous l'objectif. Le poêle chauffe alors franchement par cycles, au lieu de couver.
+
+**Dosage des granulés.** Le minimum de vis sans fin (souvent environ 30 %) est fixé par la carte du
+poêle pour que la flamme ne s'éteigne pas. Aucune appli ne peut descendre en dessous, et c'est voulu :
+c'est une sécurité. Si votre poêle publie un réglage de dosage (« recette », « correction granulés »),
+il apparaît dans Économies → Avancé, et on ne peut le régler qu'entre les limites du fabricant. Sinon,
+réglez-le dans le menu du poêle d'un cran à la fois, ou demandez à votre installateur.
+
+**🌬️ Fin de chauffe propre (activée par défaut).** Quand on éteint, l'appli passe d'abord le poêle à la
+puissance mini pendant 15 min pour finir de brûler ce qui reste. Ensuite elle l'éteint : le poêle coupe
+la vis et souffle fort pendant son nettoyage final, ce qui réduit le brasier en cendres. Une carte vous
+dit quand le poêle a refroidi. Elle attend au moins 45 min et des fumées sous 45 °C. Le bouton
+« Éteindre tout de suite » saute la fin de chauffe.
+⚠️ Des cendres sans flamme peuvent rester brûlantes des heures : videz-les dans un seau métallique
+avec couvercle, posé dehors, loin de tout ce qui brûle. Jamais d'aspirateur ménager sur des cendres tièdes.
+
 ## 🌡️ Le thermomètre externe
 
 La sonde du poêle est juste à côté du feu : elle chauffe vite, et le poêle se met au ralenti

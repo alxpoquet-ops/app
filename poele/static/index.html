@@ -38,6 +38,24 @@
         <span id="status-icon" class="status-icon">●</span>
         <span id="status-text">…</span>
       </div>
+      <div id="notice" class="note warn hidden"></div>
+      <button id="btn-alarm-reset" class="wide-btn secondary hidden">🔔 Réarmer l'alarme du poêle</button>
+
+      <div id="burnout-card" class="card burnout hidden">
+        <div class="card-title">🌬️ Fin de chauffe en douceur</div>
+        <div id="burnout-text"></div>
+        <div class="muted small">Le poêle finit les granulés à puissance mini, puis s'éteint : son ventilateur souffle
+          fort pendant le nettoyage final et transforme ce qui reste en cendres. Moins d'imbrûlés, brasier propre.</div>
+        <button id="btn-off-now" class="wide-btn secondary">⏹ Éteindre tout de suite</button>
+      </div>
+
+      <div id="ash-card" class="card hidden">
+        <div class="card-title">🧹 Cendres</div>
+        <div id="ash-text" class="big-line"></div>
+        <div class="muted small">⚠️ Les cendres restent brûlantes longtemps, même sans flamme : videz-les seulement
+          froides, dans un seau métallique avec couvercle, posé dehors loin de tout ce qui brûle. Jamais d'aspirateur
+          ménager sur des cendres tièdes.</div>
+      </div>
 
       <div class="card temp-card">
         <div class="muted">Température de la pièce</div>
@@ -187,7 +205,22 @@
             <span class="muted small">La chaleur accumulée termine le créneau</span></span>
           <input type="checkbox" id="eco-early" class="switch">
         </label>
+        <label class="toggle-row">
+          <span><b>🌬️ Fin de chauffe propre</b><br>
+            <span class="muted small">Avant d'éteindre : puissance mini quelques minutes pour tout brûler,
+            puis nettoyage final du poêle → brasier propre, cendres faciles à vider</span></span>
+          <input type="checkbox" id="eco-clean-shutdown" class="switch">
+        </label>
+        <label class="toggle-row">
+          <span><b>🍂 Mode intersaison</b><br>
+            <span class="muted small">Quand il fait doux et que même la puissance mini chauffe trop, l'appli
+            arrête le poêle proprement et le relance quand la pièce refroidit, au lieu de le laisser
+            s'encrasser de granulés</span></span>
+          <input type="checkbox" id="eco-mild" class="switch">
+        </label>
         <div class="form-grid">
+          <label>Fin de chauffe avant arrêt (min)<input type="number" id="eco-burnout" min="0" max="45" step="5"></label>
+          <label>Intersaison : dépassement toléré (°C)<input type="number" id="eco-mild-over" min="0.3" max="3" step="0.1"></label>
           <label>Pause minimale avant d'éteindre (min)<input type="number" id="eco-pause" min="0" max="240" step="5"></label>
           <label>Préchauffage maximum (min)<input type="number" id="eco-preheat" min="0" max="240" step="5"></label>
           <label>Arrêt anticipé maximum (min)<input type="number" id="eco-early-max" min="0" max="90" step="5"></label>
@@ -196,6 +229,8 @@
           <label>Granulés/h puissance mini (kg)<input type="number" id="eco-kgmin" min="0.1" max="3" step="0.1"></label>
           <label>Granulés/h puissance maxi (kg)<input type="number" id="eco-kgmax" min="0.3" max="5" step="0.1"></label>
         </div>
+        <div class="sub-title">🌾 Dosage des granulés</div>
+        <div id="dosage"></div>
         <label class="field">Ville (température extérieure)<input type="text" id="eco-city" maxlength="60" placeholder="ex. Lyon"></label>
         <button id="btn-save-eco" class="wide-btn primary">✔ Enregistrer</button>
       </details>
