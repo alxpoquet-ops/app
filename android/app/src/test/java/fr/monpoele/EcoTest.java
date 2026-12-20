@@ -101,13 +101,14 @@ public class EcoTest {
     }
 
     @Test
-    public void earlyStopAndShortPause() throws Exception {
+    public void noEarlyStopAndShortPause() throws Exception {
         Object[] x = service("[" + slot("18:00", "22:00", 20) + "," + slot("06:00", "08:30", 20) + "," + slot("09:00", "12:00", 21) + "]", 4, 20.5);
         Automation a = (Automation) x[1];
-        assertTrue(a.goal(MONDAY.withHour(21)).getBoolean("on"));
-        JSONObject late = a.goal(MONDAY.withHour(21).withMinute(45));
-        assertFalse(late.getBoolean("on"));
-        assertEquals("early", late.getString("eco"));
+        // jamais d'arrêt avant l'heure de fin : la pièce doit être à température jusqu'au bout
+        JSONObject late = a.goal(MONDAY.withHour(21).withMinute(55), true);
+        assertTrue(late.getBoolean("on"));
+        assertEquals(20, late.getDouble("temp"), 1e-9);
+        assertFalse(a.goal(MONDAY.withHour(22).withMinute(1)).getBoolean("on"));
         assertTrue(a.goal(MONDAY.withHour(8).withMinute(20)).getBoolean("on"));
         JSONObject pause = a.goal(MONDAY.withHour(8).withMinute(35));
         assertTrue(pause.getBoolean("on"));
@@ -658,5 +659,27 @@ public class EcoTest {
         assertFalse(on.containsKey("temp_air_get"));                                  // lecture seule
         assertFalse(off.get("aria_combustione_set").getBoolean("managed"));
         assertTrue(off.get("power_set").getBoolean("managed"));
+    }
+
+    @Test
+    public void slotEndStopsOnTime() throws Exception {
+        int other = (LocalDateTime.now().getDayOfWeek().getValue() - 1 + 3) % 7;
+        String sl = "{\"enabled\":true,\"days\":[" + other + "],\"start\":\"07:00\",\"end\":\"09:00\",\"temp\":20}";
+        Object[] x = service("[" + sl + "]", 4, 20);
+        Stove s = (Stove) x[0];
+        Automation a = (Automation) x[1];
+        DemoStove demo = (DemoStove) x[2];
+        s.refresh();
+        assertEquals(6, demo.status());                       // arrêt tout de suite, sans fin de chauffe
+        assertNull(a.burnoutUntil);
+        // le bouton « Éteindre », lui, garde la fin de chauffe en douceur
+        JSONObject settings = store.settings();
+        settings.put("program", new JSONObject("{\"enabled\":false,\"slots\":[]}"));
+        a.updateSettings(settings);
+        demo.set(4, 20);
+        s.refresh();
+        a.userPower(false);
+        assertTrue(a.burnoutUntil != null);
+        assertEquals(4, demo.status());
     }
 }

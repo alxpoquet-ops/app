@@ -323,16 +323,17 @@ def test_preheat(service):
     assert auto.goal(MONDAY.replace(hour=6, minute=50))["on"] is True
 
 
-def test_early_stop_and_short_pause(service):
+def test_no_early_stop_and_short_pause(service):
     slots = [
         {"id": "a", "enabled": True, "days": list(range(7)), "start": "18:00", "end": "22:00", "temp": 20},
         {"id": "b", "enabled": True, "days": list(range(7)), "start": "06:00", "end": "08:30", "temp": 20},
         {"id": "c", "enabled": True, "days": list(range(7)), "start": "09:00", "end": "12:00", "temp": 21},
     ]
     stove, auto = _eco_service(service, slots, now_status=4, room=20.5)
-    assert auto.goal(MONDAY.replace(hour=21))["on"] is True              # trop tôt
-    late = auto.goal(MONDAY.replace(hour=21, minute=45))
-    assert late["on"] is False and late["eco"] == "early"                  # fin anticipée
+    # jamais d'arrêt avant l'heure de fin : la pièce doit être à température jusqu'au bout
+    late = auto.goal(MONDAY.replace(hour=21, minute=55), commit=True)
+    assert late["on"] is True and late["temp"] == 20
+    assert auto.goal(MONDAY.replace(hour=22, minute=1))["on"] is False
     # 8 h 30 → 9 h : 30 min de pause, poêle allumé → on le garde au ralenti
     assert auto.goal(MONDAY.replace(hour=8, minute=20))["on"] is True     # pas d'arrêt anticipé avant une pause
     pause = auto.goal(MONDAY.replace(hour=8, minute=35))
@@ -837,3 +838,17 @@ def test_parameters_inventory(service):
     assert "temp_air_get" not in params                                   # lecture seule
     off = {p["key"]: p for p in stove.parameters(combustion_auto=False)}
     assert not off["aria_combustione_set"]["managed"] and off["power_set"]["managed"]
+
+
+def test_slot_end_stops_on_time(service):
+    """À l'heure de fin, le poêle s'éteint tout de suite (pas de fin de chauffe avant ni après)."""
+    stove, thermometer, auto, store = service
+    other_day = (dt.datetime.now().weekday() + 3) % 7
+    slots = [{"id": "x", "enabled": True, "days": [other_day], "start": "07:00", "end": "09:00", "temp": 20}]
+    _eco_service(service, slots, now_status=4, room=20)
+    assert auto.eco["clean_shutdown"] and stove.backend.status == 6 and auto.burnout is None
+    # le bouton « Éteindre », lui, garde la fin de chauffe en douceur
+    auto.update_settings({**store.settings(), "program": {"enabled": False, "slots": []}})
+    _state(stove, 4, room=20)
+    run(auto.user_power(False))
+    assert auto.burnout and stove.backend.status == 4

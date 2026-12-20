@@ -62,10 +62,9 @@
       <div id="notice" class="note warn hidden"></div>
 
       <div id="burnout-card" class="card burnout hidden">
-        <div class="card-title">🌬️ Fin de chauffe en douceur</div>
+        <div class="card-title">🌬️ Extinction en cours</div>
         <div id="burnout-text"></div>
-        <div class="muted small">Le poêle finit les granulés à puissance mini, puis s'éteint : son ventilateur souffle
-          fort pendant le nettoyage final et transforme ce qui reste en cendres. Moins d'imbrûlés, brasier propre.</div>
+        <div class="muted small">Ensuite son ventilateur souffle fort et réduit les braises en cendres.</div>
         <button id="btn-off-now" class="wide-btn secondary">⏹ Éteindre tout de suite</button>
       </div>
 
@@ -310,14 +309,9 @@
           <input type="checkbox" id="eco-anticipate" class="switch">
         </label>
         <label class="toggle-row">
-          <span><b>🌙 Arrêt anticipé</b><br>
-            <span class="muted small">La chaleur accumulée termine le créneau</span></span>
-          <input type="checkbox" id="eco-early" class="switch">
-        </label>
-        <label class="toggle-row">
           <span><b>🌬️ Fin de chauffe propre</b><br>
-            <span class="muted small">Avant d'éteindre : puissance mini quelques minutes pour tout brûler,
-            puis nettoyage final du poêle → brasier propre, cendres faciles à vider</span></span>
+            <span class="muted small">Quand vous éteignez avec le bouton : puissance mini quelques minutes pour tout
+            brûler, puis nettoyage final. À la fin d'un créneau, le poêle s'arrête à l'heure pile.</span></span>
           <input type="checkbox" id="eco-clean-shutdown" class="switch">
         </label>
         <label class="toggle-row">
@@ -352,7 +346,6 @@
           <label>Intersaison : dépassement toléré (°C)<input type="number" id="eco-mild-over" min="0.3" max="3" step="0.1"></label>
           <label>Pause minimale avant d'éteindre (min)<input type="number" id="eco-pause" min="0" max="240" step="5"></label>
           <label>Préchauffage maximum (min)<input type="number" id="eco-preheat" min="0" max="360" step="5"></label>
-          <label>Arrêt anticipé maximum (min)<input type="number" id="eco-early-max" min="0" max="90" step="5"></label>
           <label>Prix d'un sac (€)<input type="number" id="eco-price" min="0" max="50" step="0.1"></label>
           <label>Poids d'un sac (kg)<input type="number" id="eco-bag" min="5" max="30" step="1"></label>
           <label>Granulés/h puissance mini (kg)<input type="number" id="eco-kgmin" min="0.1" max="3" step="0.1"></label>

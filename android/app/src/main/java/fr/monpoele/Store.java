@@ -73,8 +73,8 @@ final class Store {
                 + "\"outside\":{\"mode\":\"off\",\"temp\":17}},"
                 + "\"thermometer\":{\"enabled\":false,\"mode\":\"offset\",\"hysteresis\":0.5,\"min_on_minutes\":45,"
                 + "\"min_off_minutes\":30,\"max_age_minutes\":30,\"ble_mac\":\"\",\"name\":\"Thermomètre salon\"},"
-                + "\"economy\":{\"auto_power\":true,\"anticipate\":true,\"max_preheat_minutes\":240,\"early_stop\":true,"
-                + "\"max_early_stop_minutes\":30,\"min_pause_minutes\":60,\"pause_drop\":2,\"kg_per_hour_min\":0.6,"
+                + "\"economy\":{\"auto_power\":true,\"anticipate\":true,\"max_preheat_minutes\":240,"
+                + "\"min_pause_minutes\":60,\"pause_drop\":2,\"kg_per_hour_min\":0.6,"
                 + "\"kg_per_hour_max\":2.0,\"bag_price\":7.0,\"bag_kg\":15,\"flue_alert\":15,\"city\":\"\","
                 + "\"clean_shutdown\":true,\"burnout_minutes\":15,\"mild_cycle\":true,\"mild_overshoot\":1.0,\"mild_minutes\":20,\"boost_air\":true,"
                 + "\"purge\":true,\"purge_hours\":3,\"purge_minutes\":15,\"combustion_auto\":true}}");

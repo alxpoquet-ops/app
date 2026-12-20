@@ -37,8 +37,6 @@ DEFAULT_SETTINGS = {
         "auto_power": True,            # puissance la plus basse qui suffit
         "anticipate": True,            # préchauffage : allumer juste ce qu'il faut avant un créneau
         "max_preheat_minutes": 240,
-        "early_stop": True,            # arrêt anticipé : la chaleur accumulée finit le créneau
-        "max_early_stop_minutes": 30,
         "min_pause_minutes": 60,       # pause plus courte : maintien réduit au lieu d'éteindre/rallumer
         "pause_drop": 2,               # °C de moins pendant une pause courte
         "kg_per_hour_min": 0.6,        # granulés/h à la puissance mini

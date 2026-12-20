@@ -35,7 +35,7 @@ final class Automation implements Stove.Listener {
     private long lastCorrection;
     String lastAction, lastError, regulation, powerNote;
     final Efficiency efficiency;
-    Double preheatFor, earlyFor, pauseFor; // verrous (secondes) du changement de programme concerné
+    Double preheatFor, pauseFor; // verrous (secondes) du changement de programme concerné
     Double powerHoldUntil;
     long lastPowerChange;
     private final java.util.LinkedHashMap<String, Object[]> nextCache = new java.util.LinkedHashMap<>();
@@ -194,7 +194,7 @@ final class Automation implements Stove.Listener {
         settings = store.settings();
         override = null;
         lastGoal = null;
-        preheatFor = earlyFor = pauseFor = null;
+        preheatFor = pauseFor = null;
         nextCache.clear();
         saveState();
         stove.refreshRequester.run();
@@ -344,10 +344,11 @@ final class Automation implements Stove.Listener {
         return String.format(Locale.FRANCE, "%02d:%02d", t.getHour(), t.getMinute());
     }
 
-    /** Préchauffage, pause courte et arrêt anticipé (seulement quand le programme pilote). */
+    /** Préchauffage et pause courte (seulement quand le programme pilote). Jamais d'arrêt avant l'heure de fin :
+     *  la pièce doit être à la bonne température jusqu'au bout du créneau. */
     private JSONObject optimize(JSONObject goal, LocalDateTime now, boolean commit) throws Exception {
         if (!program().optBoolean("enabled") || overrideActive() != null) {
-            if (commit) preheatFor = earlyFor = pauseFor = null;
+            if (commit) preheatFor = pauseFor = null;
             return goal;
         }
         JSONObject eco = eco();
@@ -358,7 +359,6 @@ final class Automation implements Stove.Listener {
         double atTs = epoch(at);
         if (commit) {
             if (preheatFor != null && preheatFor != atTs) preheatFor = null;
-            if (earlyFor != null && earlyFor != atTs) earlyFor = null;
             if (pauseFor != null && pauseFor != atTs) pauseFor = null;
         }
         double left = java.time.Duration.between(now, at).getSeconds() / 60.0;
@@ -400,31 +400,6 @@ final class Automation implements Stove.Listener {
                 .put("reason", "Pause courte : maintien à " + Num.fr(temp) + " °C jusqu'à " + hm + " (évite un rallumage)");
         }
 
-        // 3) Arrêt anticipé : la chaleur accumulée suffit pour finir le créneau.
-        boolean cooler = !Boolean.FALSE.equals(curOn) && curTemp != null
-            && (Boolean.FALSE.equals(upOn) || (upTemp != null && upTemp <= curTemp - 1));
-        if (eco.optBoolean("early_stop", true) && cooler) {
-            boolean shortPause = false;
-            if (Boolean.FALSE.equals(upOn) && pause > 0) {
-                Object[] back = next(at, (int) pause);
-                shortPause = back[0] != null && Boolean.TRUE.equals(goalOn((JSONObject) back[1]));
-            }
-            if (!shortPause) {
-                double window = Math.min(eco.optDouble("max_early_stop_minutes", 30), efficiency.coastMinutes(room));
-                if (eco.optBoolean("clean_shutdown", true)) window += eco.optDouble("burnout_minutes", 15);
-                boolean latched = earlyFor != null && earlyFor == atTs;
-                if (latched || (room != null && room >= curTemp - 0.2 && left <= window)) {
-                    if (commit && !latched) {
-                        earlyFor = atTs;
-                        action("Arrêt anticipé de " + (int) left + " min : la chaleur accumulée suffit");
-                    }
-                    JSONObject g = new JSONObject().put("on", upOn).put("eco", "early")
-                        .put("reason", "Arrêt anticipé : la chaleur accumulée tient jusqu'à " + hm);
-                    if (Boolean.TRUE.equals(upOn) && upTemp != null) g.put("temp", upTemp);
-                    return g;
-                }
-            }
-        }
         return goal;
     }
 
@@ -484,7 +459,7 @@ final class Automation implements Stove.Listener {
     String prediction() throws Exception {
         String phase = stove.phase();
         Double target = heatTarget(), room = controlTemp();
-        if (!(phase.equals("starting") || phase.equals("heating")) || target == null || room == null || room >= target - 0.2) return null;
+        if (burnoutUntil != null || !(phase.equals("starting") || phase.equals("heating")) || target == null || room == null || room >= target - 0.2) return null;
         Integer level = stove.powerLevel();
         int lv = level == null || level == 0 ? stove.powerLimits()[1] : level;
         Double minutes = efficiency.etaMinutes(target, room, lv, System.currentTimeMillis() / 1000.0);
@@ -747,7 +722,9 @@ final class Automation implements Stove.Listener {
             // 1) consigne, 2) marche / arrêt
             if (temp != null && !Boolean.FALSE.equals(on)) applySetpoint(temp, ext, mode, transition);
             if (Boolean.FALSE.equals(on)) {
-                if (transition && stove.isOn()) turnOff(reason, false);
+                // fin de créneau : arrêt à l'heure dite, sans fin de chauffe avant (le poêle souffle et finit
+                // son brasier pendant son extinction)
+                if (transition && stove.isOn() && burnoutUntil == null) turnOff(reason, true);
             } else if (Boolean.TRUE.equals(on)) {
                 if (ext != null && "onoff".equals(mode) && temp != null) thermostat(temp, ext);
                 else if (transition && !stove.isOn()) turnOn(reason);

@@ -115,7 +115,7 @@ function render() {
   $("#notice").textContent = a.notice ? "ℹ️ " + a.notice : "";
   renderAlarm(s, a, wifiDown);
   $("#burnout-card").classList.toggle("hidden", !a.burnout);
-  if (a.burnout) $("#burnout-text").innerHTML = `Extinction automatique à <b>${a.burnout.until}</b>.`;
+  if (a.burnout) $("#burnout-text").innerHTML = `Le poêle finit ses granulés à puissance mini et <b>s'éteint à ${a.burnout.until}</b>.`;
   const ash = a.ash;
   $("#ash-card").classList.toggle("hidden", !ash || !!a.burnout);
   if (ash) {
@@ -134,10 +134,10 @@ function render() {
   renderScene(s, a);
 
   // état
-  const phase = s.status.phase;
-  $("#status").className = "status " + phase;
-  $("#status-icon").textContent = PHASE_ICON[phase] || "●";
-  $("#status-text").textContent = s.status.label || "Inconnu";
+  const st = statusInfo(s, a);
+  $("#status").className = "status " + st.css;
+  $("#status-icon").textContent = st.icon;
+  $("#status-text").textContent = st.text;
 
   // température
   const th = a.thermometer;
@@ -159,7 +159,8 @@ function render() {
   ["#target-minus", "#target-plus"].forEach((id) => { $(id).disabled = wifiDown; });
   $("#power-levels").querySelectorAll("button").forEach((b) => { b.disabled = wifiDown; });
   btn.className = "power-btn " + (wantOn ? "off" : "on");
-  $("#power-label").textContent = wantOn ? (a.pending_on && !s.on ? "ANNULER L'ALLUMAGE" : "ÉTEINDRE") : "ALLUMER";
+  $("#power-label").textContent = a.burnout ? "CONTINUER À CHAUFFER"
+    : wantOn ? (a.pending_on && !s.on ? "ANNULER L'ALLUMAGE" : "ÉTEINDRE") : "ALLUMER";
 
   // consigne
   const target = pendingTarget ?? a.goal.temp ?? s.target_temp;
@@ -209,7 +210,6 @@ function render() {
   }
   $("#btn-resume").classList.toggle("hidden", !a.override);
   const ecoText = { preheat: "⏰ Préchauffage intelligent : allumé juste ce qu'il faut pour être à l'heure",
-    early: "🌙 Arrêt anticipé : la chaleur accumulée suffit jusqu'à la fin du créneau",
     pause: "💤 Pause courte : le poêle reste au ralenti plutôt que de s'éteindre et se rallumer" }[a.eco_mode];
   $("#eco-note").classList.toggle("hidden", !ecoText);
   $("#eco-note").textContent = ecoText || "";
@@ -303,6 +303,22 @@ function renderAlarmLog() {
     : '<div class="muted">Aucune alarme</div><div></div>';
 }
 
+/** Un seul état, en clair, calculé par l'appli (et pas le libellé brut du poêle, parfois trompeur). */
+function statusInfo(s, a) {
+  const mode = stoveMode(s, a);
+  const texts = {
+    alarm: ["⚠️", "Alarme", "alarm"],
+    burnout: ["🌬️", a.burnout ? `Extinction en cours · arrêt à ${a.burnout.until}` : "Extinction en cours", "cleaning"],
+    cleaning: ["🌬️", "Extinction : le poêle souffle les braises", "cleaning"],
+    off: ["○", a.pending_on ? "Éteint · allumage demandé" : "Éteint", "off"],
+    starting: ["✨", "Allumage en cours", "starting"],
+    heating: ["🔥", "En chauffe", "heating"],
+    idle: ["💤", "En veille", "idle"],
+  };
+  const [icon, text, css] = texts[mode] || [PHASE_ICON[s.status.phase] || "●", s.status.label || "Inconnu", s.status.phase];
+  return { icon, text, css };
+}
+
 // --------------------------------------------------------- poêle illustré
 function stoveMode(s, a) {
   const phase = s.status.phase;
@@ -322,7 +338,7 @@ function renderScene(s, a) {
   const level = typeof real === "number" && real > 0 ? real : (p ? p.value : 3);
   const frac = p && p.max > p.min ? Math.min(1, Math.max(0, (level - p.min) / (p.max - p.min))) : 0.5;
   scene.style.setProperty("--p", mode === "heating" ? frac.toFixed(2) : "0");
-  const display = { off: "OFF", alarm: "ALARME", cleaning: "NETTOY.", burnout: "FIN", starting: "ALLUM.", idle: "ECO",
+  const display = { off: "OFF", alarm: "ALARME", cleaning: "NETTOY.", burnout: "ARRÊT", starting: "ALLUM.", idle: "ECO",
     unknown: "--" }[mode] || (level ? "P" + level : "ON");
   $("#svg-display").textContent = display;
 
@@ -798,7 +814,7 @@ $("#wifi-step").addEventListener("click", async (e) => {
 // ---------------------------------------------------------------- économies
 const eur = (v) => (v == null ? "--" : Number(v).toFixed(2).replace(".", ","));
 const ECO_FIELDS = [
-  ["#eco-pause", "min_pause_minutes"], ["#eco-preheat", "max_preheat_minutes"], ["#eco-early-max", "max_early_stop_minutes"],
+  ["#eco-pause", "min_pause_minutes"], ["#eco-preheat", "max_preheat_minutes"],
   ["#eco-burnout", "burnout_minutes"], ["#eco-mild-over", "mild_overshoot"],
   ["#eco-purge-hours", "purge_hours"], ["#eco-purge-min", "purge_minutes"],
   ["#eco-price", "bag_price"], ["#eco-bag", "bag_kg"], ["#eco-kgmin", "kg_per_hour_min"], ["#eco-kgmax", "kg_per_hour_max"],
@@ -884,7 +900,6 @@ function renderEco(e) {
 function renderEcoSettings() {
   $("#eco-auto-power").checked = !!eco.auto_power;
   $("#eco-anticipate").checked = !!eco.anticipate;
-  $("#eco-early").checked = !!eco.early_stop;
   $("#eco-clean-shutdown").checked = !!eco.clean_shutdown;
   $("#eco-mild").checked = !!eco.mild_cycle;
   $("#eco-boost-air").checked = eco.boost_air !== false;
@@ -897,7 +912,6 @@ function renderEcoSettings() {
 $("#btn-save-eco").addEventListener("click", async () => {
   eco.auto_power = $("#eco-auto-power").checked;
   eco.anticipate = $("#eco-anticipate").checked;
-  eco.early_stop = $("#eco-early").checked;
   eco.clean_shutdown = $("#eco-clean-shutdown").checked;
   eco.mild_cycle = $("#eco-mild").checked;
   eco.boost_air = $("#eco-boost-air").checked;

@@ -159,7 +159,7 @@ pour brûler le moins de granulés possible :
 |---|---|
 | ⚡ **Puissance automatique** | L'appli simule les 90 prochaines minutes pour chaque puissance et garde celle qui tient la pièce au plus près de l'objectif pour le moins de granulés (voir « Au degré près »). À petite puissance les fumées sortent moins chaudes : moins de chaleur perdue dans le conduit. Au plus un changement par demi-heure. |
 | ⏰ **Préchauffage intelligent** | L'appli mesure à quelle vitesse votre maison se réchauffe (°C par heure) et allume **juste assez tôt** pour être à la bonne température à l'heure du créneau, ni trop tôt, ni trop tard. |
-| 🌙 **Arrêt anticipé** | Elle mesure aussi à quelle vitesse la maison refroidit, et éteint jusqu'à 30 min avant la fin d'un créneau quand la chaleur accumulée suffit. |
+| 🕚 **Arrêt à l'heure pile** | Jusqu'à la dernière minute du créneau, la pièce est tenue à la bonne température. À l'heure de fin, le poêle s'éteint tout de suite ; il souffle ensuite les braises pendant son extinction. |
 | 💤 **Pas de rallumage inutile** | Si deux créneaux sont séparés de moins d'une heure, le poêle reste au ralenti (2 °C de moins) au lieu de s'éteindre et se rallumer. Un allumage consomme (résistance d'environ 300 W, granulés brûlés à faible rendement) et use la bougie. |
 | 🧹 **Surveillance de l'encrassement** | La température des fumées est mémorisée à chaque puissance. Si elle monte de 15 °C par rapport à la référence, l'appli conseille un nettoyage. Après nettoyage, appuyez sur « J'ai nettoyé le poêle ». |
 
@@ -253,11 +253,12 @@ c'est une sécurité. Si votre poêle publie un réglage de dosage (« recette �
 il apparaît dans Économies → Avancé, et on ne peut le régler qu'entre les limites du fabricant. Sinon,
 réglez-le dans le menu du poêle d'un cran à la fois, ou demandez à votre installateur.
 
-**🌬️ Fin de chauffe propre (activée par défaut).** Quand on éteint, l'appli passe d'abord le poêle à la
+**🌬️ Fin de chauffe propre (activée par défaut).** Quand vous éteignez avec le bouton « Éteindre », l'appli passe d'abord le poêle à la
 puissance mini pendant 15 min pour finir de brûler ce qui reste. Ensuite elle l'éteint : le poêle coupe
 la vis et souffle fort pendant son nettoyage final, ce qui réduit le brasier en cendres. Une carte vous
 dit quand le poêle a refroidi. Elle attend au moins 45 min et des fumées sous 45 °C. Le bouton
-« Éteindre tout de suite » saute la fin de chauffe.
+« Éteindre tout de suite » saute la fin de chauffe. À la fin d'un créneau du programme, il n'y a pas de
+fin de chauffe : le poêle s'arrête à l'heure pile.
 ⚠️ Des cendres sans flamme peuvent rester brûlantes des heures : videz-les dans un seau métallique
 avec couvercle, posé dehors, loin de tout ce qui brûle. Jamais d'aspirateur ménager sur des cendres tièdes.
 

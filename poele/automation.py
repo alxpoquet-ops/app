@@ -122,7 +122,6 @@ class Automation:
         self.regulation: str | None = None
         self.efficiency = Efficiency(store)
         self.preheat_for = None     # créneau (timestamp) pour lequel le préchauffage a démarré
-        self.early_for = None       # créneau dont la fin a été anticipée
         self.pause_for = None       # pause courte en cours (fin, timestamp)
         self.power_hold_until = saved.get("power_hold_until")
         self.last_power_change = 0.0
@@ -162,7 +161,7 @@ class Automation:
         self.settings = self.store.settings()
         self.override = None
         self.last_goal = None  # réappliquer immédiatement
-        self.preheat_for = self.early_for = self.pause_for = None
+        self.preheat_for = self.pause_for = None
         self._next_cache = {}
         self._save_state()
         self.stove.request_refresh()
@@ -278,10 +277,11 @@ class Automation:
         return self._next_cache[key]
 
     def _optimize(self, goal: dict, now: dt.datetime, commit: bool) -> dict:
-        """Préchauffage, pause courte et arrêt anticipé (seulement quand le programme pilote)."""
+        """Préchauffage et pause courte (seulement quand le programme pilote). Jamais d'arrêt avant l'heure de fin :
+        la pièce doit être à la bonne température jusqu'au bout du créneau."""
         if not self.program.get("enabled") or self._override_active():
             if commit:
-                self.preheat_for = self.early_for = self.pause_for = None
+                self.preheat_for = self.pause_for = None
             return goal
         eco = self.eco
         at, upcoming = self._next(now)
@@ -289,7 +289,7 @@ class Automation:
             return goal
         at_ts = at.timestamp()
         if commit:  # un verrou ne vaut que pour le changement qui l'a déclenché
-            for name in ("preheat_for", "early_for", "pause_for"):
+            for name in ("preheat_for", "pause_for"):
                 if getattr(self, name) not in (None, at_ts):
                     setattr(self, name, None)
         left = (at - now).total_seconds() / 60
@@ -324,24 +324,6 @@ class Automation:
             return {"on": True, "temp": temp, "eco": "pause",
                     "reason": f"Pause courte : maintien à {_fmt(temp)} °C jusqu'à {hhmm} (évite un rallumage)"}
 
-        # 3) Arrêt anticipé : la chaleur accumulée suffit pour finir le créneau.
-        cooler = cur_on is not False and cur_temp is not None and (
-            up_on is False or (up_temp is not None and up_temp <= cur_temp - 1))
-        if eco.get("early_stop") and cooler:
-            short_pause = False
-            if up_on is False and pause > 0:
-                back, after = self._next(at, int(pause))
-                short_pause = back is not None and after["on"]
-            if not short_pause:
-                window = min(float(eco.get("max_early_stop_minutes", 30)), self.efficiency.coast_minutes(room))
-                if eco.get("clean_shutdown"):
-                    window += float(eco.get("burnout_minutes", 15))
-                if self.early_for == at_ts or (room is not None and room >= cur_temp - 0.2 and left <= window):
-                    if commit and self.early_for != at_ts:
-                        self.early_for = at_ts
-                        self._action(f"Arrêt anticipé de {int(left)} min : la chaleur accumulée suffit")
-                    return {"on": up_on, "temp": up_temp if up_on else None, "eco": "early",
-                            "reason": f"Arrêt anticipé : la chaleur accumulée tient jusqu'à {hhmm}"}
         return goal
 
     async def _auto_power(self, goal: dict, ext):
@@ -398,7 +380,7 @@ class Automation:
     def prediction(self):
         """« 21 °C vers 07:40 » : quand la pièce sera chaude à la puissance actuelle (modèle appris)."""
         stove, target, room = self.stove, self._heat_target(), self.control_temp()
-        if stove.phase() not in ("starting", "heating") or target is None or room is None or room >= target - 0.2:
+        if self.burnout or stove.phase() not in ("starting", "heating") or target is None or room is None or room >= target - 0.2:
             return None
         level = stove.power_level() or stove.power_limits()[1]
         minutes = self.efficiency.eta_minutes(target, room, level)
@@ -784,8 +766,10 @@ class Automation:
                 await self._apply_setpoint(goal["temp"], ext, mode, transition)
             # 2) marche / arrêt
             if goal["on"] is False:
-                if transition and stove.is_on():
-                    await self._turn_off(goal["reason"].lower())
+                if transition and stove.is_on() and not self.burnout:
+                    # fin de créneau : arrêt à l'heure dite, sans fin de chauffe avant (le poêle souffle
+                    # et finit son brasier pendant son extinction)
+                    await self._turn_off(goal["reason"].lower(), immediate=True)
             elif goal["on"] is True:
                 if ext is not None and mode == "onoff" and goal["temp"] is not None:
                     await self._thermostat(goal["temp"], ext)

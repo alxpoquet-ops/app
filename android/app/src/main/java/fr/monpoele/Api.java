@@ -214,8 +214,6 @@ final class Api extends NanoHTTPD {
             .put("auto_power", e.optBoolean("auto_power", true))
             .put("anticipate", e.optBoolean("anticipate", true))
             .put("max_preheat_minutes", (int) clamp(e.optDouble("max_preheat_minutes", 240), 0, 360))
-            .put("early_stop", e.optBoolean("early_stop", true))
-            .put("max_early_stop_minutes", (int) clamp(e.optDouble("max_early_stop_minutes", 30), 0, 90))
             .put("min_pause_minutes", (int) clamp(e.optDouble("min_pause_minutes", 60), 0, 240))
             .put("pause_drop", clamp(e.optDouble("pause_drop", 2), 0, 6))
             .put("kg_per_hour_min", kgMin)
