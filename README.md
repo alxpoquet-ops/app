@@ -286,7 +286,8 @@ Thermomètres compatibles :
 - **Xiaomi LYWSD03MMC** (~5 €) ou MHO-C401, après installation du firmware gratuit
   **pvvx** depuis le téléphone : <https://pvvx.github.io/ATC_MiThermometer/TelinkMiFlasher.html>
   (format « BTHome » ou « pvvx »).
-- **Shelly BLU H&T** (format BTHome, rien à modifier).
+- **Shelly BLU H&T** et **Shelly BLU H&T Display** (format BTHome, rien à modifier ;
+  si le modèle à écran n'apparaît pas, un appui de 5 s sur son bouton allume ou coupe son Bluetooth).
 - **Govee** H5075, H5072, H5101, H5102, H5174, H5177.
 
 Dans Réglages → « 🔍 Rechercher les thermomètres » → **Choisir** → **Enregistrer**.

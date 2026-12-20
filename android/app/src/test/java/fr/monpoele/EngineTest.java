@@ -89,6 +89,14 @@ public class EngineTest {
         assertEquals(48.3, v[1], 1e-9);
         assertEquals(97, v[2], 1e-9);
 
+        // Shelly BLU H&T Display : température en 0,1 °C (0x45), lumière 0x64 avant elle
+        ByteBuffer sh = ByteBuffer.allocate(14).order(ByteOrder.LITTLE_ENDIAN);
+        sh.put(new byte[]{0x44, 0x00, 0x12, 0x01, 100, 0x1E, 0, 0x2E, 48, 0x64, 3, 0x45}).putShort((short) 215);
+        v = Thermometer.parseBthome(sh.array());
+        assertEquals(21.5, v[0], 1e-9);
+        assertEquals(48, v[1], 1e-9);
+        assertEquals(100, v[2], 1e-9);
+
         ByteBuffer pv = ByteBuffer.allocate(15).order(ByteOrder.LITTLE_ENDIAN);
         pv.position(6);
         pv.putShort((short) 1987).putShort((short) 5012).putShort((short) 2950).put((byte) 80).put((byte) 1).put((byte) 0);

@@ -63,6 +63,9 @@ def test_ble_parsers():
     # BTHome v2 : batterie 97 %, température 21,45 °C, humidité 48,30 %
     data = bytes([0x40, 0x01, 97, 0x02]) + struct.pack("<h", 2145) + bytes([0x03]) + struct.pack("<H", 4830)
     assert parse_bthome(data) == {"battery": 97, "temperature": 21.45, "humidity": 48.3}
+    # Shelly BLU H&T Display : 0x45 (0,1 °C), lumière 0x1E et 0x64 avant la température
+    shelly = bytes([0x44, 0x00, 0x12, 0x01, 100, 0x1E, 0, 0x2E, 48, 0x64, 3, 0x45]) + struct.pack("<h", 215)
+    assert parse_bthome(shelly) == {"battery": 100, "humidity": 48, "temperature": 21.5}
     # pvvx
     pvvx = bytes(6) + struct.pack("<hHHBBB", 1987, 5012, 2950, 80, 1, 0)
     assert parse_env_service(pvvx) == {"temperature": 19.87, "humidity": 50.12, "battery": 80}
