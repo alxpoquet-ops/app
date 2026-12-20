@@ -368,3 +368,18 @@ def test_efficiency_api(tmp_path):
         assert r.json()["economy"]["bag_price"] == 8 and r.json()["economy"]["kg_per_hour_min"] == 3
         assert r.json()["economy"]["auto_power"] is False
         assert client.post("/api/efficiency/cleaned").json()["efficiency"]["cleaned"]
+
+
+def test_wifi_offline(tmp_path):
+    config = Config()
+    config.demo, config.data_dir, config.bluetooth = True, str(tmp_path), False
+    with TestClient(create_app(config)) as client:
+        assert client.post("/api/refresh").json()["stove"]["wifi"]["online"] is True
+        stove = client.app.state.stove
+        stove.backend.device.online = False                 # le module Wi-Fi décroche
+        stove._online_checked = 0
+        r = client.post("/api/refresh")
+        assert r.status_code == 502 and "déconnecté du Wi-Fi" in r.json()["detail"]
+        assert client.get("/api/state").json()["stove"]["wifi"]["online"] is False
+        stove.backend.device.online = True                  # reconnecté avec Easy Connect Plus
+        assert client.post("/api/wifi/check").json()["stove"]["wifi"]["online"] is True

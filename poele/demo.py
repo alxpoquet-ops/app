@@ -92,6 +92,9 @@ class DemoStove:
     async def devices(self):
         return [self.device]
 
+    async def online_status(self):
+        return {self.device.id_device: self.device.online}
+
     def _simulate(self):
         now = time.monotonic()
         dt = min(now - self.last, 600)
@@ -114,6 +117,9 @@ class DemoStove:
         return 0 if self.status not in (3, 4) else (1 if self.room >= self.target else self.power)
 
     async def read(self, device):
+        if not self.device.online:
+            from .agua import AguaError
+            raise AguaError("Le poêle ne répond pas (délai dépassé). Est-il connecté au wifi ?")
         self._simulate()
         real_power = self.real_power()
         return {

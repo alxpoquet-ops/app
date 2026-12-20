@@ -16,6 +16,9 @@ interface Backend {
     /** Écrit des valeurs brutes {clé_registre: valeur}. */
     void write(Device device, LinkedHashMap<String, Integer> raw) throws Exception;
 
+    /** État de connexion de chaque poêle vu par le cloud {id_device: en ligne} (requête légère). */
+    Map<String, Boolean> onlineStatus() throws Exception;
+
     final class Device {
         String idDevice, idProduct, name, serial, product, mapId, mac;
         boolean online;

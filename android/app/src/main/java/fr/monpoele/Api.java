@@ -101,6 +101,14 @@ final class Api extends NanoHTTPD {
             case "/api/power-level":
                 auto.userPowerLevel(body.getInt("value"));
                 return state();
+            case "/api/wifi/check":
+                stove.checkOnline(true);
+                try {
+                    stove.refresh();
+                } catch (Backend.StoveException e) {
+                    stove.error = e.getMessage();
+                }
+                return state();
             case "/api/efficiency/cleaned":
                 auto.markCleaned();
                 return state();

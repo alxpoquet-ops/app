@@ -87,7 +87,16 @@ function render() {
 
   // bandeau
   const banner = $("#banner");
-  if (s.error) {
+  const wifiDown = s.wifi && s.wifi.online === false;
+  $("#wifi-alert").classList.toggle("hidden", !wifiDown);
+  if (wifiDown) {
+    $("#wifi-alert-sub").textContent = (s.wifi.last_ok ? `Dernier contact : ${lastContact(s.wifi.last_ok)}. ` : "")
+      + "Le poêle fonctionne toujours avec ses boutons, mais ni cette appli ni Easy Connect Plus ne peuvent le piloter.";
+  }
+  renderWifiStatus(s);
+  if (wifiDown) {
+    banner.className = "banner hidden";
+  } else if (s.error) {
     banner.className = "banner";
     banner.textContent = "⚠️ " + s.error;
   } else if (s.alarm && s.alarm.active) {
@@ -124,7 +133,9 @@ function render() {
   // bouton marche
   const wantOn = thermostatMode() ? a.goal.on === true : s.on;
   const btn = $("#btn-power");
-  btn.disabled = !s.connected || busy;
+  btn.disabled = !s.connected || busy || wifiDown;
+  ["#target-minus", "#target-plus"].forEach((id) => { $(id).disabled = wifiDown; });
+  $("#power-levels").querySelectorAll("button").forEach((b) => { b.disabled = wifiDown; });
   btn.className = "power-btn " + (wantOn ? "off" : "on");
   $("#power-label").textContent = wantOn ? "ÉTEINDRE" : "ALLUMER";
 
@@ -442,6 +453,130 @@ async function loadThermometerInfo() {
 $("#btn-copy").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText($("#push-url").textContent); toast("Adresse copiée"); }
   catch { toast("Copie impossible : sélectionnez le texte", true); }
+});
+
+// -------------------------------------------------------- Wi-Fi du poêle
+function lastContact(iso) {
+  const d = new Date(iso);
+  const today = new Date();
+  const hm = `${String(d.getHours()).padStart(2, "0")}h${String(d.getMinutes()).padStart(2, "0")}`;
+  return d.toDateString() === today.toDateString() ? `aujourd'hui à ${hm}` : `le ${d.toLocaleDateString("fr-FR")} à ${hm}`;
+}
+
+function renderWifiStatus(s) {
+  const w = s.wifi || {};
+  const el = $("#wifi-status");
+  if (state && state.demo) { el.innerHTML = '<span class="muted">Mode démo</span>'; $("#wifi-last").textContent = ""; return; }
+  if (w.online === true) el.innerHTML = '<span class="ok-text">✅ Connecté</span>';
+  else if (w.online === false) el.innerHTML = '<span class="bad-text">❌ Déconnecté</span>';
+  else el.innerHTML = '<span class="muted">Vérification…</span>';
+  $("#wifi-last").textContent = w.last_ok ? "Dernier contact : " + lastContact(w.last_ok) : "";
+}
+
+const hasAndroid = () => !!window.AndroidApp && typeof AndroidApp.openWifiSettings === "function";
+const btnStoveApp = () => hasAndroid() ? '<button class="wide-btn secondary" data-act="app">📲 Ouvrir Easy Connect Plus</button>' : "";
+const btnWifi = () => hasAndroid() ? '<button class="wide-btn secondary" data-act="wifi">⚙️ Ouvrir les réglages Wi-Fi du téléphone</button>' : "";
+const k = (t) => `<span class="key">${t}</span>`;
+
+const WIFI_STEPS = [
+  () => `<h3>Avant de commencer</h3>
+    <ul>
+      <li>Le poêle est <b>sous tension</b> (interrupteur à l'arrière). Pas besoin de l'allumer.</li>
+      <li>Sur le module Wi-Fi à l'arrière du poêle, le sélecteur <b>WIFI / BLUETOOTH</b> est sur <b>WIFI</b>.</li>
+      <li>Votre box Internet fonctionne et émet en <b>2,4 GHz</b> : le module ne voit pas le 5 GHz.</li>
+      <li>Vous avez le <b>mot de passe de votre Wi-Fi</b> (souvent sur l'étiquette de la box).</li>
+      <li>Vous êtes <b>près du poêle</b> avec ce téléphone.</li>
+    </ul>
+    <div class="tip">ℹ️ Seule l'appli officielle <b>Easy Connect Plus</b> sait parler au module Wi-Fi pendant son
+      installation. Ça prend 5 minutes, une seule fois. Ensuite, Mon Poêle reprend la main.</div>`,
+  () => `<span class="step-num">Étape 1</span><h3>Ouvrez Easy Connect Plus</h3>
+    <p>Dans « Mes poêles », appuyez sur les <b>3 points ⋮</b> à côté de votre poêle, puis sur ${k("Configurer le Wi-Fi")}.</p>
+    ${btnStoveApp()}
+    <div class="tip">Le poêle n'est pas dans la liste ? Appuyez sur ${k("+")} en bas à droite pour l'ajouter.
+      Le n° de série est sur la carte de garantie ou dans le réservoir à granulés ; l'adresse MAC et le code
+      d'enregistrement sont sur l'étiquette « ET » de la notice du kit Wi-Fi. Puis ${k("ENREGISTRER LE POÊLE")}.</div>`,
+  () => `<span class="step-num">Étape 2</span><h3>Choisissez la configuration par Wi-Fi</h3>
+    <p>Appuyez sur ${k("CONFIGURER VIA WI-FI")} <span class="muted small">(ou « CONFIGURA VIA WI-FI »)</span>.</p>
+    <p>L'écran « Connexion Navel » s'affiche.</p>`,
+  () => `<span class="step-num">Étape 3</span><h3>Connectez le téléphone au poêle</h3>
+    <p>Quittez Easy Connect Plus, ouvrez les <b>réglages Wi-Fi</b> du téléphone et choisissez le réseau
+      <b>NAVEL_xxxxxx</b> : c'est le module de votre poêle.</p>
+    ${btnWifi()}
+    <div class="tip">Le téléphone dit « Pas d'accès à Internet » ? C'est normal : choisissez de <b>rester connecté</b>.</div>
+    <div class="tip">Aucun réseau NAVEL_ ? Coupez le poêle à l'interrupteur 1 minute puis remettez-le. Si votre module
+      a un petit bouton <b>RESET</b>, un appui de 5 secondes le remet en mode installation (selon le modèle).</div>`,
+  () => `<span class="step-num">Étape 4</span><h3>Revenez dans Easy Connect Plus</h3>
+    <p>Appuyez sur ${k("SE CONNECTER ET CONTINUER")}, puis sur ${k("CONTINUER SANS INTERNET")} et confirmez avec ${k("OK")}.</p>
+    ${btnStoveApp()}`,
+  () => `<span class="step-num">Étape 5</span><h3>Choisissez votre box</h3>
+    <p>La liste des réseaux Wi-Fi s'affiche. Choisissez <b>votre box</b>, tapez son <b>mot de passe</b>,
+      puis appuyez sur ${k("CONNECTER")}.</p>
+    <div class="tip">Votre box n'est pas dans la liste ? Elle émet sans doute seulement en 5 GHz, ou elle est trop
+      loin du poêle (un répéteur Wi-Fi près du poêle règle ce problème).</div>`,
+  () => `<span class="step-num">Étape 6</span><h3>Remettez le téléphone sur votre box</h3>
+    <p>Retournez dans les réglages Wi-Fi du téléphone et quittez le réseau <b>NAVEL_xxxxxx</b>.
+      Le téléphone revient tout seul sur votre box.</p>
+    ${btnWifi()}`,
+  () => `<span class="step-num">Étape 7</span><h3>Terminez dans Easy Connect Plus</h3>
+    <p>Rouvrez Easy Connect Plus et appuyez sur ${k("X")} en haut à droite. Attendez le message
+      « Configuration terminée », puis appuyez sur ${k("ALLER À LA LISTE")}.</p>
+    <p>Une petite <b>prise 🔌</b> à côté du poêle : il est connecté !</p>
+    ${btnStoveApp()}`,
+  () => `<span class="step-num">Dernière étape</span><h3>On vérifie</h3>
+    <p>Appuyez sur le bouton : Mon Poêle demande au serveur du poêle s'il le voit.</p>
+    <button class="wide-btn primary" data-act="check">🔄 Vérifier la connexion</button>
+    <div id="wifi-check" class="tip hidden"></div>`,
+];
+let wifiStep = 0;
+
+function showWifiStep() {
+  $("#wifi-step").innerHTML = WIFI_STEPS[wifiStep]();
+  $("#wifi-bar").style.width = `${((wifiStep + 1) / WIFI_STEPS.length) * 100}%`;
+  $("#wifi-prev").style.visibility = wifiStep === 0 ? "hidden" : "visible";
+  $("#wifi-next").textContent = wifiStep === WIFI_STEPS.length - 1 ? "Terminer" : (wifiStep === 0 ? "C'est bon, on y va →" : "Fait, suivant →");
+  $("#wifi-help .wizard").scrollTop = 0;
+}
+
+function openWifiHelp() {
+  wifiStep = 0;
+  showWifiStep();
+  $("#wifi-help").classList.remove("hidden");
+}
+
+document.querySelectorAll("[data-wifi-help]").forEach((b) => b.addEventListener("click", openWifiHelp));
+$("#wifi-close").addEventListener("click", () => $("#wifi-help").classList.add("hidden"));
+$("#wifi-prev").addEventListener("click", () => { if (wifiStep > 0) { wifiStep--; showWifiStep(); } });
+$("#wifi-next").addEventListener("click", () => {
+  if (wifiStep < WIFI_STEPS.length - 1) { wifiStep++; showWifiStep(); } else { $("#wifi-help").classList.add("hidden"); }
+});
+$("#wifi-step").addEventListener("click", async (e) => {
+  const act = e.target.closest("[data-act]");
+  if (!act) return;
+  if (act.dataset.act === "app") {
+    if (AndroidApp.openStoveApp() === "store") toast("Easy Connect Plus n'est pas installée : installez-la depuis le Play Store");
+  } else if (act.dataset.act === "wifi") {
+    AndroidApp.openWifiSettings();
+  } else if (act.dataset.act === "check") {
+    const box = $("#wifi-check");
+    box.classList.remove("hidden");
+    box.textContent = "Vérification… (jusqu'à une minute)";
+    act.disabled = true;
+    try {
+      const data = await api("/api/wifi/check", { method: "POST" });
+      state = data; render();
+      if (data.stove.wifi && data.stove.wifi.online) {
+        box.innerHTML = '<b class="ok-text">✅ Le poêle est connecté !</b> Vous pouvez fermer cet assistant.';
+      } else {
+        box.innerHTML = '<b class="bad-text">❌ Le poêle n\'est pas encore visible.</b> Attendez 2 minutes et réessayez. '
+          + "Sinon : redémarrez la box, vérifiez qu'elle émet en 2,4 GHz, rapprochez-la du poêle (ou ajoutez un "
+          + "répéteur), puis recommencez depuis l'étape 1.";
+      }
+    } catch (err) {
+      box.innerHTML = `<b class="bad-text">❌ ${err.message}</b>`;
+    } finally {
+      act.disabled = false;
+    }
+  }
 });
 
 // ---------------------------------------------------------------- économies

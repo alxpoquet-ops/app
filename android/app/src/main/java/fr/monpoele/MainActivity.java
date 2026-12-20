@@ -117,6 +117,46 @@ public class MainActivity extends Activity {
             return "asked";
         }
 
+        /** Ouvre Easy Connect Plus (ou le Play Store si elle n'est pas installée) : "opened" ou "store". */
+        @JavascriptInterface
+        public String openStoveApp() {
+            Intent launch = null;
+            Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+            for (android.content.pm.ResolveInfo ri : getPackageManager().queryIntentActivities(main, 0)) {
+                String pkg = ri.activityInfo.packageName;
+                String label = String.valueOf(ri.loadLabel(getPackageManager()));
+                if (pkg.startsWith("com.micronovasrl") && label.toLowerCase(java.util.Locale.ROOT).contains("easy connect")) {
+                    launch = getPackageManager().getLaunchIntentForPackage(pkg);
+                    if (label.toLowerCase(java.util.Locale.ROOT).contains("plus")) break;
+                }
+            }
+            final Intent target = launch;
+            runOnUiThread(() -> {
+                try {
+                    if (target != null) {
+                        startActivity(target);
+                    } else {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=Easy%20Connect%20Plus%20Micronova&c=apps")));
+                    }
+                } catch (Exception e) {
+                    startActivity(new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://play.google.com/store/search?q=Easy%20Connect%20Plus%20Micronova&c=apps")));
+                }
+            });
+            return target != null ? "opened" : "store";
+        }
+
+        @JavascriptInterface
+        public void openWifiSettings() {
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS));
+                } catch (Exception e) {
+                    startActivity(new Intent(Settings.ACTION_WIRELESS_SETTINGS));
+                }
+            });
+        }
+
         @JavascriptInterface
         public String version() {
             return BuildConfig.VERSION_NAME;

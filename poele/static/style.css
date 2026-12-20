@@ -192,3 +192,24 @@ code { background: #111; padding: 6px 8px; border-radius: 8px; font-size: .78rem
 .note.warn { background: #4a3a14; color: #ffe2a8; margin: 10px 0; }
 .toggle-row + .toggle-row { margin-top: 14px; }
 .sub-title { font-weight: 700; margin: 18px 0 10px; }
+
+/* ---------- Wi-Fi du poêle ---------- */
+.wifi-alert { margin-top: 14px; padding: 18px; border-radius: var(--radius); background: #4a1d1f; color: #ffd6d6; }
+.wifi-alert-title { font-size: 1.3rem; font-weight: 800; margin-bottom: 4px; }
+.wifi-alert .wide-btn { margin-top: 12px; }
+.ok-text { color: #7be39a; }
+.bad-text { color: #ff9a9d; }
+.wizard { width: min(520px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; margin: 0; text-align: left; }
+.wizard-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 1.1rem; }
+.small-icon { width: 44px; height: 44px; font-size: 1.2rem; flex-shrink: 0; }
+.wizard-progress { height: 6px; background: var(--card2); border-radius: 3px; margin: 12px 0 16px; overflow: hidden; }
+.wizard-progress i { display: block; height: 100%; background: var(--orange); transition: width .2s; }
+.wizard-body h3 { margin: 0 0 10px; font-size: 1.25rem; }
+.wizard-body p, .wizard-body li { line-height: 1.45; }
+.wizard-body ul { padding-left: 20px; margin: 8px 0; }
+.wizard-body .step-num { display: inline-block; color: var(--orange2); font-weight: 800; margin-bottom: 6px; }
+.wizard-body .tip { background: var(--card2); border-radius: 12px; padding: 12px; margin: 12px 0; font-size: .92rem; }
+.wizard-body .key { background: #23466f; color: #cfe3ff; border-radius: 6px; padding: 1px 6px; font-weight: 700; white-space: nowrap; }
+.wizard-body .wide-btn { margin-top: 10px; }
+.wizard-nav { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 10px; margin-top: 16px; }
+.wizard-nav .wide-btn { margin: 0; }

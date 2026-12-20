@@ -8,7 +8,7 @@ import logging
 import time
 
 from . import registers as R
-from .agua import AguaError
+from .agua import AguaAuthError, AguaError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,6 +54,9 @@ class StoveService:
         self.lock = asyncio.Lock()
         self.listeners = []  # fonctions appelées après chaque lecture
         self._wake = asyncio.Event()
+        self.offline = False             # le poêle ne répond plus au cloud (Wi-Fi coupé ?)
+        self.last_ok: float | None = None
+        self._online_checked = 0.0
         self._on_since: float | None = None
         self._off_since: float | None = time.time()
 
@@ -71,8 +74,19 @@ class StoveService:
     async def refresh(self):
         if self.device is None:
             await self.connect()
-        async with self.lock:
-            raw = await self.backend.read(self.device)
+        try:
+            async with self.lock:
+                raw = await self.backend.read(self.device)
+        except AguaAuthError:
+            raise
+        except AguaError:
+            await self.check_online()
+            if not self.device.online:
+                self.offline = True
+                raise AguaError("Le poêle est déconnecté du Wi-Fi : le cloud ne le voit plus. "
+                                "Réglages → « Reconnecter le poêle au Wi-Fi ».") from None
+            raise
+        self.device.online, self.offline, self.last_ok = True, False, time.time()
         values = {}
         for key, reg in self.device.registers.items():
             if "offset" in reg:
@@ -92,6 +106,23 @@ class StoveService:
                 await listener()
             except Exception:  # une automatisation ne doit pas casser la lecture
                 _LOGGER.exception("Erreur dans une automatisation")
+
+    async def check_online(self, force=False):
+        """Demande au cloud si le poêle est connecté (au plus toutes les 2 min, sauf si forcé)."""
+        if self.device is None or not hasattr(self.backend, "online_status"):
+            return
+        if not force and time.time() - self._online_checked < 120:
+            return
+        self._online_checked = time.time()
+        try:
+            async with self.lock:
+                status = await self.backend.online_status()
+        except AguaError as err:
+            _LOGGER.info("État Wi-Fi du poêle inconnu : %s", err)
+            return
+        if self.device.id_device in status:
+            self.device.online = status[self.device.id_device]
+            self.offline = not self.device.online
 
     def request_refresh(self):
         self._wake.set()
@@ -245,6 +276,11 @@ class StoveService:
                 "min": power_reg.get("set_min", 1) if power_reg else 1,
                 "max": power_reg.get("set_max", 5) if power_reg else 5,
             } if power_reg else None,
+            "wifi": {
+                "online": bool(dev.online) and not self.offline if dev else None,
+                "last_ok": dt.datetime.fromtimestamp(self.last_ok).isoformat(timespec="minutes")
+                if self.last_ok else None,
+            },
             "alarm": {
                 "code": alarm_value,
                 "label": alarm_label,

@@ -217,6 +217,11 @@ class AguaCloud:
             result.append(device)
         return result
 
+    async def online_status(self) -> dict:
+        """État de connexion de chaque poêle vu par le cloud : {id_device: True/False} (requête légère)."""
+        data = await self._call("POST", "/deviceList", {})
+        return {dev["id_device"]: bool(dev.get("is_online")) for dev in data.get("device", [])}
+
     async def _registers_map(self, device: DeviceInfo) -> dict:
         data = await self._call(
             "POST",

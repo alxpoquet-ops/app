@@ -189,6 +189,18 @@ final class AguaCloud implements Backend {
 
     // ---------------------------------------------------------------- poêles
     @Override
+    public Map<String, Boolean> onlineStatus() throws Exception {
+        JSONObject data = call("POST", "/deviceList", new JSONObject(), true);
+        JSONArray list = data.optJSONArray("device");
+        Map<String, Boolean> out = new java.util.HashMap<>();
+        for (int i = 0; list != null && i < list.length(); i++) {
+            JSONObject dev = list.getJSONObject(i);
+            out.put(dev.getString("id_device"), dev.optBoolean("is_online", false));
+        }
+        return out;
+    }
+
+    @Override
     public List<Device> devices() throws Exception {
         JSONObject data = call("POST", "/deviceList", new JSONObject(), true);
         JSONArray list = data.optJSONArray("device");

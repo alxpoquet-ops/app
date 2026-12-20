@@ -130,6 +130,26 @@ tourne, votre choix est gardé **jusqu'au prochain créneau**, puis le programme
 
 ---
 
+## 📡 Poêle déconnecté du Wi-Fi ?
+
+L'appli le détecte toute seule : un bandeau rouge **« Poêle déconnecté du Wi-Fi »** apparaît, avec l'heure
+du dernier contact, et les boutons de commande sont bloqués tant que le poêle ne répond pas.
+Le bouton **« Reconnecter le poêle »** (aussi dans Réglages → Wi-Fi du poêle) ouvre un assistant pas à pas,
+qui suit la notice officielle du kit Wi-Fi Freepoint / Easy Connect Plus :
+
+1. vérifier le poêle sous tension, le sélecteur du module sur **WIFI** et une box qui émet en **2,4 GHz** ;
+2. dans **Easy Connect Plus** : ⋮ à côté du poêle → « Configurer le Wi-Fi » → « Configurer via Wi-Fi » ;
+3. connecter le téléphone au réseau **NAVEL_xxxxxx** (le module du poêle) ;
+4. « Se connecter et continuer » → « Continuer sans Internet » ;
+5. choisir sa box et taper son mot de passe ;
+6. remettre le téléphone sur la box ;
+7. « X » en haut à droite → « Configuration terminée » ;
+8. « Vérifier la connexion » dans Mon Poêle.
+
+Sur Android, l'assistant ouvre directement Easy Connect Plus (ou le Play Store si elle n'est pas installée)
+et les réglages Wi-Fi du téléphone. Seule l'appli officielle sait configurer le module Wi-Fi : Mon Poêle
+reprend la main dès que le poêle est reconnecté. Le mot de passe de votre box n'est jamais demandé par Mon Poêle.
+
 ## 💶 Économies automatiques (rien à régler)
 
 Vous indiquez seulement **de telle heure à telle heure, tant de degrés**. L'appli fait le reste

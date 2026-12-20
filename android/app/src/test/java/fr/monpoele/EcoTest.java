@@ -145,4 +145,24 @@ public class EcoTest {
         assertEquals(8, e.getDouble("bag_price"), 1e-9);
         assertFalse(e.getBoolean("auto_power"));
     }
+
+    @Test
+    public void wifiOffline() throws Exception {
+        DemoStove demo = new DemoStove();
+        Stove s = new Stove(demo, store, 50, "");
+        s.refresh();
+        assertTrue(s.state().getJSONObject("wifi").getBoolean("online"));
+        demo.setOnline(false);
+        try {
+            s.refresh();
+            org.junit.Assert.fail("le poêle hors ligne aurait dû être signalé");
+        } catch (Backend.StoveException e) {
+            assertTrue(e.getMessage().contains("déconnecté du Wi-Fi"));
+        }
+        assertFalse(s.state().getJSONObject("wifi").getBoolean("online"));
+        demo.setOnline(true);
+        s.checkOnline(true);
+        s.refresh();
+        assertTrue(s.state().getJSONObject("wifi").getBoolean("online"));
+    }
 }

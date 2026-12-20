@@ -29,6 +29,11 @@
   <main>
     <!-- ============================== POÊLE ============================== -->
     <section id="page-home" class="page active">
+      <div id="wifi-alert" class="wifi-alert hidden">
+        <div class="wifi-alert-title">📡 Poêle déconnecté du Wi-Fi</div>
+        <div id="wifi-alert-sub" class="small"></div>
+        <button class="wide-btn primary" data-wifi-help>Reconnecter le poêle</button>
+      </div>
       <div id="status" class="status off">
         <span id="status-icon" class="status-icon">●</span>
         <span id="status-text">…</span>
@@ -198,6 +203,12 @@
 
     <!-- ============================= RÉGLAGES ============================ -->
     <section id="page-settings" class="page">
+      <div class="card">
+        <div class="card-title">📡 Wi-Fi du poêle</div>
+        <div id="wifi-status" class="big-line">…</div>
+        <div id="wifi-last" class="muted small"></div>
+        <button class="wide-btn secondary" data-wifi-help>🔧 Reconnecter le poêle au Wi-Fi</button>
+      </div>
       <div class="card hidden" id="android-card">
         <div class="card-title">📱 Cette application</div>
         <div class="sensors"><div>Compte</div><div id="acc-current">…</div></div>
@@ -304,6 +315,22 @@
       <button class="wide-btn secondary hidden" type="button" id="btn-setup-cancel">Annuler</button>
       <div id="setup-error" class="error"></div>
     </form>
+  </div>
+
+  <!-- Assistant : reconnecter le poêle au Wi-Fi (notice Easy Connect Plus, Freepoint) -->
+  <div id="wifi-help" class="overlay hidden">
+    <div class="card wizard">
+      <div class="wizard-head">
+        <b>📡 Reconnecter le poêle au Wi-Fi</b>
+        <button class="icon-btn small-icon" id="wifi-close" aria-label="Fermer">✕</button>
+      </div>
+      <div class="wizard-progress"><i id="wifi-bar"></i></div>
+      <div id="wifi-step" class="wizard-body"></div>
+      <div class="wizard-nav">
+        <button class="wide-btn secondary" id="wifi-prev">← Retour</button>
+        <button class="wide-btn primary" id="wifi-next">Suivant →</button>
+      </div>
+    </div>
   </div>
 
   <div id="toast" class="toast hidden"></div>

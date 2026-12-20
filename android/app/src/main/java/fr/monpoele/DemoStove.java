@@ -64,6 +64,16 @@ final class DemoStove implements Backend {
         return Collections.singletonList(device);
     }
 
+    @Override
+    public Map<String, Boolean> onlineStatus() {
+        return Collections.singletonMap(device.idDevice, device.online);
+    }
+
+    /** Tests : simule un module Wi-Fi qui décroche. */
+    void setOnline(boolean online) {
+        device.online = online;
+    }
+
     private synchronized void simulate() {
         long now = System.currentTimeMillis();
         double dt = Math.min((now - last) / 1000.0, 600);
@@ -105,7 +115,8 @@ final class DemoStove implements Backend {
     }
 
     @Override
-    public synchronized Map<Integer, Integer> read(Device d) {
+    public synchronized Map<Integer, Integer> read(Device d) throws StoveException {
+        if (!device.online) throw new StoveException("Le poêle ne répond pas (délai dépassé). Est-il connecté au wifi ?");
         simulate();
         Map<Integer, Integer> m = new HashMap<>();
         m.put(33, status);

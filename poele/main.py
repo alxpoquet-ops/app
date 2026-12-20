@@ -150,6 +150,16 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
         await run(automation.user_power_level(int(body.value)))
         return full_state()
 
+    @app.post("/api/wifi/check")
+    async def wifi_check():
+        """Bouton « Vérifier la connexion » de l'assistant Wi-Fi."""
+        await run(stove.check_online(force=True))
+        try:
+            await stove.refresh()
+        except AguaError as err:
+            stove.error = str(err)
+        return full_state()
+
     @app.post("/api/efficiency/cleaned")
     async def cleaned():
         automation.mark_cleaned()

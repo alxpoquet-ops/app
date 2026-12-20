@@ -57,6 +57,9 @@ final class Stove {
     long updatedAt;
     String error;
     private long onSince, offSince = System.currentTimeMillis();
+    volatile boolean offline;      // le poêle ne répond plus au cloud (Wi-Fi coupé ?)
+    volatile long lastOk;
+    private volatile long onlineChecked;
 
     Stove(Backend backend, Store store, int eepromLimit, String deviceName) {
         this.backend = backend;
@@ -87,9 +90,27 @@ final class Stove {
         net.lock();
         try {
             raw = backend.read(device);
+        } catch (Backend.AuthException e) {
+            throw e;
+        } catch (Backend.StoveException e) {
+            net.unlock();
+            try {
+                checkOnline(false);
+            } finally {
+                net.lock();
+            }
+            if (!device.online) {
+                offline = true;
+                throw new Backend.StoveException("Le poêle est déconnecté du Wi-Fi : le cloud ne le voit plus. "
+                    + "Réglages → « Reconnecter le poêle au Wi-Fi ».");
+            }
+            throw e;
         } finally {
             net.unlock();
         }
+        device.online = true;
+        offline = false;
+        lastOk = System.currentTimeMillis();
         synchronized (this) {
             Map<String, Double> v = new HashMap<>();
             for (Map.Entry<String, JSONObject> e : device.registers.entrySet()) {
@@ -115,6 +136,27 @@ final class Stove {
                 l.afterRefresh();
             } catch (Exception ignored) {
             }
+        }
+    }
+
+    /** Demande au cloud si le poêle est connecté (au plus toutes les 2 min, sauf si forcé). */
+    void checkOnline(boolean force) {
+        if (device == null) return;
+        if (!force && System.currentTimeMillis() - onlineChecked < 120_000) return;
+        onlineChecked = System.currentTimeMillis();
+        Map<String, Boolean> status;
+        net.lock();
+        try {
+            status = backend.onlineStatus();
+        } catch (Exception e) {
+            return;
+        } finally {
+            net.unlock();
+        }
+        Boolean on = status == null ? null : status.get(device.idDevice);
+        if (on != null) {
+            device.online = on;
+            offline = !on;
         }
     }
 
@@ -258,6 +300,11 @@ final class Stove {
         JSONObject power = register("power_set");
         s.put("power", power == null ? JSONObject.NULL : new JSONObject().put("value", Num.json(values.get("power_set")))
             .put("min", power.optInt("set_min", 1)).put("max", power.optInt("set_max", 5)));
+        s.put("wifi", new JSONObject()
+            .put("online", device == null ? JSONObject.NULL : (Object) (device.online && !offline))
+            .put("last_ok", lastOk == 0 ? JSONObject.NULL
+                : LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(lastOk), ZoneId.systemDefault())
+                    .format(DateTimeFormatter.ISO_LOCAL_DATE_TIME).substring(0, 16)));
         Double alarm = values.get("alarms_get");
         JSONObject alarmReg = register("alarms_get");
         s.put("alarm", new JSONObject().put("code", Num.json(alarm))
