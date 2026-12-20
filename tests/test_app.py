@@ -480,3 +480,59 @@ def test_power_alarm_dosage_api(tmp_path):
         client.post("/api/refresh")
         client.post("/api/power", json={"on": False, "now": True})
         assert stove.backend.status == 6
+
+
+# ------------------------------------------------- modèle thermique appris
+def test_thermal_model(tmp_path):
+    eff = Efficiency(Store(str(tmp_path)))
+    t = dt.datetime(2026, 12, 14, 6, 0).timestamp()
+    eff.sample(t, "off", 0, 18.0, 20, 21, ECO, 1, 5)
+    g0 = eff.gains()
+    assert g0[1] < g0[3] < g0[5]                           # avant apprentissage : d'après les granulés
+    # 3 h stables à puissance 2 : la pièce monte de 0,5 °C/h, pertes par défaut 1 °C/h → gain ≈ 1,5 °C/h
+    room = 18.0
+    for _ in range(180):
+        t += 60
+        room += 0.5 / 60
+        eff.sample(t, "heating", 2, room, 120, 22, ECO, 1, 5)
+    g = eff.gains()
+    assert eff.learn["gain"]["2"]["n"] >= 2 and abs(g[2] - 1.5) < 0.15
+    assert g[1] < g[2] <= g[3] <= g[5]
+    # maintenir 21 °C (pertes 1 °C/h) : la plus petite puissance qui couvre 1 °C/h
+    p, need = eff.power_needed(21, 21)
+    assert need == 1.0 and g[p] >= 1.0 and (p == 1 or g[p - 1] < 1.0)
+    assert eff.power_needed(21, 17)[0] == 5               # gros écart : pleine puissance
+    assert eff.eta_minutes(21, 20, 2) == pytest.approx(60 / 0.5, rel=0.1)
+    # météo prévue : plus froid dehors → préchauffage plus long
+    eff.learn.update(loss_k=0.08, loss_n=3)
+    now = int(time.time())
+    eff.outdoor = {"temp": 5.0, "t": now, "hourly": [[int(now), 5.0], [int(now) + 3600, 10.0], [int(now) + 7200, -5.0]]}
+    assert eff.outdoor_at(now + 1800) == pytest.approx(7.5)
+    assert eff.preheat_minutes(3, False, room=17, at=now + 7200) > eff.preheat_minutes(3, False, room=17, at=now + 3600)
+    report = eff.report(ECO, {"room": 20, "target": 21, "pmin": 1, "pmax": 5, "level": 2, "phase": "heating"})
+    assert report["learned"]["model"]["hold"]["power"] >= 1 and report["learned"]["model"]["forecast"]
+
+
+def test_outdoor_forecast_parsing(tmp_path):
+    eff = Efficiency(Store(str(tmp_path)))
+
+    class Resp:
+        def __init__(self, data):
+            self.data = data
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self.data
+
+    class Client:
+        async def get(self, url, params=None):
+            if "geocoding" in url:
+                return Resp({"results": [{"name": "Lyon", "latitude": 45.7, "longitude": 4.8}]})
+            assert params["timeformat"] == "unixtime" and params["hourly"] == "temperature_2m"
+            return Resp({"current": {"temperature_2m": 3.5},
+                         "hourly": {"time": [1000, 4600, 8200], "temperature_2m": [3.0, None, 1.0]}})
+
+    run(eff.update_outdoor(Client(), "Lyon"))
+    assert eff.outdoor["temp"] == 3.5 and eff.outdoor["hourly"] == [[1000, 3.0], [8200, 1.0]]

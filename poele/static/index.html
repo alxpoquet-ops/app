@@ -61,6 +61,7 @@
         <div class="muted">Température de la pièce</div>
         <div class="big-temp"><span id="room-temp">--</span><span class="deg">°C</span></div>
         <div id="room-source" class="muted small"></div>
+        <div id="prediction" class="prediction hidden"></div>
       </div>
 
       <button id="btn-power" class="power-btn on" disabled>
@@ -187,6 +188,10 @@
         <div id="eco-temps" class="sensors"></div>
 
         <div class="sub-title">🧠 Ce que l'appli a appris de votre maison</div>
+        <p class="muted small">L'appli construit un modèle de votre maison : à quelle vitesse elle perd sa chaleur
+          selon le froid dehors, et combien chaque puissance du poêle la réchauffe. Elle s'en sert pour choisir la
+          puissance la plus basse qui suffit, allumer juste à temps d'après la météo prévue et prévoir l'heure où
+          la pièce sera chaude. Plus le poêle tourne, plus le modèle est précis.</p>
         <div id="eco-learned" class="sensors"></div>
 
         <div class="sub-title">⚙️ Automatismes</div>

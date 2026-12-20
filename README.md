@@ -163,6 +163,25 @@ pour brûler le moins de granulés possible :
 | 💤 **Pas de rallumage inutile** | Si deux créneaux sont séparés de moins d'une heure, le poêle reste au ralenti (2 °C de moins) au lieu de s'éteindre et se rallumer. Un allumage consomme (résistance d'environ 300 W, granulés brûlés à faible rendement) et use la bougie. |
 | 🧹 **Surveillance de l'encrassement** | La température des fumées est mémorisée à chaque puissance. Si elle monte de 15 °C par rapport à la référence, l'appli conseille un nettoyage. Après nettoyage, appuyez sur « J'ai nettoyé le poêle ». |
 
+### 🧠 Le modèle de votre maison (l'« IA » de l'appli)
+
+L'appli apprend toute seule comment votre maison se comporte, sans Internet ni abonnement :
+
+- **les pertes** : à quelle vitesse la maison refroidit poêle éteint, selon l'écart avec dehors ;
+- **le gain de chaque puissance** : combien de °C par heure chaque puissance apporte réellement, mesuré
+  pendant la chauffe stable, en tenant compte des pertes du moment.
+
+Elle s'en sert pour :
+
+- choisir **la puissance la plus basse** qui couvre les pertes et rattrape l'écart en une heure environ ;
+- **allumer juste à temps** d'après la **météo prévue** à l'heure du créneau (prévisions horaires
+  Open-Meteo, si une ville est indiquée) : plus tôt quand il gèlera, plus tard quand il fera doux ;
+- afficher **l'heure où la pièce sera chaude** (« 21 °C prévus vers 19:14 ») ;
+- repérer l'**intersaison**, quand même la puissance 1 apporte plus que les pertes.
+
+Tant que rien n'est mesuré, elle part d'estimations prudentes, puis le modèle s'affine à chaque
+chauffe. Ce qu'elle a appris et la précision du modèle sont visibles dans Économies → Avancé.
+
 L'onglet **Économies** montre les granulés brûlés (kg et €) aujourd'hui, sur 7 jours et sur 30 jours,
 le nombre d'allumages, le rendement estimé et des conseils. Il ne demande aucun réglage. Dans
 « Avancé » (facultatif), vous pouvez indiquer le prix du sac, la consommation de votre poêle (voir sa notice)

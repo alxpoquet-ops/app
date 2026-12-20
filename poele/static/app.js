@@ -144,6 +144,9 @@ function render() {
     $("#room-source").textContent = th.enabled ? "⚠️ Thermomètre sans nouvelles : sonde du poêle utilisée" : "Sonde du poêle";
   }
 
+  $("#prediction").classList.toggle("hidden", !a.prediction);
+  $("#prediction").textContent = a.prediction ? "⏱️ " + a.prediction : "";
+
   // bouton marche
   const wantOn = wantsHeat();
   const btn = $("#btn-power");
@@ -706,6 +709,20 @@ function renderEco(e) {
     ["Montée en température", `${fmt(l.heat_rate)} °C/h${l.heat_known ? "" : " (valeur de départ)"}`],
     ["Refroidissement poêle éteint", `${fmt(l.cool_rate)} °C/h${l.cool_known ? "" : " (valeur de départ)"}`],
   ];
+  const m = l.model;
+  if (m) {
+    learned.push(["Précision du modèle", `${m.confidence} %${m.confidence < 50 ? " (en apprentissage)" : ""}`]);
+    if (m.loss_per_10 != null) learned.push(["Pertes de la maison", `${fmt(m.loss_per_10)} °C/h par 10 °C d'écart avec dehors`]);
+    for (const g of m.gains) {
+      learned.push([`Puissance ${g.level}`, `+${fmt(g.g)} °C/h${g.known ? " (mesuré)" : " (estimé)"}`]);
+    }
+    if (m.hold) {
+      learned.push([`Pour tenir ${fmt(m.hold.target)} °C`, `puissance ${m.hold.power} (besoin ${fmt(m.hold.need)} °C/h`
+        + `${m.hold.out != null ? `, ${fmt(m.hold.out)} °C dehors` : ""})`]);
+      if (m.hold.too_strong) learned.push(["Intersaison", "même la puissance mini chauffe trop : cycles marche/arrêt"]);
+    }
+    learned.push(["Météo prévue", m.forecast ? "utilisée pour le préchauffage" : "indiquez votre ville ci-dessous"]);
+  }
   if (e.outdoor) {
     learned.push(["Extérieur", e.outdoor.temp != null ? `${fmt(e.outdoor.temp)} °C${e.outdoor.label ? " · " + e.outdoor.label : ""}`
       : (e.outdoor.error || "en attente de la météo…")]);

@@ -315,7 +315,7 @@ final class Automation implements Stove.Listener {
         if (eco.optBoolean("anticipate", true) && warmer) {
             Double lead = null;
             if (room != null && room < upTemp - 0.3) {
-                lead = Math.min(eco.optDouble("max_preheat_minutes", 120), efficiency.preheatMinutes(upTemp - room, stoveOn));
+                lead = Math.min(eco.optDouble("max_preheat_minutes", 120), efficiency.preheatMinutes(upTemp - room, stoveOn, room, atTs));
             }
             boolean latched = preheatFor != null && preheatFor == atTs;
             if (latched || (lead != null && left <= lead)) {
@@ -384,10 +384,11 @@ final class Automation implements Stove.Listener {
         if (room == null) return;
         int[] pl = stove.powerLimits();
         double gap = temp - room;
-        int want = Efficiency.powerForGap(gap, pl[0], pl[1]);
+        double[] needed = efficiency.powerNeeded(temp, room, System.currentTimeMillis() / 1000.0);
+        int want = (int) needed[0];
         Double current = stove.values.get("power_set");
         String gapText = (gap > 0 ? "+" : "") + Num.fr(Math.round(gap * 10) / 10.0);
-        powerNote = "Puissance auto : " + want + " sur " + pl[1] + " (écart " + gapText + " °C)";
+        powerNote = "Puissance auto : " + want + " sur " + pl[1] + " (écart " + gapText + " °C, besoin " + Num.fr(needed[1]) + " °C/h)";
         if (current != null && current.intValue() == want) return;
         long since = System.currentTimeMillis() - lastPowerChange;
         boolean boost = current != null && want > current && gap > 2 && since >= POWER_BOOST_INTERVAL_MS;
@@ -402,6 +403,25 @@ final class Automation implements Stove.Listener {
         action("Puissance " + (current == null ? "?" : Num.fr(current)) + " → " + want + " (écart " + gapText + " °C)");
     }
 
+    Double heatTarget() throws Exception {
+        JSONObject g = goal(LocalDateTime.now());
+        return Boolean.FALSE.equals(goalOn(g)) ? null : Num.opt(g, "temp");
+    }
+
+    /** « 21 °C prévus vers 07:40 » : quand la pièce sera chaude à la puissance actuelle (modèle appris). */
+    String prediction() throws Exception {
+        String phase = stove.phase();
+        Double target = heatTarget(), room = controlTemp();
+        if (!(phase.equals("starting") || phase.equals("heating")) || target == null || room == null || room >= target - 0.2) return null;
+        Integer level = stove.powerLevel();
+        int lv = level == null || level == 0 ? stove.powerLimits()[1] : level;
+        Double minutes = efficiency.etaMinutes(target, room, lv, System.currentTimeMillis() / 1000.0);
+        if (minutes == null) return "À cette puissance, la pièce n'atteindra pas " + Num.fr(target) + " °C";
+        if (phase.equals("starting")) minutes += 10;
+        LocalDateTime at = LocalDateTime.now().plusMinutes(Math.round(minutes));
+        return String.format(Locale.FRANCE, "%s °C prévus vers %02d:%02d", Num.fr(target), at.getHour(), at.getMinute());
+    }
+
     JSONObject efficiencyState() throws Exception {
         int[] pl = stove.powerLimits();
         Double ext = externalTemp();
@@ -409,7 +429,8 @@ final class Automation implements Stove.Listener {
         JSONObject ctx = new JSONObject().put("program", program()).put("therm_used", ext != null)
             .put("probe", Num.json(stove.roomTemp())).put("ext", Num.json(ext)).put("room", Num.json(controlTemp()))
             .put("phase", stove.phase()).put("level", level == null ? JSONObject.NULL : level)
-            .put("pmin", pl[0]).put("pmax", pl[1]).put("flue", Num.json(stove.flueTemp()));
+            .put("pmin", pl[0]).put("pmax", pl[1]).put("flue", Num.json(stove.flueTemp()))
+            .put("target", Num.json(heatTarget()));
         JSONObject report = efficiency.report(eco(), ctx, System.currentTimeMillis() / 1000.0);
         JSONArray temps = new JSONArray();
         temps.put(new JSONObject().put("label", "Pièce (sonde du poêle)").put("value", Num.json(stove.roomTemp())));
@@ -839,6 +860,7 @@ final class Automation implements Stove.Listener {
         }
         Boolean on = goalOn(g);
         JSONObject ash = ashState();
+        String pred = prediction();
         JSONObject th = thermometer.state();
         th.put("enabled", therm().optBoolean("enabled")).put("mode", therm().optString("mode"))
             .put("name", therm().optString("name")).put("used", externalTemp() != null);
@@ -847,6 +869,7 @@ final class Automation implements Stove.Listener {
             .put("goal", new JSONObject().put("on", on == null ? JSONObject.NULL : on)
                 .put("temp", Num.json(Num.opt(g, "temp"))).put("reason", g.optString("reason")).put("text", describeGoal(g)))
             .put("next", next)
+            .put("prediction", pred == null ? JSONObject.NULL : pred)
             .put("override", overrideActive() != null)
             .put("thermometer", th)
             .put("regulation", regulation == null ? JSONObject.NULL : regulation)

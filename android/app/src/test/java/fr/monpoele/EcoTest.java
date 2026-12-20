@@ -267,4 +267,46 @@ public class EcoTest {
         assertEquals(0.3, e.getDouble("mild_overshoot"), 1e-9);
         assertTrue(Api.validateEconomy(new JSONObject()).getBoolean("mild_cycle"));
     }
+
+    // ------------------------------------------------- modèle thermique appris
+    @Test
+    public void thermalModel() throws Exception {
+        Efficiency eff = new Efficiency(store);
+        JSONObject eco = Store.defaultSettings().getJSONObject("economy");
+        double t = MONDAY.withHour(6).atZone(ZoneId.systemDefault()).toEpochSecond();
+        eff.sample(t, "off", 0, 18.0, 20.0, 21.0, eco, 1, 5);
+        java.util.Map<Integer, Double> g0 = eff.gains();
+        assertTrue(g0.get(1) < g0.get(3) && g0.get(3) < g0.get(5));
+        double room = 18.0;
+        for (int i = 0; i < 180; i++) {          // 3 h à puissance 2 : +0,5 °C/h, pertes 1 °C/h → gain 1,5
+            t += 60;
+            room += 0.5 / 60;
+            eff.sample(t, "heating", 2, room, 120.0, 22.0, eco, 1, 5);
+        }
+        java.util.Map<Integer, Double> g = eff.gains();
+        assertTrue(eff.learn.getJSONObject("gain").getJSONObject("2").getInt("n") >= 2);
+        assertEquals(1.5, g.get(2), 0.15);
+        assertTrue(g.get(1) < g.get(2) && g.get(2) <= g.get(3) && g.get(3) <= g.get(5));
+        double now = System.currentTimeMillis() / 1000.0;
+        double[] hold = eff.powerNeeded(21, 21, now);
+        assertEquals(1.0, hold[1], 1e-9);
+        int p = (int) hold[0];
+        assertTrue(g.get(p) >= 1.0 && (p == 1 || g.get(p - 1) < 1.0));
+        assertEquals(5, (int) eff.powerNeeded(21, 17, now)[0]);
+        assertEquals(120, eff.etaMinutes(21, 20, 2, now), 12);
+        // météo prévue : plus froid dehors → préchauffage plus long
+        eff.learn.put("loss_k", 0.08).put("loss_n", 3);
+        long n = (long) now;
+        JSONObject o = new JSONObject();
+        Efficiency.parseForecast(o, new JSONObject().put("current", new JSONObject().put("temperature_2m", 5.0))
+            .put("hourly", new JSONObject().put("time", new org.json.JSONArray().put(n).put(n + 3600).put(n + 7200))
+                .put("temperature_2m", new org.json.JSONArray().put(5.0).put(10.0).put(-5.0))));
+        eff.outdoor = o;
+        assertEquals(7.5, eff.outdoorAt(n + 1800), 1e-9);
+        assertTrue(eff.preheatMinutes(3, false, 17, n + 7200) > eff.preheatMinutes(3, false, 17, n + 3600));
+        JSONObject ctx = new JSONObject().put("room", 20).put("target", 21).put("pmin", 1).put("pmax", 5).put("level", 2)
+            .put("phase", "heating").put("program", new JSONObject()).put("therm_used", false);
+        JSONObject model = eff.report(eco, ctx, now).getJSONObject("learned").getJSONObject("model");
+        assertTrue(model.getJSONObject("hold").getInt("power") >= 1 && model.getBoolean("forecast"));
+    }
 }

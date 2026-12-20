@@ -6,7 +6,7 @@ import datetime as dt
 import logging
 import time
 
-from .efficiency import Efficiency, power_for_gap
+from .efficiency import Efficiency
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -258,7 +258,7 @@ class Automation:
             lead = None
             if room is not None and room < up_temp - 0.3:
                 lead = min(float(eco.get("max_preheat_minutes", 120)),
-                           self.efficiency.preheat_minutes(up_temp - room, stove_on))
+                           self.efficiency.preheat_minutes(up_temp - room, stove_on, room=room, at=at_ts))
             if self.preheat_for == at_ts or (lead is not None and left <= lead):
                 if commit and self.preheat_for != at_ts:
                     self.preheat_for = at_ts
@@ -314,10 +314,11 @@ class Automation:
             return
         pmin, pmax = stove.power_limits()
         gap = float(goal["temp"]) - room
-        want = power_for_gap(gap, pmin, pmax)
+        want, need = self.efficiency.power_needed(float(goal["temp"]), room)
         current = stove.values.get("power_set")
         sign = "+" if gap > 0 else ""
-        self.power_note = f"Puissance auto : {want} sur {pmax} (écart {sign}{_fmt(round(gap, 1))} °C)"
+        self.power_note = (f"Puissance auto : {want} sur {pmax} (écart {sign}{_fmt(round(gap, 1))} °C, "
+                           f"besoin {_fmt(need)} °C/h)")
         if isinstance(current, (int, float)) and int(current) == want:
             return
         since = time.time() - self.last_power_change
@@ -333,6 +334,24 @@ class Automation:
         before = _fmt(current) if isinstance(current, (int, float)) else "?"
         self._action(f"Puissance {before} → {want} (écart {sign}{_fmt(round(gap, 1))} °C)")
 
+    def _heat_target(self):
+        g = self.goal()
+        return float(g["temp"]) if g["on"] is not False and g["temp"] is not None else None
+
+    def prediction(self):
+        """« 21 °C vers 07:40 » : quand la pièce sera chaude à la puissance actuelle (modèle appris)."""
+        stove, target, room = self.stove, self._heat_target(), self.control_temp()
+        if stove.phase() not in ("starting", "heating") or target is None or room is None or room >= target - 0.2:
+            return None
+        level = stove.power_level() or stove.power_limits()[1]
+        minutes = self.efficiency.eta_minutes(target, room, level)
+        if minutes is None:
+            return f"À cette puissance, la pièce n'atteindra pas {_fmt(target)} °C"
+        if stove.phase() == "starting":
+            minutes += 10
+        at = dt.datetime.now() + dt.timedelta(minutes=minutes)
+        return f"{_fmt(target)} °C prévus vers {at:%H:%M}"
+
     def efficiency_state(self) -> dict:
         stove = self.stove
         pmin, pmax = stove.power_limits()
@@ -341,6 +360,7 @@ class Automation:
             "probe": stove.room_temp(), "ext": self.external_temp(), "room": self.control_temp(),
             "phase": stove.phase(), "level": stove.power_level(), "pmin": pmin, "pmax": pmax,
             "flue": stove.flue_temp(),
+            "target": self._heat_target(),
         }
         report = self.efficiency.report(self.eco, ctx)
         temps = [{"label": "Pièce (sonde du poêle)", "value": stove.room_temp()}]
@@ -706,6 +726,7 @@ class Automation:
             "goal": {"on": goal["on"], "temp": goal["temp"], "reason": goal["reason"],
                      "text": describe_goal(goal)},
             "next": nxt,
+            "prediction": self.prediction(),
             "override": self._override_active() is not None,
             "thermometer": {
                 **self.thermometer.state(),

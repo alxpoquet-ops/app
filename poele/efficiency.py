@@ -5,6 +5,12 @@ Tout est calculé à partir de ce que le poêle et les thermomètres donnent :
 - la température de la pièce → vitesse de chauffe et de refroidissement de la maison ;
 - la température des fumées → rendement estimé et encrassement ;
 - la température extérieure (météo, facultatif) → pertes de la maison.
+
+Modèle thermique appris (« l'IA » de l'appli, sans Internet ni abonnement) :
+    vitesse de la pièce (°C/h) = gain du poêle à la puissance p − k × (intérieur − extérieur)
+k (pertes de la maison) s'apprend poêle éteint, le gain de chaque puissance pendant la chauffe.
+Le modèle sert à choisir la puissance la plus basse qui tient l'objectif, à calculer l'heure
+d'allumage du préchauffage d'après la météo prévue, et à prédire l'heure où la pièce sera chaude.
 """
 
 from __future__ import annotations
@@ -26,6 +32,9 @@ FLUE_BASE_SAMPLES = 60         # mesures (≈ 1 h) pour fixer la référence des
 FLUE_ALERT_SAMPLES = 120
 OUTDOOR_MAX_AGE = 3 * 3600
 GAP_STEPS = (0.3, 1.0, 2.0, 3.0)  # écarts (°C) qui font monter d'un cran de puissance
+GAIN_WINDOW = 2400             # secondes de chauffe stable pour une mesure du gain d'une puissance
+GAIN_ALPHA = 0.25
+CATCH_UP_HOURS = 1.0           # rattraper un écart en 1 h environ, pas plus vite (granulés)
 
 GEO_URL = "https://geocoding-api.open-meteo.com/v1/search"
 METEO_URL = "https://api.open-meteo.com/v1/forecast"
@@ -58,6 +67,14 @@ def power_for_gap(gap, pmin, pmax) -> int:
     return int(pmin + int(idx * (pmax - pmin) / len(GAP_STEPS) + 0.5))
 
 
+def lowest_power(gains: dict, need: float, pmin: int, pmax: int) -> int:
+    """Puissance la plus basse dont le gain (°C/h) couvre le besoin."""
+    for p in range(pmin, pmax + 1):
+        if gains.get(p, 0) >= need - 1e-9:
+            return p
+    return pmax
+
+
 def _ema(old, new, alpha):
     return new if old is None else old + alpha * (new - old)
 
@@ -72,7 +89,8 @@ class Efficiency:
         self.store = store
         data = store.load("efficiency", {}) or {}
         self.days: dict = data.get("days", {})
-        self.learn = {"heat_rate": None, "heat_n": 0, "cool_rate": None, "cool_n": 0, "loss_k": None, "loss_n": 0}
+        self.learn = {"heat_rate": None, "heat_n": 0, "cool_rate": None, "cool_n": 0, "loss_k": None, "loss_n": 0,
+                      "gain": {}}
         self.learn.update(data.get("learn", {}))
         self.flue: dict = data.get("flue", {})
         self.cleaned = data.get("cleaned")
@@ -84,6 +102,8 @@ class Efficiency:
         self.heating_since = None
         self.off_since = None
         self.level_since = None
+        self.gain_win = None
+        self.limits = (1, 5, 0.6, 2.0)  # puissance mini/maxi, kg/h mini/maxi (mis à jour à chaque mesure)
         self.saved_at = 0.0
 
     # ----------------------------------------------------------- stockage
@@ -108,6 +128,7 @@ class Efficiency:
     # ------------------------------------------------------------ mesure
     def sample(self, now, phase, level, room, flue, goal_temp, eco, pmin, pmax):
         """Appelé après chaque lecture du poêle (≈ chaque minute)."""
+        self.limits = (int(pmin), int(pmax), float(eco.get("kg_per_hour_min", 0.6)), float(eco.get("kg_per_hour_max", 2.0)))
         prev = self.prev
         if phase == "heating":
             self.heating_since = self.heating_since or now
@@ -121,7 +142,7 @@ class Efficiency:
             return
         elapsed = now - prev["t"]
         if elapsed <= 0 or elapsed > 900:  # trou dans les mesures : on n'invente rien
-            self.heat_win = self.cool_win = None
+            self.heat_win = self.cool_win = self.gain_win = None
             return
 
         # Consommation sur l'intervalle écoulé, d'après l'état précédent.
@@ -142,6 +163,7 @@ class Efficiency:
 
         self._learn_heat(now, phase, room, goal_temp)
         self._learn_cool(now, phase, room)
+        self._learn_gain(now, phase, level, room)
         self._learn_flue(now, phase, level, flue)
         self.save(now=now)
 
@@ -185,6 +207,27 @@ class Efficiency:
                     self.learn["loss_n"] += 1
             self.cool_win = (now, room)
 
+    def _learn_gain(self, now, phase, level, room):
+        """Gain de chaque puissance : montée observée + pertes du moment (chauffe stable seulement)."""
+        stable = (phase == "heating" and level and room is not None
+                  and now - (self.heating_since or now) >= 900 and now - (self.level_since or now) >= 900)
+        if not stable or (self.gain_win and self.gain_win[2] != level):
+            self.gain_win = None
+            if not stable:
+                return
+        if self.gain_win is None:
+            self.gain_win = (now, room, level)
+            return
+        t0, r0, _ = self.gain_win
+        if now - t0 >= GAIN_WINDOW:
+            rate = (room - r0) / ((now - t0) / 3600)
+            gain = rate + self.loss_rate((r0 + room) / 2, now)
+            if -3 < rate < 15 and 0 < gain < 20:
+                e = self.learn.setdefault("gain", {}).setdefault(str(int(level)), {"g": None, "n": 0})
+                e["g"] = _r(_ema(e["g"], gain, GAIN_ALPHA))
+                e["n"] += 1
+            self.gain_win = (now, room, level)
+
     def _learn_flue(self, now, phase, level, flue):
         """Référence de température des fumées par puissance, pour repérer l'encrassement."""
         if (phase != "heating" or flue is None or not level or now - (self.heating_since or now) < 1800
@@ -205,16 +248,61 @@ class Efficiency:
     def heat_rate(self) -> float:
         return max(0.3, self.learn.get("heat_rate") or DEFAULT_HEAT_RATE)
 
-    def cool_rate(self, room=None, now=None) -> float:
-        out = self.outdoor_temp(now)
+    def cool_rate(self, room=None, now=None, out=None) -> float:
+        out = self.outdoor_temp(now) if out is None else out
         k = self.learn.get("loss_k")
         if k and room is not None and out is not None and room > out:
             return max(0.1, k * (room - out))
         return max(0.1, self.learn.get("cool_rate") or DEFAULT_COOL_RATE)
 
-    def preheat_minutes(self, delta, stove_on) -> float:
-        """Temps pour gagner `delta` °C (marge de 10 %, plus l'allumage si besoin)."""
-        return max(0.0, delta) / self.heat_rate() * 60 * 1.1 + (0 if stove_on else IGNITION_MINUTES)
+    def loss_rate(self, room, now=None, out=None) -> float:
+        """Pertes de la maison (°C/h) à cette température intérieure."""
+        return self.cool_rate(room, now, out)
+
+    def gains(self) -> dict:
+        """Gain (°C/h) de chaque puissance : appris, sinon déduit des granulés brûlés à cette puissance."""
+        pmin, pmax, kg_min, kg_max = self.limits
+        learned = {int(p): e["g"] for p, e in (self.learn.get("gain") or {}).items()
+                   if e.get("g") and e.get("n", 0) >= 2 and pmin <= int(p) <= pmax}
+        kg = {p: kg_per_hour(p, pmin, pmax, kg_min, kg_max) for p in range(pmin, pmax + 1)}
+        if not learned:
+            # Tant que rien n'est appris : la montée « poêle à fond » observée + les pertes habituelles.
+            top = self.heat_rate() + max(0.1, self.learn.get("cool_rate") or DEFAULT_COOL_RATE)
+            return {p: round(top * kg[p] / kg[pmax], 2) for p in kg}
+        out = {}
+        for p in kg:
+            if p in learned:
+                out[p] = learned[p]
+            else:  # la chaleur produite suit la quantité de granulés : on part de la puissance apprise la plus proche
+                q = min(learned, key=lambda x: abs(x - p))
+                out[p] = round(learned[q] * kg[p] / kg[q], 2)
+        for p in range(pmin + 1, pmax + 1):  # jamais moins de chaleur à une puissance plus forte
+            out[p] = max(out[p], out[p - 1])
+        return out
+
+    def power_needed(self, target, room, now=None):
+        """Puissance la plus basse pour tenir `target` (et rattraper l'écart en ≈ 1 h) → (puissance, besoin °C/h)."""
+        pmin, pmax = self.limits[:2]
+        need = max(0.0, target - room) / CATCH_UP_HOURS + self.loss_rate(min(room, target), now)
+        return lowest_power(self.gains(), need, pmin, pmax), round(need, 2)
+
+    def eta_minutes(self, target, room, level, now=None):
+        """Dans combien de minutes la pièce atteindra `target` à cette puissance (None si jamais)."""
+        if room is None or target is None or room >= target:
+            return 0 if room is not None and target is not None else None
+        net = self.gains().get(int(level or 0), 0) - self.loss_rate(room, now)
+        return None if net <= 0.05 else (target - room) / net * 60
+
+    def preheat_minutes(self, delta, stove_on, room=None, at=None) -> float:
+        """Temps pour gagner `delta` °C à pleine puissance, avec la météo prévue à l'heure `at`
+        (marge de 10 %, plus l'allumage si besoin)."""
+        rate = self.heat_rate()
+        if room is not None:
+            pmax = self.limits[1]
+            out = self.outdoor_at(at) if at else None
+            net = self.gains()[pmax] - self.loss_rate(room + max(0.0, delta) / 2, out=out)
+            rate = max(0.3, net)
+        return max(0.0, delta) / rate * 60 * 1.1 + (0 if stove_on else IGNITION_MINUTES)
 
     def coast_minutes(self, room) -> float:
         """Combien de temps la pièce reste dans la tolérance une fois le poêle éteint."""
@@ -227,6 +315,16 @@ class Efficiency:
         if not o or o.get("temp") is None or now - o.get("t", 0) > OUTDOOR_MAX_AGE:
             return None
         return o["temp"]
+
+    def outdoor_at(self, ts):
+        """Température extérieure prévue à l'instant `ts` (prévisions horaires, sinon la mesure actuelle)."""
+        hourly = (self.outdoor or {}).get("hourly") or []
+        if hourly and hourly[0][0] - 3600 <= ts <= hourly[-1][0] + 3600:
+            for (t0, v0), (t1, v1) in zip(hourly, hourly[1:]):
+                if t0 <= ts <= t1:
+                    return v0 + (v1 - v0) * (ts - t0) / (t1 - t0) if t1 > t0 else v0
+            return hourly[0][1] if ts < hourly[0][0] else hourly[-1][1]
+        return self.outdoor_temp()
 
     async def update_outdoor(self, client, city: str):
         """Température extérieure via Open-Meteo (gratuit, sans compte)."""
@@ -246,9 +344,14 @@ class Efficiency:
                 label = g.get("name", city) + (f" ({g['admin1']})" if g.get("admin1") else "")
                 o = {"city": city, "label": label, "lat": g["latitude"], "lon": g["longitude"]}
             r = await client.get(METEO_URL, params={"latitude": o["lat"], "longitude": o["lon"],
-                                                    "current": "temperature_2m"})
+                                                    "current": "temperature_2m", "hourly": "temperature_2m",
+                                                    "forecast_days": 2, "timeformat": "unixtime"})
             r.raise_for_status()
-            o.update(temp=float(r.json()["current"]["temperature_2m"]), t=time.time())
+            data = r.json()
+            hourly = data.get("hourly") or {}
+            o.update(temp=float(data["current"]["temperature_2m"]), t=time.time(),
+                     hourly=[[int(t), float(v)] for t, v in zip(hourly.get("time", []), hourly.get("temperature_2m", []))
+                             if v is not None])
             self.outdoor, self.outdoor_error = o, None
             self.save(force=True)
         except Exception as err:  # noqa: BLE001
@@ -320,6 +423,7 @@ class Efficiency:
             "heat_rate": self.heat_rate(), "heat_known": self.learn["heat_n"] >= 2,
             "cool_rate": round(self.cool_rate(room, now), 2), "cool_known": self.learn["cool_n"] >= 2,
             "loss_known": self.learn["loss_n"] >= 2,
+            "model": self.model_report(ctx, out_temp),
         }
         return {
             "today": today, "yesterday": yesterday, "week": week, "month": month,
@@ -333,6 +437,26 @@ class Efficiency:
             "outdoor": {"temp": out_temp, "label": (self.outdoor or {}).get("label"),
                         "error": self.outdoor_error} if eco.get("city") else None,
             "tips": self.tips(eco, ctx, today, avg_kg, price_kg, alert, out_temp),
+        }
+
+    def model_report(self, ctx, out_temp):
+        """Ce que le modèle sait de la maison, pour l'afficher."""
+        gains = self.gains()
+        learned = self.learn.get("gain") or {}
+        k = self.learn.get("loss_k") if self.learn["loss_n"] >= 2 else None
+        target = ctx.get("target")
+        hold = None
+        if target is not None:
+            p, need = lowest_power(gains, self.loss_rate(target), *self.limits[:2]), self.loss_rate(target)
+            hold = {"target": target, "power": p, "need": round(need, 2), "out": out_temp,
+                    "too_strong": gains[p] > need + 0.7 and p == self.limits[0]}
+        known = sum(1 for e in learned.values() if e.get("n", 0) >= 2)
+        return {
+            "loss_per_10": round(k * 10, 2) if k else None,
+            "gains": [{"level": p, "g": g, "known": learned.get(str(p), {}).get("n", 0) >= 2} for p, g in gains.items()],
+            "hold": hold,
+            "confidence": min(100, 20 * known + 10 * min(self.learn["cool_n"], 3) + 10 * min(self.learn["loss_n"], 3)),
+            "forecast": bool((self.outdoor or {}).get("hourly")),
         }
 
     def tips(self, eco, ctx, today, avg_kg, price_kg, alert, out_temp):

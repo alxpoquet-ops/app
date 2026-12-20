@@ -30,6 +30,10 @@ final class Efficiency {
     static final int FLUE_ALERT_SAMPLES = 120;
     static final double OUTDOOR_MAX_AGE = 3 * 3600;
     static final double[] GAP_STEPS = {0.3, 1.0, 2.0, 3.0};
+    // Modèle thermique appris : vitesse de la pièce = gain de la puissance − k × (intérieur − extérieur).
+    static final double GAIN_WINDOW = 2400;
+    static final double GAIN_ALPHA = 0.25;
+    static final double CATCH_UP_HOURS = 1.0;
 
     // ----------------------------------------------------------- calculs purs
     static double kgPerHour(Integer level, double pmin, double pmax, double kgMin, double kgMax) {
@@ -52,6 +56,15 @@ final class Efficiency {
         int idx = 0;
         for (double t : GAP_STEPS) if (gap > t) idx++;
         return pmin + (int) (idx * (pmax - pmin) / (double) GAP_STEPS.length + 0.5);
+    }
+
+    /** Puissance la plus basse dont le gain (°C/h) couvre le besoin. */
+    static int lowestPower(java.util.Map<Integer, Double> gains, double need, int pmin, int pmax) {
+        for (int p = pmin; p <= pmax; p++) {
+            Double g = gains.get(p);
+            if (g != null && g >= need - 1e-9) return p;
+        }
+        return pmax;
     }
 
     private static double r2(double v) {
@@ -82,7 +95,9 @@ final class Efficiency {
     private Integer prevLevel;
     private double prevT;
     private boolean hasPrev;
-    private double[] heatWin, coolWin;
+    private double[] heatWin, coolWin, gainWin;
+    // puissance mini/maxi, kg/h mini/maxi (mis à jour à chaque mesure)
+    volatile double[] limits = {1, 5, 0.6, 2.0};
     private Double heatingSince, offSince, levelSince;
     private double savedAt;
 
@@ -132,6 +147,7 @@ final class Efficiency {
     // ---------------------------------------------------------------- mesure
     synchronized void sample(double now, String phase, Integer level, Double room, Double flueTemp, Double goalTemp,
                              JSONObject eco, int pmin, int pmax) throws Exception {
+        limits = new double[]{pmin, pmax, eco.optDouble("kg_per_hour_min", 0.6), eco.optDouble("kg_per_hour_max", 2.0)};
         if ("heating".equals(phase)) {
             if (heatingSince == null) heatingSince = now;
         } else {
@@ -154,7 +170,7 @@ final class Efficiency {
         if (first) return;
         double elapsed = now - pT;
         if (elapsed <= 0 || elapsed > 900) {
-            heatWin = coolWin = null;
+            heatWin = coolWin = gainWin = null;
             return;
         }
         JSONObject d = day(now);
@@ -174,6 +190,7 @@ final class Efficiency {
 
         learnHeat(now, phase, room, goalTemp);
         learnCool(now, phase, room);
+        learnGain(now, phase, level, room);
         learnFlue(now, phase, level, flueTemp);
         save(false, now);
     }
@@ -225,6 +242,39 @@ final class Efficiency {
         }
     }
 
+    /** Gain de chaque puissance : montée observée + pertes du moment (chauffe stable seulement). */
+    private void learnGain(double now, String phase, Integer level, Double room) throws Exception {
+        boolean stable = "heating".equals(phase) && level != null && level > 0 && room != null
+            && now - (heatingSince == null ? now : heatingSince) >= 900 && now - (levelSince == null ? now : levelSince) >= 900;
+        if (!stable || (gainWin != null && gainWin[2] != level)) {
+            gainWin = null;
+            if (!stable) return;
+        }
+        if (gainWin == null) {
+            gainWin = new double[]{now, room, level};
+            return;
+        }
+        if (now - gainWin[0] >= GAIN_WINDOW) {
+            double rate = (room - gainWin[1]) / ((now - gainWin[0]) / 3600);
+            double gain = rate + lossRate((gainWin[1] + room) / 2, now, null);
+            if (rate > -3 && rate < 15 && gain > 0 && gain < 20) {
+                JSONObject all = learn.optJSONObject("gain");
+                if (all == null) {
+                    all = new JSONObject();
+                    learn.put("gain", all);
+                }
+                JSONObject e = all.optJSONObject(Integer.toString(level));
+                if (e == null) {
+                    e = new JSONObject().put("n", 0);
+                    all.put(Integer.toString(level), e);
+                }
+                Double old = e.has("g") && !e.isNull("g") ? e.getDouble("g") : null;
+                e.put("g", r2(ema(old, gain, GAIN_ALPHA))).put("n", e.optInt("n") + 1);
+            }
+            gainWin = new double[]{now, room, level};
+        }
+    }
+
     private void learnFlue(double now, String phase, Integer level, Double t) throws Exception {
         if (!"heating".equals(phase) || t == null || level == null || level <= 0 || heatingSince == null
             || now - heatingSince < 1800 || levelSince == null || now - levelSince < 900) return;
@@ -253,7 +303,12 @@ final class Efficiency {
     }
 
     synchronized double coolRate(Double room, double now) {
-        Double out = outdoorTemp(now);
+        return lossRate(room, now, null);
+    }
+
+    /** Pertes de la maison (°C/h) à cette température intérieure (extérieur : mesuré ou donné). */
+    synchronized double lossRate(Double room, double now, Double outOverride) {
+        Double out = outOverride != null ? outOverride : outdoorTemp(now);
         Double k = learnOpt("loss_k");
         if (k != null && k > 0 && room != null && out != null && room > out) return Math.max(0.1, k * (room - out));
         Double c = learnOpt("cool_rate");
@@ -264,11 +319,99 @@ final class Efficiency {
         return Math.max(0, delta) / heatRate() * 60 * 1.1 + (stoveOn ? 0 : IGNITION_MINUTES);
     }
 
+    /** Temps pour gagner delta °C à pleine puissance, avec la météo prévue à l'heure at (secondes). */
+    double preheatMinutes(double delta, boolean stoveOn, double room, double at) {
+        int pmax = (int) limits[1];
+        double net = gains().get(pmax) - lossRate(room + Math.max(0, delta) / 2, at, outdoorAt(at));
+        return Math.max(0, delta) / Math.max(0.3, net) * 60 * 1.1 + (stoveOn ? 0 : IGNITION_MINUTES);
+    }
+
+    /** Gain (°C/h) de chaque puissance : appris, sinon déduit des granulés brûlés à cette puissance. */
+    synchronized java.util.TreeMap<Integer, Double> gains() {
+        double[] l = limits;
+        int pmin = (int) l[0], pmax = (int) l[1];
+        java.util.TreeMap<Integer, Double> learned = new java.util.TreeMap<>();
+        JSONObject all = learn.optJSONObject("gain");
+        if (all != null) {
+            for (String k : keys(all)) {
+                JSONObject e = all.optJSONObject(k);
+                int p = Integer.parseInt(k);
+                if (e != null && e.optInt("n") >= 2 && e.optDouble("g", 0) > 0 && p >= pmin && p <= pmax) learned.put(p, e.optDouble("g"));
+            }
+        }
+        java.util.TreeMap<Integer, Double> out = new java.util.TreeMap<>();
+        double kgMax = kgPerHour(pmax, pmin, pmax, l[2], l[3]);
+        if (learned.isEmpty()) {
+            Double c = learnOpt("cool_rate");
+            double top = heatRate() + Math.max(0.1, c == null || c == 0 ? DEFAULT_COOL_RATE : c);
+            for (int p = pmin; p <= pmax; p++) out.put(p, r2(top * kgPerHour(p, pmin, pmax, l[2], l[3]) / kgMax));
+            return out;
+        }
+        for (int p = pmin; p <= pmax; p++) {
+            if (learned.containsKey(p)) {
+                out.put(p, learned.get(p));
+                continue;
+            }
+            int q = learned.firstKey();
+            for (int k : learned.keySet()) if (Math.abs(k - p) < Math.abs(q - p)) q = k;
+            out.put(p, r2(learned.get(q) * kgPerHour(p, pmin, pmax, l[2], l[3]) / kgPerHour(q, pmin, pmax, l[2], l[3])));
+        }
+        for (int p = pmin + 1; p <= pmax; p++) out.put(p, Math.max(out.get(p), out.get(p - 1)));
+        return out;
+    }
+
+    /** {puissance, besoin °C/h} pour tenir target et rattraper l'écart en ≈ 1 h. */
+    double[] powerNeeded(double target, double room, double now) {
+        double need = Math.max(0, target - room) / CATCH_UP_HOURS + lossRate(Math.min(room, target), now, null);
+        return new double[]{lowestPower(gains(), need, (int) limits[0], (int) limits[1]), r2(need)};
+    }
+
+    /** Minutes avant d'atteindre target à cette puissance (null si jamais). */
+    Double etaMinutes(double target, double room, int level, double now) {
+        if (room >= target) return 0.0;
+        Double g = gains().get(level);
+        double net = (g == null ? 0 : g) - lossRate(room, now, null);
+        return net <= 0.05 ? null : (target - room) / net * 60;
+    }
+
     double coastMinutes(Double room) {
         return COAST_DROP / coolRate(room, System.currentTimeMillis() / 1000.0) * 60 + SHUTDOWN_HEAT_MINUTES;
     }
 
     // ------------------------------------------------------------- extérieur
+    /** Température extérieure prévue à l'instant ts (prévisions horaires, sinon la mesure actuelle). */
+    synchronized Double outdoorAt(double ts) {
+        JSONArray h = outdoor == null ? null : outdoor.optJSONArray("hourly");
+        if (h != null && h.length() > 0) {
+            double first = h.optJSONArray(0).optDouble(0), last = h.optJSONArray(h.length() - 1).optDouble(0);
+            if (ts >= first - 3600 && ts <= last + 3600) {
+                if (ts <= first) return h.optJSONArray(0).optDouble(1);
+                if (ts >= last) return h.optJSONArray(h.length() - 1).optDouble(1);
+                for (int i = 0; i + 1 < h.length(); i++) {
+                    JSONArray a = h.optJSONArray(i), b = h.optJSONArray(i + 1);
+                    double t0 = a.optDouble(0), t1 = b.optDouble(0);
+                    if (ts >= t0 && ts <= t1) {
+                        return t1 > t0 ? a.optDouble(1) + (b.optDouble(1) - a.optDouble(1)) * (ts - t0) / (t1 - t0) : a.optDouble(1);
+                    }
+                }
+            }
+        }
+        return outdoorTemp(System.currentTimeMillis() / 1000.0);
+    }
+
+    /** Lit la réponse Open-Meteo (mesure actuelle + prévisions horaires). */
+    static void parseForecast(JSONObject o, JSONObject m) throws Exception {
+        o.put("temp", m.getJSONObject("current").getDouble("temperature_2m")).put("t", System.currentTimeMillis() / 1000.0);
+        JSONArray hourly = new JSONArray();
+        JSONObject h = m.optJSONObject("hourly");
+        if (h != null && h.optJSONArray("time") != null && h.optJSONArray("temperature_2m") != null) {
+            JSONArray t = h.getJSONArray("time"), v = h.getJSONArray("temperature_2m");
+            for (int i = 0; i < Math.min(t.length(), v.length()); i++) {
+                if (!v.isNull(i)) hourly.put(new JSONArray().put(t.getLong(i)).put(v.getDouble(i)));
+            }
+        }
+        o.put("hourly", hourly);
+    }
     synchronized Double outdoorTemp(double now) {
         if (outdoor == null || outdoor.isNull("temp") || !outdoor.has("temp")) return null;
         if (now - outdoor.optDouble("t", 0) > OUTDOOR_MAX_AGE) return null;
@@ -319,9 +462,10 @@ final class Efficiency {
                     .put("lat", g.getDouble("latitude")).put("lon", g.getDouble("longitude"));
             }
             JSONObject m = getJson(String.format(Locale.ROOT,
-                "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&current=temperature_2m",
+                "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&current=temperature_2m"
+                    + "&hourly=temperature_2m&forecast_days=2&timeformat=unixtime",
                 o.getDouble("lat"), o.getDouble("lon")));
-            o.put("temp", m.getJSONObject("current").getDouble("temperature_2m")).put("t", System.currentTimeMillis() / 1000.0);
+            parseForecast(o, m);
             synchronized (this) {
                 outdoor = o;
                 outdoorError = null;
@@ -401,7 +545,8 @@ final class Efficiency {
         Double out = outdoorTemp(now);
         JSONObject learned = new JSONObject().put("heat_rate", heatRate()).put("heat_known", learn.optInt("heat_n") >= 2)
             .put("cool_rate", r2(coolRate(room, now))).put("cool_known", learn.optInt("cool_n") >= 2)
-            .put("loss_known", learn.optInt("loss_n") >= 2);
+            .put("loss_known", learn.optInt("loss_n") >= 2)
+            .put("model", modelReport(ctx, out, now));
         Object outdoorInfo = JSONObject.NULL;
         if (!eco.optString("city", "").isEmpty()) {
             outdoorInfo = new JSONObject().put("temp", Num.json(out))
@@ -477,5 +622,32 @@ final class Efficiency {
         }
         if (out != null && out >= 15) tips.add("☀️ Il fait " + fr(out, 1) + " °C dehors : le poêle peut sans doute rester éteint.");
         return tips.size() > 5 ? tips.subList(0, 5) : tips;
+    }
+
+    /** Ce que le modèle sait de la maison, pour l'afficher. */
+    synchronized JSONObject modelReport(JSONObject ctx, Double out, double now) throws Exception {
+        java.util.TreeMap<Integer, Double> g = gains();
+        JSONObject all = learn.optJSONObject("gain");
+        JSONArray list = new JSONArray();
+        int known = 0;
+        for (java.util.Map.Entry<Integer, Double> e : g.entrySet()) {
+            JSONObject l = all == null ? null : all.optJSONObject(Integer.toString(e.getKey()));
+            boolean k = l != null && l.optInt("n") >= 2;
+            if (k) known++;
+            list.put(new JSONObject().put("level", e.getKey()).put("g", e.getValue()).put("known", k));
+        }
+        Object hold = JSONObject.NULL;
+        if (ctx.has("target") && !ctx.isNull("target")) {
+            double target = ctx.getDouble("target");
+            double need = lossRate(target, now, null);
+            int p = lowestPower(g, need, (int) limits[0], (int) limits[1]);
+            hold = new JSONObject().put("target", target).put("power", p).put("need", r2(need)).put("out", Num.json(out))
+                .put("too_strong", g.get(p) > need + 0.7 && p == (int) limits[0]);
+        }
+        Double k = learn.optInt("loss_n") >= 2 ? learnOpt("loss_k") : null;
+        int confidence = Math.min(100, 20 * known + 10 * Math.min(learn.optInt("cool_n"), 3) + 10 * Math.min(learn.optInt("loss_n"), 3));
+        JSONArray hourly = outdoor == null ? null : outdoor.optJSONArray("hourly");
+        return new JSONObject().put("loss_per_10", k == null || k == 0 ? JSONObject.NULL : r2(k * 10)).put("gains", list)
+            .put("hold", hold).put("confidence", confidence).put("forecast", hourly != null && hourly.length() > 0);
     }
 }

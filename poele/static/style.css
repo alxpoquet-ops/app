@@ -219,3 +219,4 @@ code { background: #111; padding: 6px 8px; border-radius: 8px; font-size: .78rem
 #btn-alarm-reset { margin: 0 0 12px; }
 .dosage-row { display: grid; gap: 6px; padding: 8px 0; border-bottom: 1px solid #2a2a31; }
 .dosage-row .small-stepper { margin-top: 0; }
+.prediction { margin-top: 6px; color: #8bc34a; font-weight: 600; }
