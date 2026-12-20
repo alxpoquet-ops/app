@@ -14,7 +14,9 @@
   font-size: 17px;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { overflow-x: hidden; margin: 0; background: var(--bg); color: var(--text);
+html { overflow-x: hidden; }
+body { overflow-x: clip; }
+html, body { margin: 0; background: var(--bg); color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
 body { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
 button { font: inherit; color: inherit; cursor: pointer; border: none; }
@@ -32,7 +34,9 @@ button:disabled { opacity: .45; cursor: default; }
 .top h1 { font-size: 1.3rem; margin: 0; }
 .logo { font-size: 2rem; }
 .logo.big { font-size: 3.5rem; }
-.icon-btn { width: 52px; height: 52px; border-radius: 50%; background: var(--card2); font-size: 1.6rem; }
+.icon-btn { width: 52px; height: 52px; border-radius: 50%; background: var(--card2); font-size: 1.6rem;
+  display: inline-grid; place-items: center; padding: 0; }
+.icon-btn .ic { width: 26px; height: 26px; }
 .icon-btn.spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -69,7 +73,7 @@ details[open].card summary { margin-bottom: 12px; }
 .power-btn:active { transform: scale(.97); }
 .power-btn.on { background: var(--green); color: #fff; }
 .power-btn.off { background: #3b2224; color: #ffb3b5; border: 2px solid var(--red); }
-.power-icon { font-size: 2.2rem; }
+.power-btn .power-icon { width: 34px; height: 34px; stroke-width: 2.6; }
 
 /* ---------- consigne ---------- */
 .stepper { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -93,8 +97,11 @@ details[open].card summary { margin-bottom: 12px; }
 .wide-btn.primary { background: var(--orange); color: #fff; }
 .wide-btn.secondary { background: var(--card2); }
 .small-btn { padding: 10px 14px; border-radius: 12px; background: var(--card2); font-weight: 600; }
-.sticky-save { position: sticky; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 3; }
-.sticky-save .wide-btn { box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+/* barre « Enregistrer » : bandeau opaque collé au-dessus des onglets, qui ne flotte plus sur les cartes */
+.sticky-save { position: sticky; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 4;
+  margin: 18px -14px 0; padding: 10px 14px 12px; background: var(--bg); border-top: 1px solid #2c2c33;
+  box-shadow: 0 -14px 18px -6px var(--bg); }
+.sticky-save .wide-btn { margin: 0; }
 
 .sensors { display: grid; grid-template-columns: 1fr auto; gap: 10px 14px; }
 .sensors div:nth-child(even) { text-align: right; font-weight: 700; }
@@ -160,9 +167,10 @@ code { background: #111; padding: 6px 8px; border-radius: 8px; font-size: .78rem
   background: #1b1b1f; border-top: 1px solid #2c2c33; padding-bottom: env(safe-area-inset-bottom); z-index: 6; }
 .tab { height: 80px; background: none; color: var(--muted); font-size: clamp(.72rem, 3.4vw, .95rem); font-weight: 600; display: grid;
   align-content: center; gap: 2px; }
-.tab span { font-size: 1.7rem; filter: grayscale(1); }
+.tab { justify-items: center; }
+.tab-ic { width: 31px; height: 31px; }
 .tab.active { color: var(--orange2); }
-.tab.active span { filter: none; }
+.tab.active .tab-ic { stroke-width: 2.3; }
 
 .overlay { position: fixed; inset: 0; background: var(--bg); display: grid; place-items: center; z-index: 20; padding: 20px; }
 .login { width: 100%; max-width: 380px; text-align: center; }
@@ -202,6 +210,7 @@ code { background: #111; padding: 6px 8px; border-radius: 8px; font-size: .78rem
 .wizard { width: min(520px, 100%); max-height: calc(100vh - 32px); overflow-y: auto; margin: 0; text-align: left; }
 .wizard-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 1.1rem; }
 .small-icon { width: 44px; height: 44px; font-size: 1.2rem; flex-shrink: 0; }
+.small-icon .ic { width: 22px; height: 22px; }
 .wizard-progress { height: 6px; background: var(--card2); border-radius: 3px; margin: 12px 0 16px; overflow: hidden; }
 .wizard-progress i { display: block; height: 100%; background: var(--orange); transition: width .2s; }
 .wizard-body h3 { margin: 0 0 10px; font-size: 1.25rem; }
@@ -232,7 +241,8 @@ code { background: #111; padding: 6px 8px; border-radius: 8px; font-size: .78rem
 .chip { margin: 10px 0 8px; padding: 10px 14px; border-radius: 999px; background: var(--card2); font-size: 1rem;
   border: 1px solid #3a3a44; white-space: nowrap; }
 .chip b { color: var(--orange2); }
-.chip-edit { color: var(--muted); margin-left: 4px; }
+.chip-edit { color: var(--muted); margin-left: 4px; display: inline-flex; vertical-align: -3px; }
+.chip-edit .ic { width: 18px; height: 18px; }
 .facts { display: grid; gap: 4px; font-size: .9rem; }
 .facts div { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); }
 .facts b { color: var(--text); font-weight: 700; white-space: nowrap; }
@@ -320,3 +330,9 @@ body.sheet-open { overflow: hidden; }
 .city-row input { flex: 1; min-width: 0; padding: 14px; border-radius: 14px; border: 1px solid #3a3a44; background: var(--card2);
   color: var(--text); font: inherit; }
 .city-row .wide-btn { width: auto; padding: 0 22px; margin: 0; }
+
+/* ---------- icônes dessinées ---------- */
+.ic { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;
+  stroke-linejoin: round; vertical-align: -0.2em; flex-shrink: 0; }
+.ic .dot { fill: currentColor; stroke: none; }
+.wide-btn .ic, .chip .ic { margin-right: 4px; }

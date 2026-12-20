@@ -68,7 +68,7 @@ document.querySelectorAll(".tab").forEach((tab) => {
 });
 
 // ------------------------------------------------------------------ rendu
-const PHASE_ICON = { off: "⏻", heating: "🔥", starting: "✨", idle: "💤", cleaning: "🧹", alarm: "⚠️", unknown: "…" };
+const PHASE_ICON = { off: "○", heating: "🔥", starting: "✨", idle: "💤", cleaning: "🧹", alarm: "⚠️", unknown: "…" };
 
 function thermostatMode() {
   const t = state.automation.thermometer;
