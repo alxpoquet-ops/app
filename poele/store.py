@@ -53,6 +53,10 @@ DEFAULT_SETTINGS = {
         "mild_minutes": 20,            # … pendant ce temps → pause
         "city": "",                    # ville pour la température extérieure (météo)
         "boost_air": True,             # fin de chauffe : un cran d'air en plus, si le poêle le permet
+        "purge": True,                 # décrassage : un moment à forte puissance après des heures au minimum
+        "purge_hours": 3,
+        "purge_minutes": 15,
+        "combustion_auto": True,       # air +1 cran à puissance mini, granulés -1 cran en intersaison (si possible)
     },
 }
 

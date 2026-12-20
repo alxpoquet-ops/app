@@ -11,12 +11,21 @@ Modèle thermique appris (« l'IA » de l'appli, sans Internet ni abonnement) :
 k (pertes de la maison) s'apprend poêle éteint, le gain de chaque puissance pendant la chauffe.
 Le modèle sert à choisir la puissance la plus basse qui tient l'objectif, à calculer l'heure
 d'allumage du préchauffage d'après la météo prévue, et à prédire l'heure où la pièce sera chaude.
+
+Régulation au plus près (« au degré près ») :
+- la puissance est choisie en simulant les 90 prochaines minutes pour chaque puissance possible
+  (retard de chauffe du poêle, sa propre régulation à l'objectif, météo prévue) : on garde celle qui
+  tient la pièce le plus près de l'objectif pour le moins de granulés ;
+- l'erreur du modèle sur les 40 dernières minutes (soleil, porte ouverte, vent…) est corrigée aussitôt ;
+- l'écart entre la sonde du poêle et le thermomètre est appris : si le thermomètre se tait (téléphone
+  hors de portée), la sonde corrigée prend le relais.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import logging
+import math
 import time
 
 _LOGGER = logging.getLogger(__name__)
@@ -35,6 +44,13 @@ GAP_STEPS = (0.3, 1.0, 2.0, 3.0)  # écarts (°C) qui font monter d'un cran de p
 GAIN_WINDOW = 2400             # secondes de chauffe stable pour une mesure du gain d'une puissance
 GAIN_ALPHA = 0.25
 CATCH_UP_HOURS = 1.0           # rattraper un écart en 1 h environ, pas plus vite (granulés)
+LAG_MINUTES = 12.0             # la chaleur du poêle suit un changement de puissance avec ≈ 12 min de retard
+PLAN_HORIZON = 90              # minutes simulées pour choisir la puissance
+PLAN_STEP = 5
+COLD_WEIGHT = 1.5              # être sous l'objectif gêne plus qu'être un peu au-dessus
+POWER_COST = 0.04              # « prix » d'un cran de puissance (granulés), comparé à l'écart² (°C²)
+RECENT_WINDOW = 2400           # secondes de mesures pour corriger l'erreur du moment
+PROBE_MIN_N = 30               # mesures pour faire confiance à l'écart sonde / thermomètre
 
 GEO_URL = "https://geocoding-api.open-meteo.com/v1/search"
 METEO_URL = "https://api.open-meteo.com/v1/forecast"
@@ -103,6 +119,7 @@ class Efficiency:
         self.off_since = None
         self.level_since = None
         self.gain_win = None
+        self.recent = []            # [(t, pièce, puissance, phase)] des 40 dernières minutes
         self.limits = (1, 5, 0.6, 2.0)  # puissance mini/maxi, kg/h mini/maxi (mis à jour à chaque mesure)
         self.saved_at = 0.0
 
@@ -138,6 +155,9 @@ class Efficiency:
         if prev is None or level != prev["level"]:
             self.level_since = now
         self.prev = {"t": now, "phase": phase, "level": level}
+        if room is not None:
+            self.recent.append((now, float(room), level or 0, phase))
+            self.recent = [x for x in self.recent if now - x[0] <= RECENT_WINDOW]
         if prev is None:
             return
         elapsed = now - prev["t"]
@@ -285,6 +305,74 @@ class Efficiency:
         pmin, pmax = self.limits[:2]
         need = max(0.0, target - room) / CATCH_UP_HOURS + self.loss_rate(min(room, target), now)
         return lowest_power(self.gains(), need, pmin, pmax), round(need, 2)
+
+    # -------------------------------------------- régulation au plus près
+    def short_bias(self) -> float:
+        """Erreur du modèle sur les 40 dernières minutes de chauffe (°C/h), à moitié corrigée."""
+        pts = self.recent
+        if len(pts) < 10 or pts[-1][0] - pts[0][0] < 1500 or any(p[3] != "heating" for p in pts):
+            return 0.0
+        n = len(pts)
+        mt = sum(p[0] for p in pts) / n
+        mr = sum(p[1] for p in pts) / n
+        var = sum((p[0] - mt) ** 2 for p in pts)
+        if var <= 0:
+            return 0.0
+        observed = sum((p[0] - mt) * (p[1] - mr) for p in pts) / var * 3600  # pente (°C/h)
+        gains = self.gains()
+        predicted = sum(gains.get(int(p[2]), 0) - self.loss_rate(p[1], p[0], self.outdoor_at(p[0])) for p in pts) / n
+        return round(max(-1.0, min(1.0, 0.5 * (observed - predicted))), 2)
+
+    def simulate(self, room, target, level, now=None, minutes=PLAN_HORIZON, start_gain=None, bias=0.0):
+        """Température de la pièce toutes les 5 min si le poêle reste à `level`. Comme un vrai poêle, il
+        redescend au minimum une fois l'objectif atteint, et sa chaleur suit avec ≈ 12 min de retard."""
+        now = time.time() if now is None else now
+        gains = self.gains()
+        pmin = self.limits[0]
+        g = gains.get(int(level), 0) if start_gain is None else start_gain
+        follow = 1 - math.exp(-PLAN_STEP / LAG_MINUTES)
+        t, out = float(room), []
+        for i in range(int(minutes // PLAN_STEP)):
+            at = now + (i + 0.5) * PLAN_STEP * 60
+            aim = gains.get(pmin if target is not None and t >= target else int(level), 0)
+            g += (aim - g) * follow
+            t += (g - self.loss_rate(t, at, self.outdoor_at(at)) + bias) * PLAN_STEP / 60
+            out.append(round(t, 3))
+        return out
+
+    def plan_power(self, target, room, current=None, now=None, heating=True) -> dict:
+        """Puissance qui tient la pièce au plus près de l'objectif sur 90 min, pour le moins de granulés."""
+        pmin, pmax = self.limits[:2]
+        gains = self.gains()
+        bias = self.short_bias() if heating else 0.0
+        start = gains.get(int(current), 0) if heating and current else (0.0 if not heating else None)
+        costs, trajs = {}, {}
+        for p in range(pmin, pmax + 1):
+            traj = self.simulate(room, target, p, now, start_gain=start, bias=bias)
+            err = sum((x - target) ** 2 * (COLD_WEIGHT if x < target else 1.0) for x in traj) / len(traj)
+            costs[p] = round(err + POWER_COST * (p - pmin), 4)
+            trajs[p] = traj
+        best = min(costs, key=lambda p: (costs[p], p))
+        return {"power": best, "costs": costs, "in1h": trajs[best][11], "bias": bias}
+
+    def learn_probe(self, now, phase, probe, ext):
+        """Écart sonde du poêle − thermomètre, poêle en chauffe et poêle éteint."""
+        if probe is None or ext is None or abs(probe - ext) > 8:
+            return
+        if phase == "heating" and now - (self.heating_since or now) >= 1800:
+            key = "heating"
+        elif phase == "off" and now - (self.off_since or now) >= 3600:
+            key = "off"
+        else:
+            return
+        e = self.learn.setdefault("probe", {}).setdefault(key, {"b": None, "n": 0})
+        e["b"] = _r(_ema(e["b"], probe - ext, 0.05))
+        e["n"] = min(e["n"] + 1, 100000)
+
+    def probe_bias(self, phase):
+        key = "heating" if phase == "heating" else "off" if phase == "off" else None
+        e = (self.learn.get("probe") or {}).get(key or "-") or {}
+        return e.get("b") if e.get("n", 0) >= PROBE_MIN_N else None
 
     def eta_minutes(self, target, room, level, now=None):
         """Dans combien de minutes la pièce atteindra `target` à cette puissance (None si jamais)."""
@@ -480,6 +568,8 @@ class Efficiency:
             "hold": hold,
             "confidence": min(100, 20 * known + 10 * min(self.learn["cool_n"], 3) + 10 * min(self.learn["loss_n"], 3)),
             "forecast": bool((self.outdoor or {}).get("hourly")),
+            "probe": {key: e["b"] for key, e in (self.learn.get("probe") or {}).items() if e.get("n", 0) >= PROBE_MIN_N},
+            "bias": self.short_bias(),
         }
 
     def tips(self, eco, ctx, today, avg_kg, price_kg, alert, out_temp):

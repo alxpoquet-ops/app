@@ -388,6 +388,86 @@ final class Stove {
             new String[]{"temp", "ambient", "room", "canal", "_get"});
     }
 
+    private static String regName(JSONObject reg, String key) {
+        String name = reg.optString("reg_name_app", "");
+        if (name.isEmpty()) name = reg.optString("reg_name", "");
+        return name.isEmpty() ? key : name;
+    }
+
+    /** Vitesse de l'extracteur de fumées, si le poêle la publie (lecture seule). */
+    synchronized JSONObject extractorSpeed() throws Exception {
+        if (device == null) return null;
+        String[] words = {"giri", "rpm", "estratt", "extract", "aspira", "smoke_fan", "fumes_fan", "fan_fumi"};
+        for (String key : new java.util.TreeSet<>(device.registers.keySet())) {
+            JSONObject reg = device.registers.get(key);
+            String name = regName(reg, key);
+            String k = key.toLowerCase(Locale.ROOT), text = (key + " " + name).toLowerCase(Locale.ROOT);
+            if (!k.contains("_get") || k.contains("temp")) continue;
+            boolean match = false;
+            for (String w : words) match |= text.contains(w);
+            Double v = values.get(key);
+            if (match && v != null) return new JSONObject().put("key", key).put("label", name).put("value", Num.json(v));
+        }
+        return null;
+    }
+
+    /** Tous les réglages que le poêle laisse modifier à distance, rangés, avec ce que l'appli en fait. */
+    synchronized JSONArray parameters(boolean combustionAuto) throws Exception {
+        JSONArray out = new JSONArray();
+        if (device == null) return out;
+        java.util.Set<String> air = new java.util.HashSet<>(), pellet = new java.util.HashSet<>();
+        JSONArray a = airRegisters(), p = dosageRegisters();
+        for (int i = 0; i < a.length(); i++) air.add(a.getJSONObject(i).getString("key"));
+        for (int i = 0; i < p.length(); i++) pellet.add(p.getJSONObject(i).getString("key"));
+        String target = targetKey();
+        List<JSONObject> list = new ArrayList<>();
+        for (String key : new java.util.TreeSet<>(device.registers.keySet())) {
+            JSONObject reg = device.registers.get(key);
+            String k = key.toLowerCase(Locale.ROOT);
+            if (!"SET".equals(reg.optString("reg_type", "SET")) || !reg.has("offset")) continue;
+            if (!(k.endsWith("_set") || k.equals("status_managed_get"))) continue;  // lecture seule
+            String name = regName(reg, key);
+            String text = k + " " + name.toLowerCase(Locale.ROOT);
+            String group, note;
+            boolean managed;
+            if (k.equals("status_managed_get")) {
+                group = "base"; managed = true; note = "Allumage et extinction selon votre programme";
+            } else if (key.equals(target)) {
+                group = "base"; managed = true; note = "Consigne corrigée d'après le thermomètre";
+            } else if (k.equals("power_set")) {
+                group = "base"; managed = true; note = "Puissance choisie par simulation des 90 prochaines minutes";
+            } else if (air.contains(key)) {
+                group = "combustion"; managed = combustionAuto;
+                note = managed ? "Plus d'air à puissance mini et pendant le décrassage" : "Réglage automatique désactivé";
+            } else if (pellet.contains(key)) {
+                group = "combustion"; managed = combustionAuto;
+                note = managed ? "Un cran de moins quand il fait doux, remis si le feu s'éteint" : "Réglage automatique désactivé";
+            } else if (k.contains("allarm") || k.contains("alarm")) {
+                group = "base"; managed = true; note = "Réarmement à distance quand c'est sans danger";
+            } else if (text.contains("chrono") || text.contains("crono") || text.contains("prog")) {
+                group = "chrono"; managed = false; note = "Programmateur du poêle : à laisser désactivé, c'est l'appli qui programme";
+            } else if (text.contains("fan") || text.contains("vent") || text.contains("canal")) {
+                group = "fan"; managed = false; note = "Ventilation : à votre goût (bruit, répartition de la chaleur)";
+            } else {
+                group = "other"; managed = false; note = "Non utilisé par l'appli";
+            }
+            list.add(new JSONObject().put("key", key).put("label", name)
+                .put("value", Num.json(Registers.describe(reg, values.get(key), language)))
+                .put("min", reg.has("set_min") ? reg.get("set_min") : JSONObject.NULL)
+                .put("max", reg.has("set_max") ? reg.get("set_max") : JSONObject.NULL)
+                .put("group", group).put("managed", managed).put("note", note).put("eeprom", Registers.isEeprom(reg)));
+        }
+        List<String> order = java.util.Arrays.asList("base", "combustion", "fan", "chrono", "other");
+        list.sort((x, y) -> {
+            int c = Integer.compare(order.indexOf(x.optString("group")), order.indexOf(y.optString("group")));
+            if (c != 0) return c;
+            c = Boolean.compare(!x.optBoolean("managed"), !y.optBoolean("managed"));
+            return c != 0 ? c : x.optString("label").compareTo(y.optString("label"));
+        });
+        for (JSONObject o : list) out.put(o);
+        return out;
+    }
+
     private JSONArray tuning(String[] words, String[] exclude) throws Exception {
         JSONArray out = new JSONArray();
         if (device == null) return out;
@@ -492,6 +572,8 @@ final class Stove {
             if (name.isEmpty()) name = reg.optString("reg_name", e.getKey());
             out.put(new JSONObject().put("key", e.getKey()).put("name", name).put("value", Num.json(v))
                 .put("label", Num.json(Registers.describe(reg, v, language)))
+                .put("min", reg.has("set_min") ? reg.get("set_min") : JSONObject.NULL)
+                .put("max", reg.has("set_max") ? reg.get("set_max") : JSONObject.NULL)
                 .put("eeprom", Registers.isEeprom(reg)));
         }
         return out;

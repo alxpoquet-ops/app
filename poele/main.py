@@ -38,6 +38,10 @@ class Power(BaseModel):
     now: bool = False
 
 
+class Feedback(BaseModel):
+    kind: str
+
+
 class AlarmReset(BaseModel):
     relight: bool = False
 
@@ -156,6 +160,20 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
         await run(automation.user_reset_alarm(relight=bool(body and body.relight)))
         return full_state()
 
+    @app.post("/api/combustion/feedback")
+    async def combustion_feedback(body: Feedback):
+        try:
+            text = automation.combustion.feedback(body.kind)
+        except ValueError as err:
+            raise HTTPException(400, str(err)) from err
+        stove.request_refresh()
+        return {**full_state(), "message": text}
+
+    @app.post("/api/purge")
+    async def purge_now():
+        await run(automation.combustion.start_purge(automation.goal(), manual=True))
+        return full_state()
+
     @app.post("/api/dosage")
     async def dosage(body: Dosage):
         reg = next((d for d in stove.dosage_registers() + stove.air_registers() if d["key"] == body.key), None)
@@ -167,6 +185,7 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
         if reg["max"] is not None:
             value = min(float(reg["max"]), value)   # jamais hors des limites prévues par le fabricant
         await run(stove.write({body.key: value}))
+        automation.combustion.user_set(body.key, value)
         return full_state()
 
     @app.post("/api/target")
@@ -243,6 +262,10 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
     @app.get("/api/registers")
     async def registers():
         return stove.all_registers()
+
+    @app.get("/api/parameters")
+    async def parameters():
+        return stove.parameters(automation.eco.get("combustion_auto", True))
 
     # -------------------------------------------------------- thermomètre
     @app.api_route("/api/thermometre/push", methods=["GET", "POST"])
@@ -324,6 +347,10 @@ def validate_economy(e: dict) -> dict:
         "mild_overshoot": _clamp(e.get("mild_overshoot", 1.0), 0.3, 3),
         "mild_minutes": int(_clamp(e.get("mild_minutes", 20), 5, 120)),
         "boost_air": bool(e.get("boost_air", True)),
+        "purge": bool(e.get("purge", True)),
+        "purge_hours": _clamp(e.get("purge_hours", 3), 1, 8),
+        "purge_minutes": int(_clamp(e.get("purge_minutes", 15), 5, 30)),
+        "combustion_auto": bool(e.get("combustion_auto", True)),
         "city": str(e.get("city", "")).strip()[:60],
     }
 

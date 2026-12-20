@@ -116,4 +116,30 @@ public class ApiTest {
         assertEquals(503, call("GET", "/api/thermometre/scan", null).code);
         assertEquals(404, call("GET", "/api/inconnu", null).code);
     }
+
+    @Test
+    public void combustionApi() throws Exception {
+        assertEquals(200, call("PUT", "/api/account", "{\"demo\":true}").code);
+        for (int i = 0; i < 50 && engine.stove.updatedAt == 0; i++) Thread.sleep(100);
+        Res purge = call("POST", "/api/purge", "{}");
+        assertEquals(purge.body, 400, purge.code);                                   // poêle éteint
+        assertTrue(purge.json().getString("detail").contains("chauffe"));
+        Res dirty = call("POST", "/api/combustion/feedback", "{\"kind\":\"dirty\"}");
+        assertEquals(dirty.body, 200, dirty.code);
+        assertTrue(dirty.json().getString("message").contains("montez l'air"));     // pas réglable à distance
+        assertEquals("dirty", dirty.json().getJSONObject("automation").getJSONObject("combustion")
+            .getJSONObject("feedback").getString("kind"));
+        assertEquals(400, call("POST", "/api/combustion/feedback", "{\"kind\":\"???\"}").code);
+        assertTrue(call("POST", "/api/combustion/feedback", "{\"kind\":\"good\"}").json().getString("message").contains("garde"));
+        Res params = call("GET", "/api/parameters", null);
+        assertEquals(params.body, 200, params.code);
+        assertTrue(params.body.contains("power_set"));
+        Res eco = call("PUT", "/api/settings", "{\"economy\":{\"purge\":false,\"purge_hours\":20,\"purge_minutes\":2}}");
+        assertEquals(eco.body, 200, eco.code);
+        JSONObject e = eco.json().getJSONObject("economy");
+        assertFalse(e.getBoolean("purge"));
+        assertEquals(8, e.getDouble("purge_hours"), 1e-9);
+        assertEquals(5, e.getInt("purge_minutes"));
+        assertTrue(e.getBoolean("combustion_auto"));
+    }
 }

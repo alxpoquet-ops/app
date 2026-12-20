@@ -6,6 +6,7 @@ import datetime as dt
 import logging
 import time
 
+from .combustion import Combustion
 from .efficiency import Efficiency
 
 _LOGGER = logging.getLogger(__name__)
@@ -144,6 +145,7 @@ class Automation:
         self.alarm_episode = 0      # +1 à chaque nouvelle alarme (notification du téléphone)
         self.alarm_log = store.load("alarms", []) or []   # [{"t", "title", "label"}]
         self.reset_at = None        # dernier réarmement à distance
+        self.combustion = Combustion(self)
         stove.listeners.append(self.tick)
 
     # ------------------------------------------------------------ réglages
@@ -178,9 +180,42 @@ class Automation:
         return self.settings["economy"]
 
     def control_temp(self):
-        """Température qui compte : le thermomètre s'il répond, sinon la sonde du poêle."""
+        """Température qui compte : le thermomètre s'il répond, sinon la sonde du poêle (corrigée si l'écart
+        avec le thermomètre est connu)."""
         ext = self.external_temp()
+        if ext is None:
+            ext = self.estimated_temp()
         return ext if ext is not None else self.stove.room_temp()
+
+    def estimated_temp(self):
+        """Thermomètre muet (téléphone hors de portée…) : la sonde du poêle corrigée de son écart appris."""
+        if not self.therm.get("enabled") or self.external_temp() is not None:
+            return None
+        probe = self.stove.room_temp()
+        bias = self.efficiency.probe_bias(self.stove.phase())
+        return None if probe is None or bias is None else round(probe - bias, 1)
+
+    def precision(self, hours=24):
+        """Écart à l'objectif quand il ne change pas depuis 1 h 30 (hors montées en température)."""
+        since = time.time() - hours * 3600
+        errs, same, last = [], 0, None
+        for h in self.history:
+            if h["t"] < since:
+                continue
+            goal = h.get("goal")
+            room = h.get("ext") if h.get("ext") is not None else h.get("room")
+            if goal is None or room is None:
+                same, last = 0, None
+                continue
+            same = same + 1 if goal == last else 0
+            last = goal
+            if same >= 18:
+                errs.append(room - goal)
+        if len(errs) < 12:
+            return None
+        n = len(errs)
+        return {"mae": round(sum(abs(e) for e in errs) / n, 2), "within": round(100 * sum(abs(e) <= 0.5 for e in errs) / n),
+                "bias": round(sum(errs) / n, 2), "hours": round(n * HISTORY_STEP / 3600, 1)}
 
     def external_temp(self):
         if not self.therm.get("enabled"):
@@ -320,6 +355,10 @@ class Automation:
         if self.burnout:
             self.power_note = "Fin de chauffe : puissance minimale pour brûler les granulés restants"
             return
+        if self.combustion.purge:
+            until = dt.datetime.fromtimestamp(self.combustion.purge["until"])
+            self.power_note = f"Décrassage : puissance {self.combustion.purge['power']} jusqu'à {until:%H:%M}"
+            return
         if self.power_hold_until and time.time() < self.power_hold_until:
             self.power_note = "Puissance choisie à la main : l'automatique reprend au prochain changement de programme"
             return
@@ -327,12 +366,16 @@ class Automation:
         if room is None:
             return
         pmin, pmax = stove.power_limits()
-        gap = float(goal["temp"]) - room
-        want, need = self.efficiency.power_needed(float(goal["temp"]), room)
+        target = float(goal["temp"])
+        gap = target - room
         current = stove.values.get("power_set")
+        plan = self.efficiency.plan_power(target, room, stove.power_level())
+        want = plan["power"]
+        if isinstance(current, (int, float)) and plan["costs"].get(int(current), 99) <= plan["costs"][want] + 0.02:
+            want = int(current)  # presque aussi bien : on garde (moins de modifications)
         sign = "+" if gap > 0 else ""
         self.power_note = (f"Puissance auto : {want} sur {pmax} (écart {sign}{_fmt(round(gap, 1))} °C, "
-                           f"besoin {_fmt(need)} °C/h)")
+                           f"prévu {_fmt(round(plan['in1h'], 1))} °C dans 1 h)")
         if isinstance(current, (int, float)) and int(current) == want:
             return
         since = time.time() - self.last_power_change
@@ -697,6 +740,7 @@ class Automation:
         if stove.phase() in ("alarm", "unknown"):
             if stove.phase() == "alarm":
                 self.burnout = None
+                self.combustion.on_alarm()
                 if not (self.reset_at and time.time() - self.reset_at < 300):
                     self.pending_on = None  # (juste après un réarmement, le poêle peut encore afficher l'alarme)
                     self.notice = stove.why_not_on()
@@ -709,6 +753,10 @@ class Automation:
         key = (goal["on"], goal["temp"])
         transition = key != self.last_goal
         ext = self.external_temp()
+        estimated = False
+        if ext is None:
+            ext = self.estimated_temp()
+            estimated = ext is not None
         mode = self.therm.get("mode")
         self.regulation = None
         try:
@@ -745,8 +793,13 @@ class Automation:
                     await self._turn_on(goal["reason"].lower())
             # 2 bis) intersaison : même la puissance mini chauffe trop
             await self._mild_cycle(goal, ext, mode)
+            # 2 ter) combustion : décrassage, air et granulés
+            await self.combustion.run(goal)
             # 3) puissance
             await self._auto_power(goal, ext)
+            if estimated and self.regulation:
+                self.regulation += " · thermomètre muet : sonde du poêle corrigée de son écart appris"
+
             self.last_goal = key
             self.last_error = None
         except Exception as err:  # noqa: BLE001
@@ -755,6 +808,11 @@ class Automation:
 
     async def _apply_setpoint(self, target, ext, mode, transition):
         stove = self.stove
+        if self.combustion.purge:
+            if not transition:
+                return  # décrassage : la consigne est montée exprès, on n'y touche pas
+            self.combustion.purge = None  # le programme change : le décrassage s'arrête
+            self.last_power_change = 0.0
         current = stove.target_temp()
         if ext is not None and mode == "offset":
             room = stove.room_temp()
@@ -855,8 +913,10 @@ class Automation:
         pmin, pmax = stove.power_limits()
         target = goal["temp"] if goal["on"] is not False else None
         try:
-            self.efficiency.sample(time.time(), stove.phase(), stove.power_level(), self.control_temp(),
+            now = time.time()
+            self.efficiency.sample(now, stove.phase(), stove.power_level(), self.control_temp(),
                                    stove.flue_temp(), target, self.eco, pmin, pmax)
+            self.efficiency.learn_probe(now, stove.phase(), stove.room_temp(), self.external_temp())
         except Exception:  # noqa: BLE001 - les statistiques ne doivent jamais bloquer le pilotage
             _LOGGER.exception("Statistiques de consommation")
 
@@ -918,6 +978,9 @@ class Automation:
             if self.burnout else None,
             "ash": self._ash_state(),
             "mild_pause": self.mild_pause is not None,
+            "combustion": self.combustion.state(),
+            "precision": self.precision(),
+            "estimated": self.estimated_temp(),
             "eco_mode": goal.get("eco"),
             "last_action": self.last_action,
             "error": self.last_error,

@@ -694,3 +694,146 @@ def test_preheat_plan(service):
     run(stove.refresh())
     plan = auto.preheat_plan()
     assert plan.startswith("Allumage prévu vers") and f"à {start}" in plan
+
+
+# ------------------------------------------------------------------ combustion
+def _combustion_regs(stove, pellet=True):
+    run(stove.refresh())
+    stove.device.registers = dict(stove.device.registers)
+    stove.device.registers["aria_combustione_set"] = {
+        "reg_key": "aria_combustione_set", "reg_type": "SET", "reg_name_app": "Correction air", "offset": 32950,
+        "mask": 255, "formula": "#", "formula_inverse": "#", "set_min": 0, "set_max": 5}
+    stove.backend.extra[32950] = 2
+    if pellet:
+        stove.device.registers["ricetta_pellet_set"] = {
+            "reg_key": "ricetta_pellet_set", "reg_type": "SET", "reg_name_app": "Recette pellet", "offset": 32900,
+            "mask": 255, "formula": "#", "formula_inverse": "#", "set_min": 1, "set_max": 6}
+        stove.backend.extra[32900] = 3
+
+
+def test_purge_after_hours_at_min_power(service):
+    stove, thermometer, auto, store = service
+    _combustion_regs(stove, pellet=False)
+    auto.manual_target = 21
+    _state(stove, 4, room=21.2, power=1)
+    comb = auto.combustion
+    assert stove.power_level() == 1 and stove.backend.target == 21
+    # à puissance mini depuis 30 min : un cran d'air en plus
+    comb.pending_ctx = ("low", time.time() - 3600)
+    run(stove.refresh())
+    assert comb.context == "low" and stove.backend.extra[32950] == 3
+    # 3 h à puissance mini : décrassage (puissance 4, consigne montée pour qu'il ne module pas, air +2)
+    comb.low_time = 3 * 3600 + 60
+    run(stove.refresh())
+    assert comb.purge and stove.backend.power == 4 and stove.backend.target >= 23
+    assert stove.backend.extra[32950] == 4 and "Décrassage" in auto.power_note
+    run(stove.refresh())
+    assert stove.power_level() == 4 and comb.state()["purge"]["running"] and comb.purge
+    # fin : consigne et puissance économiques reviennent, air à +1 (toujours au minimum)
+    comb.purge["until"] = 0
+    run(stove.refresh())
+    run(stove.refresh())
+    assert comb.purge is None and comb.last_purge and stove.backend.target == 21
+    assert stove.backend.power == 1 and stove.backend.extra[32950] == 3
+    # au plus deux décrassages automatiques par jour
+    comb.day["purges"] = 2
+    comb.low_time = 10 * 3600
+    run(stove.refresh())
+    assert comb.purge is None
+
+
+def test_purge_now_and_feedback_api(tmp_path):
+    config = Config()
+    config.demo, config.data_dir, config.bluetooth = True, str(tmp_path), False
+    with TestClient(create_app(config)) as client:
+        client.post("/api/refresh")
+        r = client.post("/api/purge")
+        assert r.status_code == 400 and "chauffe" in r.json()["detail"]   # poêle éteint
+        r = client.post("/api/combustion/feedback", json={"kind": "dirty"})
+        assert r.status_code == 200 and "montez l'air" in r.json()["message"]   # pas réglable à distance
+        assert r.json()["automation"]["combustion"]["feedback"]["kind"] == "dirty"
+        assert client.post("/api/combustion/feedback", json={"kind": "???"}).status_code == 400
+        assert "garde" in client.post("/api/combustion/feedback", json={"kind": "good"}).json()["message"]
+
+
+def test_feedback_moves_air_and_pellet(service):
+    stove, thermometer, auto, store = service
+    _combustion_regs(stove)
+    auto.manual_target = 21
+    _state(stove, 4, room=18, power=3)                 # chauffe normale (pas au minimum)
+    assert stove.backend.extra[32950] == 2 and stove.backend.extra[32900] == 3
+    text = auto.combustion.feedback("dirty")
+    assert "air 2 → 3" in text and "granulés 3 → 2" in text and "brasier" in text
+    run(stove.refresh())
+    assert stove.backend.extra[32950] == 3 and stove.backend.extra[32900] == 2
+    # réglage changé à la main sur le poêle : il devient la référence
+    stove.backend.extra[32950] = 5
+    auto.combustion.last_write -= 3600
+    run(stove.refresh())
+    assert auto.combustion.base["aria_combustione_set"] == 5 and stove.backend.extra[32950] == 5
+    text = auto.combustion.feedback("weak")
+    assert "granulés 2 → 3" in text and "air 5 → 4" in text
+
+
+def test_pellet_cut_reverted_after_flame_out(service):
+    stove, thermometer, auto, store = service
+    _combustion_regs(stove)
+    auto.manual_target = 21
+    _state(stove, 4, room=21.6, power=1)               # intersaison : trop chaud même au minimum
+    auto.combustion.pending_ctx = ("mild", time.time() - 3600)
+    run(stove.refresh())
+    assert auto.combustion.context == "mild"
+    assert stove.backend.extra[32900] == 2 and stove.backend.extra[32950] == 3   # moins de granulés, plus d'air
+    stove.backend.alarm = 1                            # A01 : le feu ne prend plus
+    _state(stove, 8)
+    assert auto.combustion.pellet_lock_until and auto.combustion.state()["pellet_locked"]
+    assert auto.combustion._extra("pellet", "mild", time.time()) == 0
+
+
+# ------------------------------------------------------------ au degré près
+def test_plan_power(tmp_path):
+    eff = Efficiency(Store(str(tmp_path)))
+    eff.limits = (1, 5, 0.6, 2.0)
+    assert eff.plan_power(21, 17, heating=False)["power"] == 5          # pièce froide : à fond
+    assert eff.plan_power(21, 21, current=1)["power"] == 1              # objectif tenu : au minimum
+    plan = eff.plan_power(21, 20.5, current=1)
+    assert plan["power"] >= 2 and abs(plan["in1h"] - 21) < 0.4          # remonte sans trop dépasser
+    # le poêle redescend seul à l'objectif : la simulation le reproduit
+    traj = eff.simulate(20.8, 21, 5, start_gain=eff.gains()[1])
+    assert max(traj) < 21.6 and traj[-1] < 21.6
+
+
+def test_short_bias_and_probe(tmp_path):
+    eff = Efficiency(Store(str(tmp_path)))
+    eff.limits = (1, 5, 0.6, 2.0)
+    t0 = time.time() - 2400
+    eff.recent = [(t0 + 60 * i, 20 + 0.05 * i, 1, "heating") for i in range(36)]   # monte de 3 °C/h
+    assert eff.short_bias() == 1.0                                         # le modèle sous-estime : corrigé
+    eff.heating_since = time.time() - 3600
+    for _ in range(40):
+        eff.learn_probe(time.time(), "heating", 22.0, 20.0)
+    assert eff.probe_bias("heating") == 2.0 and eff.probe_bias("off") is None
+
+
+def test_estimated_temp_and_precision(service):
+    stove, thermometer, auto, store = service
+    auto.settings["thermometer"]["enabled"] = True
+    auto.efficiency.learn["probe"] = {"heating": {"b": 2.0, "n": 50}}
+    _state(stove, 4, room=22)
+    assert auto.external_temp() is None and auto.estimated_temp() == 20.0 and auto.control_temp() == 20.0
+    now = time.time()
+    auto.history = [{"t": now - (40 - i) * 300, "room": 21.4, "ext": None, "goal": 21, "on": True} for i in range(40)]
+    p = auto.precision()
+    assert p["mae"] == 0.4 and p["within"] == 100 and p["bias"] == 0.4
+    assert auto.state()["precision"]["mae"] == 0.4
+
+
+def test_parameters_inventory(service):
+    stove, thermometer, auto, store = service
+    _combustion_regs(stove)
+    params = {p["key"]: p for p in stove.parameters()}
+    assert params["power_set"]["managed"] and params["temp_air_set"]["managed"]
+    assert params["aria_combustione_set"]["group"] == "combustion" and params["ricetta_pellet_set"]["managed"]
+    assert "temp_air_get" not in params                                   # lecture seule
+    off = {p["key"]: p for p in stove.parameters(combustion_auto=False)}
+    assert not off["aria_combustione_set"]["managed"] and off["power_set"]["managed"]

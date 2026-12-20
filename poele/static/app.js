@@ -63,7 +63,7 @@ document.querySelectorAll(".tab").forEach((tab) => {
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t === tab));
     document.querySelectorAll(".page").forEach((p) => p.classList.toggle("active", p.id === "page-" + tab.dataset.page));
     window.scrollTo(0, 0);
-    if (tab.dataset.page === "settings") { loadThermometerInfo(); renderAlarmLog(); }
+    if (tab.dataset.page === "settings") { loadThermometerInfo(); renderAlarmLog(); loadParameters(); }
   });
 });
 
@@ -231,6 +231,8 @@ function render() {
   if (state.efficiency) renderEco(state.efficiency);
   renderDosage(s.dosage || []);
   renderAir(s.air || []);
+  if (a && a.combustion) renderCombustion(a.combustion);
+  renderPrecision(a, state.efficiency);
 
   // infos poêle
   if (s.device) {
@@ -798,6 +800,7 @@ const eur = (v) => (v == null ? "--" : Number(v).toFixed(2).replace(".", ","));
 const ECO_FIELDS = [
   ["#eco-pause", "min_pause_minutes"], ["#eco-preheat", "max_preheat_minutes"], ["#eco-early-max", "max_early_stop_minutes"],
   ["#eco-burnout", "burnout_minutes"], ["#eco-mild-over", "mild_overshoot"],
+  ["#eco-purge-hours", "purge_hours"], ["#eco-purge-min", "purge_minutes"],
   ["#eco-price", "bag_price"], ["#eco-bag", "bag_kg"], ["#eco-kgmin", "kg_per_hour_min"], ["#eco-kgmax", "kg_per_hour_max"],
 ];
 
@@ -885,6 +888,8 @@ function renderEcoSettings() {
   $("#eco-clean-shutdown").checked = !!eco.clean_shutdown;
   $("#eco-mild").checked = !!eco.mild_cycle;
   $("#eco-boost-air").checked = eco.boost_air !== false;
+  $("#eco-purge").checked = eco.purge !== false;
+  $("#eco-comb-auto").checked = eco.combustion_auto !== false;
   for (const [sel, key] of ECO_FIELDS) $(sel).value = eco[key];
   $("#eco-city").value = eco.city || "";
 }
@@ -896,6 +901,8 @@ $("#btn-save-eco").addEventListener("click", async () => {
   eco.clean_shutdown = $("#eco-clean-shutdown").checked;
   eco.mild_cycle = $("#eco-mild").checked;
   eco.boost_air = $("#eco-boost-air").checked;
+  eco.purge = $("#eco-purge").checked;
+  eco.combustion_auto = $("#eco-comb-auto").checked;
   for (const [sel, key] of ECO_FIELDS) {
     const v = Number(String($(sel).value).replace(",", "."));
     if (!Number.isNaN(v)) eco[key] = v;
@@ -904,6 +911,106 @@ $("#btn-save-eco").addEventListener("click", async () => {
   const res = await action(api("/api/settings", { method: "PUT", body: { economy: eco } }), "Réglages enregistrés ✔");
   if (res) { applySettings(res); refreshState(); }
 });
+
+// ------------------------------------------------------------ au degré près
+function renderPrecision(a, e) {
+  if (!a) return;
+  const rows = [];
+  const p = a.precision;
+  if (p) {
+    rows.push(["Écart moyen à l'objectif", `${fmt(p.mae)} °C <span class="muted small">(sur ${fmt(p.hours)} h)</span>`]);
+    rows.push(["Temps à ± 0,5 °C", `${p.within} %`]);
+    if (Math.abs(p.bias) >= 0.15) rows.push(["Tendance", `${p.bias > 0 ? "+" : ""}${fmt(p.bias)} °C ${p.bias > 0 ? "(un peu au-dessus)" : "(un peu en dessous)"}`]);
+  } else {
+    rows.push(["Précision mesurée", "après quelques heures de chauffe à objectif fixe"]);
+  }
+  if (a.power_note) rows.push(["Puissance", a.power_note.replace("Puissance auto : ", "")]);
+  const m = e && e.learned && e.learned.model;
+  if (m && m.probe && m.probe.heating != null) {
+    const b = m.probe.heating;
+    rows.push(["Sonde du poêle en chauffe", `${b > 0 ? "+" : ""}${fmt(b)} °C par rapport au thermomètre (corrigé)`]);
+  }
+  if (m && m.bias) rows.push(["Correction du moment", `${m.bias > 0 ? "+" : ""}${fmt(m.bias)} °C/h`]);
+  if (a.estimated != null) rows.push(["Thermomètre muet", `pièce estimée à ${fmt(a.estimated)} °C (sonde corrigée)`]);
+  $("#prec-status").innerHTML = rows.map(([k, v]) => `<div>${k}</div><div>${v}</div>`).join("");
+}
+
+// ------------------------------------------------- réglages du poêle (liste)
+const PARAM_GROUPS = { base: "Pilotage", combustion: "Combustion", fan: "Ventilation", chrono: "Programmateur du poêle", other: "Autres" };
+/** Texte venu du poêle : jamais interprété comme du HTML. */
+function esc(v) {
+  return String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
+async function loadParameters() {
+  try {
+    const list = await api("/api/parameters");
+    if (!list.length) { $("#params").innerHTML = '<p class="muted small">Connectez le poêle pour voir ses réglages.</p>'; return; }
+    let html = "", group = "";
+    for (const p of list) {
+      if (p.group !== group) { group = p.group; html += `<div class="sub-title">${PARAM_GROUPS[group] || group}</div>`; }
+      // plage affichée seulement pour une valeur chiffrée (pas pour « ON », « OFF »…)
+      const numeric = typeof p.value === "number" || /^-?\d+([.,]\d+)?$/.test(String(p.value ?? ""));
+      const range = numeric && p.min != null && p.max != null ? ` <span class="muted small">(${fmt(p.min, 1)} à ${fmt(p.max, 1)})</span>` : "";
+      html += `<div class="param-row${p.managed ? " managed" : ""}"><div><b>${esc(p.label)}</b> · ${esc(p.value ?? "—")}${range}
+        <div class="muted small">${esc(p.note)}</div></div><span class="param-badge">${p.managed ? "Auto" : "—"}</span></div>`;
+    }
+    $("#params").innerHTML = html;
+  } catch { /* ignore */ }
+}
+
+$("#btn-copy-diag").addEventListener("click", async () => {
+  if (!registers.length) await loadRegisters();
+  const text = registers.map((r) => [r.key, r.name, r.label ?? "", `${r.min ?? ""}..${r.max ?? ""}`, r.eeprom ? "eeprom" : ""].join("\t")).join("\n");
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const t = document.createElement("textarea");
+    t.value = text; document.body.appendChild(t); t.select();
+    document.execCommand("copy"); t.remove();
+  }
+  toast("Liste copiée : collez-la dans votre message");
+});
+
+// -------------------------------------------------------------- combustion
+const COMB_CTX = { low: "puissance mini", mild: "intersaison", purge: "décrassage", normal: "" };
+function combRow(r, kind) {
+  if (!r) return [kind === "air" ? "Air / extracteur" : "Granulés",
+    "à régler sur le poêle"];
+  const now = fmt(r.value, 1);
+  const extra = r.extra ? ` (référence ${fmt(r.base, 1)}, ${r.extra} cran)` : "";
+  return [r.label, now + extra];
+}
+function renderCombustion(c) {
+  const p = c.purge;
+  const rows = [];
+  if (!p.possible) rows.push(["Décrassage", "impossible : puissance non réglable à distance"]);
+  else if (p.running) rows.push(["Décrassage", `<b>en cours</b> jusqu'à ${p.running} (puissance ${p.power})`]);
+  else if (!p.enabled) rows.push(["Décrassage", "désactivé"]);
+  else if (p.low_minutes > 0) rows.push(["Décrassage", `dans ${Math.floor(p.in_minutes / 60)} h ${String(p.in_minutes % 60).padStart(2, "0")} si le poêle reste au minimum`]);
+  else rows.push(["Décrassage", "automatique après des heures au minimum"]);
+  if (p.last) rows.push(["Dernier décrassage", p.last]);
+  rows.push(combRow(c.air, "air"));
+  rows.push(combRow(c.pellet, "pellet"));
+  if (c.extractor) rows.push([c.extractor.label, `${fmt(c.extractor.value, 0)} tr/min`]);
+  if (COMB_CTX[c.context]) rows.push(["En ce moment", COMB_CTX[c.context]]);
+  if (c.pellet_locked) rows.push(["Granulés", "baisse bloquée 7 jours (le feu s'était éteint)"]);
+  $("#comb-status").innerHTML = rows.map(([k, v]) => `<div>${k}</div><div>${v}</div>`).join("");
+  $("#comb-note").textContent = c.note || "";
+  $("#comb-note").classList.toggle("hidden", !c.note);
+  const f = c.feedback;
+  const recent = f && Date.now() / 1000 - f.t < 2 * 86400;
+  $("#comb-feedback").textContent = recent ? f.text : "";
+  $("#comb-feedback").classList.toggle("hidden", !recent);
+  document.querySelectorAll("[data-flame]").forEach((b) => b.classList.toggle("active", !!recent && b.dataset.flame === f.kind));
+  $("#btn-purge").disabled = !p.possible || !!p.running || !(state && state.stove && state.stove.status.phase === "heating");
+}
+document.querySelectorAll("[data-flame]").forEach((b) => b.addEventListener("click", async () => {
+  const res = await action(api("/api/combustion/feedback", { method: "POST", body: { kind: b.dataset.flame } }));
+  if (res && res.message) toast("Noté ✔");
+}));
+$("#btn-purge").addEventListener("click", () =>
+  action(api("/api/purge", { method: "POST" }), "Décrassage lancé"));
 
 $("#btn-cleaned").addEventListener("click", () => {
   if (confirm("Le poêle vient d'être nettoyé ? L'appli repart d'une nouvelle référence pour les fumées.")) {

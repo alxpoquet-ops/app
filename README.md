@@ -157,7 +157,7 @@ pour brûler le moins de granulés possible :
 
 | Automatisme | Ce qu'il fait |
 |---|---|
-| ⚡ **Puissance automatique** | Toujours la puissance la plus basse qui suffit (1 quand on est à 0,3 °C de l'objectif, plus fort seulement s'il fait vraiment froid). À petite puissance les fumées sortent moins chaudes : moins de chaleur perdue dans le conduit. Au plus un changement par demi-heure. |
+| ⚡ **Puissance automatique** | L'appli simule les 90 prochaines minutes pour chaque puissance et garde celle qui tient la pièce au plus près de l'objectif pour le moins de granulés (voir « Au degré près »). À petite puissance les fumées sortent moins chaudes : moins de chaleur perdue dans le conduit. Au plus un changement par demi-heure. |
 | ⏰ **Préchauffage intelligent** | L'appli mesure à quelle vitesse votre maison se réchauffe (°C par heure) et allume **juste assez tôt** pour être à la bonne température à l'heure du créneau, ni trop tôt, ni trop tard. |
 | 🌙 **Arrêt anticipé** | Elle mesure aussi à quelle vitesse la maison refroidit, et éteint jusqu'à 30 min avant la fin d'un créneau quand la chaleur accumulée suffit. |
 | 💤 **Pas de rallumage inutile** | Si deux créneaux sont séparés de moins d'une heure, le poêle reste au ralenti (2 °C de moins) au lieu de s'éteindre et se rallumer. Un allumage consomme (résistance d'environ 300 W, granulés brûlés à faible rendement) et use la bougie. |
@@ -260,6 +260,55 @@ dit quand le poêle a refroidi. Elle attend au moins 45 min et des fumées sous 
 « Éteindre tout de suite » saute la fin de chauffe.
 ⚠️ Des cendres sans flamme peuvent rester brûlantes des heures : videz-les dans un seau métallique
 avec couvercle, posé dehors, loin de tout ce qui brûle. Jamais d'aspirateur ménager sur des cendres tièdes.
+
+## 🌪️ Combustion : décrassage, air et granulés
+
+**Décrassage automatique.** Des heures à la puissance mini, c'est une flamme faible qui encrasse : vitre
+noire, imbrûlés, brasier qui se bouche. Après **3 h cumulées au minimum**, l'appli fait chauffer le poêle
+fort pendant **15 min** (puissance 4 sur 5), avec un cran d'air en plus, pour tout brûler. Puis elle remet
+le réglage économique. Le bouton **« Décrasser maintenant »** (onglet Économies) le lance à la demande.
+Garde-fous : au plus 2 décrassages automatiques par jour, jamais si la pièce a déjà 1,5 °C de trop,
+jamais pendant une fin de chauffe ou si vous avez choisi la puissance à la main. La consigne du poêle
+est montée le temps du décrassage, sinon il redescendrait seul au minimum, puis elle est remise.
+Durée et fréquence se règlent dans Économies → Avancé.
+
+**Air (extracteur) et granulés.** Si votre poêle publie ces réglages, l'appli les ajuste selon la situation,
+toujours dans les limites du fabricant :
+
+| Situation | Air | Granulés |
+|---|---|---|
+| Chauffe normale | votre réglage | votre réglage |
+| Au minimum depuis 30 min | +1 cran | votre réglage |
+| Intersaison (trop chaud même au minimum) | +1 cran | −1 cran |
+| Décrassage | +2 crans | votre réglage |
+
+Si le feu s'éteint dans les 3 h qui suivent une baisse des granulés, l'appli les remet et ne les baisse
+plus pendant 7 jours. Un réglage changé sur l'écran du poêle devient la nouvelle référence. Les
+changements sont limités (8 par jour, mémoire du poêle préservée).
+
+**« Comment est la flamme ? »** Trois boutons dans Économies : 🖤 *Vitre noire, imbrûlés* (plus d'air,
+moins de granulés), ✅ *Belle flamme* (on garde), 💧 *Flamme faible* (plus de granulés, moins d'air).
+Si le poêle ne permet pas ces réglages à distance, l'appli dit quoi régler sur son écran.
+
+## 🎯 Au degré près
+
+- **Simulation** : toutes les minutes, l'appli simule les 90 prochaines minutes pour chaque puissance
+  (retard de chauffe du poêle d'environ 12 min, météo prévue, pertes et gains appris). Elle garde la
+  puissance qui tient la pièce au plus près de l'objectif pour le moins de granulés. Être sous l'objectif
+  compte plus qu'être un peu au-dessus.
+- **Correction immédiate** : si la pièce monte plus vite ou moins vite que prévu (soleil, porte ouverte,
+  four), l'écart des 40 dernières minutes corrige la simulation.
+- **Sonde du poêle recalée** : l'appli apprend l'écart entre la sonde du poêle et votre thermomètre. Si le
+  thermomètre se tait (pile, téléphone hors de portée), elle continue avec la sonde corrigée.
+- **Précision mesurée** : la carte « Au degré près » affiche l'écart moyen réel à l'objectif sur 24 h
+  (hors montées en température).
+- **Limites honnêtes** : la sonde du poêle lit au demi-degré, il n'y a que 5 puissances, le cloud est lu
+  une fois par minute, et quand il fait doux même la puissance 1 chauffe trop (le poêle s'arrête alors
+  et repart). Avec un thermomètre externe, on tient en général ±0,3 à ±0,5 °C.
+
+**Réglages du poêle modifiables à distance** (onglet Réglages) : la liste de tout ce que votre poêle laisse
+modifier, avec ce que l'appli en fait (« Auto ») et ce qui reste à votre goût (ventilation…). Le bouton
+« Copier la liste » prépare un diagnostic à envoyer pour adapter l'appli à votre modèle.
 
 ## 🌡️ Le thermomètre externe
 

@@ -114,8 +114,19 @@ final class Api extends NanoHTTPD {
                 java.util.LinkedHashMap<String, Double> w = new java.util.LinkedHashMap<>();
                 w.put(reg.getString("key"), value);
                 stove.write(w);
+                auto.combustion.userSet(reg.getString("key"), value);  // votre choix devient la référence
                 return state();
             }
+            case "/api/combustion/feedback": {
+                String text = auto.combustion.feedback(body.optString("kind"));
+                JSONObject st = (JSONObject) state();
+                return st.put("message", text);
+            }
+            case "/api/purge":
+                auto.combustion.startPurge(true);
+                return state();
+            case "/api/parameters":
+                return stove.parameters(auto.eco().optBoolean("combustion_auto", true));
             case "/api/target":
                 auto.userSetTarget(body.getDouble("value"));
                 return state();
@@ -218,6 +229,10 @@ final class Api extends NanoHTTPD {
             .put("mild_overshoot", clamp(e.optDouble("mild_overshoot", 1.0), 0.3, 3))
             .put("mild_minutes", (int) clamp(e.optDouble("mild_minutes", 20), 5, 120))
             .put("boost_air", e.optBoolean("boost_air", true))
+            .put("purge", e.optBoolean("purge", true))
+            .put("purge_hours", clamp(e.optDouble("purge_hours", 3), 1, 8))
+            .put("purge_minutes", (int) clamp(e.optDouble("purge_minutes", 15), 5, 30))
+            .put("combustion_auto", e.optBoolean("combustion_auto", true))
             .put("city", city);
     }
 

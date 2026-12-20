@@ -256,6 +256,34 @@
         <button id="btn-cleaned" class="wide-btn secondary">🧹 J'ai nettoyé le poêle</button>
       </div>
 
+      <div class="card" id="prec-card">
+        <div class="card-title">🎯 Au degré près</div>
+        <div id="prec-status" class="sensors"></div>
+        <p class="muted small">L'appli simule les 90 prochaines minutes pour chaque puissance (retard de chauffe du
+          poêle, météo prévue, ce qu'elle a appris de la maison) et garde celle qui tient la pièce au plus près de
+          l'objectif pour le moins de granulés. Elle corrige aussitôt l'erreur du moment (soleil, porte ouverte…)
+          et apprend l'écart entre la sonde du poêle et votre thermomètre. Limites : sonde du poêle au demi-degré,
+          5 puissances seulement, et quand il fait doux même la puissance mini chauffe trop (le poêle s'arrête
+          alors et repart).</p>
+      </div>
+
+      <div class="card" id="comb-card">
+        <div class="card-title">🌬️ Combustion</div>
+        <div id="comb-status" class="sensors"></div>
+        <div id="comb-note" class="note hidden"></div>
+        <div class="sub-title">Comment est la flamme ?</div>
+        <div class="choice three">
+          <button class="choice-btn" data-flame="dirty">🖤<br>Vitre noire, imbrûlés</button>
+          <button class="choice-btn" data-flame="good">✅<br>Belle flamme</button>
+          <button class="choice-btn" data-flame="weak">💧<br>Flamme faible</button>
+        </div>
+        <div id="comb-feedback" class="note eco hidden"></div>
+        <button id="btn-purge" class="wide-btn secondary">🌪️ Décrasser maintenant</button>
+        <p class="muted small">Après quelques heures au minimum, la flamme faible encrasse la vitre et le brasier :
+          l'appli fait alors chauffer le poêle fort un moment, avec plus d'air, pour tout brûler. L'air et les
+          granulés sont ajustés seuls si votre poêle le permet, toujours dans les limites du fabricant.</p>
+      </div>
+
       <details class="card">
         <summary class="card-title">🛠️ Avancé (facultatif)</summary>
         <p class="muted small">Tout est déjà réglé pour consommer le moins possible. Rien à toucher ici.</p>
@@ -305,7 +333,21 @@
             toutes les braises (seulement si votre poêle permet de régler l'air à distance)</span></span>
           <input type="checkbox" id="eco-boost-air" class="switch">
         </label>
+        <label class="toggle-row">
+          <span><b>🌪️ Décrassage automatique</b><br>
+            <span class="muted small">Après plusieurs heures à puissance mini, un moment à forte puissance pour
+            brûler les dépôts (2 fois par jour au plus)</span></span>
+          <input type="checkbox" id="eco-purge" class="switch">
+        </label>
+        <label class="toggle-row">
+          <span><b>🎚️ Air et granulés automatiques</b><br>
+            <span class="muted small">Un cran d'air en plus à puissance mini, un cran de granulés en moins quand il
+            fait doux (seulement si votre poêle le permet à distance)</span></span>
+          <input type="checkbox" id="eco-comb-auto" class="switch">
+        </label>
         <div class="form-grid">
+          <label>Décrassage après (heures au mini)<input type="number" id="eco-purge-hours" min="1" max="8" step="0.5"></label>
+          <label>Durée du décrassage (min)<input type="number" id="eco-purge-min" min="5" max="30" step="5"></label>
           <label>Fin de chauffe avant arrêt (min)<input type="number" id="eco-burnout" min="0" max="45" step="5"></label>
           <label>Intersaison : dépassement toléré (°C)<input type="number" id="eco-mild-over" min="0.3" max="3" step="0.1"></label>
           <label>Pause minimale avant d'éteindre (min)<input type="number" id="eco-pause" min="0" max="240" step="5"></label>
@@ -404,8 +446,14 @@
           poêle, après vérification. Les autres peuvent être réarmées à distance, au plus deux fois en 12 h.</p>
       </div>
 
+      <div class="card">
+        <div class="card-title">🎛️ Réglages du poêle modifiables à distance</div>
+        <div id="params"></div>
+      </div>
+
       <details class="card">
         <summary class="card-title">🛠️ Avancé : tous les registres</summary>
+        <button id="btn-copy-diag" class="wide-btn secondary">📋 Copier la liste (pour un diagnostic)</button>
         <input type="search" id="reg-filter" placeholder="Filtrer…" class="field-input">
         <div id="registers" class="registers"></div>
       </details>

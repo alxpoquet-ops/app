@@ -152,6 +152,14 @@ final class DemoStove implements Backend {
         return power;
     }
 
+    synchronized double target() {
+        return target;
+    }
+
+    synchronized Integer extra(int offset) {
+        return extra.get(offset);
+    }
+
     @Override
     public synchronized Map<Integer, Integer> read(Device d) throws StoveException {
         if (!device.online) throw new StoveException("Le poêle ne répond pas (délai dépassé). Est-il connecté au wifi ?");

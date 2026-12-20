@@ -306,6 +306,62 @@ class StoveService:
         return self._tuning(("aria", "air_", "_air", "estratt", "extract", "combust", "giri", "aspira", "smoke_fan"),
                             ("temp", "ambient", "room", "canal", "_get"))
 
+    def parameters(self, combustion_auto=True) -> list:
+        """Tous les réglages que le poêle laisse modifier à distance, rangés, avec ce que l'appli en fait."""
+        if self.device is None:
+            return []
+        air = {r["key"] for r in self.air_registers()}
+        pellet = {r["key"] for r in self.dosage_registers()}
+        target = self.target_key()
+        out = []
+        for key, reg in sorted(self.device.registers.items()):
+            k = key.lower()
+            if reg.get("reg_type", "SET") != "SET" or "offset" not in reg:
+                continue
+            if not (k.endswith("_set") or k == "status_managed_get"):
+                continue  # lecture seule
+            name = str(reg.get("reg_name_app") or reg.get("reg_name") or key)
+            text = (k + " " + name.lower())
+            if k == "status_managed_get":
+                group, managed, note = "base", True, "Allumage et extinction selon votre programme"
+            elif key == target:
+                group, managed, note = "base", True, "Consigne corrigée d'après le thermomètre"
+            elif k == "power_set":
+                group, managed, note = "base", True, "Puissance choisie par simulation des 90 prochaines minutes"
+            elif key in air:
+                group, managed = "combustion", bool(combustion_auto)
+                note = "Plus d'air à puissance mini et pendant le décrassage" if managed else "Réglage automatique désactivé"
+            elif key in pellet:
+                group, managed = "combustion", bool(combustion_auto)
+                note = "Un cran de moins quand il fait doux, remis si le feu s'éteint" if managed else "Réglage automatique désactivé"
+            elif "allarm" in k or "alarm" in k:
+                group, managed, note = "base", True, "Réarmement à distance quand c'est sans danger"
+            elif any(w in text for w in ("chrono", "crono", "prog")):
+                group, managed, note = "chrono", False, "Programmateur du poêle : à laisser désactivé, c'est l'appli qui programme"
+            elif any(w in text for w in ("fan", "vent", "ventil", "ventola", "canal")):
+                group, managed, note = "fan", False, "Ventilation : à votre goût (bruit, répartition de la chaleur)"
+            else:
+                group, managed, note = "other", False, "Non utilisé par l'appli"
+            value = self.values.get(key)
+            out.append({"key": key, "label": name, "value": R.describe(reg, value, self.language),
+                        "min": reg.get("set_min"), "max": reg.get("set_max"), "group": group,
+                        "managed": managed, "note": note, "eeprom": R.is_eeprom(reg)})
+        order = {"base": 0, "combustion": 1, "fan": 2, "chrono": 3, "other": 4}
+        return sorted(out, key=lambda p: (order[p["group"]], not p["managed"], p["label"]))
+
+    def extractor_speed(self):
+        """Vitesse de l'extracteur de fumées, si le poêle la publie (lecture seule)."""
+        words = ("giri", "rpm", "estratt", "extract", "aspira", "smoke_fan", "fumes_fan", "fan_fumi")
+        for key, reg in sorted((self.device.registers if self.device else {}).items()):
+            name = str(reg.get("reg_name_app") or reg.get("reg_name") or key)
+            text = (key + " " + name).lower()
+            if "_get" not in key.lower() or "temp" in key.lower() or not any(w in text for w in words):
+                continue
+            value = self.values.get(key)
+            if isinstance(value, (int, float)):
+                return {"key": key, "label": name, "value": value}
+        return None
+
     def _tuning(self, words, exclude) -> list:
         out = []
         for key, reg in sorted((self.device.registers if self.device else {}).items()):

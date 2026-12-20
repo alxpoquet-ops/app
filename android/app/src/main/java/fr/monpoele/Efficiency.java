@@ -34,6 +34,14 @@ final class Efficiency {
     static final double GAIN_WINDOW = 2400;
     static final double GAIN_ALPHA = 0.25;
     static final double CATCH_UP_HOURS = 1.0;
+    // Régulation au plus près (voir poele/efficiency.py)
+    static final double LAG_MINUTES = 12.0;      // la chaleur suit un changement de puissance avec ≈ 12 min de retard
+    static final int PLAN_HORIZON = 90;          // minutes simulées pour choisir la puissance
+    static final int PLAN_STEP = 5;
+    static final double COLD_WEIGHT = 1.5;       // être sous l'objectif gêne plus qu'être un peu au-dessus
+    static final double POWER_COST = 0.04;       // « prix » d'un cran de puissance face à l'écart² (°C²)
+    static final double RECENT_WINDOW = 2400;    // secondes de mesures pour corriger l'erreur du moment
+    static final int PROBE_MIN_N = 30;           // mesures pour faire confiance à l'écart sonde / thermomètre
 
     // ----------------------------------------------------------- calculs purs
     static double kgPerHour(Integer level, double pmin, double pmax, double kgMin, double kgMax) {
@@ -98,7 +106,8 @@ final class Efficiency {
     private double[] heatWin, coolWin, gainWin;
     // puissance mini/maxi, kg/h mini/maxi (mis à jour à chaque mesure)
     volatile double[] limits = {1, 5, 0.6, 2.0};
-    private Double heatingSince, offSince, levelSince;
+    Double heatingSince, offSince, levelSince;
+    final java.util.ArrayList<double[]> recent = new java.util.ArrayList<>();  // {t, pièce, puissance, en chauffe ? 1 : 0}
     private double savedAt;
 
     Efficiency(Store store) {
@@ -167,6 +176,10 @@ final class Efficiency {
         prevLevel = level;
         prevT = now;
         hasPrev = true;
+        if (room != null) {
+            recent.add(new double[]{now, room, level == null ? 0 : level, "heating".equals(phase) ? 1 : 0});
+            recent.removeIf(x -> now - x[0] > RECENT_WINDOW);
+        }
         if (first) return;
         double elapsed = now - pT;
         if (elapsed <= 0 || elapsed > 900) {
@@ -398,6 +411,108 @@ final class Efficiency {
     double[] powerNeeded(double target, double room, double now) {
         double need = Math.max(0, target - room) / CATCH_UP_HOURS + lossRate(Math.min(room, target), now, null);
         return new double[]{lowestPower(gains(), need, (int) limits[0], (int) limits[1]), r2(need)};
+    }
+
+    // ------------------------------------------------ régulation au plus près
+    /** Erreur du modèle sur les 40 dernières minutes de chauffe (°C/h), à moitié corrigée. */
+    synchronized double shortBias() {
+        int n = recent.size();
+        if (n < 10 || recent.get(n - 1)[0] - recent.get(0)[0] < 1500) return 0;
+        double mt = 0, mr = 0;
+        for (double[] p : recent) {
+            if (p[3] != 1) return 0;
+            mt += p[0];
+            mr += p[1];
+        }
+        mt /= n;
+        mr /= n;
+        double var = 0, cov = 0;
+        for (double[] p : recent) {
+            var += (p[0] - mt) * (p[0] - mt);
+            cov += (p[0] - mt) * (p[1] - mr);
+        }
+        if (var <= 0) return 0;
+        double observed = cov / var * 3600;
+        java.util.TreeMap<Integer, Double> g = gains();
+        double predicted = 0;
+        for (double[] p : recent) predicted += g.getOrDefault((int) p[2], 0.0) - lossRate(p[1], p[0], outdoorAt(p[0]));
+        predicted /= n;
+        return Math.round(Math.max(-1.0, Math.min(1.0, 0.5 * (observed - predicted))) * 100) / 100.0;
+    }
+
+    /** Température de la pièce toutes les 5 min si le poêle reste à `level` ; comme un vrai poêle, il redescend
+     *  au minimum une fois l'objectif atteint, et sa chaleur suit avec ≈ 12 min de retard. */
+    synchronized double[] simulate(double room, Double target, int level, double now, int minutes, Double startGain, double bias) {
+        java.util.TreeMap<Integer, Double> g = gains();
+        int pmin = (int) limits[0];
+        double gain = startGain != null ? startGain : g.getOrDefault(level, 0.0);
+        double follow = 1 - Math.exp(-PLAN_STEP / LAG_MINUTES);
+        int steps = minutes / PLAN_STEP;
+        double[] out = new double[steps];
+        double t = room;
+        for (int i = 0; i < steps; i++) {
+            double at = now + (i + 0.5) * PLAN_STEP * 60;
+            double aim = g.getOrDefault(target != null && t >= target ? pmin : level, 0.0);
+            gain += (aim - gain) * follow;
+            t += (gain - lossRate(t, at, outdoorAt(at)) + bias) * PLAN_STEP / 60.0;
+            out[i] = Math.round(t * 1000) / 1000.0;
+        }
+        return out;
+    }
+
+    /** Puissance qui tient la pièce au plus près de l'objectif sur 90 min, pour le moins de granulés :
+     *  {"power", "costs" {puissance: coût}, "in1h", "bias"}. */
+    synchronized JSONObject planPower(double target, double room, Integer current, double now, boolean heating) throws Exception {
+        int pmin = (int) limits[0], pmax = (int) limits[1];
+        java.util.TreeMap<Integer, Double> g = gains();
+        double bias = heating ? shortBias() : 0;
+        Double start = !heating ? Double.valueOf(0.0) : (current != null && current > 0 ? g.getOrDefault(current, 0.0) : null);
+        JSONObject costs = new JSONObject();
+        int best = pmin;
+        double bestCost = Double.MAX_VALUE, in1h = room;
+        for (int p = pmin; p <= pmax; p++) {
+            double[] traj = simulate(room, target, p, now, PLAN_HORIZON, start, bias);
+            double err = 0;
+            for (double x : traj) err += (x - target) * (x - target) * (x < target ? COLD_WEIGHT : 1.0);
+            double cost = Math.round((err / traj.length + POWER_COST * (p - pmin)) * 10000) / 10000.0;
+            costs.put(Integer.toString(p), cost);
+            if (cost < bestCost - 1e-12) {
+                bestCost = cost;
+                best = p;
+                in1h = traj[Math.min(11, traj.length - 1)];
+            }
+        }
+        return new JSONObject().put("power", best).put("costs", costs).put("in1h", in1h).put("bias", bias);
+    }
+
+    /** Écart sonde du poêle − thermomètre, poêle en chauffe et poêle éteint. */
+    synchronized void learnProbe(double now, String phase, Double probe, Double ext) throws Exception {
+        if (probe == null || ext == null || Math.abs(probe - ext) > 8) return;
+        String key;
+        if ("heating".equals(phase) && heatingSince != null && now - heatingSince >= 1800) key = "heating";
+        else if ("off".equals(phase) && offSince != null && now - offSince >= 3600) key = "off";
+        else return;
+        JSONObject all = learn.optJSONObject("probe");
+        if (all == null) {
+            all = new JSONObject();
+            learn.put("probe", all);
+        }
+        JSONObject e = all.optJSONObject(key);
+        if (e == null) {
+            e = new JSONObject().put("n", 0);
+            all.put(key, e);
+        }
+        Double b = e.has("b") && !e.isNull("b") ? e.getDouble("b") : null;
+        e.put("b", r2(ema(b, probe - ext, 0.05)));
+        e.put("n", Math.min(e.optInt("n") + 1, 100000));
+    }
+
+    synchronized Double probeBias(String phase) {
+        String key = "heating".equals(phase) ? "heating" : "off".equals(phase) ? "off" : null;
+        JSONObject all = learn.optJSONObject("probe");
+        JSONObject e = key == null || all == null ? null : all.optJSONObject(key);
+        if (e == null || e.optInt("n") < PROBE_MIN_N || !e.has("b") || e.isNull("b")) return null;
+        return e.optDouble("b");
     }
 
     /** Minutes avant d'atteindre target à cette puissance (null si jamais). */
@@ -692,7 +807,13 @@ final class Efficiency {
         Double k = learn.optInt("loss_n") >= 2 ? learnOpt("loss_k") : null;
         int confidence = Math.min(100, 20 * known + 10 * Math.min(learn.optInt("cool_n"), 3) + 10 * Math.min(learn.optInt("loss_n"), 3));
         JSONArray hourly = outdoor == null ? null : outdoor.optJSONArray("hourly");
+        JSONObject probe = new JSONObject();
+        for (String key : new String[]{"heating", "off"}) {
+            Double b = probeBias(key);
+            if (b != null) probe.put(key, b);
+        }
         return new JSONObject().put("loss_per_10", k == null || k == 0 ? JSONObject.NULL : r2(k * 10)).put("gains", list)
-            .put("hold", hold).put("confidence", confidence).put("forecast", hourly != null && hourly.length() > 0);
+            .put("hold", hold).put("confidence", confidence).put("forecast", hourly != null && hourly.length() > 0)
+            .put("probe", probe).put("bias", shortBias());
     }
 }

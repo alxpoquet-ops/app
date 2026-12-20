@@ -141,6 +141,8 @@ details[open].card summary { margin-bottom: 12px; }
 .delete-btn { background: #3b2224; color: #ffb3b5; border-radius: 12px; padding: 12px 16px; font-weight: 700; }
 
 .choice { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.choice.three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.choice.three .choice-btn { font-size: .9rem; padding: 10px 6px; min-height: 92px; }
 .choice.vertical { grid-template-columns: 1fr; }
 .choice-btn { min-height: 84px; border-radius: 16px; background: var(--card2); padding: 14px; font-size: 1.05rem;
   text-align: center; border: 3px solid transparent; }
@@ -336,3 +338,10 @@ body.sheet-open { overflow: hidden; }
   stroke-linejoin: round; vertical-align: -0.2em; flex-shrink: 0; }
 .ic .dot { fill: currentColor; stroke: none; }
 .wide-btn .ic, .chip .ic { margin-right: 4px; }
+
+/* ---------- réglages du poêle ---------- */
+.param-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0;
+  border-bottom: 1px solid #2c2c33; }
+.param-badge { flex-shrink: 0; font-size: .75rem; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+  background: var(--card2); color: var(--muted); }
+.param-row.managed .param-badge { background: #1e3a28; color: #8ee3a8; }
