@@ -17,6 +17,9 @@ final class Automation implements Stove.Listener {
     static final double MAX_CORRECTION = 5.0;
     static final long HISTORY_STEP_MS = 5 * 60 * 1000;
     static final int HISTORY_POINTS = 48 * 12;
+    static final long POWER_INTERVAL_MS = 30 * 60 * 1000;
+    static final long POWER_BOOST_INTERVAL_MS = 10 * 60 * 1000;
+    static final int POWER_RESERVE = 6;
 
     final Stove stove;
     final Thermometer thermometer;
@@ -28,7 +31,12 @@ final class Automation implements Stove.Listener {
     JSONArray history;
     private String lastGoal;
     private long lastCorrection;
-    String lastAction, lastError, regulation;
+    String lastAction, lastError, regulation, powerNote;
+    final Efficiency efficiency;
+    Double preheatFor, earlyFor, pauseFor; // verrous (secondes) du changement de programme concerné
+    Double powerHoldUntil;
+    long lastPowerChange;
+    private final java.util.LinkedHashMap<String, Object[]> nextCache = new java.util.LinkedHashMap<>();
     Runnable onAction = () -> { };
 
     Automation(Stove stove, Thermometer thermometer, Store store) {
@@ -41,6 +49,8 @@ final class Automation implements Stove.Listener {
         manualHeat = saved.optBoolean("manual_heat", false);
         override = saved.optJSONObject("override");
         history = store.array("history");
+        powerHoldUntil = Num.opt(saved, "power_hold_until");
+        efficiency = new Efficiency(store);
         stove.listeners.add(this);
     }
 
@@ -99,9 +109,13 @@ final class Automation implements Stove.Listener {
 
     /** Prochain changement du programme, ou null. */
     static LocalDateTime nextChange(JSONObject program, LocalDateTime now) {
+        return nextChange(program, now, 8 * 24 * 60);
+    }
+
+    static LocalDateTime nextChange(JSONObject program, LocalDateTime now, int limitMinutes) {
         LocalDateTime t = now.truncatedTo(ChronoUnit.MINUTES);
         String current = key(desired(program, t));
-        for (int i = 0; i < 8 * 24 * 60; i++) {
+        for (int i = 0; i < limitMinutes; i++) {
             t = t.plusMinutes(1);
             if (!key(desired(program, t)).equals(current)) return t;
         }
@@ -143,7 +157,8 @@ final class Automation implements Stove.Listener {
             store.save("automation", new JSONObject()
                 .put("manual_target", manualTarget == null ? JSONObject.NULL : manualTarget)
                 .put("manual_heat", manualHeat)
-                .put("override", override == null ? JSONObject.NULL : override));
+                .put("override", override == null ? JSONObject.NULL : override)
+                .put("power_hold_until", powerHoldUntil == null ? JSONObject.NULL : powerHoldUntil));
         } catch (Exception ignored) {
         }
     }
@@ -153,8 +168,20 @@ final class Automation implements Stove.Listener {
         settings = store.settings();
         override = null;
         lastGoal = null;
+        preheatFor = earlyFor = pauseFor = null;
+        nextCache.clear();
         saveState();
         stove.refreshRequester.run();
+    }
+
+    JSONObject eco() {
+        return settings.optJSONObject("economy");
+    }
+
+    /** Température qui compte : le thermomètre s'il répond, sinon la sonde du poêle. */
+    Double controlTemp() {
+        Double ext = externalTemp();
+        return ext != null ? ext : stove.roomTemp();
     }
 
     JSONObject program() {
@@ -180,7 +207,16 @@ final class Automation implements Stove.Listener {
     }
 
     // -------------------------------------------------------------- objectif
-    synchronized JSONObject goal(LocalDateTime now) throws Exception {
+    /** Objectif réel : programme (ou manuel), optimisé pour consommer moins. */
+    JSONObject goal(LocalDateTime now) throws Exception {
+        return goal(now, false);
+    }
+
+    synchronized JSONObject goal(LocalDateTime now, boolean commit) throws Exception {
+        return optimize(baseGoal(now), now, commit);
+    }
+
+    synchronized JSONObject baseGoal(LocalDateTime now) throws Exception {
         boolean thermostat = therm().optBoolean("enabled") && "onoff".equals(therm().optString("mode"));
         if (program().optBoolean("enabled")) {
             JSONObject g = desired(program(), now);
@@ -216,6 +252,171 @@ final class Automation implements Stove.Listener {
         return o instanceof Boolean ? (Boolean) o : null;
     }
 
+    // -------------------------------------------------------------- économies
+    private synchronized Object[] next(LocalDateTime at, int limit) {
+        LocalDateTime m = at.truncatedTo(ChronoUnit.MINUTES);
+        String k = m + "|" + limit;
+        Object[] r = nextCache.get(k);
+        if (r == null) {
+            if (nextCache.size() > 8) nextCache.clear();
+            LocalDateTime t = nextChange(program(), m, limit);
+            r = new Object[]{t, t == null ? null : desired(program(), t)};
+            nextCache.put(k, r);
+        }
+        return r;
+    }
+
+    private static double epoch(LocalDateTime t) {
+        return t.atZone(ZoneId.systemDefault()).toEpochSecond();
+    }
+
+    private static String hhmm(LocalDateTime t) {
+        return String.format(Locale.FRANCE, "%02d:%02d", t.getHour(), t.getMinute());
+    }
+
+    /** Préchauffage, pause courte et arrêt anticipé (seulement quand le programme pilote). */
+    private JSONObject optimize(JSONObject goal, LocalDateTime now, boolean commit) throws Exception {
+        if (!program().optBoolean("enabled") || overrideActive() != null) {
+            if (commit) preheatFor = earlyFor = pauseFor = null;
+            return goal;
+        }
+        JSONObject eco = eco();
+        Object[] nx = next(now, 8 * 24 * 60);
+        LocalDateTime at = (LocalDateTime) nx[0];
+        if (at == null) return goal;
+        JSONObject upcoming = (JSONObject) nx[1];
+        double atTs = epoch(at);
+        if (commit) {
+            if (preheatFor != null && preheatFor != atTs) preheatFor = null;
+            if (earlyFor != null && earlyFor != atTs) earlyFor = null;
+            if (pauseFor != null && pauseFor != atTs) pauseFor = null;
+        }
+        double left = java.time.Duration.between(now, at).getSeconds() / 60.0;
+        String hm = hhmm(at);
+        Double room = controlTemp();
+        Boolean curOn = goalOn(goal);
+        Double curTemp = Num.opt(goal, "temp");
+        Boolean upOn = goalOn(upcoming);
+        Double upTemp = Num.opt(upcoming, "temp");
+        boolean stoveOn = stove.isOn();
+
+        // 1) Préchauffage : démarrer juste assez tôt pour être à température à l'heure.
+        boolean warmer = Boolean.TRUE.equals(upOn) && upTemp != null
+            && (Boolean.FALSE.equals(curOn) || curTemp == null || curTemp < upTemp - 0.4);
+        if (eco.optBoolean("anticipate", true) && warmer) {
+            Double lead = null;
+            if (room != null && room < upTemp - 0.3) {
+                lead = Math.min(eco.optDouble("max_preheat_minutes", 120), efficiency.preheatMinutes(upTemp - room, stoveOn));
+            }
+            boolean latched = preheatFor != null && preheatFor == atTs;
+            if (latched || (lead != null && left <= lead)) {
+                if (commit && !latched) {
+                    preheatFor = atTs;
+                    action("Préchauffage : " + (int) left + " min d'avance pour " + Num.fr(upTemp) + " °C à " + hm);
+                }
+                return new JSONObject().put("on", true).put("temp", upTemp).put("eco", "preheat")
+                    .put("reason", "Préchauffage pour " + Num.fr(upTemp) + " °C à " + hm);
+            }
+        }
+
+        // 2) Pause courte : ne pas éteindre pour rallumer peu après.
+        double pause = eco.optDouble("min_pause_minutes", 60);
+        boolean pauseLatched = pauseFor != null && pauseFor == atTs;
+        if (Boolean.FALSE.equals(curOn) && Boolean.TRUE.equals(upOn) && pause > 0 && left <= pause && (stoveOn || pauseLatched)) {
+            double temp = Math.max(5, (upTemp != null ? upTemp : 19) - eco.optDouble("pause_drop", 2));
+            if (commit) pauseFor = atTs;
+            return new JSONObject().put("on", true).put("temp", temp).put("eco", "pause")
+                .put("reason", "Pause courte : maintien à " + Num.fr(temp) + " °C jusqu'à " + hm + " (évite un rallumage)");
+        }
+
+        // 3) Arrêt anticipé : la chaleur accumulée suffit pour finir le créneau.
+        boolean cooler = !Boolean.FALSE.equals(curOn) && curTemp != null
+            && (Boolean.FALSE.equals(upOn) || (upTemp != null && upTemp <= curTemp - 1));
+        if (eco.optBoolean("early_stop", true) && cooler) {
+            boolean shortPause = false;
+            if (Boolean.FALSE.equals(upOn) && pause > 0) {
+                Object[] back = next(at, (int) pause);
+                shortPause = back[0] != null && Boolean.TRUE.equals(goalOn((JSONObject) back[1]));
+            }
+            if (!shortPause) {
+                double window = Math.min(eco.optDouble("max_early_stop_minutes", 30), efficiency.coastMinutes(room));
+                boolean latched = earlyFor != null && earlyFor == atTs;
+                if (latched || (room != null && room >= curTemp - 0.2 && left <= window)) {
+                    if (commit && !latched) {
+                        earlyFor = atTs;
+                        action("Arrêt anticipé de " + (int) left + " min : la chaleur accumulée suffit");
+                    }
+                    JSONObject g = new JSONObject().put("on", upOn).put("eco", "early")
+                        .put("reason", "Arrêt anticipé : la chaleur accumulée tient jusqu'à " + hm);
+                    if (Boolean.TRUE.equals(upOn) && upTemp != null) g.put("temp", upTemp);
+                    return g;
+                }
+            }
+        }
+        return goal;
+    }
+
+    /** Puissance la plus basse qui tient l'objectif : fumées moins chaudes, meilleur rendement. */
+    private void autoPower(JSONObject goal, Double ext) throws Exception {
+        powerNote = null;
+        if (!eco().optBoolean("auto_power", true) || stove.register("power_set") == null) return;
+        Double temp = Num.opt(goal, "temp");
+        if (!"heating".equals(stove.phase()) || Boolean.FALSE.equals(goalOn(goal)) || temp == null) return;
+        if (powerHoldUntil != null && System.currentTimeMillis() / 1000.0 < powerHoldUntil) {
+            powerNote = "Puissance choisie à la main : l'automatique reprend au prochain changement de programme";
+            return;
+        }
+        Double room = ext != null ? ext : stove.roomTemp();
+        if (room == null) return;
+        int[] pl = stove.powerLimits();
+        double gap = temp - room;
+        int want = Efficiency.powerForGap(gap, pl[0], pl[1]);
+        Double current = stove.values.get("power_set");
+        String gapText = (gap > 0 ? "+" : "") + Num.fr(Math.round(gap * 10) / 10.0);
+        powerNote = "Puissance auto : " + want + " sur " + pl[1] + " (écart " + gapText + " °C)";
+        if (current != null && current.intValue() == want) return;
+        long since = System.currentTimeMillis() - lastPowerChange;
+        boolean boost = current != null && want > current && gap > 2 && since >= POWER_BOOST_INTERVAL_MS;
+        if (since < POWER_INTERVAL_MS && !boost) return;
+        JSONObject budget = stove.writeBudget();
+        if (budget.getInt("used") >= budget.getInt("limit") - POWER_RESERVE) {
+            powerNote += " · en pause (limite de modifications du jour)";
+            return;
+        }
+        stove.setPower(want);
+        lastPowerChange = System.currentTimeMillis();
+        action("Puissance " + (current == null ? "?" : Num.fr(current)) + " → " + want + " (écart " + gapText + " °C)");
+    }
+
+    JSONObject efficiencyState() throws Exception {
+        int[] pl = stove.powerLimits();
+        Double ext = externalTemp();
+        Integer level = stove.powerLevel();
+        JSONObject ctx = new JSONObject().put("program", program()).put("therm_used", ext != null)
+            .put("probe", Num.json(stove.roomTemp())).put("ext", Num.json(ext)).put("room", Num.json(controlTemp()))
+            .put("phase", stove.phase()).put("level", level == null ? JSONObject.NULL : level)
+            .put("pmin", pl[0]).put("pmax", pl[1]).put("flue", Num.json(stove.flueTemp()));
+        JSONObject report = efficiency.report(eco(), ctx, System.currentTimeMillis() / 1000.0);
+        JSONArray temps = new JSONArray();
+        temps.put(new JSONObject().put("label", "Pièce (sonde du poêle)").put("value", Num.json(stove.roomTemp())));
+        if (therm().optBoolean("enabled")) {
+            temps.put(new JSONObject().put("label", therm().optString("name", "Thermomètre")).put("value", Num.json(ext)));
+        }
+        JSONObject out = report.optJSONObject("outdoor");
+        if (out != null) temps.put(new JSONObject().put("label", "Extérieur (météo)").put("value", out.opt("temp")));
+        JSONArray st = stove.temperatures();
+        for (int i = 0; i < st.length(); i++) {
+            JSONObject t = st.getJSONObject(i);
+            if (!"temp_air_get".equals(t.optString("key"))) temps.put(new JSONObject().put("label", t.get("label")).put("value", t.get("value")));
+        }
+        report.put("temperatures", temps);
+        return report;
+    }
+
+    void markCleaned() {
+        efficiency.markCleaned();
+    }
+
     // ------------------------------------------------------ actions manuelles
     private Double holdUntil() {
         if (!program().optBoolean("enabled")) return null;
@@ -241,6 +442,16 @@ final class Automation implements Stove.Listener {
         stove.refreshRequester.run();
     }
 
+    /** Puissance choisie à la main : respectée jusqu'au prochain changement du programme. */
+    void userPowerLevel(int level) throws Exception {
+        synchronized (this) {
+            Double until = holdUntil();
+            powerHoldUntil = until != null ? until : System.currentTimeMillis() / 1000.0 + 3 * 3600;
+            saveState();
+        }
+        stove.setPower(level);
+    }
+
     void userPower(boolean on) throws Exception {
         synchronized (this) {
             manualHeat = on;
@@ -264,6 +475,7 @@ final class Automation implements Stove.Listener {
 
     synchronized void cancelOverride() {
         override = null;
+        powerHoldUntil = null;
         lastGoal = null;
         saveState();
         stove.refreshRequester.run();
@@ -280,10 +492,17 @@ final class Automation implements Stove.Listener {
     }
 
     void tick() throws Exception {
-        recordHistory();
+        JSONObject g = goal(LocalDateTime.now(), true);
+        sample(g);
+        recordHistory(g);
         String phase = stove.phase();
         if (phase.equals("alarm") || phase.equals("unknown")) return;
-        JSONObject g = goal(LocalDateTime.now());
+        synchronized (this) {
+            if (powerHoldUntil != null && System.currentTimeMillis() / 1000.0 >= powerHoldUntil) {
+                powerHoldUntil = null;
+                saveState();
+            }
+        }
         String k = key(g);
         boolean transition;
         synchronized (this) {
@@ -309,6 +528,7 @@ final class Automation implements Stove.Listener {
                     action("Allumage (" + reason + ")");
                 }
             }
+            autoPower(g, ext);
             synchronized (this) {
                 lastGoal = k;
             }
@@ -385,13 +605,26 @@ final class Automation implements Stove.Listener {
         onAction.run();
     }
 
-    private synchronized void recordHistory() throws Exception {
+    private void sample(JSONObject g) {
+        try {
+            int[] pl = stove.powerLimits();
+            Double target = Boolean.FALSE.equals(goalOn(g)) ? null : Num.opt(g, "temp");
+            efficiency.sample(System.currentTimeMillis() / 1000.0, stove.phase(), stove.powerLevel(), controlTemp(),
+                stove.flueTemp(), target, eco(), pl[0], pl[1]);
+        } catch (Exception ignored) {
+            // les statistiques ne doivent jamais bloquer le pilotage
+        }
+    }
+
+    private synchronized void recordHistory(JSONObject g) throws Exception {
         long now = System.currentTimeMillis();
         if (history.length() > 0 && now - history.getJSONObject(history.length() - 1).getLong("t") * 1000 < HISTORY_STEP_MS) return;
-        JSONObject g = goal(LocalDateTime.now());
         Double goalTemp = Boolean.FALSE.equals(goalOn(g)) ? null : Num.opt(g, "temp");
+        Integer level = stove.powerLevel();
         history.put(new JSONObject().put("t", now / 1000).put("room", Num.json(stove.roomTemp()))
-            .put("ext", Num.json(externalTemp())).put("goal", Num.json(goalTemp)).put("on", stove.isOn()));
+            .put("ext", Num.json(externalTemp())).put("goal", Num.json(goalTemp)).put("on", stove.isOn())
+            .put("out", Num.json(efficiency.outdoorTemp(now / 1000.0))).put("flue", Num.json(stove.flueTemp()))
+            .put("power", level == null ? JSONObject.NULL : level));
         while (history.length() > HISTORY_POINTS) history.remove(0);
         store.save("history", history);
     }
@@ -425,6 +658,8 @@ final class Automation implements Stove.Listener {
             .put("override", overrideActive() != null)
             .put("thermometer", th)
             .put("regulation", regulation == null ? JSONObject.NULL : regulation)
+            .put("power_note", powerNote == null ? JSONObject.NULL : powerNote)
+            .put("eco_mode", g.has("eco") ? g.get("eco") : JSONObject.NULL)
             .put("last_action", lastAction == null ? JSONObject.NULL : lastAction)
             .put("error", lastError == null ? JSONObject.NULL : lastError);
     }

@@ -6,6 +6,7 @@ let state = null;
 let settings = null;
 let program = null;   // copie modifiable du programme
 let thermo = null;    // copie modifiable des réglages thermomètre
+let eco = null;       // copie modifiable des réglages d'économie
 let pendingTarget = null;
 let targetTimer = null;
 let busy = false;
@@ -154,6 +155,13 @@ function render() {
       }
     }
     levels.querySelectorAll("button").forEach((b) => b.classList.toggle("active", Number(b.dataset.level) === s.power.value));
+    const auto = settings && settings.economy && settings.economy.auto_power;
+    levels.classList.toggle("hidden", !!auto);
+    $("#power-card .muted.small.center").classList.toggle("hidden", !!auto);
+    $("#power-card .card-title").textContent = auto ? "⚡ Puissance : automatique" : "Puissance du poêle";
+    $("#power-auto-hint").textContent = auto
+      ? (a.power_note || `Actuellement ${fmt(s.power.value)} sur ${s.power.max}. L'appli choisit la plus basse qui suffit.`)
+      : "";
   } else {
     $("#power-card").classList.add("hidden");
   }
@@ -167,6 +175,11 @@ function render() {
     $("#program-next").textContent = "Activez-la dans l'onglet Programme.";
   }
   $("#btn-resume").classList.toggle("hidden", !a.override);
+  const ecoText = { preheat: "⏰ Préchauffage intelligent : allumé juste ce qu'il faut pour être à l'heure",
+    early: "🌙 Arrêt anticipé : la chaleur accumulée suffit jusqu'à la fin du créneau",
+    pause: "💤 Pause courte : le poêle reste au ralenti plutôt que de s'éteindre et se rallumer" }[a.eco_mode];
+  $("#eco-note").classList.toggle("hidden", !ecoText);
+  $("#eco-note").textContent = ecoText || "";
   $("#regulation").classList.toggle("hidden", !a.regulation);
   $("#regulation").textContent = a.regulation ? "🌡️ " + a.regulation : "";
   $("#last-action").textContent = a.last_action ? "Dernière action : " + a.last_action : "";
@@ -177,6 +190,8 @@ function render() {
   $("#sensors").innerHTML = rows.join("") || '<div class="muted">Aucune</div><div></div>';
   $("#sensors-card").classList.toggle("hidden", rows.length === 0);
   $("#footer-info").textContent = `Modifications mémorisées aujourd'hui : ${s.writes.used} / ${s.writes.limit}`;
+
+  if (state.efficiency) renderEco(state.efficiency);
 
   // infos poêle
   if (s.device) {
@@ -234,7 +249,8 @@ async function loadHistory() {
     svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" fill="#888" font-size="12" text-anchor="middle">La courbe se remplit au fil des heures…</text>`;
     return;
   }
-  const vals = points.flatMap((p) => [p.room, p.ext, p.goal]).filter((v) => v != null);
+  const vals = points.flatMap((p) => [p.room, p.ext, p.goal, p.out]).filter((v) => v != null);
+  $("#legend-out").classList.toggle("hidden", !points.some((p) => p.out != null));
   let lo = Math.floor(Math.min(...vals) - 1), hi = Math.ceil(Math.max(...vals) + 1);
   const t0 = points[0].t, t1 = points[points.length - 1].t;
   const x = (t) => P + ((t - t0) / Math.max(1, t1 - t0)) * (W - P - 4);
@@ -260,7 +276,7 @@ async function loadHistory() {
     const d = new Date(t * 1000);
     return `<text x="${x(t)}" y="${H - 3}" fill="#777" font-size="10" text-anchor="middle">${String(d.getHours()).padStart(2, "0")}h${String(d.getMinutes()).padStart(2, "0")}</text>`;
   });
-  svg.innerHTML = bands + grid + hours.join("") + line("goal", "#8bc34a", 'stroke-dasharray="5 4"') + line("room", "#f07c1e") + line("ext", "#4fc3f7");
+  svg.innerHTML = bands + grid + hours.join("") + line("goal", "#8bc34a", 'stroke-dasharray="5 4"') + line("out", "#b0b0bb", 'stroke-dasharray="2 3"') + line("room", "#f07c1e") + line("ext", "#4fc3f7");
 }
 
 // --------------------------------------------------------------- programme
@@ -349,6 +365,7 @@ $("#outside-plus").addEventListener("click", () => { program.outside.temp = Math
 $("#btn-save-program").addEventListener("click", async () => {
   const bad = program.slots.find((s) => s.enabled && s.days.length === 0);
   if (bad) return toast("Choisissez au moins un jour pour chaque créneau", true);
+  if (!program.enabled && confirm("Activer la programmation automatique maintenant ?")) program.enabled = true;
   const res = await action(api("/api/settings", { method: "PUT", body: { program } }), "Programme enregistré ✔");
   if (res) { applySettings(res); refreshState(); }
 });
@@ -427,6 +444,99 @@ $("#btn-copy").addEventListener("click", async () => {
   catch { toast("Copie impossible : sélectionnez le texte", true); }
 });
 
+// ---------------------------------------------------------------- économies
+const eur = (v) => (v == null ? "--" : Number(v).toFixed(2).replace(".", ","));
+const ECO_FIELDS = [
+  ["#eco-pause", "min_pause_minutes"], ["#eco-preheat", "max_preheat_minutes"], ["#eco-early-max", "max_early_stop_minutes"],
+  ["#eco-price", "bag_price"], ["#eco-bag", "bag_kg"], ["#eco-kgmin", "kg_per_hour_min"], ["#eco-kgmax", "kg_per_hour_max"],
+];
+
+function renderEco(e) {
+  $("#eco-today-kg").textContent = fmt(e.today.kg);
+  $("#eco-today-eur").textContent = eur(e.today.eur);
+  $("#eco-today-h").textContent = fmt(e.today.hours);
+  $("#eco-today-ign").textContent = e.today.ignitions;
+  $("#eco-compare").textContent = e.yesterday.kg > 0
+    ? `Hier : ${fmt(e.yesterday.kg)} kg · ${eur(e.yesterday.eur)} €`
+    : "Les chiffres se remplissent au fil de la journée.";
+
+  const max = Math.max(0.5, ...e.bars.map((b) => b.kg));
+  $("#eco-bars").innerHTML = e.bars.map((b, i) => {
+    const d = new Date(b.date + "T12:00:00");
+    const label = i === e.bars.length - 1 ? "Auj." : DAYS[(d.getDay() + 6) % 7];
+    return `<div class="bar${i === e.bars.length - 1 ? " today" : ""}"><em>${b.kg ? fmt(b.kg) : ""}</em>`
+      + `<i style="height:${(b.kg / max) * 80}%"></i>${label}</div>`;
+  }).join("");
+  const rows = [
+    ["Sur 7 jours", `${fmt(e.week.kg)} kg · ${eur(e.week.eur)} €`],
+    ["Sur 30 jours", `${fmt(e.month.kg)} kg · ${eur(e.month.eur)} €`],
+  ];
+  if (e.avg_day_kg) rows.push(["Moyenne par jour", `${fmt(e.avg_day_kg)} kg`]);
+  if (e.bag_days) rows.push(["Un sac dure", `≈ ${fmt(e.bag_days)} jours`]);
+  rows.push(["Allumages (7 j)", String(e.week.ignitions)]);
+  $("#eco-week").innerHTML = rows.map(([k, v]) => `<div>${k}</div><div>${v}</div>`).join("");
+
+  $("#eco-tips").innerHTML = e.tips.map((t) => `<li>${t}</li>`).join("");
+  $("#eco-tips-card").classList.toggle("hidden", !e.tips.length);
+
+  const f = e.flue;
+  const flueRows = [];
+  if (f) {
+    flueRows.push(["Fumées", `${fmt(f.temp)} °C`]);
+    if (f.delta != null) flueRows.push(["Écart fumées – pièce", `${fmt(f.delta)} °C`]);
+    if (f.efficiency != null) flueRows.push(["Rendement estimé", `≈ ${fmt(f.efficiency, 0)} %`]);
+    if (f.baseline != null) flueRows.push(["Référence à cette puissance", `${fmt(f.baseline)} °C`]);
+    if (f.drift != null) flueRows.push(["Dérive depuis le nettoyage", `${f.drift > 0 ? "+" : ""}${fmt(f.drift)} °C`]);
+    else if (f.learning) flueRows.push(["Référence", "en cours d'apprentissage…"]);
+  } else {
+    flueRows.push(["Fumées", "non publiées par ce poêle"]);
+  }
+  if (e.cleaned) flueRows.push(["Dernier nettoyage noté", e.cleaned.split("-").reverse().join("/")]);
+  $("#eco-flue").innerHTML = flueRows.map(([k, v]) => `<div>${k}</div><div>${v}</div>`).join("");
+  $("#eco-clean-alert").classList.toggle("hidden", !e.cleaning_alert);
+  $("#eco-clean-alert").textContent = e.cleaning_alert ? "🧹 " + e.cleaning_alert : "";
+
+  $("#eco-temps").innerHTML = e.temperatures
+    .map((t) => `<div>${t.label}</div><div>${t.value == null ? "—" : fmt(t.value) + " °C"}</div>`).join("");
+  const l = e.learned;
+  const learned = [
+    ["Montée en température", `${fmt(l.heat_rate)} °C/h${l.heat_known ? "" : " (valeur de départ)"}`],
+    ["Refroidissement poêle éteint", `${fmt(l.cool_rate)} °C/h${l.cool_known ? "" : " (valeur de départ)"}`],
+  ];
+  if (e.outdoor) {
+    learned.push(["Extérieur", e.outdoor.temp != null ? `${fmt(e.outdoor.temp)} °C${e.outdoor.label ? " · " + e.outdoor.label : ""}`
+      : (e.outdoor.error || "en attente de la météo…")]);
+  }
+  $("#eco-learned").innerHTML = learned.map(([k, v]) => `<div>${k}</div><div>${v}</div>`).join("");
+}
+
+function renderEcoSettings() {
+  $("#eco-auto-power").checked = !!eco.auto_power;
+  $("#eco-anticipate").checked = !!eco.anticipate;
+  $("#eco-early").checked = !!eco.early_stop;
+  for (const [sel, key] of ECO_FIELDS) $(sel).value = eco[key];
+  $("#eco-city").value = eco.city || "";
+}
+
+$("#btn-save-eco").addEventListener("click", async () => {
+  eco.auto_power = $("#eco-auto-power").checked;
+  eco.anticipate = $("#eco-anticipate").checked;
+  eco.early_stop = $("#eco-early").checked;
+  for (const [sel, key] of ECO_FIELDS) {
+    const v = Number(String($(sel).value).replace(",", "."));
+    if (!Number.isNaN(v)) eco[key] = v;
+  }
+  eco.city = $("#eco-city").value.trim();
+  const res = await action(api("/api/settings", { method: "PUT", body: { economy: eco } }), "Réglages enregistrés ✔");
+  if (res) { applySettings(res); refreshState(); }
+});
+
+$("#btn-cleaned").addEventListener("click", () => {
+  if (confirm("Le poêle vient d'être nettoyé ? L'appli repart d'une nouvelle référence pour les fumées.")) {
+    action(api("/api/efficiency/cleaned", { method: "POST" }), "Noté : nouvelle référence");
+  }
+});
+
 // --------------------------------------------------------------- registres
 let registers = [];
 async function loadRegisters() {
@@ -445,8 +555,10 @@ function applySettings(s) {
   settings = s;
   program = JSON.parse(JSON.stringify(s.program));
   thermo = JSON.parse(JSON.stringify(s.thermometer));
+  eco = JSON.parse(JSON.stringify(s.economy || {}));
   renderProgram();
   renderThermo();
+  renderEcoSettings();
 }
 
 async function refreshState() {

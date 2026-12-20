@@ -33,6 +33,21 @@ DEFAULT_SETTINGS = {
         "ble_mac": "",
         "name": "Thermomètre salon",
     },
+    "economy": {
+        "auto_power": True,            # puissance la plus basse qui suffit
+        "anticipate": True,            # préchauffage : allumer juste ce qu'il faut avant un créneau
+        "max_preheat_minutes": 120,
+        "early_stop": True,            # arrêt anticipé : la chaleur accumulée finit le créneau
+        "max_early_stop_minutes": 30,
+        "min_pause_minutes": 60,       # pause plus courte : maintien réduit au lieu d'éteindre/rallumer
+        "pause_drop": 2,               # °C de moins pendant une pause courte
+        "kg_per_hour_min": 0.6,        # granulés/h à la puissance mini
+        "kg_per_hour_max": 2.0,        # granulés/h à la puissance maxi
+        "bag_price": 7.0,              # € le sac
+        "bag_kg": 15,
+        "flue_alert": 15,              # °C de dérive des fumées avant de conseiller un nettoyage
+        "city": "",                    # ville pour la température extérieure (météo)
+    },
 }
 
 

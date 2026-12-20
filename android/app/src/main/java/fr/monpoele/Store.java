@@ -72,7 +72,10 @@ final class Store {
                 + "{\"id\":\"weekend\",\"enabled\":true,\"days\":[5,6],\"start\":\"08:00\",\"end\":\"23:00\",\"temp\":21}],"
                 + "\"outside\":{\"mode\":\"off\",\"temp\":17}},"
                 + "\"thermometer\":{\"enabled\":false,\"mode\":\"offset\",\"hysteresis\":0.5,\"min_on_minutes\":45,"
-                + "\"min_off_minutes\":30,\"max_age_minutes\":30,\"ble_mac\":\"\",\"name\":\"Thermomètre salon\"}}");
+                + "\"min_off_minutes\":30,\"max_age_minutes\":30,\"ble_mac\":\"\",\"name\":\"Thermomètre salon\"},"
+                + "\"economy\":{\"auto_power\":true,\"anticipate\":true,\"max_preheat_minutes\":120,\"early_stop\":true,"
+                + "\"max_early_stop_minutes\":30,\"min_pause_minutes\":60,\"pause_drop\":2,\"kg_per_hour_min\":0.6,"
+                + "\"kg_per_hour_max\":2.0,\"bag_price\":7.0,\"bag_kg\":15,\"flue_alert\":15,\"city\":\"\"}}");
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }

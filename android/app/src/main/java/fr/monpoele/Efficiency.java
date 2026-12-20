@@ -1,0 +1,481 @@
+package fr.monpoele;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
+import java.util.TreeSet;
+
+/** Économies : consommation, apprentissage de la maison, rendement et conseils (voir poele/efficiency.py). */
+final class Efficiency {
+    static final int KEEP_DAYS = 62;
+    static final double SAVE_EVERY = 300;
+    static final double IGNITION_MINUTES = 15;
+    static final double DEFAULT_HEAT_RATE = 2.5;
+    static final double DEFAULT_COOL_RATE = 1.0;
+    static final double COAST_DROP = 0.5;
+    static final double SHUTDOWN_HEAT_MINUTES = 10;
+    static final int FLUE_BASE_SAMPLES = 60;
+    static final int FLUE_ALERT_SAMPLES = 120;
+    static final double OUTDOOR_MAX_AGE = 3 * 3600;
+    static final double[] GAP_STEPS = {0.3, 1.0, 2.0, 3.0};
+
+    // ----------------------------------------------------------- calculs purs
+    static double kgPerHour(Integer level, double pmin, double pmax, double kgMin, double kgMax) {
+        if (level == null || level <= 0) return 0;
+        if (pmax <= pmin) return kgMax;
+        double f = (Math.min(Math.max(level, pmin), pmax) - pmin) / (pmax - pmin);
+        return kgMin + f * (kgMax - kgMin);
+    }
+
+    static Double efficiencyEstimate(Double flue, Double room, Integer level, double pmin, double pmax) {
+        if (flue == null || room == null || flue <= room) return null;
+        double lv = level == null ? pmin : level;
+        double f = pmax <= pmin ? 0.5 : (Math.min(Math.max(lv, pmin), pmax) - pmin) / (pmax - pmin);
+        double o2 = 14 - 4 * f;
+        double loss = (flue - room) * (0.65 / (21 - o2) + 0.008);
+        return Math.round(Math.max(50, Math.min(99, 100 - loss)) * 10) / 10.0;
+    }
+
+    static int powerForGap(double gap, int pmin, int pmax) {
+        int idx = 0;
+        for (double t : GAP_STEPS) if (gap > t) idx++;
+        return pmin + (int) (idx * (pmax - pmin) / (double) GAP_STEPS.length + 0.5);
+    }
+
+    private static double r2(double v) {
+        return Math.round(v * 100) / 100.0;
+    }
+
+    private static Double ema(Double old, double v, double alpha) {
+        return old == null ? v : old + alpha * (v - old);
+    }
+
+    static String fr(Double v, int digits) {
+        if (v == null) return "--";
+        double p = Math.pow(10, digits);
+        double r = Math.round(v * p) / p;
+        if (r == Math.rint(r)) return Long.toString((long) r);
+        return String.format(Locale.FRANCE, "%." + digits + "f", r);
+    }
+
+    static LocalDate date(double epochSeconds) {
+        return Instant.ofEpochMilli((long) (epochSeconds * 1000)).atZone(ZoneId.systemDefault()).toLocalDate();
+    }
+
+    // ------------------------------------------------------------------ état
+    private final Store store;
+    JSONObject days, learn, flue, outdoor;
+    String cleaned, outdoorError;
+    private String prevPhase;
+    private Integer prevLevel;
+    private double prevT;
+    private boolean hasPrev;
+    private double[] heatWin, coolWin;
+    private Double heatingSince, offSince, levelSince;
+    private double savedAt;
+
+    Efficiency(Store store) {
+        this.store = store;
+        JSONObject d = store.object("efficiency");
+        days = d.optJSONObject("days") != null ? d.optJSONObject("days") : new JSONObject();
+        learn = d.optJSONObject("learn") != null ? d.optJSONObject("learn") : new JSONObject();
+        flue = d.optJSONObject("flue") != null ? d.optJSONObject("flue") : new JSONObject();
+        outdoor = d.optJSONObject("outdoor");
+        cleaned = d.isNull("cleaned") ? null : d.optString("cleaned", null);
+    }
+
+    synchronized void save(boolean force, double now) {
+        if (!force && now - savedAt < SAVE_EVERY) return;
+        savedAt = now;
+        try {
+            store.save("efficiency", new JSONObject().put("days", days).put("learn", learn).put("flue", flue)
+                .put("cleaned", cleaned == null ? JSONObject.NULL : cleaned)
+                .put("outdoor", outdoor == null ? JSONObject.NULL : outdoor));
+        } catch (Exception ignored) {
+        }
+    }
+
+    private JSONObject day(double now) throws Exception {
+        String key = date(now).toString();
+        JSONObject d = days.optJSONObject(key);
+        if (d == null) {
+            d = new JSONObject().put("kg", 0.0).put("on_s", 0.0).put("ign", 0).put("lvl", new JSONObject());
+            days.put(key, d);
+            TreeSet<String> keys = new TreeSet<>();
+            for (Iterator<String> it = days.keys(); it.hasNext(); ) keys.add(it.next());
+            while (keys.size() > KEEP_DAYS) days.remove(keys.pollFirst());
+        }
+        return d;
+    }
+
+    private double learnD(String k) {
+        return learn.optDouble(k, Double.NaN);
+    }
+
+    private Double learnOpt(String k) {
+        double v = learnD(k);
+        return Double.isNaN(v) ? null : v;
+    }
+
+    // ---------------------------------------------------------------- mesure
+    synchronized void sample(double now, String phase, Integer level, Double room, Double flueTemp, Double goalTemp,
+                             JSONObject eco, int pmin, int pmax) throws Exception {
+        if ("heating".equals(phase)) {
+            if (heatingSince == null) heatingSince = now;
+        } else {
+            heatingSince = null;
+        }
+        if ("off".equals(phase)) {
+            if (offSince == null) offSince = now;
+        } else {
+            offSince = null;
+        }
+        boolean first = !hasPrev;
+        if (first || !java.util.Objects.equals(level, prevLevel)) levelSince = now;
+        String pPhase = prevPhase;
+        Integer pLevel = prevLevel;
+        double pT = prevT;
+        prevPhase = phase;
+        prevLevel = level;
+        prevT = now;
+        hasPrev = true;
+        if (first) return;
+        double elapsed = now - pT;
+        if (elapsed <= 0 || elapsed > 900) {
+            heatWin = coolWin = null;
+            return;
+        }
+        JSONObject d = day(now);
+        double kgMin = eco.optDouble("kg_per_hour_min", 0.6), kgMax = eco.optDouble("kg_per_hour_max", 2.0);
+        double rate = 0;
+        if ("heating".equals(pPhase) && pLevel != null && pLevel > 0) {
+            rate = kgPerHour(pLevel, pmin, pmax, kgMin, kgMax);
+            JSONObject lvl = d.getJSONObject("lvl");
+            String k = Integer.toString(pLevel);
+            lvl.put(k, lvl.optDouble(k, 0) + elapsed);
+        } else if ("starting".equals(pPhase)) {
+            rate = kgMin * 0.5;
+        }
+        if ("heating".equals(pPhase) || "starting".equals(pPhase)) d.put("on_s", d.optDouble("on_s", 0) + elapsed);
+        d.put("kg", d.optDouble("kg", 0) + rate * elapsed / 3600);
+        if ("starting".equals(phase) && !"starting".equals(pPhase)) d.put("ign", d.optInt("ign", 0) + 1);
+
+        learnHeat(now, phase, room, goalTemp);
+        learnCool(now, phase, room);
+        learnFlue(now, phase, level, flueTemp);
+        save(false, now);
+    }
+
+    private void learnHeat(double now, String phase, Double room, Double goal) throws Exception {
+        boolean climbing = "heating".equals(phase) && room != null && goal != null && room < goal - 0.3
+            && heatingSince != null && now - heatingSince >= 600;
+        if (!climbing) {
+            heatWin = null;
+            return;
+        }
+        if (heatWin == null) {
+            heatWin = new double[]{now, room};
+            return;
+        }
+        if (now - heatWin[0] >= 1800) {
+            double rate = (room - heatWin[1]) / ((now - heatWin[0]) / 3600);
+            if (rate >= 0 && rate < 15) {
+                learn.put("heat_rate", r2(ema(learnOpt("heat_rate"), rate, 0.3)));
+                learn.put("heat_n", learn.optInt("heat_n", 0) + 1);
+            }
+            heatWin = new double[]{now, room};
+        }
+    }
+
+    private void learnCool(double now, String phase, Double room) throws Exception {
+        if (!"off".equals(phase) || room == null || offSince == null || now - offSince < 1800) {
+            coolWin = null;
+            return;
+        }
+        if (coolWin == null) {
+            coolWin = new double[]{now, room};
+            return;
+        }
+        if (now - coolWin[0] >= 3600) {
+            double rate = (coolWin[1] - room) / ((now - coolWin[0]) / 3600);
+            if (rate > -1 && rate < 10) {
+                rate = Math.max(rate, 0);
+                learn.put("cool_rate", r2(ema(learnOpt("cool_rate"), rate, 0.3)));
+                learn.put("cool_n", learn.optInt("cool_n", 0) + 1);
+                Double out = outdoorTemp(now);
+                double diff = out != null ? (coolWin[1] + room) / 2 - out : 0;
+                if (diff > 3) {
+                    learn.put("loss_k", Math.round(ema(learnOpt("loss_k"), rate / diff, 0.3) * 10000) / 10000.0);
+                    learn.put("loss_n", learn.optInt("loss_n", 0) + 1);
+                }
+            }
+            coolWin = new double[]{now, room};
+        }
+    }
+
+    private void learnFlue(double now, String phase, Integer level, Double t) throws Exception {
+        if (!"heating".equals(phase) || t == null || level == null || level <= 0 || heatingSince == null
+            || now - heatingSince < 1800 || levelSince == null || now - levelSince < 900) return;
+        String k = Integer.toString(level);
+        JSONObject e = flue.optJSONObject(k);
+        if (e == null) {
+            e = new JSONObject().put("base", t).put("n", 0).put("recent", t);
+            flue.put(k, e);
+        }
+        int n = e.getInt("n") + 1;
+        e.put("n", n);
+        if (n <= FLUE_BASE_SAMPLES) e.put("base", r2(e.getDouble("base") + (t - e.getDouble("base")) / n));
+        e.put("recent", r2(e.getDouble("recent") + 0.02 * (t - e.getDouble("recent"))));
+    }
+
+    synchronized void markCleaned() {
+        flue = new JSONObject();
+        cleaned = LocalDate.now().toString();
+        save(true, System.currentTimeMillis() / 1000.0);
+    }
+
+    // ---------------------------------------------------------------- modèle
+    synchronized double heatRate() {
+        Double r = learnOpt("heat_rate");
+        return Math.max(0.3, r == null || r == 0 ? DEFAULT_HEAT_RATE : r);
+    }
+
+    synchronized double coolRate(Double room, double now) {
+        Double out = outdoorTemp(now);
+        Double k = learnOpt("loss_k");
+        if (k != null && k > 0 && room != null && out != null && room > out) return Math.max(0.1, k * (room - out));
+        Double c = learnOpt("cool_rate");
+        return Math.max(0.1, c == null || c == 0 ? DEFAULT_COOL_RATE : c);
+    }
+
+    double preheatMinutes(double delta, boolean stoveOn) {
+        return Math.max(0, delta) / heatRate() * 60 * 1.1 + (stoveOn ? 0 : IGNITION_MINUTES);
+    }
+
+    double coastMinutes(Double room) {
+        return COAST_DROP / coolRate(room, System.currentTimeMillis() / 1000.0) * 60 + SHUTDOWN_HEAT_MINUTES;
+    }
+
+    // ------------------------------------------------------------- extérieur
+    synchronized Double outdoorTemp(double now) {
+        if (outdoor == null || outdoor.isNull("temp") || !outdoor.has("temp")) return null;
+        if (now - outdoor.optDouble("t", 0) > OUTDOOR_MAX_AGE) return null;
+        return outdoor.optDouble("temp");
+    }
+
+    private static JSONObject getJson(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        try {
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(15000);
+            if (c.getResponseCode() != 200) throw new java.io.IOException("HTTP " + c.getResponseCode());
+            try (InputStream in = c.getInputStream()) {
+                java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+                return new JSONObject(new String(b.toByteArray(), StandardCharsets.UTF_8));
+            }
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    /** Température extérieure via Open-Meteo (gratuit, sans compte). Appelé hors du fil principal. */
+    void updateOutdoor(String city) {
+        city = city == null ? "" : city.trim();
+        if (city.isEmpty()) {
+            synchronized (this) {
+                outdoor = null;
+                outdoorError = null;
+            }
+            return;
+        }
+        try {
+            JSONObject o;
+            synchronized (this) {
+                o = outdoor == null ? new JSONObject() : new JSONObject(outdoor.toString());
+            }
+            if (!city.equals(o.optString("city")) || !o.has("lat")) {
+                JSONObject geo = getJson("https://geocoding-api.open-meteo.com/v1/search?count=1&language=fr&name="
+                    + URLEncoder.encode(city, "UTF-8"));
+                JSONArray res = geo.optJSONArray("results");
+                if (res == null || res.length() == 0) throw new IllegalArgumentException("Ville introuvable : « " + city + " »");
+                JSONObject g = res.getJSONObject(0);
+                String label = g.optString("name", city) + (g.has("admin1") ? " (" + g.optString("admin1") + ")" : "");
+                o = new JSONObject().put("city", city).put("label", label)
+                    .put("lat", g.getDouble("latitude")).put("lon", g.getDouble("longitude"));
+            }
+            JSONObject m = getJson(String.format(Locale.ROOT,
+                "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&current=temperature_2m",
+                o.getDouble("lat"), o.getDouble("lon")));
+            o.put("temp", m.getJSONObject("current").getDouble("temperature_2m")).put("t", System.currentTimeMillis() / 1000.0);
+            synchronized (this) {
+                outdoor = o;
+                outdoorError = null;
+            }
+            save(true, System.currentTimeMillis() / 1000.0);
+        } catch (IllegalArgumentException e) {
+            outdoorError = e.getMessage();
+        } catch (Exception e) {
+            outdoorError = "Météo indisponible pour l'instant";
+        }
+    }
+
+    // ------------------------------------------------------------------ bilan
+    /** {kg, hours, ignitions, days} */
+    synchronized double[] totals(int ndays, double now, boolean skipToday) {
+        LocalDate today = date(now);
+        double kg = 0, hours = 0, ign = 0, n = 0;
+        int start = skipToday ? 1 : 0;
+        for (int i = start; i < ndays + start; i++) {
+            JSONObject d = days.optJSONObject(today.minusDays(i).toString());
+            if (d != null) {
+                kg += d.optDouble("kg", 0);
+                hours += d.optDouble("on_s", 0) / 3600;
+                ign += d.optInt("ign", 0);
+                n++;
+            }
+        }
+        return new double[]{kg, hours, ign, n};
+    }
+
+    private static JSONObject money(double[] t, double priceKg) throws Exception {
+        return new JSONObject().put("kg", r2(t[0])).put("eur", r2(t[0] * priceKg))
+            .put("hours", Math.round(t[1] * 10) / 10.0).put("ignitions", (int) t[2]);
+    }
+
+    /** ctx : program, therm_used, probe, ext, room, phase, level, pmin, pmax, flue. */
+    synchronized JSONObject report(JSONObject eco, JSONObject ctx, double now) throws Exception {
+        double priceKg = eco.optDouble("bag_price", 7) / Math.max(1, eco.optDouble("bag_kg", 15));
+        JSONObject today = money(totals(1, now, false), priceKg);
+        double[] past = totals(7, now, true);
+        Double avgKg = past[3] > 0 ? past[0] / past[3] : null;
+        JSONArray bars = new JSONArray();
+        LocalDate base = date(now);
+        for (int i = 6; i >= 0; i--) {
+            LocalDate d = base.minusDays(i);
+            JSONObject v = days.optJSONObject(d.toString());
+            bars.put(new JSONObject().put("date", d.toString()).put("kg", v == null ? 0 : r2(v.optDouble("kg", 0)))
+                .put("ign", v == null ? 0 : v.optInt("ign", 0)));
+        }
+        Integer level = ctx.has("level") && !ctx.isNull("level") ? ctx.getInt("level") : null;
+        int pmin = ctx.optInt("pmin", 1), pmax = ctx.optInt("pmax", 5);
+        Double flueT = Num.opt(ctx, "flue"), room = Num.opt(ctx, "room");
+        boolean heating = "heating".equals(ctx.optString("phase"));
+        Object flueInfo = JSONObject.NULL;
+        if (flueT != null) {
+            JSONObject ref = level != null && level > 0 ? flue.optJSONObject(Integer.toString(level)) : null;
+            int n = ref == null ? 0 : ref.optInt("n");
+            flueInfo = new JSONObject().put("temp", Num.json(flueT))
+                .put("delta", room == null ? JSONObject.NULL : Num.json(Math.round((flueT - room) * 10) / 10.0))
+                .put("efficiency", heating ? Num.json(efficiencyEstimate(flueT, room, level, pmin, pmax)) : JSONObject.NULL)
+                .put("baseline", ref != null && n >= FLUE_BASE_SAMPLES ? Num.json(ref.optDouble("base")) : JSONObject.NULL)
+                .put("drift", ref != null && n >= FLUE_ALERT_SAMPLES
+                    ? Num.json(Math.round((ref.optDouble("recent") - ref.optDouble("base")) * 10) / 10.0) : JSONObject.NULL)
+                .put("learning", ref == null || n < FLUE_BASE_SAMPLES);
+        }
+        String alert = null;
+        double limit = eco.optDouble("flue_alert", 15);
+        for (String k : new TreeSet<>(keys(flue))) {
+            JSONObject ref = flue.getJSONObject(k);
+            double drift = ref.optDouble("recent") - ref.optDouble("base");
+            if (ref.optInt("n") >= FLUE_ALERT_SAMPLES && drift >= limit) {
+                alert = "Fumées " + Math.round(drift) + " °C plus chaudes qu'au début, à puissance " + k
+                    + " : nettoyez le brasier, l'échangeur et le conduit, puis appuyez sur « J'ai nettoyé le poêle ».";
+                break;
+            }
+        }
+        Double out = outdoorTemp(now);
+        JSONObject learned = new JSONObject().put("heat_rate", heatRate()).put("heat_known", learn.optInt("heat_n") >= 2)
+            .put("cool_rate", r2(coolRate(room, now))).put("cool_known", learn.optInt("cool_n") >= 2)
+            .put("loss_known", learn.optInt("loss_n") >= 2);
+        Object outdoorInfo = JSONObject.NULL;
+        if (!eco.optString("city", "").isEmpty()) {
+            outdoorInfo = new JSONObject().put("temp", Num.json(out))
+                .put("label", outdoor == null ? JSONObject.NULL : outdoor.optString("label"))
+                .put("error", outdoorError == null ? JSONObject.NULL : outdoorError);
+        }
+        return new JSONObject()
+            .put("today", today)
+            .put("yesterday", money(totals(1, now, true), priceKg))
+            .put("week", money(totals(7, now, false), priceKg))
+            .put("month", money(totals(30, now, false), priceKg))
+            .put("avg_day_kg", avgKg == null ? JSONObject.NULL : r2(avgKg))
+            .put("bag_days", avgKg == null || avgKg == 0 ? JSONObject.NULL : Math.round(eco.optDouble("bag_kg", 15) / avgKg * 10) / 10.0)
+            .put("price_kg", Math.round(priceKg * 1000) / 1000.0)
+            .put("bars", bars)
+            .put("flue", flueInfo)
+            .put("cleaning_alert", alert == null ? JSONObject.NULL : alert)
+            .put("cleaned", cleaned == null ? JSONObject.NULL : cleaned)
+            .put("learned", learned)
+            .put("outdoor", outdoorInfo)
+            .put("tips", new JSONArray(tips(eco, ctx, today.getInt("ignitions"), avgKg, priceKg, alert, out)));
+    }
+
+    private static List<String> keys(JSONObject o) {
+        List<String> out = new ArrayList<>();
+        for (Iterator<String> it = o.keys(); it.hasNext(); ) out.add(it.next());
+        return out;
+    }
+
+    private static List<String> tips(JSONObject eco, JSONObject ctx, int ignitions, Double avgKg, double priceKg,
+                                     String alert, Double out) {
+        List<String> tips = new ArrayList<>();
+        if (alert != null) tips.add("🧹 " + alert);
+        JSONObject program = ctx.optJSONObject("program");
+        if (program == null || !program.optBoolean("enabled")) {
+            tips.add("📅 Activez la programmation : chauffer seulement quand vous êtes là est la plus grosse économie.");
+        } else {
+            Double hottest = null;
+            JSONArray slots = program.optJSONArray("slots");
+            for (int i = 0; slots != null && i < slots.length(); i++) {
+                JSONObject s = slots.optJSONObject(i);
+                if (s != null && s.optBoolean("enabled", true) && (hottest == null || s.optDouble("temp") > hottest)) {
+                    hottest = s.optDouble("temp");
+                }
+            }
+            if (hottest != null && hottest > 21) {
+                String gain = avgKg != null ? " (≈ " + fr(avgKg * 30 * 0.07 * priceKg, 0) + " € par mois)" : "";
+                tips.add("🌡️ Vos créneaux montent à " + fr(hottest, 1) + " °C. Chaque degré en moins économise "
+                    + "environ 7 % de granulés" + gain + ".");
+            }
+            JSONObject outside = program.optJSONObject("outside");
+            if (outside != null && "temp".equals(outside.optString("mode")) && outside.optDouble("temp", 0) > 17) {
+                tips.add("🌙 Hors créneaux vous gardez " + fr(outside.optDouble("temp"), 1) + " °C : 16 à 17 °C suffisent "
+                    + "la nuit ou en votre absence.");
+            }
+        }
+        if (ignitions >= 4) {
+            tips.add("🔥 " + ignitions + " allumages aujourd'hui. Chaque allumage consomme (résistance "
+                + "≈ 300 W pendant 5 à 10 min, granulés brûlés à faible rendement) et use la bougie : "
+                + "regroupez les créneaux proches.");
+        }
+        Double probe = Num.opt(ctx, "probe"), ext = Num.opt(ctx, "ext");
+        if (!ctx.optBoolean("therm_used")) {
+            tips.add("📶 Un thermomètre dans la pièce de vie évite de chauffer pour rien : la sonde du poêle, "
+                + "proche de la flamme, se trompe souvent de 1 à 3 °C.");
+        } else if (probe != null && ext != null && Math.abs(probe - ext) >= 2) {
+            tips.add("🔎 La sonde du poêle lit " + fr(Math.abs(probe - ext), 1) + " °C de " + (probe > ext ? "plus" : "moins")
+                + " que votre thermomètre : l'appli corrige, mais vérifiez qu'elle n'est pas au soleil ou contre le poêle.");
+        }
+        if (!eco.optBoolean("auto_power", true)) {
+            tips.add("⚡ Activez la puissance automatique : à petite puissance les fumées sortent moins chaudes, "
+                + "donc moins de chaleur part dans le conduit.");
+        }
+        if (out != null && out >= 15) tips.add("☀️ Il fait " + fr(out, 1) + " °C dehors : le poêle peut sans doute rester éteint.");
+        return tips.size() > 5 ? tips.subList(0, 5) : tips;
+    }
+}

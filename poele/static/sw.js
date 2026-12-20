@@ -1,5 +1,5 @@
 // Garde l'interface en cache pour un démarrage rapide ; les données viennent toujours du serveur.
-const CACHE = "poele-v1";
+const CACHE = "poele-v2";
 const SHELL = ["/", "/static/style.css", "/static/app.js", "/static/icon.svg", "/manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {

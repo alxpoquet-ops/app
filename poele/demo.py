@@ -106,12 +106,16 @@ class DemoStove:
             self.room += dt * 0.004 * self.power
         else:
             self.room -= dt * 0.002 * (self.room - 12) / 10
-        flue_goal = 60 + self.power * 25 if heating else 20
+        flue_goal = 60 + self.real_power() * 25 if heating else 20
         self.flue += (flue_goal - self.flue) * min(1, dt / 120)
+
+    def real_power(self):
+        # Comme un vrai poêle : il module à la puissance 1 une fois la consigne atteinte.
+        return 0 if self.status not in (3, 4) else (1 if self.room >= self.target else self.power)
 
     async def read(self, device):
         self._simulate()
-        real_power = 0 if self.status not in (3, 4) else (1 if self.room >= self.target else self.power)
+        real_power = self.real_power()
         return {
             33: self.status,
             232: 85 if self.status in (1, 2, 3, 4) else 170,

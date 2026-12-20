@@ -252,3 +252,119 @@ def test_api(tmp_path):
         assert bad.status_code == 400
         r = client.post("/api/target", json={"value": 23})
         assert r.status_code == 200 and r.json()["stove"]["target_temp"] == 23
+
+
+# -------------------------------------------------------------- économies
+from poele.efficiency import Efficiency, efficiency_estimate, kg_per_hour, power_for_gap  # noqa: E402
+
+from poele.store import DEFAULT_SETTINGS  # noqa: E402
+
+ECO = DEFAULT_SETTINGS["economy"]
+
+
+def test_efficiency_formulas():
+    assert [power_for_gap(g, 1, 5) for g in (-1, 0.2, 0.8, 1.5, 2.5, 4)] == [1, 1, 2, 3, 4, 5]
+    assert power_for_gap(4, 1, 3) == 3 and power_for_gap(0.5, 1, 3) == 2
+    assert kg_per_hour(1, 1, 5, 0.6, 2.0) == 0.6 and kg_per_hour(5, 1, 5, 0.6, 2.0) == 2.0
+    assert kg_per_hour(3, 1, 5, 0.6, 2.0) == pytest.approx(1.3) and kg_per_hour(0, 1, 5, 0.6, 2.0) == 0
+    # fumées 170 °C, pièce 20 °C, pleine puissance : ≈ 89 % ; plus les fumées sont chaudes, plus on perd
+    assert 87 < efficiency_estimate(170, 20, 5, 1, 5) < 91
+    assert efficiency_estimate(220, 20, 5, 1, 5) < efficiency_estimate(150, 20, 5, 1, 5)
+    assert efficiency_estimate(None, 20, 3, 1, 5) is None
+
+
+def test_consumption_and_learning(tmp_path):
+    eff = Efficiency(Store(str(tmp_path)))
+    t = dt.datetime(2026, 12, 14, 6, 0).timestamp()
+    room = 17.0
+    eff.sample(t, "off", 0, room, 20, 21, ECO, 1, 5)
+    for i in range(15):                      # 15 min d'allumage
+        t += 60
+        eff.sample(t, "starting", 0, room, 40, 21, ECO, 1, 5)
+    for i in range(120):                     # 2 h à puissance 3, la pièce gagne 2 °C/h
+        t += 60
+        room += 2 / 60
+        eff.sample(t, "heating", 3, round(room * 2) / 2, 150, 21, ECO, 1, 5)
+    day = eff.days["2026-12-14"]
+    assert day["ign"] == 1
+    # 2 h × 1,3 kg/h + allumage (0,25 h × 0,3 kg/h)
+    assert day["kg"] == pytest.approx(2 * 1.3 + 0.25 * 0.3, rel=0.02)
+    assert eff.learn["heat_n"] >= 2 and 1.5 < eff.heat_rate() < 2.5
+    assert eff.flue["3"]["n"] > 0 and eff.flue["3"]["base"] == 150
+    # préchauffage : 3 °C à 2 °C/h ≈ 99 min + allumage
+    assert 100 < eff.preheat_minutes(3, False) < 125
+
+
+def _eco_service(service, slots, now_status=0, room=None):
+    stove, thermometer, auto, store = service
+    stove.backend.status = now_status
+    if room is not None:
+        stove.backend.room = room
+    settings = store.settings()
+    settings["program"] = {"enabled": True, "outside": {"mode": "off", "temp": 17}, "slots": slots}
+    auto.update_settings(settings)
+    run(stove.refresh())
+    return stove, auto
+
+
+def test_preheat(service):
+    slots = [{"id": "m", "enabled": True, "days": list(range(7)), "start": "07:00", "end": "09:00", "temp": 21}]
+    stove, auto = _eco_service(service, slots, room=17.5)
+    # 3,5 °C à gagner à 2,5 °C/h ≈ 92 min + 15 min d'allumage : on démarre vers 5 h 13
+    assert auto.goal(MONDAY.replace(hour=4, minute=30))["on"] is False
+    goal = auto.goal(MONDAY.replace(hour=6, minute=0), commit=True)
+    assert goal["on"] is True and goal["temp"] == 21 and goal["eco"] == "preheat"
+    assert auto.preheat_for == MONDAY.replace(hour=7).timestamp()
+    # Le préchauffage reste acquis même si la pièce se réchauffe.
+    stove.values["temp_air_get"] = 20.9
+    assert auto.goal(MONDAY.replace(hour=6, minute=50))["on"] is True
+
+
+def test_early_stop_and_short_pause(service):
+    slots = [
+        {"id": "a", "enabled": True, "days": list(range(7)), "start": "18:00", "end": "22:00", "temp": 20},
+        {"id": "b", "enabled": True, "days": list(range(7)), "start": "06:00", "end": "08:30", "temp": 20},
+        {"id": "c", "enabled": True, "days": list(range(7)), "start": "09:00", "end": "12:00", "temp": 21},
+    ]
+    stove, auto = _eco_service(service, slots, now_status=4, room=20.5)
+    assert auto.goal(MONDAY.replace(hour=21))["on"] is True              # trop tôt
+    late = auto.goal(MONDAY.replace(hour=21, minute=45))
+    assert late["on"] is False and late["eco"] == "early"                  # fin anticipée
+    # 8 h 30 → 9 h : 30 min de pause, poêle allumé → on le garde au ralenti
+    assert auto.goal(MONDAY.replace(hour=8, minute=20))["on"] is True     # pas d'arrêt anticipé avant une pause
+    pause = auto.goal(MONDAY.replace(hour=8, minute=35))
+    assert pause["on"] is True and pause["eco"] == "pause" and pause["temp"] == 19
+
+
+def test_auto_power(service):
+    stove, thermometer, auto, store = service
+    stove.backend.status, stove.backend.room = 4, 17.5
+    run(stove.refresh())
+    auto.manual_target = 21
+    run(auto.tick())
+    assert stove.backend.power == 5                                     # 3,5 °C d'écart
+    stove.backend.room = 21
+    run(stove.refresh())
+    assert stove.backend.power == 5                                     # pas plus d'un changement / 30 min
+    auto.last_power_change -= 3600
+    run(stove.refresh())
+    assert stove.backend.power == 1 and "Puissance auto" in auto.power_note
+    # puissance choisie à la main : respectée
+    run(auto.user_power_level(4))
+    auto.last_power_change -= 3600
+    run(stove.refresh())
+    assert stove.backend.power == 4
+
+
+def test_efficiency_api(tmp_path):
+    config = Config()
+    config.demo, config.data_dir, config.bluetooth = True, str(tmp_path), False
+    with TestClient(create_app(config)) as client:
+        state = client.post("/api/refresh").json()
+        eff = state["efficiency"]
+        assert eff["today"]["kg"] == 0 and eff["tips"] and eff["temperatures"]
+        r = client.put("/api/settings", json={"economy": {"bag_price": 8, "kg_per_hour_min": 9, "auto_power": False}})
+        assert r.status_code == 200
+        assert r.json()["economy"]["bag_price"] == 8 and r.json()["economy"]["kg_per_hour_min"] == 3
+        assert r.json()["economy"]["auto_power"] is False
+        assert client.post("/api/efficiency/cleaned").json()["efficiency"]["cleaned"]

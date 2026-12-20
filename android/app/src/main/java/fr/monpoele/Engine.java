@@ -7,7 +7,7 @@ import org.json.JSONObject;
 /** Cœur de l'appli : poêle, automatismes, thermomètre ; tourne dans le service en arrière-plan. */
 final class Engine {
     static final int POLL_MS = 60_000;
-    static final int EEPROM_DAILY_LIMIT = 20;
+    static final int EEPROM_DAILY_LIMIT = 30;
 
     private static Engine instance;
 
@@ -25,6 +25,7 @@ final class Engine {
     private boolean wakeFlag;
     private int generation;
     private long lastDemoThermo;
+    private volatile long lastOutdoor;
 
     static synchronized Engine get(Context ctx) {
         if (instance == null) instance = new Engine(ctx.getApplicationContext());
@@ -74,6 +75,11 @@ final class Engine {
         requestRefresh();
     }
 
+    /** Relire la météo au prochain tour (ville modifiée). */
+    void outdoorDue() {
+        lastOutdoor = 0;
+    }
+
     void requestRefresh() {
         synchronized (wake) {
             wakeFlag = true;
@@ -95,6 +101,11 @@ final class Engine {
                 if (demo && System.currentTimeMillis() - lastDemoThermo > 60_000 && s.roomTemp() != null) {
                     thermometer.update(s.roomTemp() - 1.5, 48.0, 90.0, "démo");
                     lastDemoThermo = System.currentTimeMillis();
+                }
+                if (System.currentTimeMillis() - lastOutdoor > 30 * 60_000) {
+                    lastOutdoor = System.currentTimeMillis();
+                    String city = automation.eco().optString("city", "");
+                    if (ctx != null || city.isEmpty()) automation.efficiency.updateOutdoor(city);
                 }
                 s.refresh();
                 delay = POLL_MS;

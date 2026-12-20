@@ -1,0 +1,148 @@
+package fr.monpoele;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.json.JSONObject;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+
+/** Économies : mêmes scénarios que tests/test_app.py. */
+public class EcoTest {
+    @Rule
+    public TemporaryFolder tmp = new TemporaryFolder();
+    private Store store;
+    private static final LocalDateTime MONDAY = LocalDateTime.of(2026, 12, 14, 0, 0);
+
+    @Before
+    public void setUp() throws Exception {
+        store = new Store(tmp.newFolder());
+    }
+
+    @Test
+    public void formulas() {
+        double[] gaps = {-1, 0.2, 0.8, 1.5, 2.5, 4};
+        int[] want = {1, 1, 2, 3, 4, 5};
+        for (int i = 0; i < gaps.length; i++) assertEquals(want[i], Efficiency.powerForGap(gaps[i], 1, 5));
+        assertEquals(3, Efficiency.powerForGap(4, 1, 3));
+        assertEquals(2, Efficiency.powerForGap(0.5, 1, 3));
+        assertEquals(1.3, Efficiency.kgPerHour(3, 1, 5, 0.6, 2.0), 1e-9);
+        assertEquals(0, Efficiency.kgPerHour(0, 1, 5, 0.6, 2.0), 1e-9);
+        double e = Efficiency.efficiencyEstimate(170.0, 20.0, 5, 1, 5);
+        assertTrue(e > 87 && e < 91);
+        assertTrue(Efficiency.efficiencyEstimate(220.0, 20.0, 5, 1, 5) < Efficiency.efficiencyEstimate(150.0, 20.0, 5, 1, 5));
+        assertNull(Efficiency.efficiencyEstimate(null, 20.0, 3, 1, 5));
+    }
+
+    @Test
+    public void consumptionAndLearning() throws Exception {
+        Efficiency eff = new Efficiency(store);
+        JSONObject eco = Store.defaultSettings().getJSONObject("economy");
+        double t = MONDAY.withHour(6).atZone(ZoneId.systemDefault()).toEpochSecond();
+        double room = 17.0;
+        eff.sample(t, "off", 0, room, 20.0, 21.0, eco, 1, 5);
+        for (int i = 0; i < 15; i++) {
+            t += 60;
+            eff.sample(t, "starting", 0, room, 40.0, 21.0, eco, 1, 5);
+        }
+        for (int i = 0; i < 120; i++) {
+            t += 60;
+            room += 2.0 / 60;
+            eff.sample(t, "heating", 3, Math.round(room * 2) / 2.0, 150.0, 21.0, eco, 1, 5);
+        }
+        JSONObject day = eff.days.getJSONObject("2026-12-14");
+        assertEquals(1, day.getInt("ign"));
+        assertEquals(2 * 1.3 + 0.25 * 0.3, day.getDouble("kg"), 0.06);
+        assertTrue(eff.learn.getInt("heat_n") >= 2);
+        assertTrue(eff.heatRate() > 1.5 && eff.heatRate() < 2.5);
+        assertEquals(150, eff.flue.getJSONObject("3").getDouble("base"), 1e-9);
+        assertTrue(eff.preheatMinutes(3, false) > 100 && eff.preheatMinutes(3, false) < 125);
+        JSONObject r = eff.report(eco, new JSONObject().put("phase", "heating").put("level", 3).put("flue", 150).put("room", 20),
+            t);
+        assertEquals(1, r.getJSONObject("today").getInt("ignitions"));
+        assertTrue(r.getJSONArray("tips").length() > 0);
+    }
+
+    private Object[] service(String slots, int status, double room) throws Exception {
+        DemoStove demo = new DemoStove();
+        demo.set(status, room);
+        Stove s = new Stove(demo, store, 50, "");
+        Automation a = new Automation(s, new Thermometer(), store);
+        JSONObject settings = store.settings();
+        settings.put("program", new JSONObject("{\"enabled\":true,\"outside\":{\"mode\":\"off\",\"temp\":17},\"slots\":" + slots + "}"));
+        a.updateSettings(settings);
+        s.refresh();
+        return new Object[]{s, a, demo};
+    }
+
+    private static String slot(String start, String end, double temp) {
+        return "{\"enabled\":true,\"days\":[0,1,2,3,4,5,6],\"start\":\"" + start + "\",\"end\":\"" + end + "\",\"temp\":" + temp + "}";
+    }
+
+    @Test
+    public void preheat() throws Exception {
+        Object[] x = service("[" + slot("07:00", "09:00", 21) + "]", 0, 17.5);
+        Stove s = (Stove) x[0];
+        Automation a = (Automation) x[1];
+        assertFalse(a.goal(MONDAY.withHour(4).withMinute(30)).getBoolean("on"));
+        JSONObject g = a.goal(MONDAY.withHour(6), true);
+        assertTrue(g.getBoolean("on"));
+        assertEquals(21, g.getDouble("temp"), 1e-9);
+        assertEquals("preheat", g.getString("eco"));
+        s.values.put("temp_air_get", 20.9);
+        assertTrue(a.goal(MONDAY.withHour(6).withMinute(50)).getBoolean("on")); // verrou : on ne s'arrête pas
+    }
+
+    @Test
+    public void earlyStopAndShortPause() throws Exception {
+        Object[] x = service("[" + slot("18:00", "22:00", 20) + "," + slot("06:00", "08:30", 20) + "," + slot("09:00", "12:00", 21) + "]", 4, 20.5);
+        Automation a = (Automation) x[1];
+        assertTrue(a.goal(MONDAY.withHour(21)).getBoolean("on"));
+        JSONObject late = a.goal(MONDAY.withHour(21).withMinute(45));
+        assertFalse(late.getBoolean("on"));
+        assertEquals("early", late.getString("eco"));
+        assertTrue(a.goal(MONDAY.withHour(8).withMinute(20)).getBoolean("on"));
+        JSONObject pause = a.goal(MONDAY.withHour(8).withMinute(35));
+        assertTrue(pause.getBoolean("on"));
+        assertEquals("pause", pause.getString("eco"));
+        assertEquals(19, pause.getDouble("temp"), 1e-9);
+    }
+
+    @Test
+    public void autoPower() throws Exception {
+        DemoStove demo = new DemoStove();
+        demo.set(4, 17.5);
+        Stove s = new Stove(demo, store, 50, "");
+        Automation a = new Automation(s, new Thermometer(), store);
+        a.manualTarget = 21.0;
+        s.refresh();
+        assertEquals(5, demo.power());
+        demo.set(4, 21);
+        s.refresh();
+        assertEquals(5, demo.power());          // au plus un changement par demi-heure
+        a.lastPowerChange -= 3_600_000;
+        s.refresh();
+        assertEquals(1, demo.power());
+        assertTrue(a.state().getString("power_note").startsWith("Puissance auto"));
+        a.userPowerLevel(4);
+        a.lastPowerChange -= 3_600_000;
+        s.refresh();
+        assertEquals(4, demo.power());          // choix manuel respecté
+        assertTrue(a.efficiencyState().getJSONArray("temperatures").length() >= 2);
+    }
+
+    @Test
+    public void economySettingsValidation() throws Exception {
+        JSONObject e = Api.validateEconomy(new JSONObject().put("kg_per_hour_min", 9).put("bag_price", 8).put("auto_power", false));
+        assertEquals(3, e.getDouble("kg_per_hour_min"), 1e-9);
+        assertEquals(8, e.getDouble("bag_price"), 1e-9);
+        assertFalse(e.getBoolean("auto_power"));
+    }
+}

@@ -156,9 +156,9 @@ code { background: #111; padding: 6px 8px; border-radius: 8px; font-size: .78rem
 .registers b { color: var(--muted); font-weight: 400; font-size: .72rem; display: block; }
 
 /* ---------- onglets ---------- */
-.tabs { position: fixed; bottom: 0; left: 0; right: 0; display: grid; grid-template-columns: repeat(3, 1fr);
+.tabs { position: fixed; bottom: 0; left: 0; right: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
   background: #1b1b1f; border-top: 1px solid #2c2c33; padding-bottom: env(safe-area-inset-bottom); z-index: 6; }
-.tab { height: 80px; background: none; color: var(--muted); font-size: .95rem; font-weight: 600; display: grid;
+.tab { height: 80px; background: none; color: var(--muted); font-size: clamp(.72rem, 3.4vw, .95rem); font-weight: 600; display: grid;
   align-content: center; gap: 2px; }
 .tab span { font-size: 1.7rem; filter: grayscale(1); }
 .tab.active { color: var(--orange2); }
@@ -174,3 +174,21 @@ code { background: #111; padding: 6px 8px; border-radius: 8px; font-size: .78rem
   background: #f4f4f6; color: #111; padding: 14px 20px; border-radius: 14px; font-weight: 600; z-index: 30;
   max-width: 90vw; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
 .toast.err { background: var(--red); color: #fff; }
+
+/* ---------- économies ---------- */
+.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.kpis div { background: var(--card2); border-radius: 14px; padding: 12px; text-align: center; }
+.kpis b { display: block; font-size: clamp(1.6rem, 8vw, 2.2rem); font-weight: 800; }
+.kpis span { color: var(--muted); font-size: .85rem; }
+#eco-compare { margin-top: 10px; }
+.bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; align-items: end; height: 130px; margin-bottom: 12px; }
+.bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; font-size: .72rem; color: var(--muted); }
+.bar i { display: block; width: 70%; min-height: 3px; border-radius: 6px 6px 2px 2px; background: var(--orange); }
+.bar.today i { background: var(--orange2); }
+.bar em { font-style: normal; color: var(--text); margin-bottom: 3px; }
+.tips { margin: 0; padding: 0; list-style: none; }
+.tips li { background: var(--card2); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; line-height: 1.35; }
+.note.eco { background: #1f3a24; color: #c9f2d2; }
+.note.warn { background: #4a3a14; color: #ffe2a8; margin: 10px 0; }
+.toggle-row + .toggle-row { margin-top: 14px; }
+.sub-title { font-weight: 700; margin: 18px 0 10px; }

@@ -49,7 +49,7 @@ class Config:
         self.device = os.getenv("STOVE_DEVICE", "").strip() or None
         self.demo = os.getenv("DEMO", "").lower() in ("1", "true", "oui", "yes") or not self.email
         self.poll = int(os.getenv("POLL_INTERVAL", "60"))
-        self.eeprom_limit = int(os.getenv("EEPROM_DAILY_LIMIT", "20"))
+        self.eeprom_limit = int(os.getenv("EEPROM_DAILY_LIMIT", "30"))
         self.app_password = os.getenv("APP_PASSWORD", "")
         self.data_dir = os.getenv("DATA_DIR", "data")
         self.bluetooth = os.getenv("BLUETOOTH", "1").lower() not in ("0", "false", "non", "no")
@@ -79,6 +79,7 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
                 ble_listen(thermometer, lambda: automation.therm.get("enabled") and automation.therm.get("ble_mac"))))
         if config.demo:
             tasks.append(asyncio.create_task(_demo_thermometer(stove, thermometer)))
+        tasks.append(asyncio.create_task(_outdoor_loop(automation)))
         yield
         for task in tasks:
             task.cancel()
@@ -127,7 +128,8 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
             raise HTTPException(502, str(err)) from err
 
     def full_state():
-        return {"stove": stove.state(), "automation": automation.state(), "demo": config.demo}
+        return {"stove": stove.state(), "automation": automation.state(),
+                "efficiency": automation.efficiency_state(), "demo": config.demo}
 
     @app.get("/api/state")
     async def state():
@@ -145,7 +147,12 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
 
     @app.post("/api/power-level")
     async def power_level(body: Value):
-        await run(stove.set_power(int(body.value)))
+        await run(automation.user_power_level(int(body.value)))
+        return full_state()
+
+    @app.post("/api/efficiency/cleaned")
+    async def cleaned():
+        automation.mark_cleaned()
         return full_state()
 
     @app.post("/api/refresh")
@@ -180,9 +187,14 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
                     "ble_mac": str(t.get("ble_mac", "")).strip().upper(),
                     "name": str(t.get("name", "Thermomètre"))[:40],
                 }
+            if "economy" in body:
+                settings["economy"] = validate_economy(body["economy"])
         except (KeyError, TypeError, ValueError) as err:
             raise HTTPException(400, f"Réglage invalide : {err}") from err
+        city_changed = settings["economy"]["city"] != (automation.efficiency.outdoor or {}).get("city", "")
         automation.update_settings(settings)
+        if city_changed:
+            asyncio.create_task(_refresh_outdoor(automation))
         return automation.settings
 
     @app.get("/api/history")
@@ -246,6 +258,44 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
         return FileResponse(STATIC / "manifest.webmanifest", media_type="application/manifest+json")
 
     return app
+
+
+def _clamp(value, lo, hi):
+    return max(lo, min(hi, float(value)))
+
+
+def validate_economy(e: dict) -> dict:
+    kg_min = _clamp(e.get("kg_per_hour_min", 0.6), 0.1, 3)
+    return {
+        "auto_power": bool(e.get("auto_power", True)),
+        "anticipate": bool(e.get("anticipate", True)),
+        "max_preheat_minutes": int(_clamp(e.get("max_preheat_minutes", 120), 0, 240)),
+        "early_stop": bool(e.get("early_stop", True)),
+        "max_early_stop_minutes": int(_clamp(e.get("max_early_stop_minutes", 30), 0, 90)),
+        "min_pause_minutes": int(_clamp(e.get("min_pause_minutes", 60), 0, 240)),
+        "pause_drop": _clamp(e.get("pause_drop", 2), 0, 6),
+        "kg_per_hour_min": kg_min,
+        "kg_per_hour_max": _clamp(e.get("kg_per_hour_max", 2.0), kg_min, 5),
+        "bag_price": _clamp(e.get("bag_price", 7), 0, 50),
+        "bag_kg": _clamp(e.get("bag_kg", 15), 5, 30),
+        "flue_alert": _clamp(e.get("flue_alert", 15), 5, 60),
+        "city": str(e.get("city", "")).strip()[:60],
+    }
+
+
+async def _refresh_outdoor(automation):
+    import httpx
+
+    async with httpx.AsyncClient(timeout=15) as client:
+        await automation.update_outdoor(client)
+
+
+async def _outdoor_loop(automation):
+    """Température extérieure toutes les 30 minutes, si une ville est indiquée."""
+    while True:
+        if automation.eco.get("city"):
+            await _refresh_outdoor(automation)
+        await asyncio.sleep(30 * 60)
 
 
 async def _demo_thermometer(stove, thermometer):

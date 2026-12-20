@@ -130,6 +130,27 @@ tourne, votre choix est gardé **jusqu'au prochain créneau**, puis le programme
 
 ---
 
+## 💶 Économies automatiques (rien à régler)
+
+Vous indiquez seulement **de telle heure à telle heure, tant de degrés**. L'appli fait le reste
+pour brûler le moins de granulés possible :
+
+| Automatisme | Ce qu'il fait |
+|---|---|
+| ⚡ **Puissance automatique** | Toujours la puissance la plus basse qui suffit (1 quand on est à 0,3 °C de l'objectif, plus fort seulement s'il fait vraiment froid). À petite puissance les fumées sortent moins chaudes : moins de chaleur perdue dans le conduit. Au plus un changement par demi-heure. |
+| ⏰ **Préchauffage intelligent** | L'appli mesure à quelle vitesse votre maison se réchauffe (°C par heure) et allume **juste assez tôt** pour être à la bonne température à l'heure du créneau, ni trop tôt, ni trop tard. |
+| 🌙 **Arrêt anticipé** | Elle mesure aussi à quelle vitesse la maison refroidit, et éteint jusqu'à 30 min avant la fin d'un créneau quand la chaleur accumulée suffit. |
+| 💤 **Pas de rallumage inutile** | Si deux créneaux sont séparés de moins d'une heure, le poêle reste au ralenti (2 °C de moins) au lieu de s'éteindre et se rallumer. Un allumage consomme (résistance d'environ 300 W, granulés brûlés à faible rendement) et use la bougie. |
+| 🧹 **Surveillance de l'encrassement** | La température des fumées est mémorisée à chaque puissance. Si elle monte de 15 °C par rapport à la référence, l'appli conseille un nettoyage. Après nettoyage, appuyez sur « J'ai nettoyé le poêle ». |
+
+L'onglet **Économies** montre les granulés brûlés (kg et €) aujourd'hui, sur 7 jours et sur 30 jours,
+le nombre d'allumages, le rendement estimé et des conseils. Il ne demande aucun réglage. Dans
+« Avancé » (facultatif), vous pouvez indiquer le prix du sac, la consommation de votre poêle (voir sa notice)
+et votre ville pour connaître la température extérieure (service météo gratuit Open-Meteo).
+
+Les kilos sont **estimés** à partir de la puissance réelle du poêle et du temps passé à chaque puissance.
+Le rendement est **indicatif** : il est calculé à partir de la température des fumées, sans mesure d'oxygène.
+
 ## 🌡️ Le thermomètre externe
 
 La sonde du poêle est juste à côté du feu : elle chauffe vite, et le poêle se met au ralenti
@@ -197,7 +218,7 @@ Si vous exposez quand même l'application sur Internet, mettez **obligatoirement
 
 - Chaque changement de température ou de puissance est écrit dans la mémoire (EEPROM) de la
   carte du poêle, qui supporte un nombre limité d'écritures. L'application limite donc ces
-  changements à **20 par jour** (réglable : `EEPROM_DAILY_LIMIT`). Allumer / éteindre ne compte pas.
+  changements à **30 par jour** (réglable : `EEPROM_DAILY_LIMIT`). Allumer / éteindre ne compte pas.
 - Aucune commande automatique n'est envoyée quand le poêle est en **alarme**.
 - Pour éteindre, l'application demande une confirmation.
 
@@ -210,7 +231,7 @@ Si vous exposez quand même l'application sur Internet, mettez **obligatoirement
 | `STOVE_DEVICE` | nom du poêle s'il y en a plusieurs | le premier |
 | `APP_PASSWORD` | mot de passe pour ouvrir l'application | aucun |
 | `POLL_INTERVAL` | lecture du poêle toutes les N secondes | `60` |
-| `EEPROM_DAILY_LIMIT` | changements de consigne/puissance max par jour | `20` |
+| `EEPROM_DAILY_LIMIT` | changements de consigne/puissance max par jour | `30` |
 | `TZ` | fuseau horaire de la programmation | `Europe/Paris` |
 | `BLUETOOTH` | `0` pour désactiver le Bluetooth | `1` |
 

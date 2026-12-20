@@ -78,7 +78,8 @@ final class Api extends NanoHTTPD {
     }
 
     private Object state() throws Exception {
-        return new JSONObject().put("stove", engine.stove.state()).put("automation", engine.automation.state()).put("demo", engine.demo);
+        return new JSONObject().put("stove", engine.stove.state()).put("automation", engine.automation.state())
+            .put("efficiency", engine.automation.efficiencyState()).put("demo", engine.demo);
     }
 
     private Object route(IHTTPSession s, String path, JSONObject body) throws Exception {
@@ -98,7 +99,10 @@ final class Api extends NanoHTTPD {
                 auto.userSetTarget(body.getDouble("value"));
                 return state();
             case "/api/power-level":
-                stove.setPower(body.getInt("value"));
+                auto.userPowerLevel(body.getInt("value"));
+                return state();
+            case "/api/efficiency/cleaned":
+                auto.markCleaned();
                 return state();
             case "/api/refresh":
                 stove.refresh();
@@ -149,11 +153,37 @@ final class Api extends NanoHTTPD {
                     .put("ble_mac", t.optString("ble_mac", "").trim().toUpperCase(Locale.ROOT))
                     .put("name", t.optString("name", "Thermomètre")));
             }
+            if (body.has("economy")) settings.put("economy", validateEconomy(body.getJSONObject("economy")));
         } catch (Exception e) {
             throw new IllegalArgumentException("Réglage invalide : " + e.getMessage());
         }
         auto.updateSettings(settings);
+        engine.outdoorDue();
         engine.requestRefresh();
+    }
+
+    private static double clamp(double v, double lo, double hi) {
+        return Math.max(lo, Math.min(hi, v));
+    }
+
+    static JSONObject validateEconomy(JSONObject e) throws Exception {
+        double kgMin = clamp(e.optDouble("kg_per_hour_min", 0.6), 0.1, 3);
+        String city = e.optString("city", "").trim();
+        if (city.length() > 60) city = city.substring(0, 60);
+        return new JSONObject()
+            .put("auto_power", e.optBoolean("auto_power", true))
+            .put("anticipate", e.optBoolean("anticipate", true))
+            .put("max_preheat_minutes", (int) clamp(e.optDouble("max_preheat_minutes", 120), 0, 240))
+            .put("early_stop", e.optBoolean("early_stop", true))
+            .put("max_early_stop_minutes", (int) clamp(e.optDouble("max_early_stop_minutes", 30), 0, 90))
+            .put("min_pause_minutes", (int) clamp(e.optDouble("min_pause_minutes", 60), 0, 240))
+            .put("pause_drop", clamp(e.optDouble("pause_drop", 2), 0, 6))
+            .put("kg_per_hour_min", kgMin)
+            .put("kg_per_hour_max", clamp(e.optDouble("kg_per_hour_max", 2.0), kgMin, 5))
+            .put("bag_price", clamp(e.optDouble("bag_price", 7), 0, 50))
+            .put("bag_kg", clamp(e.optDouble("bag_kg", 15), 5, 30))
+            .put("flue_alert", clamp(e.optDouble("flue_alert", 15), 5, 60))
+            .put("city", city);
     }
 
     private void saveAccount(JSONObject body) throws Exception {

@@ -38,7 +38,7 @@ class WriteLimitError(Exception):
 
 
 class StoveService:
-    def __init__(self, backend, store, language="FRE", poll_interval=60, eeprom_daily_limit=20,
+    def __init__(self, backend, store, language="FRE", poll_interval=60, eeprom_daily_limit=30,
                  device_name: str | None = None):
         self.backend = backend
         self.store = store
@@ -177,6 +177,36 @@ class StoveService:
         value = round(float(value) / step) * step
         value = min(max(value, lo), hi)
         return int(value) if float(value).is_integer() else value
+
+    def power_limits(self):
+        reg = self.register("power_set")
+        if not reg:
+            return 1, 5
+        return int(reg.get("set_min", 1)), int(reg.get("set_max", 5))
+
+    def power_level(self):
+        """Puissance à laquelle le poêle brûle vraiment (0 s'il ne chauffe pas)."""
+        if self.phase() != "heating":
+            return 0
+        real = self.values.get("real_power_get")
+        if isinstance(real, (int, float)) and real > 0:
+            return int(real)
+        power = self.values.get("power_set")
+        return int(power) if isinstance(power, (int, float)) else None
+
+    def flue_temp(self):
+        value = self.values.get("temp_gas_flue_get")
+        return value if isinstance(value, (int, float)) else None
+
+    def temperatures(self) -> list:
+        """Toutes les températures que ce poêle publie (lecture seule)."""
+        out = []
+        for key, reg in sorted((self.device.registers if self.device else {}).items()):
+            value = self.values.get(key)
+            if "temp" in key and key.endswith("_get") and isinstance(value, (int, float)):
+                out.append({"key": key, "label": reg.get("reg_name_app") or reg.get("reg_name") or key,
+                            "value": value})
+        return out
 
     def state(self) -> dict:
         dev = self.device

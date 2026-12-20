@@ -195,6 +195,41 @@ final class Stove {
         return Math.min(Math.max(v, l[0]), l[1]);
     }
 
+    /** {min, max} de la puissance. */
+    synchronized int[] powerLimits() {
+        JSONObject reg = register("power_set");
+        if (reg == null) return new int[]{1, 5};
+        return new int[]{reg.optInt("set_min", 1), reg.optInt("set_max", 5)};
+    }
+
+    /** Puissance à laquelle le poêle brûle vraiment (0 s'il ne chauffe pas, null si inconnue). */
+    synchronized Integer powerLevel() {
+        if (!phase().equals("heating")) return 0;
+        Double real = values.get("real_power_get");
+        if (real != null && real > 0) return real.intValue();
+        Double p = values.get("power_set");
+        return p == null ? null : p.intValue();
+    }
+
+    synchronized Double flueTemp() {
+        return values.get("temp_gas_flue_get");
+    }
+
+    /** Toutes les températures publiées par ce poêle : [{key, label, value}]. */
+    synchronized JSONArray temperatures() throws Exception {
+        JSONArray out = new JSONArray();
+        if (device == null) return out;
+        for (Map.Entry<String, JSONObject> e : new TreeMap<>(device.registers).entrySet()) {
+            Double v = values.get(e.getKey());
+            if (v != null && e.getKey().contains("temp") && e.getKey().endsWith("_get")) {
+                String name = e.getValue().optString("reg_name_app", "");
+                if (name.isEmpty()) name = e.getValue().optString("reg_name", e.getKey());
+                out.put(new JSONObject().put("key", e.getKey()).put("label", name).put("value", Num.json(v)));
+            }
+        }
+        return out;
+    }
+
     synchronized JSONObject state() throws Exception {
         JSONObject s = new JSONObject();
         s.put("connected", updatedAt != 0);

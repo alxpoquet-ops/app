@@ -58,6 +58,7 @@
         <div class="card-title">Puissance du poêle</div>
         <div id="power-levels" class="levels"></div>
         <div class="muted small center">1 = doux · 5 = fort</div>
+        <div id="power-auto-hint" class="muted small center"></div>
       </div>
 
       <div class="card" id="program-card">
@@ -65,6 +66,7 @@
         <div id="program-now" class="big-line"></div>
         <div id="program-next" class="muted"></div>
         <button id="btn-resume" class="wide-btn secondary hidden">↺ Reprendre le programme</button>
+        <div id="eco-note" class="note eco hidden"></div>
         <div id="regulation" class="note hidden"></div>
         <div id="last-action" class="muted small"></div>
       </div>
@@ -76,6 +78,7 @@
           <span><i style="background:#f07c1e"></i>Sonde poêle</span>
           <span><i style="background:#4fc3f7"></i>Thermomètre</span>
           <span><i style="background:#8bc34a"></i>Objectif</span>
+          <span id="legend-out" class="hidden"><i style="background:#b0b0bb"></i>Extérieur</span>
         </div>
       </div>
 
@@ -91,7 +94,8 @@
       <div class="card">
         <label class="toggle-row">
           <span><b>Programmation automatique</b><br>
-            <span class="muted small">Le poêle suit vos horaires tout seul</span></span>
+            <span class="muted small">Indiquez vos horaires et vos températures : l'appli s'occupe
+            du reste (allumage juste à temps, puissance la plus basse, arrêt au bon moment).</span></span>
           <input type="checkbox" id="prog-enabled" class="switch">
         </label>
       </div>
@@ -117,6 +121,79 @@
         </div>
       </div>
       <div class="sticky-save"><button id="btn-save-program" class="wide-btn primary">✔ Enregistrer le programme</button></div>
+    </section>
+
+    <!-- ============================= ÉCONOMIES =========================== -->
+    <section id="page-eco" class="page">
+      <div class="card">
+        <div class="card-title">💶 Consommation aujourd'hui</div>
+        <div class="kpis">
+          <div><b id="eco-today-kg">--</b><span>kg de granulés</span></div>
+          <div><b id="eco-today-eur">--</b><span>euros</span></div>
+          <div><b id="eco-today-h">--</b><span>heures de chauffe</span></div>
+          <div><b id="eco-today-ign">--</b><span>allumages</span></div>
+        </div>
+        <div id="eco-compare" class="muted small center"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📊 7 derniers jours</div>
+        <div id="eco-bars" class="bars"></div>
+        <div id="eco-week" class="sensors"></div>
+      </div>
+
+      <div class="card" id="eco-tips-card">
+        <div class="card-title">💡 Conseils pour consommer moins</div>
+        <ul id="eco-tips" class="tips"></ul>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🔥 Rendement du poêle</div>
+        <div id="eco-flue" class="sensors"></div>
+        <div id="eco-clean-alert" class="note warn hidden"></div>
+        <p class="muted small">Plus les fumées sortent chaudes, plus de chaleur part dans le conduit. L'appli mémorise
+          la température des fumées à chaque puissance et vous prévient si elle dérive (poêle encrassé).</p>
+        <button id="btn-cleaned" class="wide-btn secondary">🧹 J'ai nettoyé le poêle</button>
+      </div>
+
+      <details class="card">
+        <summary class="card-title">🛠️ Avancé (facultatif)</summary>
+        <p class="muted small">Tout est déjà réglé pour consommer le moins possible. Rien à toucher ici.</p>
+
+        <div class="sub-title">🌡️ Températures disponibles</div>
+        <div id="eco-temps" class="sensors"></div>
+
+        <div class="sub-title">🧠 Ce que l'appli a appris de votre maison</div>
+        <div id="eco-learned" class="sensors"></div>
+
+        <div class="sub-title">⚙️ Automatismes</div>
+        <label class="toggle-row">
+          <span><b>⚡ Puissance automatique</b><br>
+            <span class="muted small">Toujours la puissance la plus basse qui suffit</span></span>
+          <input type="checkbox" id="eco-auto-power" class="switch">
+        </label>
+        <label class="toggle-row">
+          <span><b>⏰ Préchauffage intelligent</b><br>
+            <span class="muted small">Allume juste ce qu'il faut avant un créneau</span></span>
+          <input type="checkbox" id="eco-anticipate" class="switch">
+        </label>
+        <label class="toggle-row">
+          <span><b>🌙 Arrêt anticipé</b><br>
+            <span class="muted small">La chaleur accumulée termine le créneau</span></span>
+          <input type="checkbox" id="eco-early" class="switch">
+        </label>
+        <div class="form-grid">
+          <label>Pause minimale avant d'éteindre (min)<input type="number" id="eco-pause" min="0" max="240" step="5"></label>
+          <label>Préchauffage maximum (min)<input type="number" id="eco-preheat" min="0" max="240" step="5"></label>
+          <label>Arrêt anticipé maximum (min)<input type="number" id="eco-early-max" min="0" max="90" step="5"></label>
+          <label>Prix d'un sac (€)<input type="number" id="eco-price" min="0" max="50" step="0.1"></label>
+          <label>Poids d'un sac (kg)<input type="number" id="eco-bag" min="5" max="30" step="1"></label>
+          <label>Granulés/h puissance mini (kg)<input type="number" id="eco-kgmin" min="0.1" max="3" step="0.1"></label>
+          <label>Granulés/h puissance maxi (kg)<input type="number" id="eco-kgmax" min="0.3" max="5" step="0.1"></label>
+        </div>
+        <label class="field">Ville (température extérieure)<input type="text" id="eco-city" maxlength="60" placeholder="ex. Lyon"></label>
+        <button id="btn-save-eco" class="wide-btn primary">✔ Enregistrer</button>
+      </details>
     </section>
 
     <!-- ============================= RÉGLAGES ============================ -->
@@ -196,6 +273,7 @@
   <nav class="tabs">
     <button data-page="home" class="tab active"><span>🔥</span>Poêle</button>
     <button data-page="program" class="tab"><span>📅</span>Programme</button>
+    <button data-page="eco" class="tab"><span>💶</span>Économies</button>
     <button data-page="settings" class="tab"><span>⚙️</span>Réglages</button>
   </nav>
 

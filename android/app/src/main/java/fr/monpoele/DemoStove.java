@@ -80,8 +80,28 @@ final class DemoStove implements Backend {
         boolean heating = status == 3 || status == 4;
         if (heating && room < target + 0.5) room += dt * 0.004 * power;
         else room -= dt * 0.002 * (room - 12) / 10;
-        double goal = heating ? 60 + power * 25 : 20;
+        double goal = heating ? 60 + realPower() * 25 : 20;
         flue += (goal - flue) * Math.min(1, dt / 120);
+    }
+
+    /** Comme un vrai poêle : il module à la puissance 1 une fois la consigne atteinte. */
+    private int realPower() {
+        return status != 3 && status != 4 ? 0 : (room >= target ? 1 : power);
+    }
+
+    // Accès pour les tests.
+    synchronized void set(int status, double room) {
+        this.status = status;
+        this.room = room;
+        statusSince = System.currentTimeMillis();
+    }
+
+    synchronized int status() {
+        return status;
+    }
+
+    synchronized int power() {
+        return power;
     }
 
     @Override
@@ -93,7 +113,7 @@ final class DemoStove implements Backend {
         m.put(1, (int) Math.round(room * 2));
         m.put(32893, (int) target);
         m.put(32894, power);
-        m.put(34, status != 3 && status != 4 ? 0 : (room >= target ? 1 : power));
+        m.put(34, realPower());
         m.put(2, (int) Math.round(flue));
         m.put(51, 0);
         m.put(100, 1234);
