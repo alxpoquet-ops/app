@@ -11,6 +11,7 @@ from . import registers as R
 from .agua import AguaAuthError, AguaError
 
 _LOGGER = logging.getLogger(__name__)
+LIVE_POLL = 30  # secondes entre deux lectures quand l'appli est ouverte
 
 STATUS_OFF = {"OFF", "FINAL CLEANING", "CLEANING FINAL", "FINAL CLEAN", "STOP", "SHUT OFF", "0", "6"}
 STATUS_IDLE = {"ECO STOP", "STANDBY", "STAND BY", "STAND-BY", "7"}
@@ -127,6 +128,13 @@ class StoveService:
     def request_refresh(self):
         self._wake.set()
 
+    def mark_live(self):
+        """L'appli est ouverte : lecture toutes les 30 s pendant 90 s (sinon toutes les minutes)."""
+        now = time.time()
+        self.live_until = now + 90
+        if self.updated_at and now - self.updated_at >= LIVE_POLL:
+            self.request_refresh()
+
     async def run(self):
         """Boucle de lecture ; ne s'arrête jamais (les erreurs sont affichées)."""
         delay = 2
@@ -134,6 +142,8 @@ class StoveService:
             try:
                 await self.refresh()
                 delay = self.poll_interval
+                if time.time() < getattr(self, "live_until", 0):
+                    delay = min(delay, LIVE_POLL)
             except Exception as err:  # noqa: BLE001
                 self.error = str(err)
                 _LOGGER.warning("Lecture du poêle impossible : %s", err)
@@ -247,13 +257,42 @@ class StoveService:
         value = self.values.get("alarms_get")
         return R.describe(reg, value, self.language) if reg and value else None
 
+    def alarm_info(self) -> dict | None:
+        """Alarme en cours, expliquée : type, conseils, réarmement à distance possible ou non."""
+        reg, value = self.register("alarms_get"), self.values.get("alarms_get")
+        if not value and self.phase() != "alarm":
+            return None
+        label = self.state_alarm_label()
+        eng = R.describe(reg, value, "ENG") if reg and value else None
+        text = f"{label or ''} {eng or ''} {self.status_eng() or ''}".lower()
+        kind, title, advice, safety = alarm_kind(text)
+        method = self.alarm_reset_method()
+        return {
+            "code": value, "label": label, "kind": kind, "title": title, "advice": advice, "safety": safety,
+            "method": method, "resettable": method is not None and not safety,
+        }
+
+    def alarm_reset_method(self):
+        """Comment ce poêle se réarme à distance : registre dédié, ordre d'arrêt, ou pas du tout (None)."""
+        if self.register("allarm_reset_set") is not None and self.enabled("allarm_reset") is not False:
+            return "register"
+        if self.register("status_managed_get") is not None and self.enabled("status_managed_off") is not False:
+            return "off"  # sur les cartes Micronova, l'arrêt acquitte l'alarme (comme l'appui long sur le bouton)
+        return None
+
     def can_reset_alarm(self) -> bool:
-        return self.register("allarm_reset_set") is not None and bool(self.enabled("allarm_reset"))
+        info = self.alarm_info()
+        return bool(info and info["resettable"])
 
     async def reset_alarm(self):
-        if not self.can_reset_alarm():
-            raise AguaError("Ce poêle ne permet pas de réarmer l'alarme à distance : faites-le sur le poêle.")
-        await self.write({"allarm_reset_set": 0})
+        method = self.alarm_reset_method()
+        if method == "register":
+            await self.write({"allarm_reset_set": 0})
+        elif method == "off":
+            await self.write({"status_managed_get": self._option_value("status_managed_get", "OFF", 170)})
+        else:
+            raise AguaError("Ce poêle ne permet pas de réarmer l'alarme à distance : en général, maintenez le "
+                            "bouton marche/arrêt du poêle appuyé quelques secondes.")
 
     def dosage_registers(self) -> list:
         """Réglages de dosage des granulés que le fabricant rend accessibles à distance (souvent aucun)."""
@@ -345,6 +384,7 @@ class StoveService:
                 "label": alarm_label,
                 "active": bool(alarm_value) or self.phase() == "alarm",
                 "resettable": self.can_reset_alarm(),
+                "info": self.alarm_info(),
             },
             "sensors": sensors,
             "writes": self.write_budget(),
@@ -431,3 +471,45 @@ class StoveService:
         if self.values.get("power_set") == int(value):
             return
         await self.write({"power_set": int(value)})
+
+
+# ------------------------------------------------------------------ alarmes
+# (type, mots-clés dans le libellé de l'alarme, titre, conseils, sécurité : vérification sur place obligatoire)
+ALARM_KINDS = [
+    ("power", ("black", "power fail", "blackout", "tension", "coupure", "mains"),
+     "Coupure de courant",
+     "Le courant a été coupé pendant que le poêle fonctionnait. Il s'est mis en sécurité.", False),
+    ("door", ("door", "porta", "porte"),
+     "Porte ouverte", "La porte du foyer ou le cendrier est ouvert : refermez-le bien.", False),
+    ("device", ("probe", "sonda", "sonde", "sensor", "encoder", "motor", "estrat", "extract", "fan", "ventil",
+                "coclea", "auger"),
+     "Panne d'un composant",
+     "Une sonde, l'extracteur de fumées ou la vis sans fin est en défaut : contactez votre installateur.", True),
+    ("overheat", ("overheat", "over temp", "sovratemp", "surchauffe", "thermostat", "termostat", "safety",
+                  "sicurezza", "fumes", "fumi", "flue", "smoke", "high temp", "temp. max"),
+     "Surchauffe",
+     "Le poêle ou les fumées sont trop chauds (souvent un conduit encrassé ou un ventilateur bloqué). "
+     "Laissez refroidir, faites vérifier : certains poêles ont un thermostat de sécurité à réarmer à la main.", True),
+    ("draught", ("press", "depress", "vacuum", "draught", "draft", "tirage", "air flow", "aria", "flow"),
+     "Défaut de tirage",
+     "L'air ou les fumées circulent mal : conduit ou échangeur bouché, prise d'air obstruée, vent fort. "
+     "Faites vérifier et nettoyer le conduit avant de rallumer.", True),
+    ("ignition", ("ignit", "accens", "allumage", "no fire", "mancata", "start fail"),
+     "Allumage raté",
+     "Le feu n'a pas pris : réservoir de granulés vide, brasier encrassé ou mal en place, bougie usée. "
+     "Avant de rallumer, il faut que le brasier soit vide de granulés non brûlés.", False),
+    ("flame", ("flame", "fiamma", "flamme", "pellet", "fuel", "spegn", "extinguish", "no pellet"),
+     "Flamme éteinte",
+     "Le feu s'est éteint pendant la chauffe, le plus souvent parce que le réservoir est vide. "
+     "Remplissez-le ; le brasier doit être vide de granulés non brûlés avant de rallumer.", False),
+]
+
+
+def alarm_kind(text: str):
+    """Classe une alarme d'après son libellé → (type, titre, conseils, sécurité)."""
+    for kind, words, title, advice, safety in ALARM_KINDS:
+        if any(w in text for w in words):
+            return kind, title, advice, safety
+    return ("other", "Alarme du poêle",
+            "Regardez l'écran du poêle et sa notice (code de l'alarme), corrigez la cause, puis réarmez.", False)
+

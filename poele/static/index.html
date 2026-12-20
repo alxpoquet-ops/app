@@ -34,12 +34,18 @@
         <div id="wifi-alert-sub" class="small"></div>
         <button class="wide-btn primary" data-wifi-help>Reconnecter le poêle</button>
       </div>
-      <div id="status" class="status off">
-        <span id="status-icon" class="status-icon">●</span>
-        <span id="status-text">…</span>
+      <div id="alarm-card" class="card alarm-card hidden">
+        <div class="alarm-title">🚨 <span id="alarm-title">Alarme</span></div>
+        <div id="alarm-label" class="muted small"></div>
+        <p id="alarm-advice" class="alarm-advice"></p>
+        <div id="alarm-actions">
+          <button id="btn-alarm-relight" class="wide-btn primary">🔄 Réarmer et rallumer</button>
+          <button id="btn-alarm-reset" class="wide-btn secondary">Réarmer seulement</button>
+          <div id="alarm-left" class="muted small center"></div>
+        </div>
+        <div id="alarm-local" class="note warn hidden"></div>
       </div>
       <div id="notice" class="note warn hidden"></div>
-      <button id="btn-alarm-reset" class="wide-btn secondary hidden">🔔 Réarmer l'alarme du poêle</button>
 
       <div id="burnout-card" class="card burnout hidden">
         <div class="card-title">🌬️ Fin de chauffe en douceur</div>
@@ -57,33 +63,80 @@
           ménager sur des cendres tièdes.</div>
       </div>
 
-      <div class="card temp-card">
-        <div class="muted">Température de la pièce</div>
-        <div class="big-temp"><span id="room-temp">--</span><span class="deg">°C</span></div>
-        <div id="room-source" class="muted small"></div>
-        <div id="prediction" class="prediction hidden"></div>
+      <div class="card hero">
+        <div class="hero-row">
+          <button id="scene" class="scene" data-mode="off" aria-label="Régler le poêle">
+            <svg viewBox="0 -60 160 300" class="stove" aria-hidden="true">
+              <defs>
+                <linearGradient id="g-body" x1="0" x2="1">
+                  <stop offset="0" stop-color="#34363f"/><stop offset=".55" stop-color="#2a2c33"/><stop offset="1" stop-color="#202227"/>
+                </linearGradient>
+                <linearGradient id="g-pipe" x1="0" x2="1">
+                  <stop offset="0" stop-color="#3b3e47"/><stop offset=".5" stop-color="#555965"/><stop offset="1" stop-color="#2f3239"/>
+                </linearGradient>
+                <linearGradient id="g-warm" x1="0" y1="1" x2="0" y2="0">
+                  <stop offset="0" stop-color="#f07c1e" stop-opacity=".55"/><stop offset="1" stop-color="#f07c1e" stop-opacity="0"/>
+                </linearGradient>
+                <radialGradient id="g-glow" cx=".5" cy="1" r=".9">
+                  <stop offset="0" stop-color="#ff8a2a" stop-opacity=".9"/><stop offset=".6" stop-color="#ff5a1f" stop-opacity=".25"/>
+                  <stop offset="1" stop-color="#ff5a1f" stop-opacity="0"/>
+                </radialGradient>
+                <clipPath id="c-glass"><rect x="46" y="120" width="68" height="80" rx="5"/></clipPath>
+              </defs>
+              <g class="smoke">
+                <circle class="puff p1" cx="80" cy="-48" r="7"/><circle class="puff p2" cx="80" cy="-48" r="9"/>
+                <circle class="puff p3" cx="80" cy="-48" r="6"/>
+              </g>
+              <rect x="70" y="-52" width="20" height="124" fill="url(#g-pipe)"/>
+              <rect class="pipe-warm" x="70" y="-52" width="20" height="124" fill="url(#g-warm)"/>
+              <rect x="66" y="10" width="28" height="6" rx="2" fill="#4a4d57"/>
+              <path class="wave w1" d="M58 40 q-4 -6 0 -12 q4 -6 0 -12"/><path class="wave w2" d="M102 40 q4 -6 0 -12 q-4 -6 0 -12"/>
+              <rect x="22" y="70" width="116" height="12" rx="4" fill="#40434c"/>
+              <rect x="28" y="82" width="104" height="150" rx="10" fill="url(#g-body)"/>
+              <rect x="30" y="84" width="4" height="146" rx="2" fill="#ffffff" opacity=".05"/>
+              <rect x="44" y="89" width="72" height="16" rx="4" fill="#0c0d10"/>
+              <circle class="led" cx="53" cy="97" r="3"/>
+              <text id="svg-display" x="110" y="101" text-anchor="end" class="display-text">OFF</text>
+              <rect x="38" y="112" width="84" height="96" rx="8" fill="#16171b" stroke="#4a4d57" stroke-width="3"/>
+              <rect class="glass" x="46" y="120" width="68" height="80" rx="5"/>
+              <g clip-path="url(#c-glass)">
+                <ellipse class="glow" cx="80" cy="200" rx="46" ry="40" fill="url(#g-glow)"/>
+                <g class="flame-size"><g class="flames">
+                  <path fill="#e8661a" d="M80 199c-17 0-25-12-21-26 2 6 6 8 7 5 1-9 4-18 13-30 0 9 7 12 9 20 2-4 5-6 6-10 6 12 9 22 5 30-3 7-10 11-19 11z"/>
+                  <path fill="#ffa53d" d="M80 199c-11 0-16-8-13-17 2 4 5 4 5 1 1-7 4-12 8-19 1 7 6 10 7 16 2-2 3-4 4-6 3 8 4 14 1 19-2 4-6 6-12 6z"/>
+                  <path fill="#fff1c1" d="M80 199c-6 0-9-4-7-10 1 2 3 2 3 0 1-4 3-7 5-10 1 4 4 6 4 10 1 4 0 7-1 8-1 1-2 2-4 2z"/>
+                </g></g>
+                <ellipse class="embers" cx="80" cy="198" rx="22" ry="4"/>
+                <g class="swirls"><path d="M52 186c10-14 26-14 34-2s22 12 26-4"/><path d="M54 160c10-10 22-10 28 0s20 10 26-2"/></g>
+              </g>
+              <rect x="58" y="198" width="44" height="5" rx="2" fill="#2b2b2e"/>
+              <rect x="118" y="148" width="4" height="26" rx="2" fill="#8a8d96"/>
+              <rect x="46" y="214" width="68" height="10" rx="3" fill="#1a1b1f"/>
+              <rect x="72" y="218" width="16" height="3" rx="1.5" fill="#5a5d66"/>
+              <rect x="34" y="232" width="14" height="6" rx="2" fill="#2a2c33"/><rect x="112" y="232" width="14" height="6" rx="2" fill="#2a2c33"/>
+              <g class="alarm-badge"><circle cx="128" cy="78" r="13" fill="#e5484d"/><text x="128" y="84" text-anchor="middle" class="badge-text">!</text></g>
+            </svg>
+          </button>
+          <div class="hero-side">
+            <div class="muted small">Dans la pièce</div>
+            <div class="big-temp hero-temp"><span id="room-temp">--</span><span class="deg">°C</span></div>
+            <div id="room-source" class="muted small"></div>
+            <button id="target-chip" class="chip">🎯 Objectif <b><span id="target-chip-value">--</span> °C</b> <span class="chip-edit">✎</span></button>
+            <div id="hero-facts" class="facts"></div>
+          </div>
+        </div>
+        <div id="status" class="status off">
+          <span id="status-icon" class="status-icon">●</span>
+          <span id="status-text">…</span>
+        </div>
+        <div id="prediction" class="prediction center hidden"></div>
+        <div class="live muted small center"><i class="live-dot"></i><span id="live-text">Connexion…</span>
+          · touchez le poêle pour le régler</div>
       </div>
 
       <button id="btn-power" class="power-btn on" disabled>
         <span class="power-icon">⏻</span><span id="power-label">ALLUMER</span>
       </button>
-
-      <div class="card">
-        <div class="card-title">Température voulue</div>
-        <div class="stepper">
-          <button class="round-btn" id="target-minus" aria-label="Moins chaud">−</button>
-          <div class="stepper-value"><span id="target-value">--</span><span class="deg">°C</span></div>
-          <button class="round-btn hot" id="target-plus" aria-label="Plus chaud">+</button>
-        </div>
-        <div id="target-hint" class="muted small center"></div>
-      </div>
-
-      <div class="card" id="power-card">
-        <div class="card-title">Puissance du poêle</div>
-        <div id="power-levels" class="levels"></div>
-        <div class="muted small center">1 = doux · 5 = fort</div>
-        <div id="power-auto-hint" class="muted small center"></div>
-      </div>
 
       <div class="card" id="program-card">
         <div class="card-title">📅 Programme</div>
@@ -313,6 +366,13 @@
         <div id="device-info" class="sensors"></div>
       </div>
 
+      <div class="card">
+        <div class="card-title">🚨 Alarmes récentes</div>
+        <div id="alarm-log" class="sensors"></div>
+        <p class="muted small">Les alarmes de sécurité (surchauffe, tirage, panne) se réarment seulement sur le
+          poêle, après vérification. Les autres peuvent être réarmées à distance, au plus deux fois en 12 h.</p>
+      </div>
+
       <details class="card">
         <summary class="card-title">🛠️ Avancé : tous les registres</summary>
         <input type="search" id="reg-filter" placeholder="Filtrer…" class="field-input">
@@ -374,6 +434,27 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
+  <div id="sheet" class="sheet-backdrop hidden">
+    <div class="sheet" role="dialog" aria-label="Réglages du poêle">
+      <div class="sheet-handle"></div>
+      <div class="card-title">🎯 Température voulue</div>
+      <div class="stepper">
+        <button class="round-btn" id="target-minus" aria-label="Moins chaud">−</button>
+        <div class="stepper-value"><span id="target-value">--</span><span class="deg">°C</span></div>
+        <button class="round-btn hot" id="target-plus" aria-label="Plus chaud">+</button>
+      </div>
+      <div id="target-hint" class="muted small center"></div>
+      <div id="power-card" class="sheet-section">
+        <div class="card-title">Puissance du poêle</div>
+        <div id="power-levels" class="levels"></div>
+        <div class="muted small center">1 = doux · 5 = fort</div>
+        <div id="power-auto-hint" class="muted small center"></div>
+      </div>
+      <div id="sheet-info" class="sensors sheet-section"></div>
+      <button id="sheet-ok" class="wide-btn primary">OK</button>
+    </div>
+  </div>
+
   <script src="/static/app.js"></script>
 </body>
 </html>

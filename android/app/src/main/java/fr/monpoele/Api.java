@@ -91,13 +91,13 @@ final class Api extends NanoHTTPD {
                 return new JSONObject().put("auth_required", false).put("authenticated", true).put("demo", engine.demo)
                     .put("platform", "android").put("needs_setup", engine.needsSetup);
             case "/api/state":
+                engine.markLive(); // appli ouverte : lectures plus fréquentes
                 return state();
             case "/api/power":
                 auto.userPower(body.getBoolean("on"), body.optBoolean("now", false));
                 return state();
             case "/api/alarm/reset":
-                stove.resetAlarm();
-                auto.notice = "Alarme réarmée : vous pouvez rallumer le poêle.";
+                auto.userResetAlarm(body.optBoolean("relight", false));
                 return state();
             case "/api/dosage": {
                 JSONObject reg = null;

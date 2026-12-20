@@ -47,6 +47,12 @@ final class Automation implements Stove.Listener {
     volatile Long ashWatch;          // extinction (ms) : surveillance du refroidissement des cendres
     volatile Long mildSince;         // intersaison : depuis quand le poêle chauffe trop au minimum
     volatile Double mildPause;       // intersaison : arrêt en cours pour cette consigne
+    static final int MAX_REMOTE_RESETS = 2;          // réarmements à distance au plus…
+    static final long RESET_WINDOW_MS = 12 * 3600_000L; // …sur 12 h, ensuite vérification sur place
+    volatile boolean alarmActive;    // une alarme est-elle en cours (pour la noter une seule fois) ?
+    volatile int alarmEpisode;       // +1 à chaque nouvelle alarme (notification du téléphone)
+    volatile Long resetAt;           // dernier réarmement à distance (ms)
+    JSONArray alarmLog;              // [{"t" (s), "title", "label", "reset" (s)}]
 
     Automation(Stove stove, Thermometer thermometer, Store store) {
         this.stove = stove;
@@ -60,6 +66,7 @@ final class Automation implements Stove.Listener {
         history = store.array("history");
         powerHoldUntil = Num.opt(saved, "power_hold_until");
         efficiency = new Efficiency(store);
+        alarmLog = store.array("alarms");
         stove.listeners.add(this);
     }
 
@@ -487,6 +494,73 @@ final class Automation implements Stove.Listener {
         stove.setPower(level);
     }
 
+    /** Réarme l'alarme à distance (si le poêle et le type d'alarme le permettent), puis rallume si demandé. */
+    void userResetAlarm(boolean relight) throws Exception {
+        JSONObject info = stove.alarmInfo();
+        if (info == null) throw new IllegalArgumentException("Aucune alarme en cours.");
+        if (info.getBoolean("safety")) {
+            throw new IllegalArgumentException(info.getString("title") + " : alarme de sécurité, vérification sur place obligatoire. "
+                + "Réarmez-la sur le poêle une fois la cause corrigée.");
+        }
+        if (resetsLeft() <= 0) {
+            throw new IllegalArgumentException("Déjà deux réarmements à distance en 12 h : allez voir le poêle sur place "
+                + "(brasier, granulés, conduit) avant de le rallumer.");
+        }
+        stove.resetAlarm();
+        long now = System.currentTimeMillis();
+        resetAt = now;
+        alarmActive = false; // si l'alarme revient, c'est une nouvelle alarme
+        synchronized (this) {
+            if (alarmLog.length() > 0) alarmLog.getJSONObject(alarmLog.length() - 1).put("reset", now / 1000.0);
+            store.save("alarms", alarmLog);
+        }
+        pendingOn = relight ? now : null;
+        notice = relight ? "Alarme réarmée : le poêle se rallumera dès qu'il sera prêt."
+            : "Alarme réarmée : vous pouvez rallumer le poêle.";
+        action("Alarme réarmée à distance (" + info.getString("title") + ")" + (relight ? ", rallumage demandé" : ""));
+        stove.refreshRequester.run();
+    }
+
+    synchronized int resetsLeft() {
+        double now = System.currentTimeMillis() / 1000.0;
+        int used = 0;
+        for (int i = 0; i < alarmLog.length(); i++) {
+            JSONObject e = alarmLog.optJSONObject(i);
+            if (e != null && e.has("reset") && now - e.optDouble("reset") < RESET_WINDOW_MS / 1000.0) used++;
+        }
+        return Math.max(0, MAX_REMOTE_RESETS - used);
+    }
+
+    /** Note chaque nouvelle alarme (historique, notification). */
+    private void trackAlarm() throws Exception {
+        JSONObject info = stove.alarmInfo();
+        if (info != null && !alarmActive) {
+            alarmActive = true;
+            alarmEpisode++;
+            synchronized (this) {
+                alarmLog.put(new JSONObject().put("t", System.currentTimeMillis() / 1000.0).put("title", info.getString("title"))
+                    .put("label", info.opt("label")));
+                while (alarmLog.length() > 20) alarmLog.remove(0);
+                store.save("alarms", alarmLog);
+            }
+            action("Alarme : " + info.getString("title") + (info.isNull("label") ? "" : " (" + info.getString("label") + ")"));
+        } else if (info == null) {
+            alarmActive = false;
+        }
+    }
+
+    synchronized JSONObject alarmsState() throws Exception {
+        JSONArray log = new JSONArray();
+        for (int i = alarmLog.length() - 1; i >= 0 && log.length() < 10; i--) {
+            JSONObject e = alarmLog.getJSONObject(i);
+            LocalDateTime t = LocalDateTime.ofInstant(Instant.ofEpochMilli((long) (e.getDouble("t") * 1000)), ZoneId.systemDefault());
+            log.put(new JSONObject().put("at", String.format(Locale.FRANCE, "%02d/%02d %02d:%02d", t.getDayOfMonth(),
+                    t.getMonthValue(), t.getHour(), t.getMinute()))
+                .put("title", e.optString("title")).put("label", e.opt("label")).put("reset", e.has("reset")));
+        }
+        return new JSONObject().put("episode", alarmEpisode).put("resets_left", resetsLeft()).put("log", log);
+    }
+
     void userPower(boolean on) throws Exception {
         userPower(on, false);
     }
@@ -547,11 +621,15 @@ final class Automation implements Stove.Listener {
         JSONObject g = goal(LocalDateTime.now(), true);
         sample(g);
         recordHistory(g);
+        trackAlarm();
         String phase = stove.phase();
         if (phase.equals("alarm")) {
-            pendingOn = null;
             burnoutUntil = null;
-            notice = stove.whyNotOn();
+            Long r = resetAt;
+            if (r == null || System.currentTimeMillis() - r > 300_000) {
+                pendingOn = null; // (juste après un réarmement, le poêle peut encore afficher l'alarme)
+                notice = stove.whyNotOn();
+            }
         }
         if (phase.equals("alarm") || phase.equals("unknown")) return;
         if (notice != null && (phase.equals("starting") || phase.equals("heating"))) notice = null;
@@ -877,6 +955,7 @@ final class Automation implements Stove.Listener {
             .put("eco_mode", g.has("eco") ? g.get("eco") : JSONObject.NULL)
             .put("last_action", lastAction == null ? JSONObject.NULL : lastAction)
             .put("notice", notice == null ? JSONObject.NULL : notice)
+            .put("alarms", alarmsState())
             .put("pending_on", pendingOn != null)
             .put("burnout", burnoutUntil == null ? JSONObject.NULL : new JSONObject().put("until", hhmm(burnoutUntil)))
             .put("ash", ash == null ? JSONObject.NULL : ash)

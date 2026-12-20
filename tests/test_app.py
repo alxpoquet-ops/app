@@ -470,7 +470,7 @@ def test_power_alarm_dosage_api(tmp_path):
         assert state["stove"]["dosage"] == [] and state["automation"]["notice"] is None
         assert client.post("/api/dosage", json={"key": "x", "value": 1}).status_code == 400
         r = client.post("/api/alarm/reset")
-        assert r.status_code == 502 and "sur le poêle" in r.json()["detail"]
+        assert r.status_code == 400 and "Aucune alarme" in r.json()["detail"]
         r = client.put("/api/settings", json={"economy": {"burnout_minutes": 500, "clean_shutdown": False,
                                                           "mild_overshoot": 0}})
         eco = r.json()["economy"]
@@ -536,3 +536,53 @@ def test_outdoor_forecast_parsing(tmp_path):
 
     run(eff.update_outdoor(Client(), "Lyon"))
     assert eff.outdoor["temp"] == 3.5 and eff.outdoor["hourly"] == [[1000, 3.0], [8200, 1.0]]
+
+
+# ------------------------------------------------- alarmes à distance
+def test_remote_alarm_reset_and_relight(service):
+    stove, thermometer, auto, store = service
+    _state(stove, 8)
+    info = stove.alarm_info()
+    assert info["kind"] == "ignition" and info["resettable"] and info["method"] == "register"
+    assert auto.alarms_state()["log"][0]["title"] == "Allumage raté" and auto.alarm_episode == 1
+    run(auto.user_reset_alarm(relight=True))
+    assert stove.backend.status == 0 and auto.pending_on
+    run(stove.refresh())                                   # plus d'alarme : l'appli rallume
+    assert stove.backend.status == 1 and auto.pending_on is None
+    # 2e alarme, 2e réarmement, puis refus : il faut aller voir sur place
+    _state(stove, 8)
+    run(auto.user_reset_alarm())
+    _state(stove, 8)
+    assert auto.alarm_episode == 3 and auto.alarms_state()["resets_left"] == 0
+    with pytest.raises(ValueError, match="sur place"):
+        run(auto.user_reset_alarm())
+    assert stove.backend.status == 8
+
+
+def test_safety_alarm_not_reset_remotely(service):
+    stove, thermometer, auto, store = service
+    stove.backend.alarm = 2
+    _state(stove, 8)
+    info = stove.alarm_info()
+    assert info["kind"] == "overheat" and info["safety"] and not info["resettable"]
+    with pytest.raises(ValueError, match="sécurité"):
+        run(auto.user_reset_alarm(relight=True))
+    assert stove.backend.status == 8
+
+
+def test_alarm_kinds():
+    from poele.stove import alarm_kind
+    cases = {"a01 no ignition": "ignition", "fumes probe failure": "device", "black out": "power",
+             "pressure switch": "draught", "fumes overtemperature": "overheat", "pellet finished": "flame",
+             "door open": "door", "e??": "other"}
+    for text, kind in cases.items():
+        assert alarm_kind(text)[0] == kind
+
+
+def test_live_polling(service):
+    stove, thermometer, auto, store = service
+    run(stove.refresh())
+    stove.updated_at = time.time() - 40
+    stove._wake.clear()
+    stove.mark_live()
+    assert stove._wake.is_set() and stove.live_until > time.time()

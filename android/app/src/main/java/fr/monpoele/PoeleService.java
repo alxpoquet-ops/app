@@ -16,6 +16,10 @@ import android.os.PowerManager;
 public class PoeleService extends Service {
     static final String CHANNEL = "poele";
     static final int NOTIF_ID = 1;
+    static final String ALARM_CHANNEL = "alarmes";
+    static final int ALARM_NOTIF_ID = 2;
+    private int notifiedEpisode;
+    private String notifiedNotice;
     private Api api;
     private PowerManager.WakeLock wakeLock;
     private String lastText = "";
@@ -34,6 +38,9 @@ public class PoeleService extends Service {
         ch.setDescription("État du poêle et du programme");
         ch.setShowBadge(false);
         nm.createNotificationChannel(ch);
+        NotificationChannel alarms = new NotificationChannel(ALARM_CHANNEL, "Alarmes du poêle", NotificationManager.IMPORTANCE_HIGH);
+        alarms.setDescription("Alarme du poêle, allumage raté");
+        nm.createNotificationChannel(alarms);
 
         Notification n = build("Démarrage…");
         if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
@@ -67,7 +74,47 @@ public class PoeleService extends Service {
             .build();
     }
 
+    /** Prévient tout de suite (son, bandeau) quand le poêle passe en alarme ou ne démarre pas. */
+    private void alertIfNeeded() {
+        Automation a = Engine.get(this).automation;
+        Stove s = Engine.get(this).stove;
+        if (a == null || s == null) return;
+        String title = null, text = null;
+        try {
+            org.json.JSONObject info = s.alarmInfo();
+            if (info != null && a.alarmEpisode > notifiedEpisode) {
+                notifiedEpisode = a.alarmEpisode;
+                title = "🚨 Alarme du poêle : " + info.getString("title");
+                text = info.getBoolean("resettable")
+                    ? "Touchez pour voir quoi faire et réarmer à distance."
+                    : (info.getBoolean("safety") ? "Alarme de sécurité : vérification sur place nécessaire."
+                    : "Touchez pour voir quoi faire.");
+            }
+        } catch (Exception ignored) {
+        }
+        String notice = a.notice;
+        if (title == null && notice != null && notice.startsWith("Le poêle n'a pas démarré") && !notice.equals(notifiedNotice)) {
+            title = "🔥 Le poêle n'a pas démarré";
+            text = "Vérifiez les granulés, la porte et le cendrier.";
+        }
+        notifiedNotice = notice;
+        if (title == null) return;
+        Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent pi = PendingIntent.getActivity(this, 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Notification n = new Notification.Builder(this, ALARM_CHANNEL)
+            .setSmallIcon(R.drawable.ic_flame)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(new Notification.BigTextStyle().bigText(text))
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .setCategory(Notification.CATEGORY_ALARM)
+            .build();
+        getSystemService(NotificationManager.class).notify(ALARM_NOTIF_ID, n);
+    }
+
     private void updateNotification() {
+        alertIfNeeded();
         String text = Engine.get(this).summary();
         if (text.equals(lastText)) return;
         lastText = text;

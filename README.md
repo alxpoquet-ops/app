@@ -190,6 +190,22 @@ et votre ville pour connaître la température extérieure (service météo grat
 Les kilos sont **estimés** à partir de la puissance réelle du poêle et du temps passé à chaque puissance.
 Le rendement est **indicatif** : il est calculé à partir de la température des fumées, sans mesure d'oxygène.
 
+## 🚨 Alarmes à distance
+
+Quand le poêle se met en alarme, le téléphone **sonne** (notification « Alarme du poêle »). Sur l'accueil,
+une carte rouge explique l'alarme en clair : allumage raté, flamme éteinte, coupure de courant,
+porte ouverte, surchauffe, défaut de tirage, panne d'un composant…
+
+- **Réarmer et rallumer** : l'appli acquitte l'alarme à distance, puis rallume le poêle dès qu'il est
+  prêt. Elle utilise le réarmement du poêle s'il en a un, sinon l'ordre d'arrêt, comme l'appui long sur
+  le bouton. Elle vous demande d'abord de confirmer : granulés dans le réservoir, brasier vide, porte
+  et cendrier fermés. Si le feu ne reprend pas, elle vous prévient.
+- **Sécurité** : les alarmes de **surchauffe**, de **tirage** ou de **panne** ne se réarment pas à distance.
+  Il faut aller voir le poêle. Et au-delà de **deux réarmements à distance en 12 h**, l'appli refuse :
+  quelque chose cloche, il faut vérifier sur place. Rallumer sur un brasier plein de granulés non
+  brûlés peut provoquer un départ de feu brutal.
+- L'historique des alarmes est dans Réglages.
+
 ## 🔥 Allumage, intersaison, fin de chauffe
 
 **Le poêle ne veut pas s'allumer ?** Le poêle n'accepte l'ordre d'allumage que s'il est **complètement

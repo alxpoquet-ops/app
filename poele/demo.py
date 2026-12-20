@@ -57,12 +57,16 @@ REGISTERS = {
         _reg("power_set", "Puissance", 32894, set_min=1, set_max=5),
         _reg("real_power_get", "Puissance réelle", 34),
         _reg("temp_gas_flue_get", "Température fumées", 2),
-        _reg("alarms_get", "Alarmes", 51, enc=[(0, "OK", "OK"), (8, "A01", "A01")]),
+        _reg("alarms_get", "Alarmes", 51, enc=[(0, "OK", "OK"), (1, "A01 No ignition", "A01 Allumage raté"),
+                                               (2, "A04 Fumes overtemperature", "A04 Surchauffe fumées"),
+                                               (3, "Black out", "Coupure de courant")]),
+        _reg("allarm_reset_set", "Réarmement alarme", 33),
         _reg("ore_lavoro_tot_get", "Heures de fonctionnement", 100),
     ]
 }
 # Comme sur les vrais poêles : allumage permis seulement à l'arrêt complet (état 0).
-for _key, _vals in (("status_managed_on_enable", [0]), ("status_managed_off_enable", [1, 2, 3, 4, 5, 7])):
+for _key, _vals in (("status_managed_on_enable", [0]), ("status_managed_off_enable", [1, 2, 3, 4, 5, 7]),
+                    ("allarm_reset_enable", [8, 9])):
     REGISTERS[_key] = {**_reg(_key, _key, 33), "reg_type": "ENABLE", "enable_val": [{"value": v} for v in _vals]}
 
 
@@ -81,6 +85,7 @@ class DemoStove:
             registers=REGISTERS,
         )
         self.status = 0
+        self.alarm = 1  # code d'alarme affiché quand le poêle est en alarme (états 8 et 9)
         self.status_since = time.monotonic()
         self.room = 17.5
         self.flue = 22.0
@@ -133,7 +138,7 @@ class DemoStove:
             32894: self.power,
             34: real_power,
             2: round(self.flue),
-            51: 0,
+            51: self.alarm if self.status in (8, 9) else 0,
             100: self.hours,
         }
 
@@ -146,6 +151,8 @@ class DemoStove:
                     self.status, self.status_since = 1, now
                 elif value == 170 and self.status in (1, 2, 3, 4, 7):
                     self.status, self.status_since = 6, now
+            elif key == "allarm_reset_set" and self.status in (8, 9):
+                self.status, self.status_since = 0, now
             elif key == "temp_air_set":
                 self.target = value
             elif key == "power_set":

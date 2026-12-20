@@ -195,7 +195,7 @@ public class EcoTest {
         assertEquals(8, demo.status());
         assertNull(a.pendingOn);
         assertTrue(a.notice.contains("alarme"));
-        assertFalse(s.state().getJSONObject("alarm").getBoolean("resettable"));
+        assertTrue(s.state().getJSONObject("alarm").getBoolean("resettable"));
     }
 
     @Test
@@ -308,5 +308,64 @@ public class EcoTest {
             .put("phase", "heating").put("program", new JSONObject()).put("therm_used", false);
         JSONObject model = eff.report(eco, ctx, now).getJSONObject("learned").getJSONObject("model");
         assertTrue(model.getJSONObject("hold").getInt("power") >= 1 && model.getBoolean("forecast"));
+    }
+
+    // ------------------------------------------------- alarmes à distance
+    @Test
+    public void remoteAlarmResetAndRelight() throws Exception {
+        DemoStove demo = new DemoStove();
+        demo.set(8, 17.5);
+        Stove s = new Stove(demo, store, 50, "");
+        Automation a = new Automation(s, new Thermometer(), store);
+        s.refresh();
+        JSONObject info = s.alarmInfo();
+        assertEquals("ignition", info.getString("kind"));
+        assertTrue(info.getBoolean("resettable"));
+        assertEquals("register", info.getString("method"));
+        assertEquals(1, a.alarmEpisode);
+        a.userResetAlarm(true);
+        assertEquals(0, demo.status());
+        assertTrue(a.pendingOn != null);
+        s.refresh();                            // plus d'alarme : l'appli rallume
+        assertEquals(1, demo.status());
+        assertNull(a.pendingOn);
+        demo.set(8, 17.5);
+        s.refresh();
+        a.userResetAlarm(false);
+        demo.set(8, 17.5);
+        s.refresh();
+        assertEquals(3, a.alarmEpisode);
+        assertEquals(0, a.alarmsState().getInt("resets_left"));
+        try {
+            a.userResetAlarm(false);
+            org.junit.Assert.fail("troisième réarmement refusé");
+        } catch (IllegalArgumentException e) {
+            assertTrue(e.getMessage().contains("sur place"));
+        }
+        assertEquals(8, demo.status());
+    }
+
+    @Test
+    public void safetyAlarmNotResetRemotely() throws Exception {
+        DemoStove demo = new DemoStove();
+        demo.setAlarm(2);
+        demo.set(8, 17.5);
+        Stove s = new Stove(demo, store, 50, "");
+        Automation a = new Automation(s, new Thermometer(), store);
+        s.refresh();
+        JSONObject info = s.alarmInfo();
+        assertEquals("overheat", info.getString("kind"));
+        assertFalse(info.getBoolean("resettable"));
+        try {
+            a.userResetAlarm(true);
+            org.junit.Assert.fail("alarme de sécurité");
+        } catch (IllegalArgumentException e) {
+            assertTrue(e.getMessage().contains("sécurité"));
+        }
+        assertEquals(8, demo.status());
+        String[][] cases = {{"a01 no ignition", "ignition"}, {"fumes probe failure", "device"}, {"black out", "power"},
+            {"pressure switch", "draught"}, {"fumes overtemperature", "overheat"}, {"pellet finished", "flame"},
+            {"door open", "door"}, {"e??", "other"}};
+        for (String[] c : cases) assertEquals(c[1], Stove.alarmKind(c[0])[0]);
     }
 }

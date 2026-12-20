@@ -63,7 +63,7 @@ document.querySelectorAll(".tab").forEach((tab) => {
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t === tab));
     document.querySelectorAll(".page").forEach((p) => p.classList.toggle("active", p.id === "page-" + tab.dataset.page));
     window.scrollTo(0, 0);
-    if (tab.dataset.page === "settings") loadThermometerInfo();
+    if (tab.dataset.page === "settings") { loadThermometerInfo(); renderAlarmLog(); }
   });
 });
 
@@ -81,9 +81,7 @@ function render() {
   const a = state.automation;
 
   $("#device-name").textContent = s.device ? s.device.name : "Mon Poêle";
-  $("#device-sub").textContent = s.updated_at
-    ? `Mis à jour à ${s.updated_at.slice(11, 16)}${state.demo ? " · mode démo" : ""}`
-    : (s.error ? "Pas de connexion" : "Connexion au poêle…");
+  renderLive();
 
   // bandeau
   const banner = $("#banner");
@@ -99,9 +97,6 @@ function render() {
   } else if (s.error) {
     banner.className = "banner";
     banner.textContent = "⚠️ " + s.error;
-  } else if (s.alarm && s.alarm.active) {
-    banner.className = "banner";
-    banner.textContent = `⚠️ Alarme du poêle : ${s.alarm.label || s.alarm.code}. Vérifiez le poêle.`;
   } else if (a.error) {
     banner.className = "banner";
     banner.textContent = "⚠️ Programme : " + a.error;
@@ -115,9 +110,10 @@ function render() {
   }
 
   // messages du poêle
-  $("#notice").classList.toggle("hidden", !a.notice);
+  const alarmShown = !!(s.alarm && s.alarm.active);
+  $("#notice").classList.toggle("hidden", !a.notice || (alarmShown && s.status.phase === "alarm"));
   $("#notice").textContent = a.notice ? "ℹ️ " + a.notice : "";
-  $("#btn-alarm-reset").classList.toggle("hidden", !(s.alarm && s.alarm.active && s.alarm.resettable) || wifiDown);
+  renderAlarm(s, a, wifiDown);
   $("#burnout-card").classList.toggle("hidden", !a.burnout);
   if (a.burnout) $("#burnout-text").innerHTML = `Extinction automatique à <b>${a.burnout.until}</b>.`;
   const ash = a.ash;
@@ -127,6 +123,8 @@ function render() {
       ? `✅ Le poêle a refroidi${ash.flue != null ? ` (fumées ${fmt(ash.flue)} °C)` : ""} : vous pouvez vider le brasier.`
       : `🔥 Cendres encore chaudes${ash.flue != null ? ` (fumées ${fmt(ash.flue)} °C)` : ""} : attendez avant de vider (éteint depuis ${ash.minutes} min).`;
   }
+
+  renderScene(s, a);
 
   // état
   const phase = s.status.phase;
@@ -256,10 +254,110 @@ $("#btn-off-now").addEventListener("click", () => {
   action(api("/api/power", { method: "POST", body: { on: false, now: true } }), "Extinction demandée");
 });
 
-$("#btn-alarm-reset").addEventListener("click", () => {
-  if (!confirm("Avez-vous vérifié le poêle (granulés, brasier vide et bien en place, porte fermée) ?")) return;
-  action(api("/api/alarm/reset", { method: "POST" }), "Alarme réarmée");
+// ------------------------------------------------------------------ alarmes
+function renderAlarm(s, a, wifiDown) {
+  const info = s.alarm && s.alarm.active ? (s.alarm.info || { title: "Alarme du poêle", advice: "", resettable: false }) : null;
+  $("#alarm-card").classList.toggle("hidden", !info);
+  if (!info) return;
+  $("#alarm-title").textContent = info.title;
+  $("#alarm-label").textContent = info.label ? "Code affiché par le poêle : " + info.label : "";
+  $("#alarm-advice").textContent = info.advice || "";
+  const left = a.alarms ? a.alarms.resets_left : 2;
+  const remote = info.resettable && left > 0 && !wifiDown;
+  $("#alarm-actions").classList.toggle("hidden", !remote);
+  $("#alarm-left").textContent = remote ? `Réarmements à distance encore possibles : ${left} (sur 12 h)` : "";
+  let local = "";
+  if (info.safety) local = "🔒 Alarme de sécurité : il faut aller voir le poêle. Réarmez-le sur place une fois la cause corrigée.";
+  else if (!info.resettable) local = "Ce poêle ne se réarme pas à distance : en général, maintenez le bouton marche/arrêt du poêle appuyé quelques secondes.";
+  else if (left <= 0) local = "Déjà deux réarmements à distance en 12 h : allez vérifier le poêle sur place avant de le rallumer.";
+  $("#alarm-local").classList.toggle("hidden", !local);
+  $("#alarm-local").textContent = local;
+}
+
+const RELIGHT_CHECK = "Rallumer le poêle à distance ?\n\nFaites-le seulement si vous êtes sûr que :\n"
+  + "• le réservoir contient des granulés,\n• le brasier est vide (pas de granulés non brûlés),\n"
+  + "• la porte et le cendrier sont fermés.\n\nSinon, allez d'abord vérifier sur place.";
+$("#btn-alarm-relight").addEventListener("click", () => {
+  if (!confirm(RELIGHT_CHECK)) return;
+  action(api("/api/alarm/reset", { method: "POST", body: { relight: true } }), "Alarme réarmée, rallumage en cours");
 });
+$("#btn-alarm-reset").addEventListener("click", () => {
+  if (!confirm("Réarmer l'alarme sans rallumer le poêle ?")) return;
+  action(api("/api/alarm/reset", { method: "POST", body: { relight: false } }), "Alarme réarmée");
+});
+
+function renderAlarmLog() {
+  const log = state && state.automation.alarms ? state.automation.alarms.log : [];
+  $("#alarm-log").innerHTML = log.length
+    ? log.map((e) => `<div>${e.at}</div><div>${e.title}${e.label ? " · " + e.label : ""}${e.reset ? " · réarmée à distance" : ""}</div>`).join("")
+    : '<div class="muted">Aucune alarme</div><div></div>';
+}
+
+// --------------------------------------------------------- poêle illustré
+function stoveMode(s, a) {
+  const phase = s.status.phase;
+  const label = String(s.status.label || "").toLowerCase();
+  if (s.alarm && s.alarm.active && phase === "alarm") return "alarm";
+  if (a.burnout) return "burnout";
+  if (phase === "off" && (s.status.code === 6 || /xtinct|ettoyage|clean|shut/.test(label))) return "cleaning";
+  return phase;
+}
+
+function renderScene(s, a) {
+  const mode = stoveMode(s, a);
+  const scene = $("#scene");
+  scene.dataset.mode = mode;
+  const p = s.power ? s.power : null;
+  const real = (s.sensors.find((x) => x.key === "real_power_get") || {}).value;
+  const level = typeof real === "number" && real > 0 ? real : (p ? p.value : 3);
+  const frac = p && p.max > p.min ? Math.min(1, Math.max(0, (level - p.min) / (p.max - p.min))) : 0.5;
+  scene.style.setProperty("--p", mode === "heating" ? frac.toFixed(2) : "0");
+  const display = { off: "OFF", alarm: "ALARME", cleaning: "NETTOY.", burnout: "FIN", starting: "ALLUM.", idle: "ECO",
+    unknown: "--" }[mode] || (level ? "P" + level : "ON");
+  $("#svg-display").textContent = display;
+
+  const target = pendingTarget ?? a.goal.temp ?? s.target_temp;
+  $("#target-chip-value").textContent = fmt(target);
+  const facts = [];
+  const eff = state.efficiency;
+  if (eff && eff.outdoor && eff.outdoor.temp != null) facts.push(["🌤️", "Dehors", `${fmt(eff.outdoor.temp)} °C`]);
+  const flue = (s.sensors.find((x) => x.key === "temp_gas_flue_get") || {}).value;
+  if (typeof flue === "number" && s.on) facts.push(["🔥", "Fumées", `${fmt(flue)} °C`]);
+  if (p && s.on) {
+    const auto = settings && settings.economy && settings.economy.auto_power;
+    facts.push(["⚡", "Puissance", `${level}/${p.max}${auto ? " auto" : ""}`]);
+  }
+  if (eff && eff.today) facts.push(["🌾", "Aujourd'hui", `${fmt(eff.today.kg)} kg`]);
+  $("#hero-facts").innerHTML = facts.map(([i, k, v]) => `<div><span>${i} ${k}</span><b>${v}</b></div>`).join("");
+  $("#sheet-info").innerHTML = s.sensors.map((x) => `<div>${x.label}</div><div>${fmt(x.value)} ${x.unit}</div>`).join("");
+}
+
+// ---------------------------------------------------- réglages (feuille)
+function openSheet() { $("#sheet").classList.remove("hidden"); document.body.classList.add("sheet-open"); }
+function closeSheet() { $("#sheet").classList.add("hidden"); document.body.classList.remove("sheet-open"); }
+$("#scene").addEventListener("click", openSheet);
+$("#target-chip").addEventListener("click", openSheet);
+$("#sheet-ok").addEventListener("click", closeSheet);
+$("#sheet").addEventListener("click", (e) => { if (e.target === $("#sheet")) closeSheet(); });
+
+// ------------------------------------------------- « mis à jour il y a… »
+function renderLive() {
+  if (!state) return;
+  const s = state.stove;
+  let text;
+  if (s.updated_at) {
+    const sec = Math.max(0, Math.round((Date.now() - new Date(s.updated_at).getTime()) / 1000));
+    text = sec < 60 ? `il y a ${sec} s` : `il y a ${Math.round(sec / 60)} min`;
+    text = "Mis à jour " + text;
+  } else {
+    text = s.error ? "Pas de connexion" : "Connexion au poêle…";
+  }
+  $("#live-text").textContent = text;
+  $("#device-sub").textContent = text + (state.demo ? " · mode démo" : "");
+  const fresh = s.updated_at && Date.now() - new Date(s.updated_at).getTime() < 120000;
+  document.querySelector(".live-dot").classList.toggle("ok", !!fresh);
+}
+setInterval(renderLive, 1000);
 
 let dosageKey = "";
 function renderDosage(list) {
@@ -877,7 +975,7 @@ async function start() {
   applySettings(await api("/api/settings"));
   await refreshState();
   loadHistory();
-  setInterval(refreshState, 15000);
+  setInterval(refreshState, 10000);
   setInterval(loadHistory, 5 * 60000);
 }
 

@@ -7,6 +7,8 @@ import org.json.JSONObject;
 /** Cœur de l'appli : poêle, automatismes, thermomètre ; tourne dans le service en arrière-plan. */
 final class Engine {
     static final int POLL_MS = 60_000;
+    static final int LIVE_POLL_MS = 30_000; // quand l'appli est ouverte
+    private volatile long liveUntil;
     static final int EEPROM_DAILY_LIMIT = 30;
 
     private static Engine instance;
@@ -80,6 +82,14 @@ final class Engine {
         lastOutdoor = 0;
     }
 
+    /** L'appli est ouverte : lecture toutes les 30 s pendant 90 s. */
+    void markLive() {
+        long now = System.currentTimeMillis();
+        liveUntil = now + 90_000;
+        Stove s = stove;
+        if (s != null && s.updatedAt != 0 && now - s.updatedAt >= LIVE_POLL_MS) requestRefresh();
+    }
+
     void requestRefresh() {
         synchronized (wake) {
             wakeFlag = true;
@@ -108,7 +118,7 @@ final class Engine {
                     if (ctx != null || city.isEmpty()) automation.efficiency.updateOutdoor(city);
                 }
                 s.refresh();
-                delay = POLL_MS;
+                delay = System.currentTimeMillis() < liveUntil ? LIVE_POLL_MS : POLL_MS;
             } catch (Exception e) {
                 s.error = e.getMessage();
                 delay = Math.min(Math.max(delay * 2, 30_000), 300_000);

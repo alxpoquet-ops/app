@@ -298,13 +298,80 @@ final class Stove {
         return String.valueOf(label(reg, v, language));
     }
 
+    // ------------------------------------------------------------- alarmes
+    /** {type, mots-clés, titre, conseils, sécurité ("1" = vérification sur place obligatoire)} */
+    static final String[][] ALARM_KINDS = {
+        {"power", "black|power fail|blackout|tension|coupure|mains", "Coupure de courant",
+            "Le courant a été coupé pendant que le poêle fonctionnait. Il s'est mis en sécurité.", "0"},
+        {"door", "door|porta|porte", "Porte ouverte", "La porte du foyer ou le cendrier est ouvert : refermez-le bien.", "0"},
+        {"device", "probe|sonda|sonde|sensor|encoder|motor|estrat|extract|fan|ventil|coclea|auger", "Panne d'un composant",
+            "Une sonde, l'extracteur de fumées ou la vis sans fin est en défaut : contactez votre installateur.", "1"},
+        {"overheat", "overheat|over temp|sovratemp|surchauffe|thermostat|termostat|safety|sicurezza|fumes|fumi|flue|smoke|high temp|temp. max",
+            "Surchauffe", "Le poêle ou les fumées sont trop chauds (souvent un conduit encrassé ou un ventilateur bloqué). "
+            + "Laissez refroidir, faites vérifier : certains poêles ont un thermostat de sécurité à réarmer à la main.", "1"},
+        {"draught", "press|depress|vacuum|draught|draft|tirage|air flow|aria|flow", "Défaut de tirage",
+            "L'air ou les fumées circulent mal : conduit ou échangeur bouché, prise d'air obstruée, vent fort. "
+            + "Faites vérifier et nettoyer le conduit avant de rallumer.", "1"},
+        {"ignition", "ignit|accens|allumage|no fire|mancata|start fail", "Allumage raté",
+            "Le feu n'a pas pris : réservoir de granulés vide, brasier encrassé ou mal en place, bougie usée. "
+            + "Avant de rallumer, il faut que le brasier soit vide de granulés non brûlés.", "0"},
+        {"flame", "flame|fiamma|flamme|pellet|fuel|spegn|extinguish|no pellet", "Flamme éteinte",
+            "Le feu s'est éteint pendant la chauffe, le plus souvent parce que le réservoir est vide. "
+            + "Remplissez-le ; le brasier doit être vide de granulés non brûlés avant de rallumer.", "0"},
+    };
+
+    /** Classe une alarme d'après son libellé → {type, titre, conseils, sécurité}. */
+    static String[] alarmKind(String text) {
+        for (String[] k : ALARM_KINDS) {
+            for (String w : k[1].split("\\|")) {
+                if (text.contains(w)) return new String[]{k[0], k[2], k[3], k[4]};
+            }
+        }
+        return new String[]{"other", "Alarme du poêle",
+            "Regardez l'écran du poêle et sa notice (code de l'alarme), corrigez la cause, puis réarmez.", "0"};
+    }
+
+    /** Alarme en cours, expliquée (null s'il n'y en a pas). */
+    synchronized JSONObject alarmInfo() throws Exception {
+        Double v = values.get("alarms_get");
+        boolean active = (v != null && v != 0) || phase().equals("alarm");
+        if (!active) return null;
+        String label = alarmLabel();
+        JSONObject reg = register("alarms_get");
+        Object eng = reg == null || v == null || v == 0 ? null : label(reg, v, "ENG");
+        String text = ((label == null ? "" : label) + " " + (eng == null ? "" : eng) + " "
+            + (statusEng() == null ? "" : statusEng())).toLowerCase(Locale.ROOT);
+        String[] k = alarmKind(text);
+        String method = alarmResetMethod();
+        boolean safety = k[3].equals("1");
+        return new JSONObject().put("code", Num.json(v)).put("label", label == null ? JSONObject.NULL : label)
+            .put("kind", k[0]).put("title", k[1]).put("advice", k[2]).put("safety", safety)
+            .put("method", method == null ? JSONObject.NULL : method).put("resettable", method != null && !safety);
+    }
+
+    /** Comment ce poêle se réarme à distance : registre dédié, ordre d'arrêt, ou pas du tout (null). */
+    synchronized String alarmResetMethod() {
+        if (register("allarm_reset_set") != null && !Boolean.FALSE.equals(enabled("allarm_reset"))) return "register";
+        // Sur les cartes Micronova, l'arrêt acquitte l'alarme (comme l'appui long sur le bouton).
+        if (register("status_managed_get") != null && !Boolean.FALSE.equals(enabled("status_managed_off"))) return "off";
+        return null;
+    }
+
     synchronized boolean canResetAlarm() {
-        return register("allarm_reset_set") != null && Boolean.TRUE.equals(enabled("allarm_reset"));
+        try {
+            JSONObject i = alarmInfo();
+            return i != null && i.getBoolean("resettable");
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     void resetAlarm() throws Exception {
-        if (!canResetAlarm()) throw new Backend.StoveException("Ce poêle ne permet pas de réarmer l'alarme à distance : faites-le sur le poêle.");
-        write(one("allarm_reset_set", 0));
+        String method = alarmResetMethod();
+        if ("register".equals(method)) write(one("allarm_reset_set", 0));
+        else if ("off".equals(method)) write(one("status_managed_get", optionValue("status_managed_get", "OFF", 170)));
+        else throw new Backend.StoveException("Ce poêle ne permet pas de réarmer l'alarme à distance : en général, "
+            + "maintenez le bouton marche/arrêt du poêle appuyé quelques secondes.");
     }
 
     /** Réglages de dosage des granulés que le fabricant rend accessibles à distance (souvent aucun). */
@@ -385,7 +452,8 @@ final class Stove {
         s.put("alarm", new JSONObject().put("code", Num.json(alarm))
             .put("label", alarmReg == null || alarm == null ? JSONObject.NULL : label(alarmReg, alarm, language))
             .put("active", (alarm != null && alarm != 0) || phase().equals("alarm"))
-            .put("resettable", canResetAlarm()));
+            .put("resettable", canResetAlarm())
+            .put("info", alarmInfo() == null ? JSONObject.NULL : alarmInfo()));
         s.put("dosage", dosageRegisters());
         JSONArray sensors = new JSONArray();
         for (String[] x : EXTRA) {

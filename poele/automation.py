@@ -18,6 +18,8 @@ HISTORY_POINTS = 48 * 12       # 48 h
 POWER_INTERVAL = 30 * 60       # secondes minimum entre deux changements de puissance automatiques
 POWER_BOOST_INTERVAL = 10 * 60 # … sauf pour monter quand il fait vraiment froid
 POWER_RESERVE = 6              # modifications du jour gardées pour vous et le programme
+MAX_REMOTE_RESETS = 2         # réarmements à distance au plus…
+RESET_WINDOW = 12 * 3600      # …sur 12 h, ensuite vérification sur place
 
 
 # ----------------------------------------------------------------- planning
@@ -132,6 +134,10 @@ class Automation:
         self.ash_watch = None       # surveillance du refroidissement des cendres (timestamp d'extinction)
         self.mild_since = None
         self.mild_pause = None      # objectif (°C) pendant une pause intersaison
+        self.alarm_active = False   # une alarme est-elle en cours (pour la noter une seule fois) ?
+        self.alarm_episode = 0      # +1 à chaque nouvelle alarme (notification du téléphone)
+        self.alarm_log = store.load("alarms", []) or []   # [{"t", "title", "label"}]
+        self.reset_at = None        # dernier réarmement à distance
         stove.listeners.append(self.tick)
 
     # ------------------------------------------------------------ réglages
@@ -407,6 +413,55 @@ class Automation:
         self._save_state()
         await self.stove.set_power(int(level))
 
+    async def user_reset_alarm(self, relight: bool = False):
+        """Réarme l'alarme à distance (si le poêle et le type d'alarme le permettent), puis rallume si demandé."""
+        stove = self.stove
+        info = stove.alarm_info()
+        if not info:
+            raise ValueError("Aucune alarme en cours.")
+        if info["safety"]:
+            raise ValueError(f"{info['title']} : alarme de sécurité, vérification sur place obligatoire. "
+                            "Réarmez-la sur le poêle une fois la cause corrigée.")
+        now = time.time()
+        recent = [e for e in self.alarm_log if e.get("reset") and now - e["reset"] < RESET_WINDOW]
+        if len(recent) >= MAX_REMOTE_RESETS:
+            raise ValueError("Déjà deux réarmements à distance en 12 h : allez voir le poêle sur place "
+                            "(brasier, granulés, conduit) avant de le rallumer.")
+        await stove.reset_alarm()
+        self.reset_at = now
+        self.alarm_active = False  # si l'alarme revient, c'est une nouvelle alarme
+        if self.alarm_log:
+            self.alarm_log[-1]["reset"] = now
+            self.store.save("alarms", self.alarm_log)
+        self.pending_on = now if relight else None
+        self.notice = ("Alarme réarmée : le poêle se rallumera dès qu'il sera prêt." if relight
+                       else "Alarme réarmée : vous pouvez rallumer le poêle.")
+        self._action(f"Alarme réarmée à distance ({info['title']})" + (", rallumage demandé" if relight else ""))
+        stove.request_refresh()
+
+    def _track_alarm(self):
+        """Note chaque nouvelle alarme (historique, notification)."""
+        info = self.stove.alarm_info()
+        if info and not self.alarm_active:
+            self.alarm_active = True
+            self.alarm_episode += 1
+            self.alarm_log.append({"t": time.time(), "title": info["title"], "label": info["label"]})
+            self.alarm_log = self.alarm_log[-20:]
+            self.store.save("alarms", self.alarm_log)
+            self._action(f"Alarme : {info['title']}" + (f" ({info['label']})" if info["label"] else ""))
+        elif not info and self.alarm_active:
+            self.alarm_active = False
+
+    def alarms_state(self):
+        now = time.time()
+        used = sum(1 for e in self.alarm_log if e.get("reset") and now - e["reset"] < RESET_WINDOW)
+        return {
+            "episode": self.alarm_episode,
+            "resets_left": max(0, MAX_REMOTE_RESETS - used),
+            "log": [{"at": dt.datetime.fromtimestamp(e["t"]).strftime("%d/%m %H:%M"), "title": e["title"],
+                     "label": e.get("label"), "reset": bool(e.get("reset"))} for e in reversed(self.alarm_log[-10:])],
+        }
+
     async def user_power(self, on: bool, now: bool = False):
         self.manual_heat = bool(on)
         until = self._hold_until()
@@ -523,10 +578,13 @@ class Automation:
         goal = self.goal(commit=True)
         self._sample(goal)
         self._record_history(goal)
+        self._track_alarm()
         if stove.phase() in ("alarm", "unknown"):
             if stove.phase() == "alarm":
-                self.pending_on = self.burnout = None
-                self.notice = stove.why_not_on()
+                self.burnout = None
+                if not (self.reset_at and time.time() - self.reset_at < 300):
+                    self.pending_on = None  # (juste après un réarmement, le poêle peut encore afficher l'alarme)
+                    self.notice = stove.why_not_on()
             return
         if self.notice and stove.phase() in ("starting", "heating"):
             self.notice = None
@@ -738,6 +796,7 @@ class Automation:
             "regulation": self.regulation,
             "power_note": self.power_note,
             "notice": self.notice,
+            "alarms": self.alarms_state(),
             "pending_on": bool(self.pending_on),
             "burnout": {"until": dt.datetime.fromtimestamp(self.burnout["until"]).strftime("%H:%M")}
             if self.burnout else None,

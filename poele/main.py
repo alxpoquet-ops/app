@@ -38,6 +38,10 @@ class Power(BaseModel):
     now: bool = False
 
 
+class AlarmReset(BaseModel):
+    relight: bool = False
+
+
 class Dosage(BaseModel):
     key: str
     value: float
@@ -139,6 +143,7 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
 
     @app.get("/api/state")
     async def state():
+        stove.mark_live()  # appli ouverte : lectures plus fréquentes
         return full_state()
 
     @app.post("/api/power")
@@ -147,9 +152,8 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
         return full_state()
 
     @app.post("/api/alarm/reset")
-    async def alarm_reset():
-        await run(stove.reset_alarm())
-        automation.notice = "Alarme réarmée : vous pouvez rallumer le poêle."
+    async def alarm_reset(body: AlarmReset | None = None):
+        await run(automation.user_reset_alarm(relight=bool(body and body.relight)))
         return full_state()
 
     @app.post("/api/dosage")

@@ -16,6 +16,7 @@ final class DemoStove implements Backend {
     private long statusSince = System.currentTimeMillis();
     private double room = 17.5, flue = 22, target = 21;
     private int power = 3;
+    private int alarm = 1; // code d'alarme affiché en état 8 / 9
     private long last = System.currentTimeMillis();
 
     DemoStove() {
@@ -37,11 +38,15 @@ final class DemoStove implements Backend {
             add("power_set", "Puissance", 32894, "#", "#", 1, 5, null);
             add("real_power_get", "Puissance réelle", 34, "#", "#", 0, 255, null);
             add("temp_gas_flue_get", "Température fumées", 2, "#", "#", 0, 255, null);
-            add("alarms_get", "Alarmes", 51, "#", "#", 0, 255, new String[][]{{"0", "OK", "OK"}, {"8", "A01", "A01"}});
+            add("alarms_get", "Alarmes", 51, "#", "#", 0, 255, new String[][]{{"0", "OK", "OK"},
+                {"1", "A01 No ignition", "A01 Allumage raté"}, {"2", "A04 Fumes overtemperature", "A04 Surchauffe fumées"},
+                {"3", "Black out", "Coupure de courant"}});
+            add("allarm_reset_set", "Réarmement alarme", 33, "#", "#", 0, 255, null);
             add("ore_lavoro_tot_get", "Heures de fonctionnement", 100, "#", "#", 0, 65535, null);
             // Comme sur les vrais poêles : allumage permis seulement à l'arrêt complet (état 0).
             enable("status_managed_on_enable", 0);
             enable("status_managed_off_enable", 1, 2, 3, 4, 5, 7);
+            enable("allarm_reset_enable", 8, 9);
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
@@ -125,6 +130,10 @@ final class DemoStove implements Backend {
         power = p;
     }
 
+    synchronized void setAlarm(int code) {
+        alarm = code;
+    }
+
     synchronized void setFlue(double f) {
         flue = f;
     }
@@ -149,7 +158,7 @@ final class DemoStove implements Backend {
         m.put(32894, power);
         m.put(34, realPower());
         m.put(2, (int) Math.round(flue));
-        m.put(51, 0);
+        m.put(51, status == 8 || status == 9 ? alarm : 0);
         m.put(100, 1234);
         return m;
     }
@@ -167,6 +176,12 @@ final class DemoStove implements Backend {
                         statusSince = now;
                     } else if (v == 170 && status >= 1 && status <= 7 && status != 5 && status != 6) {
                         status = 6;
+                        statusSince = now;
+                    }
+                    break;
+                case "allarm_reset_set":
+                    if (status == 8 || status == 9) {
+                        status = 0;
                         statusSince = now;
                     }
                     break;
