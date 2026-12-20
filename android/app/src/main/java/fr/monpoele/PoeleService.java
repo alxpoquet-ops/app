@@ -93,7 +93,7 @@ public class PoeleService extends Service {
         } catch (Exception ignored) {
         }
         String notice = a.notice;
-        if (title == null && notice != null && notice.startsWith("Le poêle n'a pas démarré") && !notice.equals(notifiedNotice)) {
+        if (title == null && notice != null && (notice.startsWith("Le poêle a essayé") || notice.startsWith("Le poêle n'a pas réagi")) && !notice.equals(notifiedNotice)) {
             title = "🔥 Le poêle n'a pas démarré";
             text = "Vérifiez les granulés, la porte et le cendrier.";
         }

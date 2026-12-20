@@ -52,6 +52,12 @@ final class Automation implements Stove.Listener {
     volatile boolean alarmActive;    // une alarme est-elle en cours (pour la noter une seule fois) ?
     volatile int alarmEpisode;       // +1 à chaque nouvelle alarme (notification du téléphone)
     volatile Long resetAt;           // dernier réarmement à distance (ms)
+    volatile int ignAttempts;        // ordres d'allumage envoyés (le cloud en perd parfois)
+    volatile boolean sawStart;       // le poêle a-t-il commencé son allumage ?
+    volatile long[] offCheck;        // {ms, essais} : vérifier que l'ordre d'extinction a été pris
+    volatile boolean finalSeen;      // nettoyage final observé après l'extinction
+    volatile JSONObject airRestore;  // réglage d'air à remettre après la fin de chauffe
+    volatile double[] preheatEval;   // {heure du créneau (s), objectif, écart de départ, atteint à (s) ou NaN}
     JSONArray alarmLog;              // [{"t" (s), "title", "label", "reset" (s)}]
 
     Automation(Stove stove, Thermometer thermometer, Store store) {
@@ -322,12 +328,13 @@ final class Automation implements Stove.Listener {
         if (eco.optBoolean("anticipate", true) && warmer) {
             Double lead = null;
             if (room != null && room < upTemp - 0.3) {
-                lead = Math.min(eco.optDouble("max_preheat_minutes", 120), efficiency.preheatMinutes(upTemp - room, stoveOn, room, atTs));
+                lead = Math.min(eco.optDouble("max_preheat_minutes", 240), efficiency.preheatMinutes(upTemp - room, stoveOn, room, atTs));
             }
             boolean latched = preheatFor != null && preheatFor == atTs;
             if (latched || (lead != null && left <= lead)) {
                 if (commit && !latched) {
                     preheatFor = atTs;
+                    preheatEval = new double[]{atTs, upTemp, room != null ? upTemp - room : 1.0, Double.NaN};
                     action("Préchauffage : " + (int) left + " min d'avance pour " + Num.fr(upTemp) + " °C à " + hm);
                 }
                 return new JSONObject().put("on", true).put("temp", upTemp).put("eco", "preheat")
@@ -667,14 +674,9 @@ final class Automation implements Stove.Listener {
                     finishBurnout();
                 }
             }
-            Long check = ignitionCheck;
-            if (check != null && nowMs - check > 240_000) {
-                ignitionCheck = null;
-                if (stove.phase().equals("off")) {
-                    notice = "Le poêle n'a pas démarré. Vérifiez sur le poêle : granulés dans le réservoir, "
-                        + "porte et cendrier bien fermés, aucune alarme à l'écran.";
-                }
-            }
+            checkCommands();
+            checkPreheat();
+            if (airRestore != null && burnoutUntil == null) restoreAir();
             // 1) consigne, 2) marche / arrêt
             if (temp != null && !Boolean.FALSE.equals(on)) applySetpoint(temp, ext, mode, transition);
             if (Boolean.FALSE.equals(on)) {
@@ -775,7 +777,10 @@ final class Automation implements Stove.Listener {
         stove.turnOn();
         pendingOn = null;
         ashWatch = null;
+        offCheck = null;
         ignitionCheck = System.currentTimeMillis();
+        ignAttempts = 1;
+        sawStart = false;
         notice = null;
         action("Allumage (" + reason + ")");
         return true;
@@ -795,6 +800,7 @@ final class Automation implements Stove.Listener {
             if (current != null && current.intValue() != pmin && budget.optInt("used") < budget.optInt("limit") - 2) {
                 stove.setPower(pmin);
             }
+            boostAir();
             burnoutUntil = System.currentTimeMillis() + (long) (minutes * 60_000);
             burnoutReason = reason;
             action("Fin de chauffe (" + reason + ") : puissance mini, extinction à " + hhmm(burnoutUntil));
@@ -802,7 +808,7 @@ final class Automation implements Stove.Listener {
         }
         stove.turnOff();
         burnoutUntil = null;
-        ashWatch = System.currentTimeMillis();
+        afterOff();
         action("Extinction (" + reason + ")");
     }
 
@@ -812,9 +818,133 @@ final class Automation implements Stove.Listener {
         burnoutUntil = null;
         if (stove.isOn()) {
             stove.turnOff();
-            ashWatch = System.currentTimeMillis();
+            afterOff();
             action("Extinction (" + burnoutReason + ") : le poêle souffle pour finir de brûler le brasier");
         }
+    }
+
+    private void afterOff() {
+        ashWatch = System.currentTimeMillis();
+        ignitionCheck = null;
+        finalSeen = false;
+        offCheck = new long[]{System.currentTimeMillis(), 1};
+    }
+
+    /** Fin de chauffe : un cran d'air de combustion en plus (si le poêle le permet) pour bien tout brûler. */
+    private void boostAir() throws Exception {
+        if (!eco().optBoolean("boost_air", true) || airRestore != null) return;
+        JSONArray list = stove.airRegisters();
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject reg = list.getJSONObject(i);
+            JSONObject budget = stove.writeBudget();
+            if (reg.isNull("value") || reg.isNull("max") || reg.getDouble("value") >= reg.getDouble("max")
+                || budget.getInt("used") >= budget.getInt("limit") - POWER_RESERVE) continue;
+            double value = reg.getDouble("value");
+            double nv = Math.min(reg.getDouble("max"), value + reg.optDouble("step", 1));
+            java.util.LinkedHashMap<String, Double> w = new java.util.LinkedHashMap<>();
+            w.put(reg.getString("key"), nv);
+            stove.write(w);
+            airRestore = new JSONObject().put(reg.getString("key"), value);
+            action("Fin de chauffe : air renforcé (" + reg.getString("label") + " " + Num.fr(value) + " → " + Num.fr(nv) + ")");
+            return;
+        }
+    }
+
+    private void restoreAir() {
+        JSONObject r = airRestore;
+        airRestore = null;
+        try {
+            java.util.LinkedHashMap<String, Double> w = new java.util.LinkedHashMap<>();
+            for (java.util.Iterator<String> it = r.keys(); it.hasNext(); ) {
+                String k = it.next();
+                w.put(k, r.getDouble(k));
+            }
+            stove.write(w);
+        } catch (Exception e) {
+            airRestore = r;
+        }
+    }
+
+    /** Vérifie que les ordres ont été suivis ; un ordre perdu en route est renvoyé (3 essais au plus). */
+    private void checkCommands() throws Exception {
+        long now = System.currentTimeMillis();
+        String phase = stove.phase();
+        Long check = ignitionCheck;
+        if (check != null) {
+            if (phase.equals("starting") || phase.equals("heating") || phase.equals("idle")) sawStart = true;
+            if (now - check > 240_000) {
+                if (phase.equals("off") && !sawStart) {
+                    if (ignAttempts < 3 && stove.canTurnOn()) {
+                        // Le poêle n'a même pas commencé : l'ordre s'est perdu, aucun granulé chargé → on renvoie.
+                        ignAttempts++;
+                        stove.turnOn();
+                        ignitionCheck = now;
+                        action("Le poêle n'a pas réagi à l'allumage : nouvel essai (" + ignAttempts + "/3)");
+                        return;
+                    }
+                    notice = "Le poêle n'a pas réagi à l'ordre d'allumage (3 essais). Vérifiez qu'il est "
+                        + "en ligne dans Easy Connect Plus et qu'aucune alarme n'est affichée.";
+                } else if (phase.equals("off")) {
+                    notice = "Le poêle a essayé de s'allumer mais le feu n'a pas pris. Vérifiez sur le poêle : "
+                        + "granulés dans le réservoir, brasier vide et bien en place, porte et cendrier fermés.";
+                }
+                ignitionCheck = null;
+            }
+        }
+        long[] off = offCheck;
+        if (off != null && now - off[0] > 180_000) {
+            Double code = stove.values.get("status_get");
+            boolean stillOn = (phase.equals("starting") || phase.equals("heating") || phase.equals("idle") || phase.equals("cleaning"))
+                && (code == null || code != 6);
+            if (stillOn && off[1] < 3) {
+                offCheck = new long[]{now, off[1] + 1};
+                stove.turnOff();
+                action("Le poêle n'a pas pris l'ordre d'extinction : nouvel essai (" + (off[1] + 1) + "/3)");
+            } else {
+                if (stillOn) notice = "Le poêle n'a pas pris l'ordre d'extinction (3 essais) : éteignez-le sur le poêle.";
+                offCheck = null;
+            }
+        }
+    }
+
+    /** À l'heure du créneau : la température est-elle atteinte ? L'avance se corrige toute seule. */
+    private void checkPreheat() throws Exception {
+        double[] e = preheatEval;
+        if (e == null) return;
+        Double room = controlTemp();
+        double now = System.currentTimeMillis() / 1000.0;
+        if (now < e[0]) {
+            if (room != null && room >= e[1] - 0.2 && Double.isNaN(e[3])) e[3] = now;
+            return;
+        }
+        preheatEval = null;
+        if (now - e[0] > 900) return; // trou dans les mesures : pas de bilan
+        Double early = Double.isNaN(e[3]) ? null : (e[0] - e[3]) / 60;
+        action(efficiency.recordPreheat(e[1], room, early, e[2]));
+    }
+
+    /** « Allumage prévu vers 05:40 pour 20 °C à 07:00 » (programme actif, créneau plus chaud à venir). */
+    String preheatPlan() throws Exception {
+        if (!program().optBoolean("enabled") || overrideActive() != null || !eco().optBoolean("anticipate", true)) return null;
+        LocalDateTime now = LocalDateTime.now();
+        Object[] nx = next(now, 8 * 24 * 60);
+        LocalDateTime at = (LocalDateTime) nx[0];
+        Double room = controlTemp();
+        if (at == null || room == null) return null;
+        JSONObject up = (JSONObject) nx[1];
+        Double target = Num.opt(up, "temp");
+        if (!Boolean.TRUE.equals(goalOn(up)) || target == null) return null;
+        JSONObject cur = baseGoal(now);
+        Double curTemp = Num.opt(cur, "temp");
+        if (!(Boolean.FALSE.equals(goalOn(cur)) || curTemp == null || curTemp < target - 0.4)) return null;
+        double atTs = epoch(at);
+        if (preheatFor != null && preheatFor == atTs) return "Préchauffage en cours pour " + Num.fr(target) + " °C à " + hhmm(at);
+        if (room >= target - 0.3) return null;
+        double lead = Math.min(eco().optDouble("max_preheat_minutes", 240),
+            efficiency.preheatMinutes(target - room, stove.isOn(), room, atTs));
+        LocalDateTime start = at.minusSeconds((long) (lead * 60));
+        String day = start.toLocalDate().equals(now.toLocalDate()) ? "" : "demain ";
+        return "Allumage prévu " + day + "vers " + hhmm(start) + " pour " + Num.fr(target) + " °C à " + hhmm(at);
     }
 
     private static String hhmm(long ms) {
@@ -839,10 +969,13 @@ final class Automation implements Stove.Listener {
         Double flue = stove.flueTemp();
         Double code = stove.values.get("status_get");
         String eng = stove.statusEng() == null ? "" : stove.statusEng();
-        boolean stopped = phase.equals("off") && (code == null || code != 6) && !eng.contains("CLEAN");
+        boolean cleaning = (code != null && code == 6) || eng.contains("CLEAN");
+        if (cleaning) finalSeen = true;
+        boolean stopped = phase.equals("off") && !cleaning;
         // Prudence : même fumées froides, on attend au moins 45 min (2 h sans sonde de fumées).
         boolean cold = stopped && ((flue != null && flue <= 45 && elapsed >= 45) || (flue == null && elapsed >= 120));
-        return new JSONObject().put("cold", cold).put("flue", Num.json(flue)).put("minutes", (int) elapsed);
+        return new JSONObject().put("cold", cold).put("flue", Num.json(flue)).put("minutes", (int) elapsed)
+            .put("cleaning", cleaning).put("final", finalSeen && stopped);
     }
 
     /** Intersaison : à puissance mini le poêle chauffe encore trop (granulés qui s'accumulent).
@@ -939,6 +1072,7 @@ final class Automation implements Stove.Listener {
         Boolean on = goalOn(g);
         JSONObject ash = ashState();
         String pred = prediction();
+        String plan = preheatPlan();
         JSONObject th = thermometer.state();
         th.put("enabled", therm().optBoolean("enabled")).put("mode", therm().optString("mode"))
             .put("name", therm().optString("name")).put("used", externalTemp() != null);
@@ -956,6 +1090,8 @@ final class Automation implements Stove.Listener {
             .put("last_action", lastAction == null ? JSONObject.NULL : lastAction)
             .put("notice", notice == null ? JSONObject.NULL : notice)
             .put("alarms", alarmsState())
+            .put("preheat_plan", plan == null ? JSONObject.NULL : plan)
+            .put("preheat_factor", efficiency.preheatFactor())
             .put("pending_on", pendingOn != null)
             .put("burnout", burnoutUntil == null ? JSONObject.NULL : new JSONObject().put("until", hhmm(burnoutUntil)))
             .put("ash", ash == null ? JSONObject.NULL : ash)

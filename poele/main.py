@@ -138,7 +138,7 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
             raise HTTPException(502, str(err)) from err
 
     def full_state():
-        return {"stove": {**stove.state(), "dosage": stove.dosage_registers()}, "automation": automation.state(),
+        return {"stove": {**stove.state(), "dosage": stove.dosage_registers(), "air": stove.air_registers()}, "automation": automation.state(),
                 "efficiency": automation.efficiency_state(), "demo": config.demo}
 
     @app.get("/api/state")
@@ -158,7 +158,7 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
 
     @app.post("/api/dosage")
     async def dosage(body: Dosage):
-        reg = next((d for d in stove.dosage_registers() if d["key"] == body.key), None)
+        reg = next((d for d in stove.dosage_registers() + stove.air_registers() if d["key"] == body.key), None)
         if reg is None:
             raise HTTPException(400, "Réglage de dosage inconnu pour ce poêle")
         value = body.value
@@ -308,7 +308,7 @@ def validate_economy(e: dict) -> dict:
     return {
         "auto_power": bool(e.get("auto_power", True)),
         "anticipate": bool(e.get("anticipate", True)),
-        "max_preheat_minutes": int(_clamp(e.get("max_preheat_minutes", 120), 0, 240)),
+        "max_preheat_minutes": int(_clamp(e.get("max_preheat_minutes", 240), 0, 360)),
         "early_stop": bool(e.get("early_stop", True)),
         "max_early_stop_minutes": int(_clamp(e.get("max_early_stop_minutes", 30), 0, 90)),
         "min_pause_minutes": int(_clamp(e.get("min_pause_minutes", 60), 0, 240)),
@@ -323,6 +323,7 @@ def validate_economy(e: dict) -> dict:
         "mild_cycle": bool(e.get("mild_cycle", True)),
         "mild_overshoot": _clamp(e.get("mild_overshoot", 1.0), 0.3, 3),
         "mild_minutes": int(_clamp(e.get("mild_minutes", 20), 5, 120)),
+        "boost_air": bool(e.get("boost_air", True)),
         "city": str(e.get("city", "")).strip()[:60],
     }
 

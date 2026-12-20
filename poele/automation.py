@@ -129,6 +129,12 @@ class Automation:
         self._next_cache = {}
         self.pending_on = None      # allumage demandé mais refusé pour l'instant par le poêle (timestamp)
         self.ignition_check = None  # vérifier que l'allumage a bien démarré
+        self.ign_attempts = 0       # ordres d'allumage envoyés (le cloud en perd parfois)
+        self.saw_start = False      # le poêle a-t-il commencé son allumage ?
+        self.off_check = None       # {"t", "n"} : vérifier que l'ordre d'extinction a été pris
+        self.final_seen = False     # nettoyage final observé après l'extinction
+        self.air_restore = None     # {clé: valeur} : réglage d'air à remettre après la fin de chauffe
+        self.preheat_eval = None    # {"at", "target", "delta", "reached"} : bilan du préchauffage en cours
         self.notice: str | None = None
         self.burnout = None         # fin de chauffe en cours : {"until": ts, "reason": str}
         self.ash_watch = None       # surveillance du refroidissement des cendres (timestamp d'extinction)
@@ -268,6 +274,8 @@ class Automation:
             if self.preheat_for == at_ts or (lead is not None and left <= lead):
                 if commit and self.preheat_for != at_ts:
                     self.preheat_for = at_ts
+                    self.preheat_eval = {"at": at_ts, "target": float(up_temp), "reached": None,
+                                         "delta": float(up_temp) - room if room is not None else 1.0}
                     self._action(f"Préchauffage : {int(left)} min d'avance pour {_fmt(up_temp)} °C à {hhmm}")
                 return {"on": True, "temp": up_temp,
                         "reason": f"Préchauffage pour {_fmt(up_temp)} °C à {hhmm}", "eco": "preheat"}
@@ -507,7 +515,9 @@ class Automation:
         await stove.turn_on()
         self.pending_on = None
         self.ash_watch = None
+        self.off_check = None
         self.ignition_check = time.time()
+        self.ign_attempts, self.saw_start = 1, False
         self.notice = None
         self._action(f"Allumage ({reason})")
         return True
@@ -527,13 +537,14 @@ class Automation:
             budget = stove.write_budget()
             if isinstance(current, (int, float)) and int(current) != pmin and budget["used"] < budget["limit"] - 2:
                 await stove.set_power(pmin)
+            await self._boost_air()
             self.burnout = {"until": time.time() + minutes * 60, "reason": reason}
             at = dt.datetime.fromtimestamp(self.burnout["until"]).strftime("%H:%M")
             self._action(f"Fin de chauffe ({reason}) : puissance mini, extinction à {at}")
             return
         await stove.turn_off()
         self.burnout = None
-        self.ash_watch = time.time()
+        self._after_off()
         self._action(f"Extinction ({reason})")
 
     async def _finish_burnout(self):
@@ -542,8 +553,109 @@ class Automation:
             self.burnout = None
             if self.stove.is_on():
                 await self.stove.turn_off()
-                self.ash_watch = time.time()
+                self._after_off()
                 self._action(f"Extinction ({reason}) : le poêle souffle pour finir de brûler le brasier")
+
+    def _after_off(self):
+        self.ash_watch = time.time()
+        self.ignition_check = None
+        self.final_seen = False
+        self.off_check = {"t": time.time(), "n": 1}
+
+    async def _boost_air(self):
+        """Fin de chauffe : un cran d'air de combustion en plus (si le poêle le permet) pour bien tout brûler."""
+        if not self.eco.get("boost_air", True) or self.air_restore:
+            return
+        for reg in self.stove.air_registers():
+            value, top = reg["value"], reg["max"]
+            budget = self.stove.write_budget()
+            if value is None or top is None or value >= top or budget["used"] >= budget["limit"] - POWER_RESERVE:
+                continue
+            new = min(float(top), float(value) + (reg["step"] or 1))
+            await self.stove.write({reg["key"]: new})
+            self.air_restore = {reg["key"]: value}
+            self._action(f"Fin de chauffe : air renforcé ({reg['label']} {_fmt(value)} → {_fmt(new)})")
+            return
+
+    async def _restore_air(self):
+        restore, self.air_restore = self.air_restore, None
+        try:
+            await self.stove.write(restore)
+        except Exception as err:  # noqa: BLE001
+            self.air_restore = restore
+            _LOGGER.info("Réglage d'air non remis : %s", err)
+
+    async def _check_commands(self):
+        """Vérifie que les ordres ont été suivis ; un ordre perdu en route est renvoyé (3 essais au plus)."""
+        stove, now = self.stove, time.time()
+        phase = stove.phase()
+        if self.ignition_check:
+            if phase in ("starting", "heating", "idle"):
+                self.saw_start = True
+            if now - self.ignition_check > 240:
+                if phase == "off" and not self.saw_start:
+                    if self.ign_attempts < 3 and stove.can_turn_on():
+                        # Le poêle n'a même pas commencé : l'ordre s'est perdu, aucun granulé chargé → on renvoie.
+                        self.ign_attempts += 1
+                        await stove.turn_on()
+                        self.ignition_check = now
+                        self._action(f"Le poêle n'a pas réagi à l'allumage : nouvel essai ({self.ign_attempts}/3)")
+                        return
+                    self.notice = ("Le poêle n'a pas réagi à l'ordre d'allumage (3 essais). Vérifiez qu'il est "
+                                   "en ligne dans Easy Connect Plus et qu'aucune alarme n'est affichée.")
+                elif phase == "off":
+                    self.notice = ("Le poêle a essayé de s'allumer mais le feu n'a pas pris. Vérifiez sur le poêle : "
+                                   "granulés dans le réservoir, brasier vide et bien en place, porte et cendrier fermés.")
+                self.ignition_check = None
+        if self.off_check and now - self.off_check["t"] > 180:
+            still_on = phase in ("starting", "heating", "idle", "cleaning") and stove.values.get("status_get") != 6
+            if still_on and self.off_check["n"] < 3:
+                self.off_check = {"t": now, "n": self.off_check["n"] + 1}
+                await stove.turn_off()
+                self._action(f"Le poêle n'a pas pris l'ordre d'extinction : nouvel essai ({self.off_check['n']}/3)")
+            else:
+                if still_on:
+                    self.notice = "Le poêle n'a pas pris l'ordre d'extinction (3 essais) : éteignez-le sur le poêle."
+                self.off_check = None
+
+    def _check_preheat(self):
+        """À l'heure du créneau : la température est-elle atteinte ? L'avance se corrige toute seule."""
+        e = self.preheat_eval
+        if not e:
+            return
+        room, now = self.control_temp(), time.time()
+        if now < e["at"]:
+            if room is not None and room >= e["target"] - 0.2 and e["reached"] is None:
+                e["reached"] = now
+            return
+        self.preheat_eval = None
+        if now - e["at"] > 900:
+            return  # trou dans les mesures : pas de bilan
+        early = (e["at"] - e["reached"]) / 60 if e["reached"] else None
+        self._action(self.efficiency.record_preheat(e["target"], room, early, e["delta"]))
+
+    def preheat_plan(self):
+        """« Allumage prévu vers 05:40 pour 20 °C à 07:00 » (programme actif, créneau plus chaud à venir)."""
+        if not self.program.get("enabled") or self._override_active() or not self.eco.get("anticipate"):
+            return None
+        now = dt.datetime.now()
+        at, upcoming = self._next(now)
+        room = self.control_temp()
+        if at is None or not upcoming["on"] or upcoming["temp"] is None or room is None:
+            return None
+        cur = self.base_goal(now)
+        target = float(upcoming["temp"])
+        if not (cur["on"] is False or cur["temp"] is None or cur["temp"] < target - 0.4):
+            return None
+        if self.preheat_for == at.timestamp():
+            return f"Préchauffage en cours pour {_fmt(target)} °C à {at:%H:%M}"
+        if room >= target - 0.3:
+            return None
+        lead = min(float(self.eco.get("max_preheat_minutes", 240)),
+                   self.efficiency.preheat_minutes(target - room, self.stove.is_on(), room=room, at=at.timestamp()))
+        start = at - dt.timedelta(minutes=lead)
+        day = "" if start.date() == now.date() else "demain "
+        return f"Allumage prévu {day}vers {start:%H:%M} pour {_fmt(target)} °C à {at:%H:%M}"
 
     def _ash_state(self):
         """Refroidissement après extinction : quand peut-on vider le brasier ?"""
@@ -558,11 +670,14 @@ class Automation:
         if elapsed > 6 * 60:
             self.ash_watch = None
             return None
-        stopped = stove.phase() == "off" and stove.values.get("status_get") != 6 \
-            and "CLEAN" not in (stove.status_eng() or "")
+        cleaning = stove.values.get("status_get") == 6 or "CLEAN" in (stove.status_eng() or "")
+        if cleaning:
+            self.final_seen = True
+        stopped = stove.phase() == "off" and not cleaning
         # Prudence : même fumées froides, on attend au moins 45 min (2 h sans sonde de fumées).
         cold = stopped and ((flue is not None and flue <= 45 and elapsed >= 45) or (flue is None and elapsed >= 120))
-        return {"cold": cold, "flue": flue, "minutes": int(elapsed)}
+        return {"cold": cold, "flue": flue, "minutes": int(elapsed), "cleaning": cleaning,
+                "final": self.final_seen and stopped}
 
     def cancel_override(self):
         self.override = None
@@ -612,11 +727,10 @@ class Automation:
                     self._action("Fin de chauffe annulée : le programme redemande du chauffage")
                 else:
                     await self._finish_burnout()
-            if self.ignition_check and time.time() - self.ignition_check > 240:
-                self.ignition_check = None
-                if stove.phase() == "off":
-                    self.notice = ("Le poêle n'a pas démarré. Vérifiez sur le poêle : granulés dans le réservoir, "
-                                   "porte et cendrier bien fermés, aucune alarme à l'écran.")
+            await self._check_commands()
+            self._check_preheat()
+            if self.air_restore and not self.burnout:
+                await self._restore_air()
             # 1) consigne envoyée au poêle
             if goal["temp"] is not None and goal["on"] is not False:
                 await self._apply_setpoint(goal["temp"], ext, mode, transition)
@@ -797,6 +911,8 @@ class Automation:
             "power_note": self.power_note,
             "notice": self.notice,
             "alarms": self.alarms_state(),
+            "preheat_plan": self.preheat_plan(),
+            "preheat_factor": self.efficiency.learn.get("preheat_factor", 1.0),
             "pending_on": bool(self.pending_on),
             "burnout": {"until": dt.datetime.fromtimestamp(self.burnout["until"]).strftime("%H:%M")}
             if self.burnout else None,

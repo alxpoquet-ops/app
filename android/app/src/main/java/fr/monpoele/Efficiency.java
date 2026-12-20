@@ -323,7 +323,41 @@ final class Efficiency {
     double preheatMinutes(double delta, boolean stoveOn, double room, double at) {
         int pmax = (int) limits[1];
         double net = gains().get(pmax) - lossRate(room + Math.max(0, delta) / 2, at, outdoorAt(at));
-        return Math.max(0, delta) / Math.max(0.3, net) * 60 * 1.1 + (stoveOn ? 0 : IGNITION_MINUTES);
+        return Math.max(0, delta) / Math.max(0.3, net) * 60 * 1.1 * preheatFactor() + (stoveOn ? 0 : IGNITION_MINUTES);
+    }
+
+    synchronized double preheatFactor() {
+        double f = learn.optDouble("preheat_factor", 1.0);
+        return Double.isNaN(f) || f <= 0 ? 1.0 : f;
+    }
+
+    /** Bilan d'un préchauffage à l'heure du créneau : on corrige l'avance la prochaine fois.
+     *  earlyMinutes : avance avec laquelle la température était atteinte (null si pas atteinte). */
+    synchronized String recordPreheat(double target, Double room, Double earlyMinutes, double delta) throws Exception {
+        double f = preheatFactor();
+        String text;
+        if (room != null && room < target - 0.3) {
+            f = Math.min(2.5, f * (1 + Math.min(0.5, (target - room) / Math.max(1.0, delta))));
+            text = "Préchauffage : " + fr(room, 1) + " °C au lieu de " + fr(target, 1) + " °C, l'appli allumera plus tôt la prochaine fois";
+        } else if (earlyMinutes != null && earlyMinutes > 20) {
+            f = Math.max(0.6, f * 0.92);
+            text = "Préchauffage : " + fr(target, 1) + " °C atteints " + earlyMinutes.intValue() + " min en avance, l'appli allumera un peu plus tard";
+        } else {
+            text = "Préchauffage réussi : " + fr(target, 1) + " °C à l'heure";
+        }
+        learn.put("preheat_factor", Math.round(f * 1000) / 1000.0).put("preheat_n", learn.optInt("preheat_n") + 1);
+        save(true, System.currentTimeMillis() / 1000.0);
+        return text;
+    }
+
+    /** « Saint-Jean-d'Angély » → essais : tel quel, sans tirets ni apostrophes, puis le premier mot. */
+    static List<String> cityVariants(String city) {
+        String plain = city.replaceAll("[-'’]", " ").replaceAll("\\s+", " ").trim();
+        List<String> out = new ArrayList<>();
+        for (String c : new String[]{city, plain, plain.isEmpty() ? "" : plain.split(" ")[0]}) {
+            if (!c.isEmpty() && !out.contains(c)) out.add(c);
+        }
+        return out;
     }
 
     /** Gain (°C/h) de chaque puissance : appris, sinon déduit des granulés brûlés à cette puissance. */
@@ -452,11 +486,22 @@ final class Efficiency {
                 o = outdoor == null ? new JSONObject() : new JSONObject(outdoor.toString());
             }
             if (!city.equals(o.optString("city")) || !o.has("lat")) {
-                JSONObject geo = getJson("https://geocoding-api.open-meteo.com/v1/search?count=1&language=fr&name="
-                    + URLEncoder.encode(city, "UTF-8"));
-                JSONArray res = geo.optJSONArray("results");
-                if (res == null || res.length() == 0) throw new IllegalArgumentException("Ville introuvable : « " + city + " »");
-                JSONObject g = res.getJSONObject(0);
+                JSONObject g = null;
+                for (String name : cityVariants(city)) {
+                    JSONObject geo = getJson("https://geocoding-api.open-meteo.com/v1/search?count=10&language=fr&name="
+                        + URLEncoder.encode(name, "UTF-8"));
+                    JSONArray res = geo.optJSONArray("results");
+                    if (res == null || res.length() == 0) continue;
+                    g = res.getJSONObject(0);
+                    for (int i = 0; i < res.length(); i++) { // de préférence en France
+                        if ("FR".equals(res.getJSONObject(i).optString("country_code"))) {
+                            g = res.getJSONObject(i);
+                            break;
+                        }
+                    }
+                    break;
+                }
+                if (g == null) throw new IllegalArgumentException("Ville introuvable : « " + city + " »");
                 String label = g.optString("name", city) + (g.has("admin1") ? " (" + g.optString("admin1") + ")" : "");
                 o = new JSONObject().put("city", city).put("label", label)
                     .put("lat", g.getDouble("latitude")).put("lon", g.getDouble("longitude"));

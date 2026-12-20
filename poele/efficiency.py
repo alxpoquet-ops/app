@@ -90,7 +90,7 @@ class Efficiency:
         data = store.load("efficiency", {}) or {}
         self.days: dict = data.get("days", {})
         self.learn = {"heat_rate": None, "heat_n": 0, "cool_rate": None, "cool_n": 0, "loss_k": None, "loss_n": 0,
-                      "gain": {}}
+                      "gain": {}, "preheat_factor": 1.0, "preheat_n": 0}
         self.learn.update(data.get("learn", {}))
         self.flue: dict = data.get("flue", {})
         self.cleaned = data.get("cleaned")
@@ -302,7 +302,26 @@ class Efficiency:
             out = self.outdoor_at(at) if at else None
             net = self.gains()[pmax] - self.loss_rate(room + max(0.0, delta) / 2, out=out)
             rate = max(0.3, net)
-        return max(0.0, delta) / rate * 60 * 1.1 + (0 if stove_on else IGNITION_MINUTES)
+        factor = float(self.learn.get("preheat_factor") or 1.0)
+        return max(0.0, delta) / rate * 60 * 1.1 * factor + (0 if stove_on else IGNITION_MINUTES)
+
+    def record_preheat(self, target, room, early_minutes, delta):
+        """Bilan d'un préchauffage à l'heure du créneau : on corrige l'avance la prochaine fois.
+        `early_minutes` : avance avec laquelle la température était atteinte (None si pas atteinte)."""
+        f = float(self.learn.get("preheat_factor") or 1.0)
+        if room is not None and room < target - 0.3:
+            miss = target - room
+            f = min(2.5, f * (1 + min(0.5, miss / max(1.0, delta))))
+            text = f"Préchauffage : {_fr(room)} °C au lieu de {_fr(target)} °C, l'appli allumera plus tôt la prochaine fois"
+        elif early_minutes is not None and early_minutes > 20:
+            f = max(0.6, f * 0.92)
+            text = f"Préchauffage : {_fr(target)} °C atteints {int(early_minutes)} min en avance, l'appli allumera un peu plus tard"
+        else:
+            text = f"Préchauffage réussi : {_fr(target)} °C à l'heure"
+        self.learn["preheat_factor"] = round(f, 3)
+        self.learn["preheat_n"] = int(self.learn.get("preheat_n") or 0) + 1
+        self.save(force=True)
+        return text
 
     def coast_minutes(self, room) -> float:
         """Combien de temps la pièce reste dans la tolérance une fois le poêle éteint."""
@@ -335,12 +354,16 @@ class Efficiency:
         try:
             o = dict(self.outdoor or {})
             if o.get("city") != city or o.get("lat") is None:
-                r = await client.get(GEO_URL, params={"name": city, "count": 1, "language": "fr"})
-                r.raise_for_status()
-                found = (r.json().get("results") or [])
-                if not found:
+                g = None
+                for name in _city_variants(city):
+                    r = await client.get(GEO_URL, params={"name": name, "count": 10, "language": "fr"})
+                    r.raise_for_status()
+                    found = r.json().get("results") or []
+                    if found:  # de préférence en France
+                        g = next((x for x in found if x.get("country_code") == "FR"), found[0])
+                        break
+                if g is None:
                     raise ValueError(f"Ville introuvable : « {city} »")
-                g = found[0]
                 label = g.get("name", city) + (f" ({g['admin1']})" if g.get("admin1") else "")
                 o = {"city": city, "label": label, "lat": g["latitude"], "lon": g["longitude"]}
             r = await client.get(METEO_URL, params={"latitude": o["lat"], "longitude": o["lon"],
@@ -494,6 +517,15 @@ class Efficiency:
         if out_temp is not None and out_temp >= 15:
             tips.append(f"☀️ Il fait {_fr(out_temp)} °C dehors : le poêle peut sans doute rester éteint.")
         return tips[:5]
+
+
+def _city_variants(city: str) -> list:
+    """« Saint-Jean-d'Angély » → essais : tel quel, sans tirets ni apostrophes, puis le premier mot."""
+    import re
+    plain = re.sub(r"[-'’]", " ", city)
+    plain = re.sub(r"\s+", " ", plain).strip()
+    out = [city, plain, plain.split(" ")[0] if plain else ""]
+    return [c for i, c in enumerate(out) if c and c not in out[:i]]
 
 
 def _fr(value, digits=1) -> str:

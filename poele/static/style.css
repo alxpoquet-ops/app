@@ -315,3 +315,8 @@ body.sheet-open { overflow: hidden; }
 .alarm-title { font-size: 1.3rem; font-weight: 800; color: #ffb3b5; margin-bottom: 4px; }
 .alarm-advice { margin: 10px 0; line-height: 1.4; }
 #alarm-actions .wide-btn { margin-top: 8px; }
+.city-card { border: 1px solid #3a5a8a; }
+.city-row { display: flex; gap: 8px; }
+.city-row input { flex: 1; min-width: 0; padding: 14px; border-radius: 14px; border: 1px solid #3a3a44; background: var(--card2);
+  color: var(--text); font: inherit; }
+.city-row .wide-btn { width: auto; padding: 0 22px; margin: 0; }

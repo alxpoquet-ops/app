@@ -12,6 +12,8 @@ from .agua import AguaAuthError, AguaError
 
 _LOGGER = logging.getLogger(__name__)
 LIVE_POLL = 30  # secondes entre deux lectures quand l'appli est ouverte
+WRITE_TRIES = 3          # un ordre qui échoue (réseau, cloud) est renvoyé jusqu'à 3 fois
+WRITE_RETRY_DELAY = 4    # secondes (×1, ×2) entre deux essais
 
 STATUS_OFF = {"OFF", "FINAL CLEANING", "CLEANING FINAL", "FINAL CLEAN", "STOP", "SHUT OFF", "0", "6"}
 STATUS_IDLE = {"ECO STOP", "STANDBY", "STAND BY", "STAND-BY", "7"}
@@ -296,12 +298,21 @@ class StoveService:
 
     def dosage_registers(self) -> list:
         """Réglages de dosage des granulés que le fabricant rend accessibles à distance (souvent aucun)."""
+        return self._tuning(("ricett", "recipe", "recette", "correz", "pellet_corr", "corr_pellet", "coclea_corr", "dosag"),
+                            ("aria", "air", "estratt", "extract"))
+
+    def air_registers(self) -> list:
+        """Réglages de l'air de combustion / de l'extracteur accessibles à distance (souvent aucun)."""
+        return self._tuning(("aria", "air_", "_air", "estratt", "extract", "combust", "giri", "aspira", "smoke_fan"),
+                            ("temp", "ambient", "room", "canal", "_get"))
+
+    def _tuning(self, words, exclude) -> list:
         out = []
-        words = ("ricett", "recipe", "recette", "correz", "pellet_corr", "corr_pellet", "coclea_corr", "dosag")
         for key, reg in sorted((self.device.registers if self.device else {}).items()):
             name = str(reg.get("reg_name_app") or reg.get("reg_name") or key)
             text = (key + " " + name).lower()
-            if reg.get("reg_type", "SET") != "SET" or key.startswith("chrono") or not any(w in text for w in words):
+            if reg.get("reg_type", "SET") != "SET" or key.startswith("chrono") or not any(w in text for w in words) \
+                    or any(w in key.lower() for w in exclude) or "offset" not in reg:
                 continue
             out.append({"key": key, "label": name, "value": self.values.get(key),
                         "min": reg.get("set_min"), "max": reg.get("set_max"), "step": R.step(reg)})
@@ -437,8 +448,18 @@ class StoveService:
             eeprom += R.is_eeprom(reg)
         if eeprom:
             self._consume_budget(eeprom)
-        async with self.lock:
-            await self.backend.write(self.device, raw)
+        for attempt in range(WRITE_TRIES):
+            try:
+                async with self.lock:
+                    await self.backend.write(self.device, raw)
+                break
+            except AguaAuthError:
+                raise
+            except AguaError as err:
+                if attempt == WRITE_TRIES - 1:
+                    raise AguaError(f"{err} ({WRITE_TRIES} essais)") from err
+                _LOGGER.info("Ordre non pris (%s), nouvel essai", err)
+                await asyncio.sleep(WRITE_RETRY_DELAY * (attempt + 1))
         for key, value in items.items():
             self.values[key] = value
         asyncio.get_running_loop().call_later(4, self.request_refresh)

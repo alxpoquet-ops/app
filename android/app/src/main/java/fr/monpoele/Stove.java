@@ -50,6 +50,8 @@ final class Stove {
     final String deviceName;
     final ReentrantLock net = new ReentrantLock();
     final List<Listener> listeners = new ArrayList<>();
+    static final int WRITE_TRIES = 3;
+    long writeRetryDelayMs = 4000;
     Runnable refreshRequester = () -> { };
 
     Backend.Device device;
@@ -376,17 +378,28 @@ final class Stove {
 
     /** Réglages de dosage des granulés que le fabricant rend accessibles à distance (souvent aucun). */
     synchronized JSONArray dosageRegisters() throws Exception {
+        return tuning(new String[]{"ricett", "recipe", "recette", "correz", "pellet_corr", "corr_pellet", "coclea_corr", "dosag"},
+            new String[]{"aria", "air", "estratt", "extract"});
+    }
+
+    /** Réglages de l'air de combustion / de l'extracteur accessibles à distance (souvent aucun). */
+    synchronized JSONArray airRegisters() throws Exception {
+        return tuning(new String[]{"aria", "air_", "_air", "estratt", "extract", "combust", "giri", "aspira", "smoke_fan"},
+            new String[]{"temp", "ambient", "room", "canal", "_get"});
+    }
+
+    private JSONArray tuning(String[] words, String[] exclude) throws Exception {
         JSONArray out = new JSONArray();
         if (device == null) return out;
-        String[] words = {"ricett", "recipe", "recette", "correz", "pellet_corr", "corr_pellet", "coclea_corr", "dosag"};
         for (String key : new java.util.TreeSet<>(device.registers.keySet())) {
             JSONObject reg = device.registers.get(key);
             String name = reg.optString("reg_name_app", reg.optString("reg_name", key));
             String text = (key + " " + name).toLowerCase(Locale.ROOT);
-            if (!"SET".equals(reg.optString("reg_type", "SET")) || key.startsWith("chrono")) continue;
-            boolean match = false;
+            if (!"SET".equals(reg.optString("reg_type", "SET")) || key.startsWith("chrono") || !reg.has("offset")) continue;
+            boolean match = false, excluded = false;
             for (String w : words) match |= text.contains(w);
-            if (!match) continue;
+            for (String w : exclude) excluded |= key.toLowerCase(Locale.ROOT).contains(w);
+            if (!match || excluded) continue;
             out.put(new JSONObject().put("key", key).put("label", name).put("value", Num.json(values.get(key)))
                 .put("min", reg.has("set_min") ? reg.get("set_min") : JSONObject.NULL)
                 .put("max", reg.has("set_max") ? reg.get("set_max") : JSONObject.NULL)
@@ -455,6 +468,7 @@ final class Stove {
             .put("resettable", canResetAlarm())
             .put("info", alarmInfo() == null ? JSONObject.NULL : alarmInfo()));
         s.put("dosage", dosageRegisters());
+        s.put("air", airRegisters());
         JSONArray sensors = new JSONArray();
         for (String[] x : EXTRA) {
             Double v = values.get(x[0]);
@@ -515,11 +529,20 @@ final class Stove {
             if (Registers.isEeprom(reg)) eeprom++;
         }
         if (eeprom > 0) consume(eeprom);
-        net.lock();
-        try {
-            backend.write(device, raw);
-        } finally {
-            net.unlock();
+        // Un ordre qui échoue (réseau, cloud) est renvoyé jusqu'à 3 fois.
+        for (int attempt = 0; ; attempt++) {
+            net.lock();
+            try {
+                backend.write(device, raw);
+                break;
+            } catch (Backend.AuthException e) {
+                throw e;
+            } catch (Backend.StoveException e) {
+                if (attempt >= WRITE_TRIES - 1) throw new Backend.StoveException(e.getMessage() + " (" + WRITE_TRIES + " essais)");
+            } finally {
+                net.unlock();
+            }
+            Thread.sleep(writeRetryDelayMs * (attempt + 1));
         }
         synchronized (this) {
             values.putAll(items);

@@ -36,7 +36,7 @@ DEFAULT_SETTINGS = {
     "economy": {
         "auto_power": True,            # puissance la plus basse qui suffit
         "anticipate": True,            # préchauffage : allumer juste ce qu'il faut avant un créneau
-        "max_preheat_minutes": 120,
+        "max_preheat_minutes": 240,
         "early_stop": True,            # arrêt anticipé : la chaleur accumulée finit le créneau
         "max_early_stop_minutes": 30,
         "min_pause_minutes": 60,       # pause plus courte : maintien réduit au lieu d'éteindre/rallumer
@@ -52,6 +52,7 @@ DEFAULT_SETTINGS = {
         "mild_overshoot": 1.0,         # °C au-dessus de l'objectif, à puissance mini…
         "mild_minutes": 20,            # … pendant ce temps → pause
         "city": "",                    # ville pour la température extérieure (météo)
+        "boost_air": True,             # fin de chauffe : un cran d'air en plus, si le poêle le permet
     },
 }
 

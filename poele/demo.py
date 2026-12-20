@@ -93,6 +93,9 @@ class DemoStove:
         self.power = 3
         self.hours = 1234
         self.last = time.monotonic()
+        self.extra = {}          # autres registres réglables (offset → valeur brute)
+        self.fail_writes = 0     # tests : ordres qui échouent (réseau)
+        self.ignore_writes = 0   # tests : ordres « perdus » (acceptés mais sans effet)
 
     async def close(self):
         pass
@@ -140,9 +143,17 @@ class DemoStove:
             2: round(self.flue),
             51: self.alarm if self.status in (8, 9) else 0,
             100: self.hours,
+            **self.extra,
         }
 
     async def write(self, device, raw_values):
+        if self.fail_writes:
+            self.fail_writes -= 1
+            from .agua import AguaError
+            raise AguaError("Le poêle n'a pas confirmé l'ordre")
+        if self.ignore_writes:
+            self.ignore_writes -= 1
+            return
         self._simulate()
         now = time.monotonic()
         for key, value in raw_values.items():
@@ -157,3 +168,5 @@ class DemoStove:
                 self.target = value
             elif key == "power_set":
                 self.power = value
+            elif key in device.registers and int(device.registers[key].get("offset", 33)) not in (33, 232, 51):
+                self.extra[int(device.registers[key]["offset"])] = value

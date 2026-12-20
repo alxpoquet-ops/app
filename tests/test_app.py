@@ -586,3 +586,108 @@ def test_live_polling(service):
     stove._wake.clear()
     stove.mark_live()
     assert stove._wake.is_set() and stove.live_until > time.time()
+
+
+# ------------------------------------------------- ordres vérifiés, préchauffage qui se corrige
+def test_write_retries(service, monkeypatch):
+    from poele import stove as stove_module
+    stove, thermometer, auto, store = service
+    monkeypatch.setattr(stove_module, "WRITE_RETRY_DELAY", 0)
+    run(stove.refresh())
+    stove.backend.fail_writes = 2                         # deux échecs réseau, le 3e essai passe
+    run(stove.set_target(19))
+    assert stove.backend.target == 19
+    stove.backend.fail_writes = 3
+    with pytest.raises(Exception, match="3 essais"):
+        run(stove.set_target(20))
+
+
+def test_lost_ignition_command_is_resent(service):
+    stove, thermometer, auto, store = service
+    run(stove.refresh())
+    stove.backend.ignore_writes = 1                       # l'ordre se perd en route
+    run(auto.user_power(True))
+    assert stove.backend.status == 0
+    auto.ignition_check -= 300
+    run(stove.refresh())
+    assert stove.backend.status == 1 and auto.ign_attempts == 2
+
+
+def test_failed_ignition_not_retried(service):
+    stove, thermometer, auto, store = service
+    run(stove.refresh())
+    run(auto.user_power(True))
+    _state(stove, 2)                                      # le poêle a commencé son allumage…
+    _state(stove, 0)                                      # …puis s'est arrêté : le feu n'a pas pris
+    auto.ignition_check -= 300
+    run(stove.refresh())
+    assert stove.backend.status == 0 and "feu n'a pas pris" in auto.notice   # pas de 2e essai sur un brasier chargé
+
+
+def test_lost_off_command_is_resent(service):
+    stove, thermometer, auto, store = service
+    _state(stove, 4)
+    stove.backend.ignore_writes = 1
+    run(auto.user_power(False, now=True))
+    assert stove.backend.status == 4
+    auto.off_check["t"] -= 300
+    run(stove.refresh())
+    assert stove.backend.status == 6 and auto.off_check["n"] == 2
+    run(stove.refresh())
+    assert auto.state()["ash"]["cleaning"] is True
+    stove.backend.status = 0
+    run(stove.refresh())
+    assert auto.state()["ash"]["final"] is True           # nettoyage final vu, poêle arrêté
+
+
+def test_air_boost_during_burnout(service):
+    stove, thermometer, auto, store = service
+    run(stove.refresh())
+    stove.device.registers = dict(stove.device.registers)
+    stove.device.registers["aria_combustione_set"] = {
+        "reg_key": "aria_combustione_set", "reg_type": "SET", "reg_name_app": "Correction air", "offset": 32950,
+        "mask": 255, "formula": "#", "formula_inverse": "#", "set_min": 0, "set_max": 5}
+    stove.backend.extra[32950] = 2
+    _state(stove, 4, room=20, power=3)
+    assert [r["key"] for r in stove.air_registers()] == ["aria_combustione_set"] and stove.dosage_registers() == []
+    run(auto.user_power(False))
+    assert stove.backend.extra[32950] == 3 and auto.air_restore == {"aria_combustione_set": 2}
+    auto.burnout["until"] = 0
+    run(stove.refresh())
+    assert stove.backend.status == 6
+    run(stove.refresh())
+    assert stove.backend.extra[32950] == 2 and auto.air_restore is None
+
+
+def test_preheat_corrects_itself(tmp_path):
+    eff = Efficiency(Store(str(tmp_path)))
+    base = eff.preheat_minutes(3, True)
+    assert "plus tôt" in eff.record_preheat(20, 19, None, 3)          # arrivé trop froid
+    assert eff.preheat_minutes(3, True) > base * 1.2
+    f = eff.learn["preheat_factor"]
+    assert "en avance" in eff.record_preheat(20, 20.1, 45, 3)        # arrivé très en avance
+    assert eff.learn["preheat_factor"] < f
+    assert "à l'heure" in eff.record_preheat(20, 20, 10, 3)
+
+
+def test_city_variants():
+    from poele.efficiency import _city_variants
+    assert _city_variants("Saint-Jean-d'Angély") == ["Saint-Jean-d'Angély", "Saint Jean d Angély", "Saint"]
+    assert _city_variants("Lyon") == ["Lyon"]
+
+
+def test_preheat_plan(service):
+    stove, thermometer, auto, store = service
+    settings = store.settings()
+    now = dt.datetime.now()
+    start = (now + dt.timedelta(hours=2)).strftime("%H:%M")
+    end = (now + dt.timedelta(hours=3)).strftime("%H:%M")
+    if start > end:
+        pytest.skip("créneau à cheval sur minuit")
+    settings["program"] = {"enabled": True, "slots": [{"id": "a", "enabled": True, "days": list(range(7)),
+                                                       "start": start, "end": end, "temp": 20}],
+                           "outside": {"mode": "off", "temp": 17}}
+    auto.update_settings(settings)
+    run(stove.refresh())
+    plan = auto.preheat_plan()
+    assert plan.startswith("Allumage prévu vers") and f"à {start}" in plan

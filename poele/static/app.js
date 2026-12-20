@@ -119,10 +119,17 @@ function render() {
   const ash = a.ash;
   $("#ash-card").classList.toggle("hidden", !ash || !!a.burnout);
   if (ash) {
-    $("#ash-text").textContent = ash.cold
+    $("#ash-text").textContent = ash.cleaning
+      ? "🌬️ Nettoyage final en cours : le poêle souffle fort pour réduire les braises en cendres."
+      : ash.cold
       ? `✅ Le poêle a refroidi${ash.flue != null ? ` (fumées ${fmt(ash.flue)} °C)` : ""} : vous pouvez vider le brasier.`
       : `🔥 Cendres encore chaudes${ash.flue != null ? ` (fumées ${fmt(ash.flue)} °C)` : ""} : attendez avant de vider (éteint depuis ${ash.minutes} min).`;
+    if (ash.final && !ash.cleaning) $("#ash-text").textContent = "✅ Nettoyage final effectué. " + $("#ash-text").textContent;
   }
+  const noCity = settings && settings.economy && !settings.economy.city;
+  $("#city-card").classList.toggle("hidden", !noCity || localStorage.getItem("cityLater") === "1");
+  $("#preheat-plan").classList.toggle("hidden", !a.preheat_plan);
+  $("#preheat-plan").textContent = a.preheat_plan ? "⏰ " + a.preheat_plan : "";
 
   renderScene(s, a);
 
@@ -223,6 +230,7 @@ function render() {
 
   if (state.efficiency) renderEco(state.efficiency);
   renderDosage(s.dosage || []);
+  renderAir(s.air || []);
 
   // infos poêle
   if (s.device) {
@@ -381,6 +389,44 @@ function renderDosage(list) {
     + `<p class="muted small">Baissez d'un cran si des granulés s'accumulent, montez d'un cran si le feu s'éteint.
       Les limites du fabricant ne peuvent pas être dépassées (sécurité).</p>`;
 }
+let airKey = "";
+function renderAir(list) {
+  const key = JSON.stringify(list.map((d) => [d.key, d.value]));
+  if (key === airKey) return;
+  airKey = key;
+  if (!list.length) {
+    $("#air").innerHTML = `<p class="muted small">Votre poêle ne permet pas de régler l'air de combustion à distance.
+      En fin de chauffe, c'est son propre nettoyage final qui souffle (extracteur à fond) : l'appli vérifie
+      qu'il a bien eu lieu. Si le brasier garde des braises ou des imbrûlés, augmentez la « correction air »
+      ou « extracteur » dans le menu du poêle, d'un cran à la fois, ou demandez à votre installateur.</p>`;
+    return;
+  }
+  $("#air").innerHTML = list.map((d) => `<div class="dosage-row"><span>${d.label}</span>
+      <div class="stepper small-stepper">
+        <button class="round-btn" data-dose="${d.key}" data-delta="-1">−</button>
+        <div class="stepper-value"><span>${d.value == null ? "--" : fmt(d.value, 0)}</span></div>
+        <button class="round-btn hot" data-dose="${d.key}" data-delta="1">+</button>
+      </div><span class="muted small">Réglage du fabricant : de ${d.min ?? "?"} à ${d.max ?? "?"}</span></div>`).join("")
+    + `<p class="muted small">Plus d'air = flamme plus vive et brasier plus propre, mais un peu plus de chaleur
+      perdue dans le conduit. Un cran à la fois.</p>`;
+}
+$("#air").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-dose]");
+  if (!b) return;
+  const d = (state.stove.air || []).find((x) => x.key === b.dataset.dose);
+  if (!d || d.value == null) return;
+  const value = d.value + Number(b.dataset.delta) * (d.step || 1);
+  action(api("/api/dosage", { method: "POST", body: { key: d.key, value } }), `Air : ${fmt(value, 0)}`);
+});
+
+$("#city-save").addEventListener("click", async () => {
+  const city = $("#city-input").value.trim();
+  if (!city) { localStorage.setItem("cityLater", "1"); render(); return; }
+  const economy = { ...(settings.economy || {}), city };
+  const res = await action(api("/api/settings", { method: "PUT", body: { economy } }), "Ville enregistrée ✔");
+  if (res) { applySettings(res); refreshState(); }
+});
+
 $("#dosage").addEventListener("click", (e) => {
   const b = e.target.closest("[data-dose]");
   if (!b) return;
@@ -810,6 +856,10 @@ function renderEco(e) {
   const m = l.model;
   if (m) {
     learned.push(["Précision du modèle", `${m.confidence} %${m.confidence < 50 ? " (en apprentissage)" : ""}`]);
+    const pf = state.automation.preheat_factor;
+    if (pf && Math.abs(pf - 1) > 0.02) {
+      learned.push(["Avance du préchauffage", `${pf > 1 ? "+" : ""}${fmt((pf - 1) * 100, 0)} % (corrigée d'après les arrivées)`]);
+    }
     if (m.loss_per_10 != null) learned.push(["Pertes de la maison", `${fmt(m.loss_per_10)} °C/h par 10 °C d'écart avec dehors`]);
     for (const g of m.gains) {
       learned.push([`Puissance ${g.level}`, `+${fmt(g.g)} °C/h${g.known ? " (mesuré)" : " (estimé)"}`]);
@@ -834,6 +884,7 @@ function renderEcoSettings() {
   $("#eco-early").checked = !!eco.early_stop;
   $("#eco-clean-shutdown").checked = !!eco.clean_shutdown;
   $("#eco-mild").checked = !!eco.mild_cycle;
+  $("#eco-boost-air").checked = eco.boost_air !== false;
   for (const [sel, key] of ECO_FIELDS) $(sel).value = eco[key];
   $("#eco-city").value = eco.city || "";
 }
@@ -844,6 +895,7 @@ $("#btn-save-eco").addEventListener("click", async () => {
   eco.early_stop = $("#eco-early").checked;
   eco.clean_shutdown = $("#eco-clean-shutdown").checked;
   eco.mild_cycle = $("#eco-mild").checked;
+  eco.boost_air = $("#eco-boost-air").checked;
   for (const [sel, key] of ECO_FIELDS) {
     const v = Number(String($(sel).value).replace(",", "."));
     if (!Number.isNaN(v)) eco[key] = v;

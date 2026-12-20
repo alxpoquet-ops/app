@@ -17,6 +17,8 @@ final class DemoStove implements Backend {
     private double room = 17.5, flue = 22, target = 21;
     private int power = 3;
     private int alarm = 1; // code d'alarme affiché en état 8 / 9
+    private final Map<Integer, Integer> extra = new HashMap<>(); // autres registres réglables
+    int failWrites, ignoreWrites; // tests : ordres en échec (réseau) / perdus en route
     private long last = System.currentTimeMillis();
 
     DemoStove() {
@@ -134,6 +136,10 @@ final class DemoStove implements Backend {
         alarm = code;
     }
 
+    synchronized void setExtra(int offset, int raw) {
+        extra.put(offset, raw);
+    }
+
     synchronized void setFlue(double f) {
         flue = f;
     }
@@ -160,11 +166,20 @@ final class DemoStove implements Backend {
         m.put(2, (int) Math.round(flue));
         m.put(51, status == 8 || status == 9 ? alarm : 0);
         m.put(100, 1234);
+        m.putAll(extra);
         return m;
     }
 
     @Override
-    public synchronized void write(Device d, LinkedHashMap<String, Integer> raw) {
+    public synchronized void write(Device d, LinkedHashMap<String, Integer> raw) throws StoveException {
+        if (failWrites > 0) {
+            failWrites--;
+            throw new StoveException("Le poêle n'a pas confirmé l'ordre");
+        }
+        if (ignoreWrites > 0) {
+            ignoreWrites--;
+            return;
+        }
         simulate();
         long now = System.currentTimeMillis();
         for (Map.Entry<String, Integer> e : raw.entrySet()) {
@@ -192,6 +207,9 @@ final class DemoStove implements Backend {
                     power = v;
                     break;
                 default:
+                    JSONObject reg = device.registers.get(e.getKey());
+                    int off = reg == null ? 33 : reg.optInt("offset", 33);
+                    if (off != 33 && off != 232 && off != 51) extra.put(off, v);
             }
         }
     }

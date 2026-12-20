@@ -190,6 +190,30 @@ et votre ville pour connaître la température extérieure (service météo grat
 Les kilos sont **estimés** à partir de la puissance réelle du poêle et du temps passé à chaque puissance.
 Le rendement est **indicatif** : il est calculé à partir de la température des fumées, sans mesure d'oxygène.
 
+## ⏰ À la bonne température, pile à l'heure
+
+Vous dites « de 7 h à 9 h, 20 °C » : à 7 h, la pièce doit être à 20 °C. L'appli calcule quand allumer
+d'après la température de la pièce, la puissance réelle du poêle et la **météo prévue à 7 h**
+(indiquez votre ville : une carte vous la demande sur l'accueil). Le programme affiche « Allumage
+prévu vers 5 h 40 pour 20 °C à 7 h ». À chaque créneau, elle vérifie si la pièce était à température :
+**trop froid → elle allumera plus tôt la prochaine fois ; prête trop en avance → un peu plus tard**.
+Le préchauffage peut aller jusqu'à 4 h d'avance (réglable jusqu'à 6 h).
+
+## 🔁 Ordres vérifiés
+
+- Un ordre qui n'arrive pas au poêle (réseau, cloud) est **renvoyé jusqu'à 3 fois**.
+- Après un allumage, si le poêle n'a **même pas commencé** son cycle 4 minutes plus tard, l'ordre
+  s'est perdu : l'appli le renvoie, 3 essais au plus. Si le poêle a commencé mais que le feu n'a pas
+  pris, elle **ne relance pas toute seule** : des granulés non brûlés sont restés dans le brasier, et
+  en remettre par-dessus peut provoquer un départ de feu brutal. Elle vous prévient. Vous pouvez
+  rallumer à distance après avoir confirmé que le brasier est vide.
+- Après une extinction, l'appli vérifie que le poêle a bien fait son **nettoyage final** (soufflage
+  qui réduit les braises en cendres) et renvoie l'ordre d'arrêt s'il ne l'a pas pris. La carte
+  « Cendres » affiche « ✅ Nettoyage final effectué ».
+- **Soufflage renforcé** : si votre poêle permet de régler l'air de combustion à distance, l'appli
+  ajoute un cran d'air pendant la fin de chauffe, puis remet le réglage d'origine. Le réglage
+  d'air est aussi dans Économies → Avancé, limité aux bornes du fabricant.
+
 ## 🚨 Alarmes à distance
 
 Quand le poêle se met en alarme, le téléphone **sonne** (notification « Alarme du poêle »). Sur l'accueil,

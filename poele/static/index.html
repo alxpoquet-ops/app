@@ -63,6 +63,14 @@
           ménager sur des cendres tièdes.</div>
       </div>
 
+      <div id="city-card" class="card city-card hidden">
+        <div class="card-title">📍 Où habitez-vous ?</div>
+        <p class="muted small">Avec votre ville, l'appli regarde la météo prévue et allume le poêle plus tôt
+          quand il gèle, pour que la pièce soit à la bonne température pile à l'heure.</p>
+        <div class="city-row"><input type="text" id="city-input" maxlength="60" placeholder="ex. Lyon">
+          <button id="city-save" class="wide-btn primary">OK</button></div>
+      </div>
+
       <div class="card hero">
         <div class="hero-row">
           <button id="scene" class="scene" data-mode="off" aria-label="Régler le poêle">
@@ -142,6 +150,7 @@
         <div class="card-title">📅 Programme</div>
         <div id="program-now" class="big-line"></div>
         <div id="program-next" class="muted"></div>
+        <div id="preheat-plan" class="note eco hidden"></div>
         <button id="btn-resume" class="wide-btn secondary hidden">↺ Reprendre le programme</button>
         <div id="eco-note" class="note eco hidden"></div>
         <div id="regulation" class="note hidden"></div>
@@ -276,11 +285,17 @@
             s'encrasser de granulés</span></span>
           <input type="checkbox" id="eco-mild" class="switch">
         </label>
+        <label class="toggle-row">
+          <span><b>💨 Soufflage renforcé</b><br>
+            <span class="muted small">Pendant la fin de chauffe, un cran d'air de combustion en plus pour brûler
+            toutes les braises (seulement si votre poêle permet de régler l'air à distance)</span></span>
+          <input type="checkbox" id="eco-boost-air" class="switch">
+        </label>
         <div class="form-grid">
           <label>Fin de chauffe avant arrêt (min)<input type="number" id="eco-burnout" min="0" max="45" step="5"></label>
           <label>Intersaison : dépassement toléré (°C)<input type="number" id="eco-mild-over" min="0.3" max="3" step="0.1"></label>
           <label>Pause minimale avant d'éteindre (min)<input type="number" id="eco-pause" min="0" max="240" step="5"></label>
-          <label>Préchauffage maximum (min)<input type="number" id="eco-preheat" min="0" max="240" step="5"></label>
+          <label>Préchauffage maximum (min)<input type="number" id="eco-preheat" min="0" max="360" step="5"></label>
           <label>Arrêt anticipé maximum (min)<input type="number" id="eco-early-max" min="0" max="90" step="5"></label>
           <label>Prix d'un sac (€)<input type="number" id="eco-price" min="0" max="50" step="0.1"></label>
           <label>Poids d'un sac (kg)<input type="number" id="eco-bag" min="5" max="30" step="1"></label>
@@ -289,6 +304,8 @@
         </div>
         <div class="sub-title">🌾 Dosage des granulés</div>
         <div id="dosage"></div>
+        <div class="sub-title">💨 Air de combustion (soufflage)</div>
+        <div id="air"></div>
         <label class="field">Ville (température extérieure)<input type="text" id="eco-city" maxlength="60" placeholder="ex. Lyon"></label>
         <button id="btn-save-eco" class="wide-btn primary">✔ Enregistrer</button>
       </details>

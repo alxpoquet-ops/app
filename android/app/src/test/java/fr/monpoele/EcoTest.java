@@ -368,4 +368,107 @@ public class EcoTest {
             {"door open", "door"}, {"e??", "other"}};
         for (String[] c : cases) assertEquals(c[1], Stove.alarmKind(c[0])[0]);
     }
+
+    // ------------------------------------------- ordres vérifiés, préchauffage qui se corrige
+    @Test
+    public void writeRetries() throws Exception {
+        DemoStove demo = new DemoStove();
+        Stove s = new Stove(demo, store, 50, "");
+        s.writeRetryDelayMs = 0;
+        s.refresh();
+        demo.failWrites = 2;                    // deux échecs réseau, le 3e essai passe
+        s.setPower(2);
+        assertEquals(2, demo.power());
+        demo.failWrites = 3;
+        try {
+            s.setPower(4);
+            org.junit.Assert.fail("3 échecs");
+        } catch (Backend.StoveException e) {
+            assertTrue(e.getMessage().contains("3 essais"));
+        }
+    }
+
+    @Test
+    public void lostCommandsAreResent() throws Exception {
+        DemoStove demo = new DemoStove();
+        Stove s = new Stove(demo, store, 50, "");
+        Automation a = new Automation(s, new Thermometer(), store);
+        s.refresh();
+        demo.ignoreWrites = 1;                  // l'ordre d'allumage se perd en route
+        a.userPower(true);
+        assertEquals(0, demo.status());
+        a.ignitionCheck -= 300_000;
+        s.refresh();
+        assertEquals(1, demo.status());
+        assertEquals(2, a.ignAttempts);
+        // extinction perdue → renvoyée ; puis nettoyage final vérifié
+        demo.set(4, 20);
+        s.refresh();
+        demo.ignoreWrites = 1;
+        a.userPower(false, true);
+        assertEquals(4, demo.status());
+        a.offCheck[0] -= 300_000;
+        s.refresh();
+        assertEquals(6, demo.status());
+        s.refresh();
+        assertTrue(a.state().getJSONObject("ash").getBoolean("cleaning"));
+        demo.set(0, 20);
+        s.refresh();
+        assertTrue(a.state().getJSONObject("ash").getBoolean("final"));
+    }
+
+    @Test
+    public void failedIgnitionNotRetried() throws Exception {
+        DemoStove demo = new DemoStove();
+        Stove s = new Stove(demo, store, 50, "");
+        Automation a = new Automation(s, new Thermometer(), store);
+        s.refresh();
+        a.userPower(true);
+        demo.set(2, 17.5);                      // l'allumage a commencé…
+        s.refresh();
+        demo.set(0, 17.5);                      // …puis le feu n'a pas pris
+        s.refresh();
+        a.ignitionCheck -= 300_000;
+        s.refresh();
+        assertEquals(0, demo.status());         // pas de 2e essai sur un brasier chargé
+        assertTrue(a.notice.contains("feu n'a pas pris"));
+    }
+
+    @Test
+    public void airBoostDuringBurnout() throws Exception {
+        DemoStove demo = new DemoStove();
+        demo.addRegister("aria_combustione_set", new JSONObject().put("reg_key", "aria_combustione_set").put("reg_type", "SET")
+            .put("reg_name_app", "Correction air").put("offset", 32950).put("mask", 255).put("formula", "#")
+            .put("formula_inverse", "#").put("set_min", 0).put("set_max", 5));
+        demo.setExtra(32950, 2);
+        demo.set(4, 20);
+        demo.setPower(3);
+        Stove s = new Stove(demo, store, 50, "");
+        Automation a = new Automation(s, new Thermometer(), store);
+        s.refresh();
+        assertEquals(1, s.airRegisters().length());
+        assertEquals(0, s.dosageRegisters().length());
+        a.userPower(false);
+        assertEquals(3.0, s.values.get("aria_combustione_set"), 1e-9);
+        assertTrue(a.airRestore != null);
+        a.burnoutUntil = 0L;
+        s.refresh();
+        assertEquals(6, demo.status());
+        s.refresh();
+        assertEquals(2.0, s.values.get("aria_combustione_set"), 1e-9);
+        assertNull(a.airRestore);
+    }
+
+    @Test
+    public void preheatCorrectsItself() throws Exception {
+        Efficiency eff = new Efficiency(store);
+        double base = eff.preheatMinutes(3, true, 17, System.currentTimeMillis() / 1000.0);
+        assertTrue(eff.recordPreheat(20, 19.0, null, 3).contains("plus tôt"));
+        assertTrue(eff.preheatMinutes(3, true, 17, System.currentTimeMillis() / 1000.0) > base * 1.2);
+        double f = eff.preheatFactor();
+        assertTrue(eff.recordPreheat(20, 20.1, 45.0, 3).contains("en avance"));
+        assertTrue(eff.preheatFactor() < f);
+        assertEquals(java.util.Arrays.asList("Saint-Jean-d'Angély", "Saint Jean d Angély", "Saint"), Efficiency.cityVariants("Saint-Jean-d'Angély"));
+        assertEquals(java.util.Collections.singletonList("Lyon"), Efficiency.cityVariants("Lyon"));
+    }
 }

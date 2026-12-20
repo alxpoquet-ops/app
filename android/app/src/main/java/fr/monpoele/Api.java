@@ -102,6 +102,8 @@ final class Api extends NanoHTTPD {
             case "/api/dosage": {
                 JSONObject reg = null;
                 JSONArray list = stove.dosageRegisters();
+                JSONArray air = stove.airRegisters();
+                for (int i = 0; i < air.length(); i++) list.put(air.get(i));
                 for (int i = 0; i < list.length(); i++) {
                     if (list.getJSONObject(i).getString("key").equals(body.optString("key"))) reg = list.getJSONObject(i);
                 }
@@ -200,7 +202,7 @@ final class Api extends NanoHTTPD {
         return new JSONObject()
             .put("auto_power", e.optBoolean("auto_power", true))
             .put("anticipate", e.optBoolean("anticipate", true))
-            .put("max_preheat_minutes", (int) clamp(e.optDouble("max_preheat_minutes", 120), 0, 240))
+            .put("max_preheat_minutes", (int) clamp(e.optDouble("max_preheat_minutes", 240), 0, 360))
             .put("early_stop", e.optBoolean("early_stop", true))
             .put("max_early_stop_minutes", (int) clamp(e.optDouble("max_early_stop_minutes", 30), 0, 90))
             .put("min_pause_minutes", (int) clamp(e.optDouble("min_pause_minutes", 60), 0, 240))
@@ -215,6 +217,7 @@ final class Api extends NanoHTTPD {
             .put("mild_cycle", e.optBoolean("mild_cycle", true))
             .put("mild_overshoot", clamp(e.optDouble("mild_overshoot", 1.0), 0.3, 3))
             .put("mild_minutes", (int) clamp(e.optDouble("mild_minutes", 20), 5, 120))
+            .put("boost_air", e.optBoolean("boost_air", true))
             .put("city", city);
     }
 
