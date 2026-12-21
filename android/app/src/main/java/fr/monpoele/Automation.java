@@ -19,7 +19,7 @@ final class Automation implements Stove.Listener {
     static final double MAX_CORRECTION = 5.0;
     static final long HISTORY_STEP_MS = 5 * 60 * 1000;
     static final int HISTORY_POINTS = 48 * 12;
-    static final long POWER_INTERVAL_MS = 30 * 60 * 1000;
+    static final long POWER_INTERVAL_MS = 20 * 60 * 1000;
     static final long POWER_BOOST_INTERVAL_MS = 10 * 60 * 1000;
     static final int POWER_RESERVE = 6;
 
@@ -31,6 +31,7 @@ final class Automation implements Stove.Listener {
     boolean manualHeat;
     JSONObject override; // {"until": secondes, "on": bool|null, "temp": nombre|null}
     JSONArray history;
+    JSONArray journal;               // dernières actions de l'appli (pour l'analyse)
     private String lastGoal;
     private long lastCorrection;
     String lastAction, lastError, regulation, powerNote;
@@ -73,6 +74,7 @@ final class Automation implements Stove.Listener {
         manualHeat = saved.optBoolean("manual_heat", false);
         override = saved.optJSONObject("override");
         history = store.array("history");
+        journal = store.array("journal");
         powerHoldUntil = Num.opt(saved, "power_hold_until");
         efficiency = new Efficiency(store);
         alarmLog = store.array("alarms");
@@ -407,7 +409,10 @@ final class Automation implements Stove.Listener {
         powerNote = null;
         if (!eco().optBoolean("auto_power", true) || stove.register("power_set") == null) return;
         Double temp = Num.opt(goal, "temp");
-        if (!"heating".equals(stove.phase()) || Boolean.FALSE.equals(goalOn(goal)) || temp == null) return;
+        if (!"heating".equals(stove.phase()) || Boolean.FALSE.equals(goalOn(goal)) || temp == null) {
+            efficiency.piReset();
+            return;
+        }
         if (burnoutUntil != null) {
             powerNote = "Fin de chauffe : puissance minimale pour brûler les granulés restants";
             return;
@@ -424,17 +429,21 @@ final class Automation implements Stove.Listener {
         Double room = ext != null ? ext : stove.roomTemp();
         if (room == null) return;
         int[] pl = stove.powerLimits();
+        double nowS = System.currentTimeMillis() / 1000.0;
+        Double smooth = efficiency.smoothed(nowS);  // moyenne 10 min : la sonde du poêle bouge vite
+        if (smooth != null) room = smooth;
         double gap = temp - room;
-        JSONObject plan = efficiency.planPower(temp, room, stove.powerLevel(), System.currentTimeMillis() / 1000.0, true);
-        int want = plan.getInt("power");
-        JSONObject costs = plan.getJSONObject("costs");
+        JSONObject pi = efficiency.piPower(temp, room, nowS);
+        int want = pi.getInt("power");
         Double current = stove.values.get("power_set");
-        if (current != null && costs.optDouble(Integer.toString(current.intValue()), 99) <= costs.getDouble(Integer.toString(want)) + 0.02) {
-            want = current.intValue();  // presque aussi bien : on garde (moins de modifications)
+        if (current != null) {
+            int cur = current.intValue();
+            if (Math.abs(pi.getDouble("u") - cur) < 0.7) want = cur;      // assez proche : on ne touche à rien
+            else if (want > cur + 1 && gap < 1.5) want = cur + 1;         // un cran à la fois, sauf s'il fait vraiment froid
         }
         String gapText = (gap > 0 ? "+" : "") + Num.fr(Math.round(gap * 10) / 10.0);
-        powerNote = "Puissance auto : " + want + " sur " + pl[1] + " (écart " + gapText + " °C, prévu "
-            + Num.fr(Math.round(plan.getDouble("in1h") * 10) / 10.0) + " °C dans 1 h)";
+        powerNote = "Puissance auto : " + want + " sur " + pl[1] + " (écart " + gapText + " °C ; il en faut ≈ "
+            + Num.fr(Math.round(pi.getDouble("hold") * 10) / 10.0) + " pour tenir " + Num.fr(temp) + " °C)";
         if (current != null && current.intValue() == want) return;
         long since = System.currentTimeMillis() - lastPowerChange;
         boolean boost = current != null && want > current && gap > 2 && since >= POWER_BOOST_INTERVAL_MS;
@@ -511,6 +520,7 @@ final class Automation implements Stove.Listener {
         if (temp < l[0] || temp > l[1]) throw new IllegalArgumentException("La consigne doit être entre " + Num.plain(l[0]) + " et " + Num.plain(l[1]) + " °C");
         synchronized (this) {
             manualTarget = temp;
+            action("Vous : consigne " + Num.plain(temp) + " °C");
             Double until = holdUntil();
             if (until != null) {
                 JSONObject o = overrideActive();
@@ -528,6 +538,7 @@ final class Automation implements Stove.Listener {
         synchronized (this) {
             Double until = holdUntil();
             powerHoldUntil = until != null ? until : System.currentTimeMillis() / 1000.0 + 3 * 3600;
+            action("Vous : puissance " + level);
             saveState();
         }
         stove.setPower(level);
@@ -1080,9 +1091,26 @@ final class Automation implements Stove.Listener {
         lastCorrection = 0;
     }
 
+    private final Object journalLock = new Object();
+
+    JSONArray journalCopy() throws Exception {
+        synchronized (journalLock) {
+            return new JSONArray(journal.toString());
+        }
+    }
+
     void action(String text) {
         LocalDateTime now = LocalDateTime.now();
         lastAction = String.format(Locale.FRANCE, "%02d:%02d · %s", now.getHour(), now.getMinute(), text);
+        synchronized (journalLock) {
+            try {
+                journal.put(new JSONObject().put("t", System.currentTimeMillis() / 1000).put("text", text));
+                while (journal.length() > 80) journal.remove(0);
+                store.save("journal", journal);
+            } catch (Exception ignored) {
+                // le journal ne doit jamais bloquer le pilotage
+            }
+        }
         onAction.run();
     }
 

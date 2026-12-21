@@ -112,6 +112,7 @@ public class ApiTest {
         assertEquals(pushJson.body, 200, pushJson.code);
 
         assertEquals(200, call("GET", "/api/history", null).code);
+        assertEquals(200, call("GET", "/api/journal", null).code);
         assertTrue(call("GET", "/api/registers", null).body.contains("status_get"));
         assertEquals(503, call("GET", "/api/thermometre/scan", null).code);
         assertEquals(404, call("GET", "/api/inconnu", null).code);

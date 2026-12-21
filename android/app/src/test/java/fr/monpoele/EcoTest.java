@@ -132,10 +132,13 @@ public class EcoTest {
         assertEquals(5, demo.power());
         demo.set(4, 21);
         s.refresh();
-        assertEquals(5, demo.power());          // au plus un changement par demi-heure
+        assertEquals(5, demo.power());          // au plus un changement toutes les 20 min
         a.lastPowerChange -= 3_600_000;
+        a.efficiency.recent.clear();            // (moyenne 10 min : mesures du test)
         s.refresh();
-        assertEquals(1, demo.power());
+        int hold = (int) Math.max(1, Math.round(a.efficiency.holdLevel(21, System.currentTimeMillis() / 1000.0)));
+        assertEquals(hold, demo.power());
+        assertTrue(demo.power() < 5);
         assertTrue(a.state().getString("power_note").startsWith("Puissance auto"));
         a.userPowerLevel(4);
         a.lastPowerChange -= 3_600_000;
@@ -531,12 +534,13 @@ public class EcoTest {
         assertFalse(comb.state().getJSONObject("purge").isNull("running"));
         // fin : consigne et puissance économiques reviennent, air à +1 (toujours au minimum)
         comb.purge.put("until", 0);
+        a.efficiency.recent.clear();            // (moyenne 10 min : mesures du test)
         s.refresh();
         s.refresh();
         assertNull(comb.purge);
         assertTrue(comb.lastPurge != null);
         assertEquals(21, demo.target(), 1e-9);
-        assertEquals(1, demo.power());
+        assertEquals((int) Math.max(1, Math.round(a.efficiency.holdLevel(21, now()))), demo.power());
         assertEquals(3, (int) demo.extra(32950));
         // au plus deux décrassages automatiques par jour
         comb.setPurgesToday(2);
@@ -686,5 +690,22 @@ public class EcoTest {
         a.userPower(false);
         assertTrue(a.burnoutUntil != null);
         assertEquals(4, demo.status());
+    }
+
+    @Test
+    public void piPowerIsSmooth() throws Exception {
+        Efficiency eff = new Efficiency(store);
+        eff.limits = new double[]{1, 5, 0.6, 2.0};
+        double t = now();
+        double hold = eff.holdLevel(21, t);
+        assertTrue(hold >= 1 && hold <= 5);
+        JSONObject near = eff.piPower(21, 20.5, t);
+        assertTrue(near.toString(), near.getInt("power") <= Math.round(hold + 0.6) && near.getInt("power") < 5);
+        assertEquals(5, eff.piPower(21, 17, t + 60).getInt("power"));
+        eff.piReset();
+        for (int k = 0; k < 40; k++) eff.piPower(21, 20.7, t + 600 * k);
+        assertTrue(eff.piI > 0.5 && eff.piI <= 1.5);
+        eff.piReset();
+        assertTrue(eff.piPower(21, 22.5, t).getInt("power") <= Math.max(1, Math.round(hold)));
     }
 }

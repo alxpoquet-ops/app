@@ -16,7 +16,7 @@ CORRECTION_INTERVAL = 20 * 60  # secondes minimum entre deux corrections de cons
 MAX_CORRECTION = 5.0           # °C
 HISTORY_STEP = 5 * 60
 HISTORY_POINTS = 48 * 12       # 48 h
-POWER_INTERVAL = 30 * 60       # secondes minimum entre deux changements de puissance automatiques
+POWER_INTERVAL = 20 * 60       # secondes minimum entre deux changements de puissance automatiques
 POWER_BOOST_INTERVAL = 10 * 60 # … sauf pour monter quand il fait vraiment froid
 POWER_RESERVE = 6              # modifications du jour gardées pour vous et le programme
 MAX_REMOTE_RESETS = 2         # réarmements à distance au plus…
@@ -115,6 +115,7 @@ class Automation:
         self.manual_heat = saved.get("manual_heat", False)
         self.override = saved.get("override")  # {"until": ts, "on": bool|None, "temp": float|None}
         self.history = store.load("history", []) or []
+        self.journal = store.load("journal", []) or []   # dernières actions de l'appli (pour l'analyse)
         self.last_goal = None
         self.last_correction = 0.0
         self.last_action: str | None = None
@@ -333,6 +334,7 @@ class Automation:
         if not self.eco.get("auto_power") or stove.register("power_set") is None:
             return
         if stove.phase() != "heating" or goal.get("on") is False or goal.get("temp") is None:
+            self.efficiency.pi_reset()
             return
         if self.burnout:
             self.power_note = "Fin de chauffe : puissance minimale pour brûler les granulés restants"
@@ -349,15 +351,22 @@ class Automation:
             return
         pmin, pmax = stove.power_limits()
         target = float(goal["temp"])
+        smooth = self.efficiency.smoothed()  # moyenne 10 min : la sonde du poêle bouge vite
+        if smooth is not None:
+            room = smooth
         gap = target - room
         current = stove.values.get("power_set")
-        plan = self.efficiency.plan_power(target, room, stove.power_level())
-        want = plan["power"]
-        if isinstance(current, (int, float)) and plan["costs"].get(int(current), 99) <= plan["costs"][want] + 0.02:
-            want = int(current)  # presque aussi bien : on garde (moins de modifications)
+        pi = self.efficiency.pi_power(target, room)
+        want = pi["power"]
+        if isinstance(current, (int, float)):
+            cur = int(current)
+            if abs(pi["u"] - cur) < 0.7:
+                want = cur                    # assez proche : on ne touche à rien (moins de modifications)
+            elif want > cur + 1 and gap < 1.5:
+                want = cur + 1                # on monte d'un cran à la fois, sauf s'il fait vraiment froid
         sign = "+" if gap > 0 else ""
-        self.power_note = (f"Puissance auto : {want} sur {pmax} (écart {sign}{_fmt(round(gap, 1))} °C, "
-                           f"prévu {_fmt(round(plan['in1h'], 1))} °C dans 1 h)")
+        self.power_note = (f"Puissance auto : {want} sur {pmax} (écart {sign}{_fmt(round(gap, 1))} °C ; "
+                           f"il en faut ≈ {_fmt(round(pi['hold'], 1))} pour tenir {_fmt(target)} °C)")
         if isinstance(current, (int, float)) and int(current) == want:
             return
         since = time.time() - self.last_power_change
@@ -432,6 +441,7 @@ class Automation:
         if not lo <= temp <= hi:
             raise ValueError(f"La consigne doit être entre {lo} et {hi} °C")
         self.manual_target = temp
+        self._action(f"Vous : consigne {_fmt(temp)} °C")
         until = self._hold_until()
         if until:
             self.override = {**(self._override_active() or {}), "until": until, "temp": temp}
@@ -443,6 +453,7 @@ class Automation:
     async def user_power_level(self, level: int):
         """Puissance choisie à la main : respectée jusqu'au prochain changement du programme."""
         self.power_hold_until = self._hold_until() or time.time() + 3 * 3600
+        self._action(f"Vous : puissance {int(level)}")
         self._save_state()
         await self.stove.set_power(int(level))
 
@@ -889,6 +900,8 @@ class Automation:
 
     def _action(self, text):
         self.last_action = f"{dt.datetime.now():%H:%M} · {text}"
+        self.journal = (self.journal + [{"t": int(time.time()), "text": text}])[-80:]
+        self.store.save("journal", self.journal)
         _LOGGER.info(text)
 
     def _sample(self, goal):

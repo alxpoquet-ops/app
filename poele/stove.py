@@ -327,7 +327,7 @@ class StoveService:
             elif key == target:
                 group, managed, note = "base", True, "Consigne corrigée d'après le thermomètre"
             elif k == "power_set":
-                group, managed, note = "base", True, "Puissance choisie par simulation des 90 prochaines minutes"
+                group, managed, note = "base", True, "Puissance réglée en douceur (régulation PI)"
             elif key in air:
                 group, managed = "combustion", bool(combustion_auto)
                 note = "Plus d'air à puissance mini et pendant le décrassage" if managed else "Réglage automatique désactivé"

@@ -258,10 +258,10 @@
       <div class="card" id="prec-card">
         <div class="card-title">🎯 Au degré près</div>
         <div id="prec-status" class="sensors"></div>
-        <p class="muted small">L'appli simule les 90 prochaines minutes pour chaque puissance (retard de chauffe du
-          poêle, météo prévue, ce qu'elle a appris de la maison) et garde celle qui tient la pièce au plus près de
-          l'objectif pour le moins de granulés. Elle corrige aussitôt l'erreur du moment (soleil, porte ouverte…)
-          et apprend l'écart entre la sonde du poêle et votre thermomètre. Limites : sonde du poêle au demi-degré,
+        <p class="muted small">Régulation douce (PI) : l'appli règle la puissance qui compense juste les pertes de la
+          maison (d'après la météo et ce qu'elle a appris), puis la corrige selon l'écart et sa durée, un cran à la
+          fois. Pas de « tout ou rien » : moins d'à-coups, moins de granulés. Elle apprend aussi l'écart entre la
+          sonde du poêle et votre thermomètre. Limites : sonde du poêle au demi-degré,
           5 puissances seulement, et quand il fait doux même la puissance mini chauffe trop (le poêle s'arrête
           alors et repart).</p>
       </div>
@@ -362,6 +362,13 @@
 
     <!-- ============================= RÉGLAGES ============================ -->
     <section id="page-settings" class="page">
+      <div class="card">
+        <div class="card-title">📤 Analyse par Claude</div>
+        <button id="btn-export" class="wide-btn secondary">📤 Copier mes données pour analyse</button>
+        <p class="muted small">Copie les 24 dernières heures (températures, puissance, fumées, actions de l'appli),
+          ce que l'appli a appris et vos réglages, sans e-mail ni mot de passe. Collez le texte dans la
+          conversation avec Claude : il vous dira quoi améliorer.</p>
+      </div>
       <div class="card">
         <div class="card-title">📡 Wi-Fi du poêle</div>
         <div id="wifi-status" class="big-line">…</div>

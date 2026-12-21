@@ -435,7 +435,7 @@ final class Stove {
             } else if (key.equals(target)) {
                 group = "base"; managed = true; note = "Consigne corrigée d'après le thermomètre";
             } else if (k.equals("power_set")) {
-                group = "base"; managed = true; note = "Puissance choisie par simulation des 90 prochaines minutes";
+                group = "base"; managed = true; note = "Puissance réglée en douceur (régulation PI)";
             } else if (air.contains(key)) {
                 group = "combustion"; managed = combustionAuto;
                 note = managed ? "Plus d'air à puissance mini et pendant le décrassage" : "Réglage automatique désactivé";

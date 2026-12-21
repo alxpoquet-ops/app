@@ -1151,3 +1151,71 @@ async function start() {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { refreshState(); updateBatteryHint(); } });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 start().catch((err) => toast(err.message, true));
+
+
+// ------------------------------------------------------- données pour analyse
+function hm(t) {
+  const d = new Date(t * 1000);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+async function buildReport() {
+  const [hist, regs, cfg, journal] = await Promise.all([
+    api("/api/history"), api("/api/registers"), api("/api/settings"), api("/api/journal").catch(() => []),
+  ]);
+  const s = state.stove, a = state.automation, e = state.efficiency || {};
+  const eco = { ...(cfg.economy || {}) };
+  delete eco.city;                                       // rien de personnel
+  const th = { ...(cfg.thermometer || {}) };
+  delete th.ble_mac;
+  const out = [];
+  out.push("=== Mon Poêle : données pour analyse ===");
+  out.push(`Date : ${new Date().toLocaleString("fr-FR")}`);
+  out.push(`État : ${statusInfo(s, a).text} · pièce ${fmt(s.room_temp)} °C (sonde) · objectif ${fmt(a.goal.temp)} °C`
+    + ` · consigne poêle ${fmt(s.target_temp)} °C · puissance ${s.power ? s.power.value : "?"}`);
+  if (a.thermometer && a.thermometer.used) out.push(`Thermomètre : ${fmt(a.thermometer.temperature)} °C`);
+  out.push(`Puissance : ${a.power_note || "-"}`);
+  if (a.regulation) out.push(`Régulation : ${a.regulation}`);
+  if (a.notice) out.push(`Message : ${a.notice}`);
+  out.push("", "--- Programme ---");
+  const days = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"];
+  for (const sl of (cfg.program && cfg.program.slots) || []) {
+    out.push(`${sl.enabled ? "" : "(désactivé) "}${(sl.days || []).map((d) => days[d]).join(",")} ${sl.start}-${sl.end} ${sl.temp} °C`);
+  }
+  out.push(`Programme ${cfg.program && cfg.program.enabled ? "activé" : "désactivé"}`);
+  out.push("", "--- Réglages ---", "économies : " + JSON.stringify(eco), "thermomètre : " + JSON.stringify(th));
+  const kg = (x) => (x && x.kg != null ? `${x.kg} kg` : "?");
+  out.push("", `Granulés : aujourd'hui ${kg(e.today)} · hier ${kg(e.yesterday)} · 7 jours ${kg(e.week)}`
+    + ` · dehors ${e.outdoor ? fmt(e.outdoor.temp) : "?"} °C`);
+  if (e.flue) out.push("fumées : " + JSON.stringify(e.flue));
+  out.push("", "--- Ce que l'appli a appris ---", JSON.stringify(e.learned || {}));
+  if (a.combustion) out.push("combustion : " + JSON.stringify(a.combustion));
+  if (a.precision) out.push("précision : " + JSON.stringify(a.precision));
+  out.push("", "--- Journal des actions ---");
+  for (const j of journal.slice(-60)) out.push(`${hm(j.t)} ${j.text}`);
+  out.push("", "--- 24 h (toutes les 5 min) : heure sonde thermo objectif puissance fumées dehors marche ---");
+  const since = Date.now() / 1000 - 24 * 3600;
+  for (const h of hist.filter((x) => x.t >= since)) {
+    const v = (x) => (x == null ? "-" : Math.round(x * 10) / 10);
+    out.push([hm(h.t), v(h.room), v(h.ext), v(h.goal), h.power ?? "-", v(h.flue), v(h.out), h.on ? 1 : 0].join(" "));
+  }
+  out.push("", "--- Registres du poêle ---");
+  for (const r of regs) out.push(`${r.key} = ${r.label ?? r.value ?? ""}${r.min != null && /_set$/.test(r.key) ? ` (${r.min}..${r.max})` : ""}`);
+  return out.join("\n");
+}
+
+$("#btn-export").addEventListener("click", async () => {
+  try {
+    const text = await buildReport();
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const t = document.createElement("textarea");
+      t.value = text; document.body.appendChild(t); t.select();
+      document.execCommand("copy"); t.remove();
+    }
+    toast("Données copiées : collez-les dans la conversation avec Claude");
+  } catch (err) {
+    toast("Copie impossible : " + err.message, true);
+  }
+});

@@ -157,7 +157,7 @@ pour brûler le moins de granulés possible :
 
 | Automatisme | Ce qu'il fait |
 |---|---|
-| ⚡ **Puissance automatique** | L'appli simule les 90 prochaines minutes pour chaque puissance et garde celle qui tient la pièce au plus près de l'objectif pour le moins de granulés (voir « Au degré près »). À petite puissance les fumées sortent moins chaudes : moins de chaleur perdue dans le conduit. Au plus un changement par demi-heure. |
+| ⚡ **Puissance automatique** | Régulation douce (PI) : la puissance qui compense juste les pertes, corrigée selon l'écart (voir « Au degré près »). À petite puissance les fumées sortent moins chaudes : moins de chaleur perdue dans le conduit. Au plus un changement toutes les 20 minutes. |
 | ⏰ **Préchauffage** | Le poêle s'allume **1 h 30 avant le début** d'un créneau (durée réglable), sauf si la pièce est déjà à température. |
 | 🕚 **Arrêt à l'heure pile** | Jusqu'à la dernière minute du créneau, la pièce est tenue à la bonne température. À l'heure de fin, le poêle s'éteint tout de suite ; il souffle ensuite les braises pendant son extinction. |
 | 💤 **Pas de rallumage inutile** | Si deux créneaux sont séparés de moins d'une heure, le poêle reste au ralenti (2 °C de moins) au lieu de s'éteindre et se rallumer. Un allumage consomme (résistance d'environ 300 W, granulés brûlés à faible rendement) et use la bougie. |
@@ -293,12 +293,13 @@ Si le poêle ne permet pas ces réglages à distance, l'appli dit quoi régler s
 
 ## 🎯 Au degré près
 
-- **Simulation** : toutes les minutes, l'appli simule les 90 prochaines minutes pour chaque puissance
-  (retard de chauffe du poêle d'environ 12 min, météo prévue, pertes et gains appris). Elle garde la
-  puissance qui tient la pièce au plus près de l'objectif pour le moins de granulés. Être sous l'objectif
-  compte plus qu'être un peu au-dessus.
-- **Correction immédiate** : si la pièce monte plus vite ou moins vite que prévu (soleil, porte ouverte,
-  four), l'écart des 40 dernières minutes corrige la simulation.
+- **Régulation PI, sans à-coups** : un poêle à fond qui atteint sa consigne retombe au minimum, la pièce
+  redescend, il repart à fond… d'où des dents de scie de plusieurs degrés. L'appli règle plutôt la
+  puissance qui **compense juste les pertes** de la maison (d'après la météo et les gains appris), plus
+  une correction **proportionnelle à l'écart** (1,2 cran par °C) et une correction de **l'écart qui dure**
+  (intégrale, bornée). Elle monte d'un cran à la fois (sauf pièce vraiment froide), au plus un changement
+  toutes les 20 min, et ne touche à rien si l'écart est faible. La température est lissée sur 10 min,
+  car la sonde du poêle bouge vite.
 - **Sonde du poêle recalée** : l'appli apprend l'écart entre la sonde du poêle et votre thermomètre. Si le
   thermomètre se tait (pile, téléphone hors de portée), elle continue avec la sonde corrigée.
 - **Précision mesurée** : la carte « Au degré près » affiche l'écart moyen réel à l'objectif sur 24 h
@@ -407,6 +408,14 @@ Les réglages faits dans l'application (programme, thermomètre) sont gardés da
 - **Le Bluetooth ne trouve rien** : thermomètre Xiaomi non flashé (firmware d'origine chiffré),
   trop loin, ou Docker lancé sans `network_mode: host` et `/var/run/dbus`.
 - Journal : `docker compose logs -f`.
+
+## 📤 Faire analyser son poêle par Claude
+
+**Réglages → 📤 Copier mes données pour analyse** copie un texte : les 24 dernières heures
+(sonde, thermomètre, objectif, puissance, fumées, extérieur), le journal des actions (celles
+de l'appli et les vôtres), ce que l'appli a appris, le programme, les réglages et les
+registres du poêle. Ni e-mail, ni mot de passe, ni ville, ni adresse du thermomètre.
+Collez-le dans une conversation avec Claude pour savoir quoi améliorer.
 
 ## Pour les curieux
 

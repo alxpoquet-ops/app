@@ -51,6 +51,11 @@ COLD_WEIGHT = 1.5              # être sous l'objectif gêne plus qu'être un pe
 POWER_COST = 0.04              # « prix » d'un cran de puissance (granulés), comparé à l'écart² (°C²)
 RECENT_WINDOW = 2400           # secondes de mesures pour corriger l'erreur du moment
 PROBE_MIN_N = 30               # mesures pour faire confiance à l'écart sonde / thermomètre
+# Régulation PI (douce) de la puissance
+PI_KP = 1.2                    # crans de puissance par °C d'écart
+PI_KI = 0.8                    # crans par °C·h d'écart qui dure
+PI_I_MAX = 1.5                 # °C·h : mémoire de l'écart bornée
+SMOOTH_WINDOW = 600            # moyenne des 10 dernières minutes (la sonde du poêle bouge vite)
 
 GEO_URL = "https://geocoding-api.open-meteo.com/v1/search"
 METEO_URL = "https://api.open-meteo.com/v1/forecast"
@@ -120,6 +125,7 @@ class Efficiency:
         self.level_since = None
         self.gain_win = None
         self.recent = []            # [(t, pièce, puissance, phase)] des 40 dernières minutes
+        self.pi = {"i": 0.0, "t": None, "target": None}   # mémoire de la régulation PI
         self.limits = (1, 5, 0.6, 2.0)  # puissance mini/maxi, kg/h mini/maxi (mis à jour à chaque mesure)
         self.saved_at = 0.0
 
@@ -305,6 +311,46 @@ class Efficiency:
         pmin, pmax = self.limits[:2]
         need = max(0.0, target - room) / CATCH_UP_HOURS + self.loss_rate(min(room, target), now)
         return lowest_power(self.gains(), need, pmin, pmax), round(need, 2)
+
+    # ---------------------------------------------- régulation PI (douce)
+    def hold_level(self, target, now=None) -> float:
+        """Puissance (avec décimales) qui compense juste les pertes de la maison à `target`."""
+        pmin, pmax = int(self.limits[0]), int(self.limits[1])
+        g, loss = self.gains(), self.loss_rate(target, now)
+        if g[pmin] >= loss:
+            return float(pmin)
+        for p in range(pmin, pmax):
+            if g[p] < loss <= g[p + 1]:
+                return p + (loss - g[p]) / max(1e-6, g[p + 1] - g[p])
+        return float(pmax)
+
+    def smoothed(self, now=None, window=SMOOTH_WINDOW):
+        """Température moyenne des 10 dernières minutes (None si pas de mesure)."""
+        now = time.time() if now is None else now
+        pts = [p[1] for p in self.recent if now - p[0] <= window]
+        return round(sum(pts) / len(pts), 2) if pts else None
+
+    def pi_reset(self):
+        self.pi = {"i": 0.0, "t": None, "target": None}
+
+    def pi_power(self, target, room, now=None) -> dict:
+        """Puissance = celle qui compense les pertes + correction proportionnelle à l'écart + correction de
+        l'écart qui dure (intégrale). Pas de « tout ou rien » : la pièce monte et se stabilise sans à-coups."""
+        now = time.time() if now is None else now
+        pmin, pmax = int(self.limits[0]), int(self.limits[1])
+        pi = self.pi
+        if pi["target"] is None or abs(target - pi["target"]) > 0.3:
+            pi["i"] = 0.0  # nouvel objectif : on repart de zéro
+        dt = 0.0 if pi["t"] is None else min(max(0.0, now - pi["t"]), 600.0)
+        e = target - room
+        hold = self.hold_level(target, now)
+        u = hold + PI_KP * e + PI_KI * pi["i"]
+        if not ((u >= pmax and e > 0) or (u <= pmin and e < 0)):  # pas d'emballement quand on est en butée
+            pi["i"] = max(-PI_I_MAX, min(PI_I_MAX, pi["i"] + e * dt / 3600))
+        u = hold + PI_KP * e + PI_KI * pi["i"]
+        pi["t"], pi["target"] = now, target
+        return {"power": int(max(pmin, min(pmax, round(u)))), "u": round(u, 2), "hold": round(hold, 2),
+                "i": round(pi["i"], 2)}
 
     # -------------------------------------------- régulation au plus près
     def short_bias(self) -> float:

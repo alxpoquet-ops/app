@@ -155,6 +155,8 @@ final class Api extends NanoHTTPD {
                 return auto.settings;
             case "/api/history":
                 return auto.history;
+            case "/api/journal":
+                return auto.journalCopy();
             case "/api/registers":
                 return stove.allRegisters();
             case "/api/account":

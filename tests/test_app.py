@@ -255,6 +255,8 @@ def test_api(tmp_path):
         assert bad.status_code == 400
         r = client.post("/api/target", json={"value": 23})
         assert r.status_code == 200 and r.json()["stove"]["target_temp"] == 23
+        journal = client.get("/api/journal").json()
+        assert journal and "23" in journal[-1]["text"] and journal[-1]["t"] > 0
 
 
 # -------------------------------------------------------------- économies
@@ -352,10 +354,13 @@ def test_auto_power(service):
     assert stove.backend.power == 5                                     # 3,5 °C d'écart
     stove.backend.room = 21
     run(stove.refresh())
-    assert stove.backend.power == 5                                     # pas plus d'un changement / 30 min
+    assert stove.backend.power == 5                                     # pas plus d'un changement / 20 min
     auto.last_power_change -= 3600
+    auto.efficiency.recent = []                                         # (moyenne 10 min : mesures du test)
     run(stove.refresh())
-    assert stove.backend.power == 1 and "Puissance auto" in auto.power_note
+    hold = auto.efficiency.hold_level(21)
+    assert stove.backend.power == max(1, round(hold)) and "Puissance auto" in auto.power_note
+    assert stove.backend.power < 5                                      # objectif atteint : on redescend
     # puissance choisie à la main : respectée
     run(auto.user_power_level(4))
     auto.last_power_change -= 3600
@@ -735,10 +740,11 @@ def test_purge_after_hours_at_min_power(service):
     assert stove.power_level() == 4 and comb.state()["purge"]["running"] and comb.purge
     # fin : consigne et puissance économiques reviennent, air à +1 (toujours au minimum)
     comb.purge["until"] = 0
+    auto.efficiency.recent = []                                    # (moyenne 10 min : mesures du test)
     run(stove.refresh())
     run(stove.refresh())
     assert comb.purge is None and comb.last_purge and stove.backend.target == 21
-    assert stove.backend.power == 1 and stove.backend.extra[32950] == 3
+    assert stove.backend.power == max(1, round(auto.efficiency.hold_level(21))) and stove.backend.extra[32950] == 3
     # au plus deux décrassages automatiques par jour
     comb.day["purges"] = 2
     comb.low_time = 10 * 3600
@@ -855,3 +861,23 @@ def test_slot_end_stops_on_time(service):
     _state(stove, 4, room=20)
     run(auto.user_power(False))
     assert auto.burnout and stove.backend.status == 4
+
+
+def test_pi_power_is_smooth(tmp_path):
+    """Régulation PI : puissance qui compense les pertes, corrigée selon l'écart, sans tout-ou-rien."""
+    eff = Efficiency(Store(str(tmp_path)))
+    eff.limits = (1, 5, 0.6, 2.0)
+    hold = eff.hold_level(21)
+    assert 1 <= hold <= 5
+    t = time.time()
+    near = eff.pi_power(21, 20.5, now=t)
+    assert near["power"] <= round(hold + 1.2 * 0.5) and near["power"] < 5      # 0,5 °C d'écart : pas à fond
+    assert eff.pi_power(21, 17, now=t + 60)["power"] == 5                     # pièce froide : à fond
+    eff.pi_reset()
+    # un écart qui dure fait monter la correction (intégrale), bornée
+    for k in range(40):
+        p = eff.pi_power(21, 20.7, now=t + 600 * k)
+    assert eff.pi["i"] > 0.5 and eff.pi["i"] <= 1.5
+    # trop chaud : on redescend sous la puissance de maintien
+    eff.pi_reset()
+    assert eff.pi_power(21, 22.5, now=t)["power"] <= max(1, round(hold))

@@ -42,6 +42,11 @@ final class Efficiency {
     static final double POWER_COST = 0.04;       // « prix » d'un cran de puissance face à l'écart² (°C²)
     static final double RECENT_WINDOW = 2400;    // secondes de mesures pour corriger l'erreur du moment
     static final int PROBE_MIN_N = 30;           // mesures pour faire confiance à l'écart sonde / thermomètre
+    // Régulation PI (douce) de la puissance
+    static final double PI_KP = 1.2;             // crans de puissance par °C d'écart
+    static final double PI_KI = 0.8;             // crans par °C·h d'écart qui dure
+    static final double PI_I_MAX = 1.5;          // °C·h : mémoire de l'écart bornée
+    static final double SMOOTH_WINDOW = 600;     // moyenne des 10 dernières minutes
 
     // ----------------------------------------------------------- calculs purs
     static double kgPerHour(Integer level, double pmin, double pmax, double kgMin, double kgMax) {
@@ -107,6 +112,8 @@ final class Efficiency {
     // puissance mini/maxi, kg/h mini/maxi (mis à jour à chaque mesure)
     volatile double[] limits = {1, 5, 0.6, 2.0};
     Double heatingSince, offSince, levelSince;
+    double piI;                                   // mémoire de la régulation PI
+    Double piT, piTarget;
     final java.util.ArrayList<double[]> recent = new java.util.ArrayList<>();  // {t, pièce, puissance, en chauffe ? 1 : 0}
     private double savedAt;
 
@@ -415,6 +422,58 @@ final class Efficiency {
 
     // ------------------------------------------------ régulation au plus près
     /** Erreur du modèle sur les 40 dernières minutes de chauffe (°C/h), à moitié corrigée. */
+    /** Puissance (avec décimales) qui compense juste les pertes de la maison à `target`. */
+    synchronized double holdLevel(double target, double now) {
+        int pmin = (int) limits[0], pmax = (int) limits[1];
+        java.util.TreeMap<Integer, Double> g = gains();
+        double loss = lossRate(target, now, null);
+        if (g.getOrDefault(pmin, 0.0) >= loss) return pmin;
+        for (int p = pmin; p < pmax; p++) {
+            double a = g.getOrDefault(p, 0.0), b = g.getOrDefault(p + 1, 0.0);
+            if (a < loss && loss <= b) return p + (loss - a) / Math.max(1e-6, b - a);
+        }
+        return pmax;
+    }
+
+    /** Température moyenne des 10 dernières minutes (null si pas de mesure). */
+    synchronized Double smoothed(double now) {
+        double sum = 0;
+        int n = 0;
+        for (double[] p : recent) {
+            if (now - p[0] <= SMOOTH_WINDOW) {
+                sum += p[1];
+                n++;
+            }
+        }
+        return n == 0 ? null : Math.round(sum / n * 100) / 100.0;
+    }
+
+    synchronized void piReset() {
+        piI = 0;
+        piT = null;
+        piTarget = null;
+    }
+
+    /** Puissance = celle qui compense les pertes + correction proportionnelle à l'écart + correction de l'écart
+     *  qui dure (intégrale) : {"power", "u", "hold", "i"}. Pas de « tout ou rien ». */
+    synchronized JSONObject piPower(double target, double room, double now) throws Exception {
+        int pmin = (int) limits[0], pmax = (int) limits[1];
+        if (piTarget == null || Math.abs(target - piTarget) > 0.3) piI = 0;
+        double dt = piT == null ? 0 : Math.min(Math.max(0, now - piT), 600);
+        double e = target - room;
+        double hold = holdLevel(target, now);
+        double u = hold + PI_KP * e + PI_KI * piI;
+        if (!((u >= pmax && e > 0) || (u <= pmin && e < 0))) {  // pas d'emballement en butée
+            piI = Math.max(-PI_I_MAX, Math.min(PI_I_MAX, piI + e * dt / 3600));
+        }
+        u = hold + PI_KP * e + PI_KI * piI;
+        piT = now;
+        piTarget = target;
+        int power = (int) Math.max(pmin, Math.min(pmax, Math.round(u)));
+        return new JSONObject().put("power", power).put("u", Math.round(u * 100) / 100.0)
+            .put("hold", Math.round(hold * 100) / 100.0).put("i", Math.round(piI * 100) / 100.0);
+    }
+
     synchronized double shortBias() {
         int n = recent.size();
         if (n < 10 || recent.get(n - 1)[0] - recent.get(0)[0] < 1500) return 0;

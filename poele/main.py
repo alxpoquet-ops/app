@@ -259,6 +259,10 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
     async def history():
         return automation.history
 
+    @app.get("/api/journal")
+    async def journal():
+        return automation.journal
+
     @app.get("/api/registers")
     async def registers():
         return stove.all_registers()
