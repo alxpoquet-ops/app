@@ -310,7 +310,7 @@ Si le poêle ne permet pas ces réglages à distance, l'appli dit quoi régler s
   puissance qui **compense juste les pertes** de la maison (d'après la météo et les gains appris), plus
   une correction **proportionnelle à l'écart** (1,2 cran par °C) et une correction de **l'écart qui dure**
   (intégrale, bornée). Elle monte d'un cran à la fois (sauf pièce vraiment froide), au plus un changement
-  toutes les 20 min, et ne touche à rien si l'écart est faible. La température est lissée sur 10 min,
+  toutes les 20 min, et ne touche à rien si l'écart est faible. La température est lissée sur 40 min (un cycle complet du thermostat du poêle),
   car la sonde du poêle bouge vite.
 - **Sonde du poêle recalée** : l'appli apprend l'écart entre la sonde du poêle et votre thermomètre. Si le
   thermomètre se tait (pile, téléphone hors de portée), elle continue avec la sonde corrigée.

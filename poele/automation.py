@@ -356,7 +356,7 @@ class Automation:
             return
         pmin, pmax = stove.power_limits()
         target = float(goal["temp"])
-        smooth = self.efficiency.smoothed()  # moyenne 10 min : la sonde du poêle bouge vite
+        smooth = self.efficiency.smoothed()  # moyenne 40 min : la sonde du poêle bouge vite
         if smooth is not None:
             room = smooth
         gap = target - room
@@ -365,7 +365,7 @@ class Automation:
         want = pi["power"]
         if isinstance(current, (int, float)):
             cur = int(current)
-            if abs(pi["u"] - cur) < 0.7:
+            if abs(pi["u"] - cur) < 1.0:
                 want = cur                    # assez proche : on ne touche à rien (moins de modifications)
             elif want > cur + 1 and gap < 1.5:
                 want = cur + 1                # on monte d'un cran à la fois, sauf s'il fait vraiment froid

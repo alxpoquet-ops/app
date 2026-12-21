@@ -46,7 +46,7 @@ final class Efficiency {
     static final double PI_KP = 1.2;             // crans de puissance par °C d'écart
     static final double PI_KI = 0.8;             // crans par °C·h d'écart qui dure
     static final double PI_I_MAX = 1.5;          // °C·h : mémoire de l'écart bornée
-    static final double SMOOTH_WINDOW = 600;     // moyenne des 10 dernières minutes
+    static final double SMOOTH_WINDOW = 2400;    // moyenne des 40 dernières minutes : un cycle complet du thermostat du poêle
 
     // ----------------------------------------------------------- calculs purs
     static double kgPerHour(Integer level, double pmin, double pmax, double kgMin, double kgMax) {

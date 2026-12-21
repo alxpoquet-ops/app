@@ -55,7 +55,7 @@ PROBE_MIN_N = 30               # mesures pour faire confiance à l'écart sonde 
 PI_KP = 1.2                    # crans de puissance par °C d'écart
 PI_KI = 0.8                    # crans par °C·h d'écart qui dure
 PI_I_MAX = 1.5                 # °C·h : mémoire de l'écart bornée
-SMOOTH_WINDOW = 600            # moyenne des 10 dernières minutes (la sonde du poêle bouge vite)
+SMOOTH_WINDOW = 2400           # moyenne des 40 dernières minutes : un cycle complet du thermostat du poêle
 
 GEO_URL = "https://geocoding-api.open-meteo.com/v1/search"
 METEO_URL = "https://api.open-meteo.com/v1/forecast"

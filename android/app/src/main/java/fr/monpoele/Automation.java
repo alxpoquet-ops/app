@@ -436,7 +436,7 @@ final class Automation implements Stove.Listener {
         if (room == null) return;
         int[] pl = stove.powerLimits();
         double nowS = System.currentTimeMillis() / 1000.0;
-        Double smooth = efficiency.smoothed(nowS);  // moyenne 10 min : la sonde du poêle bouge vite
+        Double smooth = efficiency.smoothed(nowS);  // moyenne 40 min : la sonde du poêle bouge vite
         if (smooth != null) room = smooth;
         double gap = temp - room;
         JSONObject pi = efficiency.piPower(temp, room, nowS);
@@ -444,7 +444,7 @@ final class Automation implements Stove.Listener {
         Double current = stove.values.get("power_set");
         if (current != null) {
             int cur = current.intValue();
-            if (Math.abs(pi.getDouble("u") - cur) < 0.7) want = cur;      // assez proche : on ne touche à rien
+            if (Math.abs(pi.getDouble("u") - cur) < 1.0) want = cur;      // assez proche : on ne touche à rien
             else if (want > cur + 1 && gap < 1.5) want = cur + 1;         // un cran à la fois, sauf s'il fait vraiment froid
         }
         String gapText = (gap > 0 ? "+" : "") + Num.fr(Math.round(gap * 10) / 10.0);
