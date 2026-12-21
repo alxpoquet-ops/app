@@ -15,8 +15,12 @@ DAYS = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"]
 CORRECTION_INTERVAL = 20 * 60  # secondes minimum entre deux corrections de consigne
 MAX_CORRECTION = 5.0           # °C
 HISTORY_STEP = 5 * 60
-HISTORY_POINTS = 48 * 12       # 48 h
+HISTORY_POINTS = 7 * 24 * 12   # 7 jours, un point toutes les 5 min
+FINE_STEP = 55                 # et un point par minute…
+FINE_POINTS = 6 * 60           # … pour les 6 dernières heures (courbe précise)
 POWER_INTERVAL = 20 * 60       # secondes minimum entre deux changements de puissance automatiques
+SHORT_HEAT_MINUTES = 30   # pas d'allumage si le chauffage s'arrête avant
+SHORT_HEAT_TEXT = "Allumage annulé : le chauffage s'arrête dans moins de 30 min"
 POWER_BOOST_INTERVAL = 10 * 60 # … sauf pour monter quand il fait vraiment froid
 POWER_RESERVE = 6              # modifications du jour gardées pour vous et le programme
 MAX_REMOTE_RESETS = 2         # réarmements à distance au plus…
@@ -115,6 +119,7 @@ class Automation:
         self.manual_heat = saved.get("manual_heat", False)
         self.override = saved.get("override")  # {"until": ts, "on": bool|None, "temp": float|None}
         self.history = store.load("history", []) or []
+        self.fine = store.load("history_fine", []) or []
         self.journal = store.load("journal", []) or []   # dernières actions de l'appli (pour l'analyse)
         self.last_goal = None
         self.last_correction = 0.0
@@ -722,8 +727,23 @@ class Automation:
         self.stove.request_refresh()
 
     # ------------------------------------------------------------- boucle
+    def _heat_ends_soon(self) -> bool:
+        """Le chauffage s'arrête dans moins de 30 min : l'allumage (15-20 min) ne servirait à rien."""
+        later = dt.datetime.now() + dt.timedelta(minutes=SHORT_HEAT_MINUTES)
+        return self.goal(later)["on"] is False
+
     async def tick(self):
-        """Appelé après chaque lecture du poêle."""
+        """Appelé après chaque lecture du poêle (une seule à la fois : un rafraîchissement
+        demandé pendant la lecture automatique ne doit pas envoyer deux fois le même ordre)."""
+        if self._ticking:
+            return
+        self._ticking = True
+        try:
+            await self._tick()
+        finally:
+            self._ticking = False
+
+    async def _tick(self):
         stove = self.stove
         goal = self.goal(commit=True)
         self._sample(goal)
@@ -759,7 +779,11 @@ class Automation:
                 if time.time() - self.pending_on > 2 * 3600:
                     self.pending_on = None
                 elif stove.can_turn_on():
-                    await self._turn_on("en attente")
+                    if self._heat_ends_soon():
+                        self.pending_on = None
+                        self._action(SHORT_HEAT_TEXT)
+                    else:
+                        await self._turn_on("en attente")
             if self.burnout:
                 wants_heat = goal["on"] is True and transition
                 if wants_heat:
@@ -784,7 +808,10 @@ class Automation:
                 if ext is not None and mode == "onoff" and goal["temp"] is not None:
                     await self._thermostat(goal["temp"], ext)
                 elif transition and not stove.is_on():
-                    await self._turn_on(goal["reason"].lower())
+                    if self._heat_ends_soon():
+                        self._action(SHORT_HEAT_TEXT)
+                    else:
+                        await self._turn_on(goal["reason"].lower())
             # 2 bis) intersaison : même la puissance mini chauffe trop
             await self._mild_cycle(goal, ext, mode)
             # 2 ter) combustion : décrassage, air et granulés
@@ -898,6 +925,8 @@ class Automation:
         else:
             self.mild_since = None
 
+    _ticking = False
+
     def _action(self, text):
         self.last_action = f"{dt.datetime.now():%H:%M} · {text}"
         self.journal = (self.journal + [{"t": int(time.time()), "text": text}])[-80:]
@@ -916,11 +945,16 @@ class Automation:
         except Exception:  # noqa: BLE001 - les statistiques ne doivent jamais bloquer le pilotage
             _LOGGER.exception("Statistiques de consommation")
 
+    def history_view(self) -> list:
+        """Courbe : un point toutes les 5 min, puis un par minute sur les 6 dernières heures."""
+        start = self.fine[0]["t"] if self.fine else float("inf")
+        return [h for h in self.history if h["t"] < start] + self.fine
+
     def _record_history(self, goal):
         now = time.time()
-        if self.history and now - self.history[-1]["t"] < HISTORY_STEP:
+        if self.fine and now - self.fine[-1]["t"] < FINE_STEP:
             return
-        self.history.append({
+        point = {
             "t": int(now),
             "room": self.stove.room_temp(),
             "ext": self.external_temp(),
@@ -929,9 +963,13 @@ class Automation:
             "out": self.efficiency.outdoor_temp(),
             "flue": self.stove.flue_temp(),
             "power": self.stove.power_level(),
-        })
-        self.history = self.history[-HISTORY_POINTS:]
+        }
+        self.fine = [p for p in self.fine if p["t"] >= now - FINE_POINTS * 60] + [point]
+        if self.history and now - self.history[-1]["t"] < HISTORY_STEP:
+            return
+        self.history = (self.history + [point])[-HISTORY_POINTS:]
         self.store.save("history", self.history)
+        self.store.save("history_fine", self.fine)
 
     # ---------------------------------------------------------------- état
     def state(self) -> dict:

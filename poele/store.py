@@ -9,6 +9,9 @@ import secrets
 import uuid
 from pathlib import Path
 
+# Réglages d'anciennes versions, devenus inutiles (arrêt anticipé, préchauffage appris).
+OBSOLETE_ECONOMY = ("early_stop", "max_early_stop_minutes", "max_preheat_minutes")
+
 DEFAULT_SETTINGS = {
     "program": {
         "enabled": False,
@@ -87,7 +90,10 @@ class Store:
         os.replace(tmp, path)
 
     def settings(self) -> dict:
-        return _merge(DEFAULT_SETTINGS, self.load("settings", {}) or {})
+        s = _merge(DEFAULT_SETTINGS, self.load("settings", {}) or {})
+        for old in OBSOLETE_ECONOMY:
+            s["economy"].pop(old, None)
+        return s
 
     def save_settings(self, settings: dict):
         self.save("settings", _merge(DEFAULT_SETTINGS, settings))

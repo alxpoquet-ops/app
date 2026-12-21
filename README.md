@@ -197,7 +197,19 @@ prévu vers 5:30 pour 20 °C à 7:00 ». À 7 h, le journal note la température
 juste ou trop tôt pour votre maison, changez la durée dans Économies → Avancé
 (« Préchauffage : allumer avant le début »).
 
-À l'heure de fin (9 h), le poêle s'éteint pile à l'heure.
+À l'heure de fin (9 h), le poêle s'éteint pile à l'heure. Et il ne s'allume pas si le chauffage
+doit s'arrêter dans moins de 30 min : l'allumage seul prend 15 à 20 min, ce serait des granulés
+brûlés pour rien.
+
+## 📈 La courbe
+
+Sur l'écran Poêle, choisissez **1 h, 6 h, 24 h ou 7 jours**. La courbe montre la sonde du poêle, le
+thermomètre, l'objectif, la température dehors, et en bas la puissance réelle du poêle. Les
+périodes de marche sont teintées. Touchez la courbe pour lire les valeurs à une heure précise.
+L'appli garde un point par minute sur les 6 dernières heures et un toutes les 5 min sur 7 jours.
+
+Avant d'éteindre le poêle à la main (ou de supprimer un créneau, réarmer une alarme…),
+l'appli demande confirmation.
 
 ## 🔁 Ordres vérifiés
 

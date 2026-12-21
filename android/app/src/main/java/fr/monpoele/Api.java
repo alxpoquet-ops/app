@@ -154,7 +154,7 @@ final class Api extends NanoHTTPD {
                 if (m == Method.PUT) saveSettings(auto, body);
                 return auto.settings;
             case "/api/history":
-                return auto.history;
+                return auto.historyView();
             case "/api/journal":
                 return auto.journalCopy();
             case "/api/registers":

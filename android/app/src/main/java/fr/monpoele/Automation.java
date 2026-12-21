@@ -18,8 +18,12 @@ final class Automation implements Stove.Listener {
     static final long CORRECTION_INTERVAL_MS = 20 * 60 * 1000;
     static final double MAX_CORRECTION = 5.0;
     static final long HISTORY_STEP_MS = 5 * 60 * 1000;
-    static final int HISTORY_POINTS = 48 * 12;
+    static final int HISTORY_POINTS = 7 * 24 * 12;   // 7 jours, un point toutes les 5 min
+    static final long FINE_STEP_MS = 55 * 1000;      // et un point par minute…
+    static final long FINE_KEEP_MS = 6 * 3600_000L;  // … pour les 6 dernières heures
     static final long POWER_INTERVAL_MS = 20 * 60 * 1000;
+    static final int SHORT_HEAT_MINUTES = 30;  // pas d'allumage si le chauffage s'arrête avant
+    static final String SHORT_HEAT_TEXT = "Allumage annulé : le chauffage s'arrête dans moins de 30 min";
     static final long POWER_BOOST_INTERVAL_MS = 10 * 60 * 1000;
     static final int POWER_RESERVE = 6;
 
@@ -31,6 +35,7 @@ final class Automation implements Stove.Listener {
     boolean manualHeat;
     JSONObject override; // {"until": secondes, "on": bool|null, "temp": nombre|null}
     JSONArray history;
+    JSONArray fine;
     JSONArray journal;               // dernières actions de l'appli (pour l'analyse)
     private String lastGoal;
     private long lastCorrection;
@@ -74,6 +79,7 @@ final class Automation implements Stove.Listener {
         manualHeat = saved.optBoolean("manual_heat", false);
         override = saved.optJSONObject("override");
         history = store.array("history");
+        fine = store.array("history_fine");
         journal = store.array("journal");
         powerHoldUntil = Num.opt(saved, "power_hold_until");
         efficiency = new Efficiency(store);
@@ -658,13 +664,25 @@ final class Automation implements Stove.Listener {
     }
 
     // ------------------------------------------------------------------ boucle
+    /** Une seule boucle à la fois : un rafraîchissement demandé pendant la lecture automatique
+     *  ne doit pas envoyer deux fois le même ordre au poêle. */
+    private final java.util.concurrent.locks.ReentrantLock tickLock = new java.util.concurrent.locks.ReentrantLock();
+
     @Override
     public void afterRefresh() {
+        if (!tickLock.tryLock()) return;
         try {
             tick();
         } catch (Exception e) {
             lastError = e.getMessage();
+        } finally {
+            tickLock.unlock();
         }
+    }
+
+    /** Le chauffage s'arrête dans moins de 30 min : l'allumage (15-20 min) ne servirait à rien. */
+    boolean heatEndsSoon() throws Exception {
+        return Boolean.FALSE.equals(goalOn(goal(LocalDateTime.now().plusMinutes(SHORT_HEAT_MINUTES))));
     }
 
     void tick() throws Exception {
@@ -716,7 +734,14 @@ final class Automation implements Stove.Listener {
             Long pending = pendingOn;
             if (pending != null) {
                 if (nowMs - pending > 2 * 3600_000L) pendingOn = null;
-                else if (stove.canTurnOn()) turnOn("en attente");
+                else if (stove.canTurnOn()) {
+                    if (heatEndsSoon()) {
+                        pendingOn = null;
+                        action(SHORT_HEAT_TEXT);
+                    } else {
+                        turnOn("en attente");
+                    }
+                }
             }
             if (burnoutUntil != null) {
                 if (Boolean.TRUE.equals(on) && transition) {
@@ -737,7 +762,10 @@ final class Automation implements Stove.Listener {
                 if (transition && stove.isOn() && burnoutUntil == null) turnOff(reason, true);
             } else if (Boolean.TRUE.equals(on)) {
                 if (ext != null && "onoff".equals(mode) && temp != null) thermostat(temp, ext);
-                else if (transition && !stove.isOn()) turnOn(reason);
+                else if (transition && !stove.isOn()) {
+                    if (heatEndsSoon()) action(SHORT_HEAT_TEXT);
+                    else turnOn(reason);
+                }
             }
             // 2 bis) intersaison, 3) puissance
             mildCycle(g, ext, mode);
@@ -1126,17 +1154,34 @@ final class Automation implements Stove.Listener {
         }
     }
 
+    /** Courbe : un point toutes les 5 min, puis un par minute sur les 6 dernières heures. */
+    synchronized JSONArray historyView() throws Exception {
+        long start = fine.length() > 0 ? fine.getJSONObject(0).getLong("t") : Long.MAX_VALUE;
+        JSONArray out = new JSONArray();
+        for (int i = 0; i < history.length(); i++) {
+            JSONObject h = history.getJSONObject(i);
+            if (h.getLong("t") < start) out.put(h);
+        }
+        for (int i = 0; i < fine.length(); i++) out.put(fine.get(i));
+        return out;
+    }
+
     private synchronized void recordHistory(JSONObject g) throws Exception {
         long now = System.currentTimeMillis();
-        if (history.length() > 0 && now - history.getJSONObject(history.length() - 1).getLong("t") * 1000 < HISTORY_STEP_MS) return;
+        if (fine.length() > 0 && now - fine.getJSONObject(fine.length() - 1).getLong("t") * 1000 < FINE_STEP_MS) return;
         Double goalTemp = Boolean.FALSE.equals(goalOn(g)) ? null : Num.opt(g, "temp");
         Integer level = stove.powerLevel();
-        history.put(new JSONObject().put("t", now / 1000).put("room", Num.json(stove.roomTemp()))
+        JSONObject point = new JSONObject().put("t", now / 1000).put("room", Num.json(stove.roomTemp()))
             .put("ext", Num.json(externalTemp())).put("goal", Num.json(goalTemp)).put("on", stove.isOn())
             .put("out", Num.json(efficiency.outdoorTemp(now / 1000.0))).put("flue", Num.json(stove.flueTemp()))
-            .put("power", level == null ? JSONObject.NULL : level));
+            .put("power", level == null ? JSONObject.NULL : level);
+        fine.put(point);
+        while (fine.length() > 0 && now - fine.getJSONObject(0).getLong("t") * 1000 > FINE_KEEP_MS) fine.remove(0);
+        if (history.length() > 0 && now - history.getJSONObject(history.length() - 1).getLong("t") * 1000 < HISTORY_STEP_MS) return;
+        history.put(point);
         while (history.length() > HISTORY_POINTS) history.remove(0);
         store.save("history", history);
+        store.save("history_fine", fine);
     }
 
     // -------------------------------------------------------------------- état

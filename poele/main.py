@@ -257,7 +257,7 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
 
     @app.get("/api/history")
     async def history():
-        return automation.history
+        return automation.history_view()
 
     @app.get("/api/journal")
     async def journal():

@@ -252,15 +252,22 @@ function wantsHeat() {
 
 $("#btn-power").addEventListener("click", async () => {
   const wantOn = wantsHeat();
-  if (wantOn && !confirm(state.automation.pending_on && !state.stove.on ? "Annuler l'allumage prévu ?" : "Éteindre le poêle ?")) return;
+  if (wantOn) {
+    const cancel = state.automation.pending_on && !state.stove.on;
+    const ok = await ask(cancel ? "Annuler l'allumage prévu ?" : "Éteindre le poêle ?",
+      cancel ? "Le poêle ne s'allumera pas." : "Il finit de brûler ses granulés, puis s'arrête. "
+        + "Le programme reprendra la main au prochain créneau.",
+      cancel ? "Oui, annuler" : "Oui, éteindre", "Non, laisser allumé");
+    if (!ok) return;
+  }
   await action(api("/api/power", { method: "POST", body: { on: !wantOn } }),
     wantOn ? "Extinction demandée" : "Allumage demandé");
   const a = state && state.automation;
   if (!wantOn && a && a.notice) toast(a.notice, true);
 });
 
-$("#btn-off-now").addEventListener("click", () => {
-  if (!confirm("Éteindre tout de suite, sans finir de brûler les granulés ?")) return;
+$("#btn-off-now").addEventListener("click", async () => {
+  if (!await ask("Éteindre tout de suite ?", "Sans finir de brûler les granulés.", "Oui, éteindre", "Non")) return;
   action(api("/api/power", { method: "POST", body: { on: false, now: true } }), "Extinction demandée");
 });
 
@@ -284,15 +291,15 @@ function renderAlarm(s, a, wifiDown) {
   $("#alarm-local").textContent = local;
 }
 
-const RELIGHT_CHECK = "Rallumer le poêle à distance ?\n\nFaites-le seulement si vous êtes sûr que :\n"
+const RELIGHT_CHECK = "Faites-le seulement si vous êtes sûr que :\n"
   + "• le réservoir contient des granulés,\n• le brasier est vide (pas de granulés non brûlés),\n"
   + "• la porte et le cendrier sont fermés.\n\nSinon, allez d'abord vérifier sur place.";
-$("#btn-alarm-relight").addEventListener("click", () => {
-  if (!confirm(RELIGHT_CHECK)) return;
+$("#btn-alarm-relight").addEventListener("click", async () => {
+  if (!await ask("Rallumer le poêle ?", RELIGHT_CHECK, "Oui, rallumer", "Non", false)) return;
   action(api("/api/alarm/reset", { method: "POST", body: { relight: true } }), "Alarme réarmée, rallumage en cours");
 });
-$("#btn-alarm-reset").addEventListener("click", () => {
-  if (!confirm("Réarmer l'alarme sans rallumer le poêle ?")) return;
+$("#btn-alarm-reset").addEventListener("click", async () => {
+  if (!await ask("Réarmer l'alarme ?", "Le poêle ne sera pas rallumé.", "Oui, réarmer", "Non", false)) return;
   action(api("/api/alarm/reset", { method: "POST", body: { relight: false } }), "Alarme réarmée");
 });
 
@@ -481,46 +488,147 @@ $("#btn-refresh").addEventListener("click", async () => {
 });
 
 // ------------------------------------------------------------------ courbe
+let chartPoints = [];
+let chartRange = Number(localStorage.getItem("chartRange")) || 24;   // heures affichées
+const CHART = { W: 340, H: 190, L: 24, R: 4, T: 8, TB: 140, PB: 150, PH: 22 };  // TB : bas des températures ; PB…PB+PH : puissance
+
 async function loadHistory() {
-  let points = [];
-  try { points = await api("/api/history"); } catch { return; }
+  try { chartPoints = await api("/api/history"); } catch { return; }
+  drawChart();
+}
+
+const pad2 = (n) => String(n).padStart(2, "0");
+const JOURS = ["dim", "lun", "mar", "mer", "jeu", "ven", "sam"];
+
+/** Graduations de l'axe du temps selon la durée affichée. */
+function timeTicks(t0, t1) {
+  const span = t1 - t0;
+  const ticks = [];
+  if (span > 24 * 3600) {                                 // 7 jours : un trait par jour, à minuit
+    const d = new Date(t0 * 1000);
+    d.setHours(0, 0, 0, 0);
+    for (d.setDate(d.getDate() + 1); d.getTime() / 1000 <= t1; d.setDate(d.getDate() + 1)) {
+      ticks.push({ t: d.getTime() / 1000, label: `${JOURS[d.getDay()]} ${d.getDate()}`, day: true });
+    }
+    return ticks;
+  }
+  const step = span <= 3600 ? 600 : span <= 6 * 3600 ? 3600 : 3 * 3600;
+  const d = new Date(t0 * 1000);
+  d.setMinutes(0, 0, 0);
+  for (let t = d.getTime() / 1000; t <= t1; t += Math.min(step, 3600)) {
+    const x = new Date(t * 1000);
+    if (t < t0 || (step === 3 * 3600 && x.getHours() % 3)) continue;
+    ticks.push({ t, label: step >= 3600 ? `${pad2(x.getHours())}h` : `${pad2(x.getHours())}:${pad2(x.getMinutes())}`,
+      day: x.getHours() === 0 && x.getMinutes() === 0 });
+  }
+  return ticks;
+}
+
+function drawChart() {
   const svg = $("#chart");
-  const W = 340, H = 160, P = 22;
-  const since = Date.now() / 1000 - 24 * 3600;
-  points = points.filter((p) => p.t >= since);
+  const { W, H, L, R, T, TB, PB, PH } = CHART;
+  document.querySelectorAll("#chart-range button").forEach((b) => b.classList.toggle("on", Number(b.dataset.range) === chartRange));
+  const t1 = Date.now() / 1000, t0 = t1 - chartRange * 3600;
+  const points = chartPoints.filter((p) => p.t >= t0 - 600);
   if (points.length < 2) {
-    svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" fill="#888" font-size="12" text-anchor="middle">La courbe se remplit au fil des heures…</text>`;
+    svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" fill="#888" font-size="12" text-anchor="middle">La courbe se remplit au fil du temps…</text>`;
+    $("#chart-read").textContent = "";
     return;
   }
-  const vals = points.flatMap((p) => [p.room, p.ext, p.goal, p.out]).filter((v) => v != null);
+  const inView = points.filter((p) => p.t >= t0);
+  const vals = (inView.length ? inView : points).flatMap((p) => [p.room, p.ext, p.goal, p.out]).filter((v) => v != null);
   $("#legend-out").classList.toggle("hidden", !points.some((p) => p.out != null));
-  let lo = Math.floor(Math.min(...vals) - 1), hi = Math.ceil(Math.max(...vals) + 1);
-  const t0 = points[0].t, t1 = points[points.length - 1].t;
-  const x = (t) => P + ((t - t0) / Math.max(1, t1 - t0)) * (W - P - 4);
-  const y = (v) => H - 16 - ((v - lo) / (hi - lo)) * (H - 26);
-  const line = (key, color, dash = "") => {
-    let d = "", pen = false;
+  $("#legend-ext").classList.toggle("hidden", !points.some((p) => p.ext != null));
+  const lo = Math.floor(Math.min(...vals) - 0.5), hi = Math.ceil(Math.max(...vals) + 0.5);
+  const x = (t) => L + ((t - t0) / (t1 - t0)) * (W - L - R);
+  const y = (v) => TB - ((v - lo) / Math.max(1, hi - lo)) * (TB - T);
+  const gapMax = chartRange <= 6 ? 5 * 60 : 16 * 60;          // trou dans les mesures : on coupe la ligne
+  const line = (key, color, width = 2, dash = "") => {
+    let d = "", prev = null;
     for (const p of points) {
-      if (p[key] == null) { pen = false; continue; }
-      d += `${pen ? "L" : "M"}${x(p.t).toFixed(1)},${y(p[key]).toFixed(1)}`;
-      pen = true;
+      if (p[key] == null) { prev = null; continue; }
+      const jump = !prev || p.t - prev.t > gapMax;
+      d += `${jump ? "M" : "L"}${x(Math.max(p.t, t0)).toFixed(1)},${y(p[key]).toFixed(1)}`;
+      prev = p;
     }
-    return d ? `<path d="${d}" fill="none" stroke="${color}" stroke-width="2.2" ${dash}/>` : "";
+    return d ? `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round" ${dash}/>` : "";
   };
-  let bands = "";
-  for (let i = 0; i < points.length - 1; i++) {
-    if (points[i].on) bands += `<rect x="${x(points[i].t)}" y="0" width="${x(points[i + 1].t) - x(points[i].t) + 0.5}" height="${H - 16}" fill="#f07c1e" opacity=".08"/>`;
-  }
-  let grid = "";
-  for (let v = lo; v <= hi; v += Math.max(1, Math.round((hi - lo) / 4))) {
-    grid += `<line x1="${P}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#2c2c33"/><text x="2" y="${y(v) + 4}" fill="#777" font-size="10">${v}°</text>`;
-  }
-  const hours = [t0, (t0 + t1) / 2, t1].map((t) => {
-    const d = new Date(t * 1000);
-    return `<text x="${x(t)}" y="${H - 3}" fill="#777" font-size="10" text-anchor="middle">${String(d.getHours()).padStart(2, "0")}h${String(d.getMinutes()).padStart(2, "0")}</text>`;
+  // périodes de marche (une bande par période)
+  let bands = "", start = null;
+  points.forEach((p, i) => {
+    const next = points[i + 1];
+    if (p.on && start == null) start = p.t;
+    if (start != null && (!next || !next.on || next.t - p.t > gapMax)) {
+      const end = next && next.t - p.t <= gapMax ? next.t : p.t;
+      bands += `<rect x="${x(Math.max(start, t0)).toFixed(1)}" y="${T}" width="${Math.max(0.5, x(end) - x(Math.max(start, t0))).toFixed(1)}" height="${TB - T}" fill="#f07c1e" opacity=".08"/>`;
+      start = null;
+    }
   });
-  svg.innerHTML = bands + grid + hours.join("") + line("goal", "#8bc34a", 'stroke-dasharray="5 4"') + line("out", "#b0b0bb", 'stroke-dasharray="2 3"') + line("room", "#f07c1e") + line("ext", "#4fc3f7");
+  // puissance réelle, en bas (marches 0 à 5)
+  let pw = "";
+  points.forEach((p, i) => {
+    const next = points[i + 1];
+    if (!p.power || !next || next.t - p.t > gapMax) return;
+    const h = (Math.min(5, p.power) / 5) * PH;
+    pw += `<rect x="${x(Math.max(p.t, t0)).toFixed(1)}" y="${(PB + PH - h).toFixed(1)}" width="${Math.max(0.3, x(next.t) - x(Math.max(p.t, t0))).toFixed(1)}" height="${h.toFixed(1)}" fill="#c0392b" opacity=".75"/>`;
+  });
+  // grilles
+  let grid = "";
+  const vstep = hi - lo > 8 ? 2 : 1;
+  for (let v = lo; v <= hi; v += vstep) {
+    grid += `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" stroke="#2c2c33"/>`
+      + `<text x="2" y="${(y(v) + 3.5).toFixed(1)}" fill="#888" font-size="9.5">${v}°</text>`;
+  }
+  for (const k of timeTicks(t0, t1)) {
+    const xx = x(k.t).toFixed(1);
+    grid += `<line x1="${xx}" x2="${xx}" y1="${T}" y2="${PB + PH}" stroke="${k.day ? "#4a4a55" : "#2c2c33"}"/>`
+      + `<text x="${xx}" y="${TB + 8.5}" fill="#888" font-size="9" text-anchor="middle">${k.label}</text>`;
+  }
+  grid += `<line x1="${L}" x2="${W - R}" y1="${PB + PH}" y2="${PB + PH}" stroke="#2c2c33"/>`;
+  svg.innerHTML = bands + grid + pw
+    + line("goal", "#8bc34a", 1.8, 'stroke-dasharray="5 4"') + line("out", "#b0b0bb", 1.5, 'stroke-dasharray="2 3"')
+    + line("room", "#f07c1e", chartRange <= 6 ? 2 : 1.6) + line("ext", "#4fc3f7", 2.2)
+    + `<line id="chart-cursor" y1="${T}" y2="${PB + PH}" stroke="#fff" stroke-width="1" opacity="0" />`;
+  showReading(inView[inView.length - 1] || points[points.length - 1], false);
 }
+
+/** Valeurs à l'heure touchée. */
+function showReading(p, cursor = true) {
+  if (!p) return;
+  const d = new Date(p.t * 1000);
+  const when = chartRange > 24 ? `${JOURS[d.getDay()]} ${d.getDate()} · ` : "";
+  const parts = [`<b>${when}${pad2(d.getHours())}:${pad2(d.getMinutes())}</b>`];
+  if (p.room != null) parts.push(`sonde ${fmt(p.room)}°`);
+  if (p.ext != null) parts.push(`thermo ${fmt(p.ext)}°`);
+  parts.push(p.goal != null ? `objectif ${fmt(p.goal)}°` : "arrêt prévu");
+  parts.push(p.on ? `puissance ${p.power || 0}` : "éteint");
+  if (p.flue != null) parts.push(`fumées ${Math.round(p.flue)}°`);
+  if (p.out != null) parts.push(`dehors ${fmt(p.out)}°`);
+  $("#chart-read").innerHTML = parts.join(" · ");
+  const c = $("#chart-cursor");
+  if (c && cursor) {
+    const t1 = Date.now() / 1000, t0 = t1 - chartRange * 3600;
+    const xx = CHART.L + ((Math.max(p.t, t0) - t0) / (t1 - t0)) * (CHART.W - CHART.L - CHART.R);
+    c.setAttribute("x1", xx); c.setAttribute("x2", xx); c.setAttribute("opacity", ".6");
+  }
+}
+
+function chartTouch(ev) {
+  const box = $("#chart").getBoundingClientRect();
+  const fx = ((ev.clientX - box.left) / box.width) * CHART.W;
+  const t1 = Date.now() / 1000, t0 = t1 - chartRange * 3600;
+  const t = t0 + ((fx - CHART.L) / (CHART.W - CHART.L - CHART.R)) * (t1 - t0);
+  let best = null;
+  for (const p of chartPoints) if (p.t >= t0 && (!best || Math.abs(p.t - t) < Math.abs(best.t - t))) best = p;
+  showReading(best);
+}
+$("#chart").addEventListener("pointerdown", chartTouch);
+$("#chart").addEventListener("pointermove", (e) => { if (e.buttons || e.pointerType === "touch") chartTouch(e); });
+document.querySelectorAll("#chart-range button").forEach((b) => b.addEventListener("click", () => {
+  chartRange = Number(b.dataset.range);
+  localStorage.setItem("chartRange", chartRange);
+  drawChart();
+}));
 
 // --------------------------------------------------------------- programme
 function minutes(hhmm) { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; }
@@ -583,8 +691,10 @@ function renderProgram() {
     el.querySelector(".t-end").addEventListener("change", (e) => { if (e.target.value) { slot.end = e.target.value; renderWeek(); } });
     el.querySelector(".t-minus").addEventListener("click", () => { slot.temp = Math.max(5, slot.temp - 0.5); renderProgram(); });
     el.querySelector(".t-plus").addEventListener("click", () => { slot.temp = Math.min(35, slot.temp + 0.5); renderProgram(); });
-    el.querySelector(".delete-btn").addEventListener("click", () => {
-      if (confirm("Supprimer ce créneau ?")) { program.slots.splice(idx, 1); renderProgram(); }
+    el.querySelector(".delete-btn").addEventListener("click", async () => {
+      if (await ask("Supprimer ce créneau ?", `${slot.start} – ${slot.end} · ${fmt(slot.temp)} °C`, "Oui, supprimer", "Non")) {
+        program.slots.splice(idx, 1); renderProgram();
+      }
     });
     box.appendChild(el);
   });
@@ -608,7 +718,7 @@ $("#outside-plus").addEventListener("click", () => { program.outside.temp = Math
 $("#btn-save-program").addEventListener("click", async () => {
   const bad = program.slots.find((s) => s.enabled && s.days.length === 0);
   if (bad) return toast("Choisissez au moins un jour pour chaque créneau", true);
-  if (!program.enabled && confirm("Activer la programmation automatique maintenant ?")) program.enabled = true;
+  if (!program.enabled && await ask("Activer la programmation ?", "Le poêle suivra ces horaires automatiquement.", "Oui, activer", "Plus tard", false)) program.enabled = true;
   const res = await action(api("/api/settings", { method: "PUT", body: { program } }), "Programme enregistré ✔");
   if (res) { applySettings(res); refreshState(); }
 });
@@ -1022,8 +1132,8 @@ document.querySelectorAll("[data-flame]").forEach((b) => b.addEventListener("cli
 $("#btn-purge").addEventListener("click", () =>
   action(api("/api/purge", { method: "POST" }), "Décrassage lancé"));
 
-$("#btn-cleaned").addEventListener("click", () => {
-  if (confirm("Le poêle vient d'être nettoyé ? L'appli repart d'une nouvelle référence pour les fumées.")) {
+$("#btn-cleaned").addEventListener("click", async () => {
+  if (await ask("Le poêle vient d'être nettoyé ?", "L'appli repart d'une nouvelle référence pour les fumées.", "Oui", "Non", false)) {
     action(api("/api/efficiency/cleaned", { method: "POST" }), "Noté : nouvelle référence");
   }
 });
@@ -1195,7 +1305,10 @@ async function buildReport() {
   for (const j of journal.slice(-60)) out.push(`${hm(j.t)} ${j.text}`);
   out.push("", "--- 24 h (toutes les 5 min) : heure sonde thermo objectif puissance fumées dehors marche ---");
   const since = Date.now() / 1000 - 24 * 3600;
+  let lastT = 0;
   for (const h of hist.filter((x) => x.t >= since)) {
+    if (h.t - lastT < 290) continue;                      // un point toutes les 5 min suffit
+    lastT = h.t;
     const v = (x) => (x == null ? "-" : Math.round(x * 10) / 10);
     out.push([hm(h.t), v(h.room), v(h.ext), v(h.goal), h.power ?? "-", v(h.flue), v(h.out), h.on ? 1 : 0].join(" "));
   }
@@ -1219,3 +1332,29 @@ $("#btn-export").addEventListener("click", async () => {
     toast("Copie impossible : " + err.message, true);
   }
 });
+
+// ------------------------------------------------- confirmation (fenêtre de l'appli)
+/** Fenêtre de confirmation de l'appli (celle du navigateur ne s'affiche pas toujours dans l'appli Android). */
+function ask(title, text, yes = "Oui", no = "Non", danger = true) {
+  return new Promise((resolve) => {
+    const box = $("#ask");
+    $("#ask-title").textContent = title;
+    $("#ask-text").textContent = text || "";
+    const ok = $("#ask-yes"), ko = $("#ask-no");
+    ok.textContent = yes;
+    ko.textContent = no;
+    ok.className = "wide-btn " + (danger ? "danger" : "primary");
+    const done = (v) => {
+      box.classList.add("hidden");
+      document.body.classList.remove("sheet-open");
+      ok.onclick = ko.onclick = box.onclick = null;
+      resolve(v);
+    };
+    ok.onclick = () => done(true);
+    ko.onclick = () => done(false);
+    box.onclick = (e) => { if (e.target === box) done(false); };
+    box.classList.remove("hidden");
+    document.body.classList.add("sheet-open");
+    ko.focus();
+  });
+}

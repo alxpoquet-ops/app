@@ -863,6 +863,19 @@ def test_slot_end_stops_on_time(service):
     assert auto.burnout and stove.backend.status == 4
 
 
+def test_no_ignition_just_before_slot_end(service):
+    """Pas d'allumage si le créneau finit dans moins de 30 min (l'allumage seul prend 15-20 min)."""
+    stove, thermometer, auto, store = service
+    now = dt.datetime.now()
+    hm = lambda m: (now + dt.timedelta(minutes=m)).strftime("%H:%M")  # noqa: E731
+    _eco_service(service, [{"id": "x", "enabled": True, "days": list(range(7)), "start": hm(-60), "end": hm(20), "temp": 20}],
+                 now_status=0, room=17)
+    assert not stove.is_on() and auto.journal[-1]["text"].startswith("Allumage annulé")
+    _eco_service(service, [{"id": "x", "enabled": True, "days": list(range(7)), "start": hm(-60), "end": hm(90), "temp": 21}],
+                 now_status=0, room=17)
+    assert stove.backend.status != 0
+
+
 def test_pi_power_is_smooth(tmp_path):
     """Régulation PI : puissance qui compense les pertes, corrigée selon l'écart, sans tout-ou-rien."""
     eff = Efficiency(Store(str(tmp_path)))
@@ -881,3 +894,18 @@ def test_pi_power_is_smooth(tmp_path):
     # trop chaud : on redescend sous la puissance de maintien
     eff.pi_reset()
     assert eff.pi_power(21, 22.5, now=t)["power"] <= max(1, round(hold))
+
+
+def test_history_fine_and_obsolete_settings(service):
+    """Courbe : 5 min sur 7 jours, 1 min sur les 6 dernières heures ; anciens réglages effacés."""
+    stove, thermometer, auto, store = service
+    now = int(time.time())
+    auto.history = [{"t": now - 3600 * k} for k in range(30, 0, -1)]
+    auto.fine = [{"t": now - 60 * k} for k in range(120, 0, -1)]
+    view = auto.history_view()
+    assert [p["t"] for p in view] == sorted(p["t"] for p in view)
+    assert len([p for p in view if p["t"] >= now - 7200]) == 120 and view[0]["t"] == now - 30 * 3600
+    raw = store.settings()
+    raw["economy"]["early_stop"] = True
+    store.save("settings", raw)
+    assert "early_stop" not in store.settings()["economy"]

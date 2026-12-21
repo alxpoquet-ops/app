@@ -171,14 +171,21 @@
       </div>
 
       <div class="card">
-        <div class="card-title">📈 Dernières 24 heures</div>
-        <svg id="chart" viewBox="0 0 340 160" preserveAspectRatio="none"></svg>
+        <div class="card-title">📈 Courbe</div>
+        <div id="chart-range" class="seg">
+          <button data-range="1">1 h</button><button data-range="6">6 h</button>
+          <button data-range="24">24 h</button><button data-range="168">7 jours</button>
+        </div>
+        <svg id="chart" viewBox="0 0 340 190" preserveAspectRatio="none"></svg>
+        <div id="chart-read" class="chart-read"></div>
         <div class="legend">
           <span><i style="background:#f07c1e"></i>Sonde poêle</span>
-          <span><i style="background:#4fc3f7"></i>Thermomètre</span>
+          <span id="legend-ext" class="hidden"><i style="background:#4fc3f7"></i>Thermomètre</span>
           <span><i style="background:#8bc34a"></i>Objectif</span>
           <span id="legend-out" class="hidden"><i style="background:#b0b0bb"></i>Extérieur</span>
+          <span><i style="background:#c0392b"></i>Puissance (bas)</span>
         </div>
+        <p class="muted small">Touchez la courbe pour lire une heure précise.</p>
       </div>
 
       <div class="card" id="sensors-card">
@@ -513,6 +520,14 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
+  <div id="ask" class="ask-backdrop hidden">
+    <div class="ask" role="alertdialog" aria-labelledby="ask-title">
+      <div id="ask-title" class="ask-title"></div>
+      <div id="ask-text" class="ask-text"></div>
+      <button id="ask-yes" class="wide-btn danger"></button>
+      <button id="ask-no" class="wide-btn secondary"></button>
+    </div>
+  </div>
   <div id="sheet" class="sheet-backdrop hidden">
     <div class="sheet" role="dialog" aria-label="Réglages du poêle">
       <div class="sheet-handle"></div>

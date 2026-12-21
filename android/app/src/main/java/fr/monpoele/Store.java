@@ -103,8 +103,14 @@ final class Store {
         }
     }
 
+    /** Réglages d'anciennes versions, devenus inutiles (arrêt anticipé, préchauffage appris). */
+    static final String[] OBSOLETE_ECONOMY = {"early_stop", "max_early_stop_minutes", "max_preheat_minutes"};
+
     JSONObject settings() {
-        return merge(defaultSettings(), object("settings"));
+        JSONObject s = merge(defaultSettings(), object("settings"));
+        JSONObject eco = s.optJSONObject("economy");
+        if (eco != null) for (String old : OBSOLETE_ECONOMY) eco.remove(old);
+        return s;
     }
 
     void saveSettings(JSONObject s) {

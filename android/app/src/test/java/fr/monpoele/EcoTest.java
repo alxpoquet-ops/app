@@ -693,6 +693,18 @@ public class EcoTest {
     }
 
     @Test
+    public void noIgnitionJustBeforeSlotEnd() throws Exception {
+        java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("HH:mm");
+        LocalDateTime n = LocalDateTime.now();
+        Object[] x = service("[" + slot(n.minusMinutes(60).format(f), n.plusMinutes(20).format(f), 20) + "]", 0, 17);
+        Automation a = (Automation) x[1];
+        assertFalse(((Stove) x[0]).isOn());
+        assertTrue(a.journalCopy().toString(), a.journalCopy().getJSONObject(a.journalCopy().length() - 1).getString("text").startsWith("Allumage annulé"));
+        x = service("[" + slot(n.minusMinutes(60).format(f), n.plusMinutes(90).format(f), 21) + "]", 0, 17);
+        assertTrue(((DemoStove) x[2]).status() != 0);              // créneau encore long : allumage
+    }
+
+    @Test
     public void piPowerIsSmooth() throws Exception {
         Efficiency eff = new Efficiency(store);
         eff.limits = new double[]{1, 5, 0.6, 2.0};
