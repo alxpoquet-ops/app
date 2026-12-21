@@ -331,7 +331,7 @@ def validate_economy(e: dict) -> dict:
     return {
         "auto_power": bool(e.get("auto_power", True)),
         "anticipate": bool(e.get("anticipate", True)),
-        "max_preheat_minutes": int(_clamp(e.get("max_preheat_minutes", 240), 0, 360)),
+        "preheat_minutes": int(_clamp(e.get("preheat_minutes", 90), 0, 360)),
         "min_pause_minutes": int(_clamp(e.get("min_pause_minutes", 60), 0, 240)),
         "pause_drop": _clamp(e.get("pause_drop", 2), 0, 6),
         "kg_per_hour_min": kg_min,

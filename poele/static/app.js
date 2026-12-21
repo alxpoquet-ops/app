@@ -209,7 +209,7 @@ function render() {
     $("#program-next").textContent = "Activez-la dans l'onglet Programme.";
   }
   $("#btn-resume").classList.toggle("hidden", !a.override);
-  const ecoText = { preheat: "⏰ Préchauffage intelligent : allumé juste ce qu'il faut pour être à l'heure",
+  const ecoText = { preheat: "⏰ Préchauffage : allumé en avance pour être chaud au début du créneau",
     pause: "💤 Pause courte : le poêle reste au ralenti plutôt que de s'éteindre et se rallumer" }[a.eco_mode];
   $("#eco-note").classList.toggle("hidden", !ecoText);
   $("#eco-note").textContent = ecoText || "";
@@ -814,7 +814,7 @@ $("#wifi-step").addEventListener("click", async (e) => {
 // ---------------------------------------------------------------- économies
 const eur = (v) => (v == null ? "--" : Number(v).toFixed(2).replace(".", ","));
 const ECO_FIELDS = [
-  ["#eco-pause", "min_pause_minutes"], ["#eco-preheat", "max_preheat_minutes"],
+  ["#eco-pause", "min_pause_minutes"], ["#eco-preheat", "preheat_minutes"],
   ["#eco-burnout", "burnout_minutes"], ["#eco-mild-over", "mild_overshoot"],
   ["#eco-purge-hours", "purge_hours"], ["#eco-purge-min", "purge_minutes"],
   ["#eco-price", "bag_price"], ["#eco-bag", "bag_kg"], ["#eco-kgmin", "kg_per_hour_min"], ["#eco-kgmax", "kg_per_hour_max"],
@@ -875,10 +875,6 @@ function renderEco(e) {
   const m = l.model;
   if (m) {
     learned.push(["Précision du modèle", `${m.confidence} %${m.confidence < 50 ? " (en apprentissage)" : ""}`]);
-    const pf = state.automation.preheat_factor;
-    if (pf && Math.abs(pf - 1) > 0.02) {
-      learned.push(["Avance du préchauffage", `${pf > 1 ? "+" : ""}${fmt((pf - 1) * 100, 0)} % (corrigée d'après les arrivées)`]);
-    }
     if (m.loss_per_10 != null) learned.push(["Pertes de la maison", `${fmt(m.loss_per_10)} °C/h par 10 °C d'écart avec dehors`]);
     for (const g of m.gains) {
       learned.push([`Puissance ${g.level}`, `+${fmt(g.g)} °C/h${g.known ? " (mesuré)" : " (estimé)"}`]);

@@ -112,6 +112,11 @@ public class EcoTest {
         assertTrue(a.goal(MONDAY.withHour(8).withMinute(20)).getBoolean("on"));
         JSONObject pause = a.goal(MONDAY.withHour(8).withMinute(35));
         assertTrue(pause.getBoolean("on"));
+        assertEquals("preheat", pause.getString("eco"));          // créneau suivant plus chaud
+        assertEquals(21, pause.getDouble("temp"), 1e-9);
+        ((Stove) x[0]).values.put("temp_air_get", 21.0);           // déjà chaud : simple pause
+        pause = a.goal(MONDAY.withHour(8).withMinute(35));
+        assertTrue(pause.getBoolean("on"));
         assertEquals("pause", pause.getString("eco"));
         assertEquals(19, pause.getDouble("temp"), 1e-9);
     }

@@ -337,6 +337,9 @@ def test_no_early_stop_and_short_pause(service):
     # 8 h 30 → 9 h : 30 min de pause, poêle allumé → on le garde au ralenti
     assert auto.goal(MONDAY.replace(hour=8, minute=20))["on"] is True     # pas d'arrêt anticipé avant une pause
     pause = auto.goal(MONDAY.replace(hour=8, minute=35))
+    assert pause["on"] is True and pause["eco"] == "preheat" and pause["temp"] == 21   # créneau suivant plus chaud
+    stove.values["temp_air_get"] = 21                                                   # déjà chaud : simple pause
+    pause = auto.goal(MONDAY.replace(hour=8, minute=35))
     assert pause["on"] is True and pause["eco"] == "pause" and pause["temp"] == 19
 
 

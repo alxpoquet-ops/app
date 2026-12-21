@@ -158,7 +158,7 @@ pour brûler le moins de granulés possible :
 | Automatisme | Ce qu'il fait |
 |---|---|
 | ⚡ **Puissance automatique** | L'appli simule les 90 prochaines minutes pour chaque puissance et garde celle qui tient la pièce au plus près de l'objectif pour le moins de granulés (voir « Au degré près »). À petite puissance les fumées sortent moins chaudes : moins de chaleur perdue dans le conduit. Au plus un changement par demi-heure. |
-| ⏰ **Préchauffage intelligent** | L'appli mesure à quelle vitesse votre maison se réchauffe (°C par heure) et allume **juste assez tôt** pour être à la bonne température à l'heure du créneau, ni trop tôt, ni trop tard. |
+| ⏰ **Préchauffage** | Le poêle s'allume **1 h 30 avant le début** d'un créneau (durée réglable), sauf si la pièce est déjà à température. |
 | 🕚 **Arrêt à l'heure pile** | Jusqu'à la dernière minute du créneau, la pièce est tenue à la bonne température. À l'heure de fin, le poêle s'éteint tout de suite ; il souffle ensuite les braises pendant son extinction. |
 | 💤 **Pas de rallumage inutile** | Si deux créneaux sont séparés de moins d'une heure, le poêle reste au ralenti (2 °C de moins) au lieu de s'éteindre et se rallumer. Un allumage consomme (résistance d'environ 300 W, granulés brûlés à faible rendement) et use la bougie. |
 | 🧹 **Surveillance de l'encrassement** | La température des fumées est mémorisée à chaque puissance. Si elle monte de 15 °C par rapport à la référence, l'appli conseille un nettoyage. Après nettoyage, appuyez sur « J'ai nettoyé le poêle ». |
@@ -174,8 +174,7 @@ L'appli apprend toute seule comment votre maison se comporte, sans Internet ni a
 Elle s'en sert pour :
 
 - choisir **la puissance la plus basse** qui couvre les pertes et rattrape l'écart en une heure environ ;
-- **allumer juste à temps** d'après la **météo prévue** à l'heure du créneau (prévisions horaires
-  Open-Meteo, si une ville est indiquée) : plus tôt quand il gèlera, plus tard quand il fera doux ;
+- tenir compte de la **météo prévue** (prévisions horaires Open-Meteo, si une ville est indiquée) ;
 - afficher **l'heure où la pièce sera chaude** (« 21 °C prévus vers 19:14 ») ;
 - repérer l'**intersaison**, quand même la puissance 1 apporte plus que les pertes.
 
@@ -192,12 +191,13 @@ Le rendement est **indicatif** : il est calculé à partir de la température de
 
 ## ⏰ À la bonne température, pile à l'heure
 
-Vous dites « de 7 h à 9 h, 20 °C » : à 7 h, la pièce doit être à 20 °C. L'appli calcule quand allumer
-d'après la température de la pièce, la puissance réelle du poêle et la **météo prévue à 7 h**
-(indiquez votre ville : une carte vous la demande sur l'accueil). Le programme affiche « Allumage
-prévu vers 5 h 40 pour 20 °C à 7 h ». À chaque créneau, elle vérifie si la pièce était à température :
-**trop froid → elle allumera plus tôt la prochaine fois ; prête trop en avance → un peu plus tard**.
-Le préchauffage peut aller jusqu'à 4 h d'avance (réglable jusqu'à 6 h).
+Vous dites « de 7 h à 9 h, 20 °C » : le poêle s'allume **1 h 30 avant**, à 5 h 30, pour que la pièce
+soit chaude à 7 h. Si la pièce est déjà à 20 °C, il ne s'allume pas. Le programme affiche « Allumage
+prévu vers 5:30 pour 20 °C à 7:00 ». À 7 h, le journal note la température atteinte. Si c'est trop
+juste ou trop tôt pour votre maison, changez la durée dans Économies → Avancé
+(« Préchauffage : allumer avant le début »).
+
+À l'heure de fin (9 h), le poêle s'éteint pile à l'heure.
 
 ## 🔁 Ordres vérifiés
 

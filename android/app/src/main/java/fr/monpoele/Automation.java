@@ -370,14 +370,13 @@ final class Automation implements Stove.Listener {
         Double upTemp = Num.opt(upcoming, "temp");
         boolean stoveOn = stove.isOn();
 
-        // 1) Préchauffage : démarrer juste assez tôt pour être à température à l'heure.
+        // 1) Préchauffage : allumer un temps fixe avant le créneau (1 h 30 par défaut, réglable),
+        //    sauf si la pièce est déjà à température.
         boolean warmer = Boolean.TRUE.equals(upOn) && upTemp != null
             && (Boolean.FALSE.equals(curOn) || curTemp == null || curTemp < upTemp - 0.4);
         if (eco.optBoolean("anticipate", true) && warmer) {
             Double lead = null;
-            if (room != null && room < upTemp - 0.3) {
-                lead = Math.min(eco.optDouble("max_preheat_minutes", 240), efficiency.preheatMinutes(upTemp - room, stoveOn, room, atTs));
-            }
+            if (room == null || room < upTemp - 0.3) lead = eco.optDouble("preheat_minutes", 90);
             boolean latched = preheatFor != null && preheatFor == atTs;
             if (latched || (lead != null && left <= lead)) {
                 if (commit && !latched) {
@@ -959,7 +958,7 @@ final class Automation implements Stove.Listener {
         }
     }
 
-    /** À l'heure du créneau : la température est-elle atteinte ? L'avance se corrige toute seule. */
+    /** À l'heure du créneau : la température atteinte est notée dans le journal. */
     private void checkPreheat() throws Exception {
         double[] e = preheatEval;
         if (e == null) return;
@@ -971,8 +970,8 @@ final class Automation implements Stove.Listener {
         }
         preheatEval = null;
         if (now - e[0] > 900) return; // trou dans les mesures : pas de bilan
-        Double early = Double.isNaN(e[3]) ? null : (e[0] - e[3]) / 60;
-        action(efficiency.recordPreheat(e[1], room, early, e[2]));
+        action("Préchauffage : " + Num.fr(room == null ? null : Math.round(room * 10) / 10.0) + " °C à " + hhmmSeconds(e[0])
+            + " pour un objectif de " + Num.fr(e[1]) + " °C");
     }
 
     /** « Allumage prévu vers 05:40 pour 20 °C à 07:00 » (programme actif, créneau plus chaud à venir). */
@@ -992,8 +991,7 @@ final class Automation implements Stove.Listener {
         double atTs = epoch(at);
         if (preheatFor != null && preheatFor == atTs) return "Préchauffage en cours pour " + Num.fr(target) + " °C à " + hhmm(at);
         if (room >= target - 0.3) return null;
-        double lead = Math.min(eco().optDouble("max_preheat_minutes", 240),
-            efficiency.preheatMinutes(target - room, stove.isOn(), room, atTs));
+        double lead = eco().optDouble("preheat_minutes", 90);
         LocalDateTime start = at.minusSeconds((long) (lead * 60));
         String day = start.toLocalDate().equals(now.toLocalDate()) ? "" : "demain ";
         return "Allumage prévu " + day + "vers " + hhmm(start) + " pour " + Num.fr(target) + " °C à " + hhmm(at);

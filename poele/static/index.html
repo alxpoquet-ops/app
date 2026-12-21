@@ -78,8 +78,8 @@
 
       <div id="city-card" class="card city-card hidden">
         <div class="card-title">📍 Où habitez-vous ?</div>
-        <p class="muted small">Avec votre ville, l'appli regarde la météo prévue et allume le poêle plus tôt
-          quand il gèle, pour que la pièce soit à la bonne température pile à l'heure.</p>
+        <p class="muted small">Avec votre ville, l'appli connaît la température dehors et la météo prévue, et
+          règle la puissance au plus juste.</p>
         <div class="city-row"><input type="text" id="city-input" maxlength="60" placeholder="ex. Lyon">
           <button id="city-save" class="wide-btn primary">OK</button></div>
       </div>
@@ -304,8 +304,8 @@
           <input type="checkbox" id="eco-auto-power" class="switch">
         </label>
         <label class="toggle-row">
-          <span><b>⏰ Préchauffage intelligent</b><br>
-            <span class="muted small">Allume juste ce qu'il faut avant un créneau</span></span>
+          <span><b>⏰ Préchauffage</b><br>
+            <span class="muted small">Allume 1 h 30 avant le début d'un créneau (durée réglable plus bas)</span></span>
           <input type="checkbox" id="eco-anticipate" class="switch">
         </label>
         <label class="toggle-row">
@@ -345,7 +345,7 @@
           <label>Fin de chauffe avant arrêt (min)<input type="number" id="eco-burnout" min="0" max="45" step="5"></label>
           <label>Intersaison : dépassement toléré (°C)<input type="number" id="eco-mild-over" min="0.3" max="3" step="0.1"></label>
           <label>Pause minimale avant d'éteindre (min)<input type="number" id="eco-pause" min="0" max="240" step="5"></label>
-          <label>Préchauffage maximum (min)<input type="number" id="eco-preheat" min="0" max="360" step="5"></label>
+          <label>Préchauffage : allumer avant le début (min)<input type="number" id="eco-preheat" min="0" max="360" step="5"></label>
           <label>Prix d'un sac (€)<input type="number" id="eco-price" min="0" max="50" step="0.1"></label>
           <label>Poids d'un sac (kg)<input type="number" id="eco-bag" min="5" max="30" step="1"></label>
           <label>Granulés/h puissance mini (kg)<input type="number" id="eco-kgmin" min="0.1" max="3" step="0.1"></label>

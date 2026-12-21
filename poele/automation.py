@@ -299,13 +299,13 @@ class Automation:
         up_on, up_temp = upcoming["on"], upcoming["temp"]
         stove_on = self.stove.is_on()
 
-        # 1) Préchauffage : démarrer juste assez tôt pour être à la bonne température à l'heure.
+        # 1) Préchauffage : allumer un temps fixe avant le créneau (1 h 30 par défaut, réglable),
+        #    sauf si la pièce est déjà à température.
         warmer = up_on and up_temp is not None and (cur_on is False or cur_temp is None or cur_temp < up_temp - 0.4)
         if eco.get("anticipate") and warmer:
             lead = None
-            if room is not None and room < up_temp - 0.3:
-                lead = min(float(eco.get("max_preheat_minutes", 120)),
-                           self.efficiency.preheat_minutes(up_temp - room, stove_on, room=room, at=at_ts))
+            if room is None or room < up_temp - 0.3:
+                lead = float(eco.get("preheat_minutes", 90))
             if self.preheat_for == at_ts or (lead is not None and left <= lead):
                 if commit and self.preheat_for != at_ts:
                     self.preheat_for = at_ts
@@ -644,7 +644,7 @@ class Automation:
                 self.off_check = None
 
     def _check_preheat(self):
-        """À l'heure du créneau : la température est-elle atteinte ? L'avance se corrige toute seule."""
+        """À l'heure du créneau : la température atteinte est notée dans le journal."""
         e = self.preheat_eval
         if not e:
             return
@@ -656,8 +656,8 @@ class Automation:
         self.preheat_eval = None
         if now - e["at"] > 900:
             return  # trou dans les mesures : pas de bilan
-        early = (e["at"] - e["reached"]) / 60 if e["reached"] else None
-        self._action(self.efficiency.record_preheat(e["target"], room, early, e["delta"]))
+        at = dt.datetime.fromtimestamp(e["at"]).strftime("%H:%M")
+        self._action(f"Préchauffage : {_fmt(room)} °C à {at} pour un objectif de {_fmt(e['target'])} °C")
 
     def preheat_plan(self):
         """« Allumage prévu vers 05:40 pour 20 °C à 07:00 » (programme actif, créneau plus chaud à venir)."""
@@ -676,8 +676,7 @@ class Automation:
             return f"Préchauffage en cours pour {_fmt(target)} °C à {at:%H:%M}"
         if room >= target - 0.3:
             return None
-        lead = min(float(self.eco.get("max_preheat_minutes", 240)),
-                   self.efficiency.preheat_minutes(target - room, self.stove.is_on(), room=room, at=at.timestamp()))
+        lead = float(self.eco.get("preheat_minutes", 90))
         start = at - dt.timedelta(minutes=lead)
         day = "" if start.date() == now.date() else "demain "
         return f"Allumage prévu {day}vers {start:%H:%M} pour {_fmt(target)} °C à {at:%H:%M}"
