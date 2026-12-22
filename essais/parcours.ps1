@@ -48,6 +48,7 @@ function Devant { Titre ([Essai.Win]::GetForegroundWindow()) }
 # Un vrai clic de souris au milieu du bouton : s'il est caché par autre chose, l'essai échoue.
 function Cliquer($nom, $titre = 'Tanière', $genre = 'Button', [switch]$Droit) {
   $b = Attendre "bouton « $nom »" { $e = Element $nom $genre $titre; if ($e -and $e.Current.IsEnabled -and -not $e.Current.IsOffscreen) { $e } }
+  Revenir
   $r = $b.Current.BoundingRectangle
   [Essai.Win]::SetCursorPos($r.X + $r.Width / 2, $r.Y + $r.Height / 2) | Out-Null
   Start-Sleep -Milliseconds 80
@@ -55,7 +56,15 @@ function Cliquer($nom, $titre = 'Tanière', $genre = 'Button', [switch]$Droit) {
   [Essai.Win]::mouse_event($bas, 0, 0, 0, 0); Start-Sleep -Milliseconds 40; [Essai.Win]::mouse_event($haut, 0, 0, 0, 0)
   Start-Sleep -Milliseconds 600
 }
-function Taper($t) { [Windows.Forms.SendKeys]::SendWait($t); Start-Sleep -Milliseconds 500 }
+function Taper($t) { Revenir; [Windows.Forms.SendKeys]::SendWait($t); Start-Sleep -Milliseconds 500 }
+function Touche($t) { [Essai.Win]::keybd_event($t, 0, 0, 0); [Essai.Win]::keybd_event($t, 0, 2, 0) }
+# Relancer Tanière la remet devant. Windows 11 le refuse à un programme lancé sans clic : la touche Alt lève ce verrou.
+function Revenir {
+  if ((Devant) -like '*Tanière*') { return }
+  Touche 0x12
+  Start-Process $Exe -Wait
+  Attendre 'Tanière devant' { (Devant) -like '*Tanière*' } | Out-Null
+}
 function Exiger($vrai, $quoi) { if (-not $vrai) { throw $quoi } }
 function Taniere { @(Get-Process Taniere -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0) }
 # La mémoire que montre le Gestionnaire des tâches, en Mo.
@@ -63,19 +72,26 @@ function Poids { $p = Taniere | Select-Object -First 1; if ($p) { [int]((Get-Cim
 # La première fois, Windows 11 pose ses propres questions en plein écran et ouvre son menu Démarrer, par-dessus tout.
 function Ecarter {
   Get-Process WWAHost -ErrorAction SilentlyContinue | Stop-Process -Force
-  if ((Devant) -in 'Search', 'Start') { [Essai.Win]::keybd_event(0x1B, 0, 0, 0); [Essai.Win]::keybd_event(0x1B, 0, 2, 0); Start-Sleep 1 }
+  if ((Devant) -in 'Search', 'Start') { Touche 0x1B; Start-Sleep 1 }
 }
-# La machine d'essai ouvre parfois ses propres fenêtres : relancer Tanière la remet devant.
-function Revenir { Start-Process $Exe -Wait; Attendre 'Tanière devant' { (Devant) -like '*Tanière*' } | Out-Null }
+# La machine d'essai ouvre parfois ses propres fenêtres, comme « wsl » : on note qui l'a fait.
+$script:vus = @{}
+function Intrus {
+  Get-CimInstance Win32_Process -Filter "Name = 'wsl.exe'" | Where-Object { -not $script:vus[$_.ProcessId] } | ForEach-Object {
+    $script:vus[$_.ProcessId] = $true
+    "      Intrus : $($_.CommandLine), lancé par $((Get-Process -Id $_.ParentProcessId -ErrorAction SilentlyContinue).Name) à $($_.CreationDate.ToString('HH:mm:ss'))"
+  }
+}
 function Etape($nom, [scriptblock]$f) {
   try {
     Ecarter
+    Intrus
     # Chaque étape part de Tanière devant, pour que la panne d'une étape n'en entraîne pas d'autres.
     if (Taniere) { Revenir }
     & $f
     "OK    $nom ($(Poids) Mo)"
   }
-  catch { $script:rates++; "RATÉ  $nom : $($_.Exception.Message) (ligne $($_.InvocationInfo.ScriptLineNumber)) ; devant : $(Devant)"; Photo "echec-$nom"; Taper '{ESC}' }
+  catch { $script:rates++; "RATÉ  $nom : $($_.Exception.Message) (ligne $($_.InvocationInfo.ScriptLineNumber)) ; devant : $(Devant)"; Photo "echec-$nom"; Intrus; try { if (Taniere) { Taper '{ESC}' } } catch { } }
 }
 
 if (Test-Path $donnees) { Remove-Item $donnees -Recurse -Force }
@@ -208,7 +224,7 @@ Etape 'Légèreté' {
   Start-Sleep 20; $p.Refresh()
   "      Devant : $(Poids) Mo, $([math]::Round($p.CPU - $avant, 2)) s de processeur en 20 s"
   # Le pire cas : des photos regardées juste avant de lancer un jeu.
-  Revenir; Cliquer 'Fichiers'; Start-Sleep 3; Cliquer 'Essai 1.jpg'; Start-Sleep 1; Taper '{ESC}'; Cliquer 'Accueil'
+  Cliquer 'Fichiers'; Start-Sleep 3; Cliquer 'Essai 1.jpg'; Start-Sleep 1; Taper '{ESC}'; Cliquer 'Accueil'
   $photos = Poids
   Start-Process notepad; Start-Sleep 8
   $p.Refresh(); $avant = $p.CPU; Start-Sleep 30; $p.Refresh()
