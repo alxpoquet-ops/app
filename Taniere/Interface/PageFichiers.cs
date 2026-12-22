@@ -202,7 +202,7 @@ namespace Taniere.Interface
                 titre.Children.Insert(0, Texte(endroit.Nom + (suite.Length > 0 ? " › " + suite : ""), 15, Normal, Doux));
             }
             titre.VerticalAlignment = VerticalAlignment.Center;
-            var retour = Bouton(Icones.Creer("retour", 28, Blanc), Panneau, 12, () => Remonter(), "Revenir au dossier d’avant");
+            var retour = UneFois(Bouton(Icones.Creer("retour", 28, Blanc), Panneau, 12, () => Remonter(), "Revenir au dossier d’avant"));
             retour.Width = retour.Height = 54;
             retour.Margin = new Thickness(0, 0, 18, 0);
             retour.Visibility = enHaut ? Visibility.Collapsed : Visibility.Visible;
@@ -292,7 +292,7 @@ namespace Taniere.Interface
             AutomationProperties.SetItemStatus(b, choisi ? "choisi" : "");
             b.MouseRightButtonUp += (_, x) => { x.Handled = true; enChoix = true; choix.Add(f.Chemin); DessinerPage(); };
             if (!f.EstDossier) Vignette(b, cadre, icone, f);
-            return b;
+            return UneFois(b);
         }
 
         private static int apercus;
@@ -326,11 +326,12 @@ namespace Taniere.Interface
 
         private void OuvrirAvecWindows(Element f)
         {
-            if (Ordinateur.Exemple) return;
+            if (Ordinateur.Exemple || EnRoute(f.Chemin, f.NomCourt)) return;
             Bureau.Remettre(); // les lecteurs de Windows en ont besoin
             try
             {
                 Logiciels.Demarrer(f.Chemin, null, Path.GetDirectoryName(f.Chemin));
+                lances[f.Chemin] = DateTime.Now;
                 Annoncer("Ouverture de " + f.NomCourt);
             }
             catch (Exception e) when (e is Win32Exception || e is IOException || e is InvalidOperationException)

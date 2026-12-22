@@ -54,7 +54,7 @@ namespace Taniere.Essais
             nue.Close();
             Passer(40);
             Peser("Accueil sans bouton");
-            f.Commencer(true);
+            f.Commencer();
             Passer(500);
             Peser("Accueil avec les boutons");
             Balayer();

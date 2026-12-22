@@ -35,6 +35,8 @@ namespace Taniere.Core
         [DataMember] public bool RouvrirApres { get; set; }
         [DataMember] public bool CouperBureau { get; set; }
         [DataMember] public bool Accueilli { get; set; }
+        /// <summary>Vrai une fois les boutiques de jeux fouillées. La toute première version ne savait pas le faire.</summary>
+        [DataMember] public bool JeuxCherches { get; set; }
         /// <summary>Dossiers ajoutés à la page Fichiers, comme ceux du NAS.</summary>
         [DataMember] public List<Endroit> Endroits { get; set; }
         [DataMember] public List<Changement> Changements { get; set; }

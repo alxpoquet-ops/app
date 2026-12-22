@@ -8,7 +8,8 @@ function Boutons { @((Get-Content "$donnees\reglages.json" -Raw -Encoding UTF8 |
 # Vrai si une seule Tanière tourne, et que c'est celle-là.
 function Seule($programme) { $p = @(Get-Process Taniere -ErrorAction SilentlyContinue); $p.Count -eq 1 -and $p[0].Path -eq $programme -and $p[0].MainWindowHandle -ne 0 }
 function Verifier-Reste {
-  Exiger ($avant.Count -gt 0 -and -not (Compare-Object $avant (Boutons))) "boutons avant : $($avant -join ', ') ; après : $((Boutons) -join ', ')"
+  $script:venus = @(Boutons | Where-Object { $_ -notin $avant })
+  Exiger ($avant.Count -gt 0 -and -not ($avant | Where-Object { $_ -notin @(Boutons) })) "boutons avant : $($avant -join ', ') ; après : $((Boutons) -join ', ')"
   Exiger ((Get-ItemProperty $allumage).Taniere -eq "`"$installee`"") "à l'allumage : $((Get-ItemProperty $allumage).Taniere)"
 }
 # Ferme Tanière et attend que Windows ait vraiment lâché son fichier.
@@ -19,6 +20,7 @@ function Arreter {
   if (Test-Path "$donnees\journal.txt") { '--- journal'; Get-Content "$donnees\journal.txt" -Encoding UTF8 }
 }
 if ((Test-Path $donnees) -or (Test-Path $installee)) { throw 'Une Tanière est déjà passée ici' }
+if (-not (Test-Path $allumage)) { New-Item $allumage | Out-Null }
 
 Etape 'La toute première version' {
   Start-Process $Premiere
@@ -43,10 +45,13 @@ Etape 'La nouvelle prend sa place' {
   Start-Sleep 2
   Photo 'installee'
   Verifier-Reste
+  "      En plus : $($venus -join ', ')"
+  # La toute première ne savait pas fouiller les boutiques de jeux.
+  Exiger ($venus -contains 'steam:440' -and -not ($venus -like 'web:*')) 'les jeux des boutiques ne sont pas venus, ou bien plus que des jeux'
 }
 # Tout effacer, pour repartir d'un PC neuf.
 Arreter
-Remove-Item (Split-Path $installee), $donnees -Recurse -Force -ErrorAction SilentlyContinue
+Attendre 'le ménage' { Remove-Item (Split-Path $installee), $donnees -Recurse -Force -ErrorAction SilentlyContinue; -not (Test-Path $installee) -and -not (Test-Path $donnees) } 60 | Out-Null
 Remove-ItemProperty $allumage Taniere -ErrorAction SilentlyContinue
 
 Etape 'La version d''avant, installée' {
@@ -58,6 +63,7 @@ Etape 'La version d''avant, installée' {
   Attendre 'son accueil' { Element 'Claude' 'Button' } 40 | Out-Null
   Exiger ((Numero $installee) -eq (Numero $Precedente)) 'ce n''est pas la bonne version'
   $script:avant = Boutons
+  Verifier-Reste
   "      $(Numero $installee), $($avant.Count) boutons"
 }
 Etape 'Mettre à jour' {
@@ -72,6 +78,7 @@ Etape 'Mettre à jour' {
   Start-Sleep 2
   Photo 'a-jour'
   Verifier-Reste
+  Exiger ($venus.Count -eq 0) "venu en plus : $($venus -join ', ')"
   "      $(Numero $installee)"
 }
 Arreter

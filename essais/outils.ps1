@@ -32,7 +32,12 @@ function Photo($nom) {
 }
 function Attendre([string]$quoi, [scriptblock]$f, [int]$s = 20) {
   $fin = (Get-Date).AddSeconds($s)
-  while ((Get-Date) -lt $fin) { $r = & $f; if ($r) { return $r }; Start-Sleep -Milliseconds 200 }
+  while ((Get-Date) -lt $fin) {
+    # Une fenêtre qui se ferme pendant qu'on la lit rend une erreur : on regarde de nouveau.
+    try { $r = & $f } catch [Management.Automation.MethodInvocationException] { $r = $null }
+    if ($r) { return $r }
+    Start-Sleep -Milliseconds 200
+  }
   throw "Rien vu : $quoi"
 }
 function Est($quoi, $valeur) { New-Object Windows.Automation.PropertyCondition ($A::"${quoi}Property"), $valeur }
@@ -46,7 +51,7 @@ function Element($nom, $genre, $titre = 'Tanière') {
   $f.FindAll('Descendants', $c) | Sort-Object { -not $_.Current.IsEnabled } | Select-Object -First 1
 }
 # Un bouton dont on ne connaît que le début du nom, comme « Ouvert (2) ».
-function Bouton($modele) { (Fenetre).FindAll('Descendants', (Est ControlType ([Windows.Automation.ControlType]::Button))) | Where-Object { $_.Current.Name -match $modele } | Select-Object -First 1 }
+function Bouton($modele, $titre = 'Tanière') { (Fenetre $titre).FindAll('Descendants', (Est ControlType ([Windows.Automation.ControlType]::Button))) | Where-Object { $_.Current.Name -match $modele } | Select-Object -First 1 }
 function Titre($h) { $t = New-Object Text.StringBuilder 300; [Essai.Win]::GetWindowText($h, $t, 300) | Out-Null; $t.ToString() }
 function Devant { Titre ([Essai.Win]::GetForegroundWindow()) }
 # La fenêtre qui recevrait le clic à cet endroit de l'écran.
@@ -71,7 +76,14 @@ function Cliquer($nom, $titre = 'Tanière', $genre = 'Button', [switch]$Droit, [
 }
 function Taper($t) { Revenir; [Windows.Forms.SendKeys]::SendWait($t); Start-Sleep -Milliseconds 500 }
 function Touche($t) { [Essai.Win]::keybd_event($t, 0, 0, 0); [Essai.Win]::keybd_event($t, 0, 2, 0) }
-function Attendre-Devant { Attendre 'Tanière devant' { Reduire-Intrus; (Devant) -like '*Tanière*' } | Out-Null }
+# Ctrl + Alt + T, depuis n'importe quel logiciel.
+function Volet {
+  foreach ($t in 0x11, 0x12, 0x54) { [Essai.Win]::keybd_event($t, 0, 0, 0) }
+  foreach ($t in 0x54, 0x12, 0x11) { [Essai.Win]::keybd_event($t, 0, 2, 0) }
+  Attendre 'le volet' { $v = Fenetre 'Volet de Tanière'; $v -and -not $v.Current.IsOffscreen } | Out-Null
+  Start-Sleep 1
+}
+function Attendre-Devant { Attendre 'Tanière devant' { Ecarter; Reduire-Intrus; (Devant) -like '*Tanière*' } | Out-Null }
 # La machine Windows 11 ouvre d'elle-même une fenêtre « wsl » par-dessus tout, n'importe quand : on la réduit et on rend la place.
 function Reduire-Intrus {
   $h = [Essai.Win]::GetForegroundWindow()
@@ -82,7 +94,15 @@ function Reduire-Intrus {
 }
 # Ouvrir Tanière une seconde fois ramène la première à son accueil.
 function Relancer { Start-Process $Exe -Wait; Attendre-Devant }
-function Revenir { if ((Devant) -notlike '*Tanière*') { $t = Attendre 'Tanière' { Taniere }; [Essai.Win]::SetForegroundWindow(@($t)[0].MainWindowHandle) | Out-Null; Attendre-Devant } }
+function Revenir {
+  if ((Devant) -like '*Tanière*') { return }
+  $t = @(Attendre 'Tanière' { Taniere })
+  Attendre 'Tanière devant' {
+    Ecarter; Reduire-Intrus
+    if ((Devant) -notlike '*Tanière*') { [Essai.Win]::SetForegroundWindow($t[0].MainWindowHandle) | Out-Null; Start-Sleep -Milliseconds 200 }
+    (Devant) -like '*Tanière*'
+  } | Out-Null
+}
 function Exiger($vrai, $quoi) { if (-not $vrai) { throw $quoi } }
 function Taniere { @(Get-Process Taniere -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0) }
 # La mémoire que montre le Gestionnaire des tâches, en Mo.

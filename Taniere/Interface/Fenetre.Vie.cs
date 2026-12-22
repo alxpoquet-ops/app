@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -21,9 +20,9 @@ namespace Taniere.Interface
             if (questions.Children.Count == 0 && photo == null) Aller("Accueil");
         }
 
-        public async void Commencer(bool nouveau)
+        public async void Commencer()
         {
-            if (nouveau) await Composer();
+            if (!Reglages.JeuxCherches) await Composer();
             var retard = Installation.EnRetard;
             if (!retard && Reglages.Accueilli) return;
             // Sur un PC lent, la personne a peut-être déjà commencé autre chose : la question attend son tour.
@@ -32,15 +31,16 @@ namespace Taniere.Interface
             else Accueillir("Bienvenue dans Tanière", "Juste essayer", "Installer sur ce PC");
         }
 
-        /// <summary>Au tout premier lancement : cherche les jeux et les outils déjà installés.</summary>
+        /// <summary>Au tout premier lancement, ou une fois en venant d'une ancienne version : cherche les jeux et les outils déjà installés.</summary>
         private async Task Composer()
         {
             Annoncer("Je cherche tes jeux et tes outils…");
             finAnnonce.Stop(); // reste affiché jusqu'au bout, même sur un PC lent
-            var trouves = Catalogue.Composer(await LireInstallees() ?? new List<AppInstallee>());
-            // Ce que la personne a ajouté elle-même pendant ce temps reste.
-            trouves.AddRange(Reglages.Entrees.Where(a => trouves.All(t => t.Cible != a.Cible)).ToList());
-            Reglages.Entrees = trouves;
+            // Sur un accueil déjà rempli, seuls des jeux s'ajoutent : un outil absent a sûrement été retiré exprès.
+            var vide = Reglages.Entrees.Count == 0;
+            var lus = await LireInstallees();
+            Reglages.Entrees = Catalogue.Completer(Reglages.Entrees, Catalogue.Composer(lus ?? new List<AppInstallee>()), vide);
+            Reglages.JeuxCherches = lus != null;
             Enregistrer();
             Taire();
             Redessiner();

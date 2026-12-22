@@ -80,7 +80,7 @@ namespace Taniere
             f.WindowState = WindowState.Maximized;
             var volet = new Volet(f);
             if (!volet.Ecouter()) { Volet.Touches = "le raccourci (déjà pris par un autre logiciel)"; Journal.Noter("Raccourci du volet refusé"); }
-            f.Loaded += (_, __) => f.Commencer(lus == null);
+            f.Loaded += (_, __) => f.Commencer();
             // De quoi savoir, sur un PC lent, si l'attente vient de Windows et de l'antivirus ou de Tanière.
             f.ContentRendered += (_, __) =>
             {

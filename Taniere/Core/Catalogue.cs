@@ -67,6 +67,27 @@ namespace Taniere.Core
             return r;
         }
 
+        /// <summary>
+        /// Ajoute à un accueil déjà rempli ce qu'il ne montre pas encore, sans rien déplacer ni retirer.
+        /// Un jeu déjà là sous un autre nom ou par un autre chemin ne vient pas en double.
+        /// </summary>
+        public static List<Entree> Completer(IEnumerable<Entree> deja, IEnumerable<Entree> trouves, bool outils)
+        {
+            var r = deja.ToList();
+            foreach (var t in trouves.Where(t => t.EstJeu || outils))
+            {
+                var c = Reconnaitre(t.Nom);
+                if (!r.Any(d => d.Cible == t.Cible || Simplifier(d.Nom) == Simplifier(t.Nom) || c != null && Reconnaitre(d.Nom) == c)) r.Add(t);
+            }
+            return r;
+        }
+
+        private static Connu Reconnaitre(string nom)
+        {
+            var s = Simplifier(nom);
+            return Connus.FirstOrDefault(c => Simplifier(c.Nom) == s || c.Cherche.Contains(s));
+        }
+
         private static AppInstallee Trouver(List<AppInstallee> apps, string[] noms)
         {
             foreach (var n in noms)
@@ -111,8 +132,7 @@ namespace Taniere.Core
         /// <summary>Comme Recherche.Note, en acceptant aussi les autres noms du logiciel : « petit planet » trouve « P’tite Planète ».</summary>
         public static int Note(string nom, string texte)
         {
-            var s = Simplifier(nom);
-            var c = Connus.FirstOrDefault(x => Simplifier(x.Nom) == s || x.Cherche.Contains(s));
+            var c = Reconnaitre(nom);
             var notes = new[] { nom }.Concat(c == null ? new string[0] : c.Cherche).Select(n => Recherche.Note(n, texte)).Where(n => n >= 0).ToList();
             return notes.Count == 0 ? -1 : notes.Min();
         }

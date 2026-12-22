@@ -58,6 +58,7 @@ namespace Taniere.Interface
             FocusVisualStyle = null;
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
             Habiller(Resources);
+            UnCoupALaFois(this);
 
             cadreAnnonce = new Border
             {

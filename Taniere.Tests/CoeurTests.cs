@@ -28,6 +28,26 @@ public class CoeurTests
     }
 
     [Fact]
+    public void Accueil_d_une_ancienne_version_gagne_les_jeux_des_boutiques_sans_rien_perdre()
+    {
+        // La toute première version : ni boutiques, ni « P’tite Planète ». Ici, « Mails » a été retiré et Dofus renommé.
+        var avant = new[]
+        {
+            new Entree { Nom = "Dofus de Papa", EstJeu = true, Cible = "app:DOFUS" }, new Entree { Nom = "Petit Planet", EstJeu = true, Cible = "app:Petit Planet" },
+            new Entree { Nom = "Internet", Cible = "app:Chrome" }, new Entree { Nom = "Fichiers", Cible = "dossier:" }
+        };
+        var steam = A("Stardew Valley", "steam:413150");
+        var hoyo = A("Petit Planet", @"fichier:D:\HoYo\PetitPlanet.exe");
+        steam.Boutique = hoyo.Boutique = true;
+        var trouves = Catalogue.Composer(new[] { hoyo, A("DOFUS"), A("Steam"), A("Google Chrome"), A("Discord"), steam });
+        Assert.Equal(new[] { "Dofus de Papa", "Petit Planet", "Internet", "Fichiers", "Steam", "Stardew Valley" }, Catalogue.Completer(avant, trouves, false).Select(e => e.Nom));
+        Assert.Equal(trouves.Select(e => e.Nom), Catalogue.Completer(new Entree[0], trouves, true).Select(e => e.Nom));
+        // Ajouté à la main pendant la toute première recherche : il reste, et n'est pas en double.
+        Assert.Equal(new[] { "Discord", "Dofus" }, Catalogue.Completer(new[] { new Entree { Nom = "Discord", Cible = "app:Discord" } }, trouves, true).Take(2).Select(e => e.Nom));
+        Assert.Single(Catalogue.Completer(new[] { new Entree { Nom = "Discord", Cible = "app:Discord" } }, trouves, true), e => e.Nom == "Discord");
+    }
+
+    [Fact]
     public void Accueil_ignore_les_desinstalleurs()
     {
         Assert.True(Catalogue.EstDesinstalleur("Désinstaller League of Legends"));

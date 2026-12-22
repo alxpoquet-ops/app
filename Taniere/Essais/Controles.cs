@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Reflection;
 using System.Text;
 using System.Threading;
 using System.Windows;
@@ -491,7 +492,7 @@ namespace Taniere.Essais
 
             Essai("La bienvenue attend son tour", () =>
             {
-                var f = new Fenetre(null, new Reglages());
+                var f = new Fenetre(null, new Reglages { JeuxCherches = true });
                 bool Passer(double secondes, Func<bool> fini)
                 {
                     for (var fin = DateTime.Now.AddSeconds(secondes); !fini() && DateTime.Now < fin; Thread.Sleep(20)) f.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
@@ -500,12 +501,20 @@ namespace Taniere.Essais
                 bool Bienvenue() => Fenetre.Retrouver(f, "Juste essayer") != null;
                 f.Show();
                 f.Rechercher("mine");
-                f.Commencer(false);
+                f.Commencer();
                 Exiger(!Passer(1.5, Bienvenue) && Fenetre.Retrouver(f, "Voir des images : mine") != null, "elle a remplacé la recherche");
                 var fermer = Fenetre.Retrouver(f, "Fermer");
                 fermer.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, fermer));
                 Exiger(Passer(3, Bienvenue), "elle n’est jamais venue");
                 Exiger(!(Keyboard.FocusedElement is ButtonBase), "une touche y répondrait");
+                bool Avalee(bool gardee)
+                {
+                    var e = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(f), 0, Key.Enter) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+                    typeof(KeyEventArgs).GetMethod("SetRepeat", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(e, new object[] { gardee });
+                    f.RaiseEvent(e);
+                    return e.Handled;
+                }
+                Exiger(!Avalee(false) && Avalee(true), "Entrée gardée enfoncée compte plusieurs fois");
                 f.Close();
                 return "après la recherche, sans prendre la touche";
             });

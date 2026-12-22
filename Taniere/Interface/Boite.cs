@@ -24,7 +24,8 @@ namespace Taniere.Interface
             Background = Fond;
             FontFamily = Police;
             UseLayoutRounding = true;
-            garder = new CheckBox { Content = Texte("Garder mes boutons, au cas où je la réinstalle", 17, FontWeights.SemiBold), Height = 50, VerticalContentAlignment = VerticalAlignment.Center, Foreground = Blanc, Cursor = Cursors.Hand, FocusVisualStyle = null, Template = GabaritCase() };
+            UnCoupALaFois(this);
+            garder = UneFois(new CheckBox { Content = Texte("Garder mes boutons, au cas où je la réinstalle", 17, FontWeights.SemiBold), Height = 50, VerticalContentAlignment = VerticalAlignment.Center, Foreground = Blanc, Cursor = Cursors.Hand, FocusVisualStyle = null, Template = GabaritCase() });
             Montrer("Désinstaller Tanière ?", "Les réglages de Windows qu’elle a changés reviennent comme avant. Tes jeux, tes logiciels et tes fichiers ne bougent pas.", garder,
                 BoutonTexte("Annuler", false, Close, 54), BoutonTexte("Désinstaller", true, Faire, 54));
         }

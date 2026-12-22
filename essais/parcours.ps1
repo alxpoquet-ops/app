@@ -15,7 +15,7 @@ Etape 'Premier jour' {
   Attendre 'la fenêtre' { Taniere } 180 | Out-Null
   "      Fenêtre vue après $([math]::Round(((Get-Date) - $lancee).TotalSeconds, 1)) s"
   Attendre 'la bienvenue' { Element 'Juste essayer' 'Button' } 40 | Out-Null
-  if ((Devant) -ne 'Tanière') { "      Devant au départ : $(Devant)"; Ecarter; Revenir; Start-Sleep 1 }
+  if ((Devant) -ne 'Tanière') { "      Devant au départ : $(Devant)"; Revenir; Start-Sleep 1 }
   Photo 'bienvenue'
   # Une touche tapée au moment où la question surgit ne doit pas installer Tanière à la place de la personne.
   Taper ' {ENTER}'
@@ -34,7 +34,7 @@ Etape 'Chercher en tapant' {
   Photo 'recherche'
   Taper '{ENTER}'
   # Sa fenêtre peut venir bien après : si l'on revient avant elle, elle passe par-dessus Tanière.
-  Attendre 'la table des caractères' { (Get-Process charmap -ErrorAction SilentlyContinue).MainWindowHandle -gt 0 } 40 | Out-Null
+  Attendre 'la table des caractères' { Get-Process charmap -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 } 40 | Out-Null
   Start-Sleep 1
   Photo 'charmap-devant'
   Relancer
@@ -71,11 +71,18 @@ Etape 'Modifier un bouton' {
 }
 Etape 'Un jeu, d''un double-clic' {
   Cliquer 'Essai GOG' -Double
-  Attendre 'le jeu' { Get-Process jeu-essai -ErrorAction SilentlyContinue } 40 | Out-Null
-  Start-Sleep 2
-  Photo 'jeu'
+  Attendre 'le jeu' { Get-Process jeu-essai -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 } 40 | Out-Null
+  Start-Sleep 1
   Exiger (@(Get-Process jeu-essai).Count -eq 1) 'le jeu est ouvert deux fois'
-  Get-Process jeu-essai | Stop-Process
+  # Une partie ne doit pas se perdre pour un clic de trop.
+  Volet
+  $croix = (Attendre 'sa croix' { Bouton '^Fermer Essai' 'Volet de Tanière' }).Current.Name
+  Cliquer $croix 'Volet de Tanière' -Double
+  Start-Sleep 1
+  Photo 'jeu-et-volet'
+  Exiger (Get-Process jeu-essai -ErrorAction SilentlyContinue) 'un double-clic a suffi pour fermer le jeu'
+  Cliquer $croix 'Volet de Tanière'
+  Attendre 'la fermeture du jeu' { -not (Get-Process jeu-essai -ErrorAction SilentlyContinue) } | Out-Null
 }
 Etape 'Fichiers et photos' {
   Cliquer 'Fichiers'
@@ -111,6 +118,11 @@ Etape 'Dossier partagé' {
   Attendre 'le contenu du partage' { Element 'bonjour.txt' 'Button' } | Out-Null
   Start-Sleep 1
   Photo 'grenier'
+  Cliquer 'bonjour.txt' -Double
+  Attendre 'le Bloc-notes' { (Devant) -like '*bonjour*' } 60 | Out-Null
+  Start-Sleep 1
+  Photo 'bloc-notes'
+  Get-Process notepad | Stop-Process
   Cliquer 'Autres actions'
   Cliquer 'Nouveau dossier'
   Attendre 'la question du nom' { Element 'Créer' 'Button' } | Out-Null
@@ -136,10 +148,7 @@ Etape 'Réglages' {
   Cliquer 'Plus, Texte'; Photo 'reglages-tres-grand'; Cliquer 'Moins, Texte'
 }
 Etape 'Volet' {
-  foreach ($t in 0x11, 0x12, 0x54) { [Essai.Win]::keybd_event($t, 0, 0, 0) }
-  foreach ($t in 0x54, 0x12, 0x11) { [Essai.Win]::keybd_event($t, 0, 2, 0) }
-  Attendre 'le volet' { Fenetre 'Volet de Tanière' } | Out-Null
-  Start-Sleep 1
+  Volet
   Photo 'volet'
   Taper '{ESC}'
   Attendre 'le volet refermé' { $v = Fenetre 'Volet de Tanière'; -not $v -or $v.Current.IsOffscreen } | Out-Null
@@ -200,9 +209,10 @@ Etape 'Rien lancé en cachette' {
   $repris = @($departs | Where-Object { $_.Parent -notlike 'Taniere*' -and $noms[$_.De] -like 'Taniere*' })
   foreach ($r in $repris) { "      $($r.Heure) $($r.Nom), lancé par $($r.Parent) dont le numéro $($r.De) a ensuite été donné à Tanière" }
   $departs | Where-Object Nom -eq 'wsl.exe' | Group-Object Parent | ForEach-Object { "      wsl.exe x$($_.Count) : lancé par $($_.Name)" }
-  $surprise = @($elle | Where-Object Nom -notin 'Taniere.exe', 'charmap.exe', 'chrome.exe', 'msedge.exe', 'jeu-essai.exe')
+  $surprise = @($elle | Where-Object Nom -notin 'Taniere.exe', 'charmap.exe', 'chrome.exe', 'msedge.exe', 'jeu-essai.exe', 'notepad.exe')
   foreach ($x in $surprise) { "      $($x.Heure) $($x.Nom) n° $($x.Numero), lancé par $($x.Parent) n° $($x.De)" }
   Exiger ($surprise.Count -eq 0) "inattendu : $($surprise.Nom -join ', ')"
+  Exiger (@($elle | Where-Object Nom -eq 'notepad.exe').Count -le 1) 'le double-clic a ouvert le fichier deux fois'
 }
 foreach ($j in "$Photos\journal.txt", "$donnees\journal.txt") { if (Test-Path $j) { '--- journal'; Get-Content $j -Encoding UTF8 } }
 if ($script:rates) { exit 1 }

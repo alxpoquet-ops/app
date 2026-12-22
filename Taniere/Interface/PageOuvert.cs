@@ -73,11 +73,11 @@ namespace Taniere.Interface
         {
             var voir = BoutonTexte("Afficher", false, () => Ordinateur.Afficher(o), 48);
             AutomationProperties.SetName(voir, "Afficher " + o.Nom);
-            var fermer = Bouton(Icones.Creer("croix", 22, Blanc), Panneau, 10, () =>
+            var fermer = UneFois(Bouton(Icones.Creer("croix", 22, Blanc), Panneau, 10, () =>
             {
                 if (EntreeDe(o).EstJeu) Confirmer("Fermer " + o.Nom + " ?", "Vérifie d’abord que ta partie est enregistrée.", "Fermer", () => Fermer(o));
                 else Fermer(o);
-            }, "Fermer " + o.Nom);
+            }, "Fermer " + o.Nom));
             fermer.Width = fermer.Height = 48;
             return Rangee(12, voir, fermer);
         }

@@ -4,7 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using Taniere.Systeme;
@@ -94,8 +96,33 @@ namespace Taniere.Interface
                 Content = contenu, Background = fond, Foreground = Blanc, BorderThickness = new Thickness(0), FocusVisualStyle = null, Cursor = Cursors.Hand,
                 HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center, Template = Gabarit(rayon)
             };
-            if (nomLu != null) System.Windows.Automation.AutomationProperties.SetName(b, nomLu);
+            if (nomLu != null) AutomationProperties.SetName(b, nomLu);
             if (clic != null) b.Click += (_, __) => clic();
+            return b;
+        }
+
+        /// <summary>
+        /// Double-cliquer comme dans Windows, ou garder une touche enfoncée : la suite visait ce qui était là avant.
+        /// Sinon, un double-clic sur un dossier ouvrirait aussi le fichier qui vient de prendre sa place.
+        /// </summary>
+        public static void UnCoupALaFois(Window f)
+        {
+            var premier = "";
+            f.PreviewMouseLeftButtonDown += (_, e) =>
+            {
+                var d = e.OriginalSource as DependencyObject;
+                while (d is Visual && !(d is ButtonBase)) d = VisualTreeHelper.GetParent(d);
+                var nom = d is ButtonBase ? AutomationProperties.GetName(d) : "";
+                if (e.ClickCount == 1) premier = nom;
+                else if (nom != premier) e.Handled = true;
+            };
+            f.PreviewKeyDown += (_, e) => { if (e.IsRepeat && (e.Key == Key.Enter || e.Key == Key.Space) && !(Keyboard.FocusedElement is TextBox)) e.Handled = true; };
+        }
+
+        /// <summary>Ici un double-clic compte pour un seul : le deuxième déferait ce que le premier vient de faire, ou le referait.</summary>
+        public static T UneFois<T>(T b) where T : ButtonBase
+        {
+            b.PreviewMouseLeftButtonDown += (_, e) => { if (e.ClickCount > 1) e.Handled = true; };
             return b;
         }
 

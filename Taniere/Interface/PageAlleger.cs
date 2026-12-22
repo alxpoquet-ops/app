@@ -291,7 +291,7 @@ namespace Taniere.Interface
                 Cursor = Cursors.Hand, FocusVisualStyle = null, Template = GabaritCase()
             };
             AutomationProperties.SetName(c, nom);
-            return c;
+            return UneFois(c);
         }
 
         private static Button Interrupteur(string t, string d, bool actif, Action changer)
@@ -313,7 +313,7 @@ namespace Taniere.Interface
             b.Height = 78;
             b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             b.Padding = new Thickness(24, 0, 24, 0);
-            return b;
+            return UneFois(b);
         }
     }
 }

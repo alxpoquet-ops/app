@@ -40,6 +40,7 @@ namespace Taniere.Interface
             FontFamily = Police;
             UseLayoutRounding = true;
             Habiller(Resources);
+            UnCoupALaFois(this);
             SetValue(AuxTouches, true);
             Deactivated += (_, __) => Hide();
             KeyDown += (_, e) => { if (e.Key == Key.Escape) Rendre(); };
@@ -149,11 +150,11 @@ namespace Taniere.Interface
                 // Fermer un jeu par erreur ferait perdre une partie : il faut appuyer deux fois.
                 var cle = o.Processus + o.Cible;
                 var sur = aConfirmer == cle;
-                var fermer = Bouton(sur ? (object)Texte("Fermer ?", 16, FontWeights.Bold, Fond) : Icones.Creer("croix", 20, Doux), sur ? Alerte : Rien, 12, () =>
+                var fermer = UneFois(Bouton(sur ? (object)Texte("Fermer ?", 16, FontWeights.Bold, Fond) : Icones.Creer("croix", 20, Doux), sur ? Alerte : Rien, 12, () =>
                 {
                     if (entree.EstJeu && !sur) { aConfirmer = cle; Dessiner(); }
                     else Fermer(o);
-                }, "Fermer " + o.Nom);
+                }, "Fermer " + o.Nom));
                 fermer.Height = 56;
                 fermer.Width = sur ? 96 : 50;
                 liste.Children.Add(Place(Colonnes("* a", voir, Place(fermer, 6)), 3, 4, 3, 4));

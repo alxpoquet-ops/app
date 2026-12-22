@@ -23,8 +23,7 @@ namespace Taniere.Interface
             Actualiser();
             var deja = Memoire.Trouver(e, ouverts);
             if (deja != null) { Ordinateur.Afficher(deja); return; }
-            // Un vieux PC met du temps à ouvrir : un deuxième clic ne doit pas ouvrir une deuxième fois.
-            if (lances.TryGetValue(e.Cible, out var quand) && DateTime.Now - quand < TimeSpan.FromSeconds(8)) { Annoncer(e.Nom + " s’ouvre, encore un instant"); return; }
+            if (EnRoute(e.Cible, e.Nom)) return;
             if (e.EstJeu && Reglages.ArreterAvantJeu.Count > 0 && !Ordinateur.Exemple)
             {
                 enPreparation = true;
@@ -41,6 +40,14 @@ namespace Taniere.Interface
                 }
             }
             VerifierPuisLancer(e);
+        }
+
+        /// <summary>Un vieux PC met du temps à ouvrir : un deuxième clic ne doit pas ouvrir une deuxième fois.</summary>
+        private bool EnRoute(string cible, string nom)
+        {
+            if (!lances.TryGetValue(cible, out var quand) || DateTime.Now - quand > TimeSpan.FromSeconds(8)) return false;
+            Annoncer(nom + " s’ouvre, encore un instant");
+            return true;
         }
 
         private void VerifierPuisLancer(Entree e)
