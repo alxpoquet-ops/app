@@ -29,7 +29,7 @@ namespace Taniere.Essais
             {
                 moi.Refresh();
                 vrai = Ordinateur.Processus().First(p => p.Id == moi.Id).Octets;
-                texte.AppendLine(string.Format("{0,-34} {1,4} Mo en mémoire, {2,4} Mo réservés, {3,3} Mo d’objets, {4,3} fils", quoi, vrai >> 20, moi.PrivateMemorySize64 >> 20, GC.GetTotalMemory(false) >> 20, moi.Threads.Count));
+                texte.AppendLine(string.Format("{0,-34} {1,4} Mo en mémoire, {2,4} Mo réservés, {3,3} Mo d’objets, {4,3} fils, {5,5:0.0} s", quoi, vrai >> 20, moi.PrivateMemorySize64 >> 20, GC.GetTotalMemory(false) >> 20, moi.Threads.Count, (DateTime.Now - moi.StartTime).TotalSeconds));
                 File.WriteAllText(fichier, texte.ToString(), Encoding.UTF8);
             }
             void Passer(int n) { for (var i = 0; i < n; i++) { Thread.Sleep(20); Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle); } }
@@ -40,12 +40,17 @@ namespace Taniere.Essais
             new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             var nue = new Window { WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, WindowState = WindowState.Maximized };
             nue.Show();
+            Passer(1);
+            Peser("Fenêtre vide, tout de suite");
             Passer(20);
             Peser("Fenêtre vide plein écran");
             Interface.Style.ChargerPolice();
             var f = new Fenetre(Path.Combine(Path.GetTempPath(), "poids-essai.json"), new Reglages { Accueilli = true }) { WindowState = WindowState.Maximized };
             void Toucher(string nom) => (Fenetre.Retrouver((DependencyObject)f.Content, nom) ?? throw new InvalidOperationException("Bouton introuvable : " + nom)).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            Peser("Tanière prête à s’afficher");
             f.Show();
+            Passer(1);
+            Peser("Tanière à l’écran");
             nue.Close();
             Passer(40);
             Peser("Accueil sans bouton");

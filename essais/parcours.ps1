@@ -229,6 +229,7 @@ Etape 'Légèreté' {
   Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process
   Exiger ($p.PrivateMemorySize64 -lt 200MB) 'trop lourde'
 }
+Copy-Item "$donnees\journal.txt" "$Photos\journal.txt" -ErrorAction SilentlyContinue # la désinstallation l'efface
 Etape 'Désinstaller' {
   Cliquer 'Réglages'
   Cliquer 'Tanière'
@@ -239,7 +240,6 @@ Etape 'Désinstaller' {
   Cliquer 'Désinstaller' 'Désinstaller Tanière'
   Attendre 'la fin' { Element 'Fermer' 'Button' 'Désinstaller Tanière' } | Out-Null
   Photo 'desinstallee'
-  Copy-Item "$donnees\journal.txt" "$Photos\journal.txt" -ErrorAction SilentlyContinue
   Cliquer 'Fermer' 'Désinstaller Tanière'
   Exiger (-not (Test-Path $installee)) 'le programme est encore là'
   Exiger (-not (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Taniere')) 'la fiche est encore là'
