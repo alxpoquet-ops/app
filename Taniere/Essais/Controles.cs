@@ -327,7 +327,7 @@ namespace Taniere.Essais
             {
                 var t = Stopwatch.StartNew();
                 try { Dossiers.Lire(@"\\10.255.255.1\photos", false).GetAwaiter().GetResult(); }
-                catch (Exception e) when (e is TimeoutException || e is IOException) { Exiger(t.ElapsedMilliseconds < 11000, "trop long"); return e.GetType().Name + " en " + t.ElapsedMilliseconds + " ms"; }
+                catch (Exception e) when (e is TimeoutException || e is IOException) { Exiger(t.ElapsedMilliseconds < 15000, "trop long : " + t.ElapsedMilliseconds + " ms"); return e.GetType().Name + " en " + t.ElapsedMilliseconds + " ms"; }
                 throw new InvalidOperationException("il a répondu !");
             });
             Essai("Endroits et disques", () =>

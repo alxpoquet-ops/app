@@ -8,6 +8,8 @@ Add-Type -Namespace Essai -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, IntPtr e);
 [DllImport("user32.dll")] public static extern void keybd_event(byte t, byte s, int f, IntPtr e);
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("user32.dll")] public static extern bool SystemParametersInfo(int a, int b, IntPtr c, int d);
 [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder t, int n);
 '@
@@ -58,13 +60,10 @@ function Cliquer($nom, $titre = 'Tanière', $genre = 'Button', [switch]$Droit) {
 }
 function Taper($t) { Revenir; [Windows.Forms.SendKeys]::SendWait($t); Start-Sleep -Milliseconds 500 }
 function Touche($t) { [Essai.Win]::keybd_event($t, 0, 0, 0); [Essai.Win]::keybd_event($t, 0, 2, 0) }
-# Relancer Tanière la remet devant. Windows 11 le refuse à un programme lancé sans clic : la touche Alt lève ce verrou.
-function Revenir {
-  if ((Devant) -like '*Tanière*') { return }
-  Touche 0x12
-  Start-Process $Exe -Wait
-  Attendre 'Tanière devant' { (Devant) -like '*Tanière*' } | Out-Null
-}
+function Attendre-Devant { Attendre 'Tanière devant' { (Devant) -like '*Tanière*' } | Out-Null }
+# Ouvrir Tanière une seconde fois ramène la première à son accueil.
+function Relancer { Start-Process $Exe -Wait; Attendre-Devant }
+function Revenir { if ((Devant) -notlike '*Tanière*') { [Essai.Win]::SetForegroundWindow((Taniere)[0].MainWindowHandle) | Out-Null; Attendre-Devant } }
 function Exiger($vrai, $quoi) { if (-not $vrai) { throw $quoi } }
 function Taniere { @(Get-Process Taniere -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0) }
 # La mémoire que montre le Gestionnaire des tâches, en Mo.
@@ -74,27 +73,22 @@ function Ecarter {
   Get-Process WWAHost -ErrorAction SilentlyContinue | Stop-Process -Force
   if ((Devant) -in 'Search', 'Start') { Touche 0x1B; Start-Sleep 1 }
 }
-# La machine d'essai ouvre parfois ses propres fenêtres, comme « wsl » : on note qui l'a fait.
-$script:vus = @{}
-function Intrus {
-  Get-CimInstance Win32_Process -Filter "Name = 'wsl.exe'" | Where-Object { -not $script:vus[$_.ProcessId] } | ForEach-Object {
-    $script:vus[$_.ProcessId] = $true
-    "      Intrus : $($_.CommandLine), lancé par $((Get-Process -Id $_.ParentProcessId -ErrorAction SilentlyContinue).Name) à $($_.CreationDate.ToString('HH:mm:ss'))"
-  }
-}
 function Etape($nom, [scriptblock]$f) {
   try {
     Ecarter
-    Intrus
     # Chaque étape part de Tanière devant, pour que la panne d'une étape n'en entraîne pas d'autres.
-    if (Taniere) { Revenir }
+    if (Taniere) { Relancer }
     & $f
     "OK    $nom ($(Poids) Mo)"
   }
-  catch { $script:rates++; "RATÉ  $nom : $($_.Exception.Message) (ligne $($_.InvocationInfo.ScriptLineNumber)) ; devant : $(Devant)"; Photo "echec-$nom"; Intrus; try { if (Taniere) { Taper '{ESC}' } } catch { } }
+  catch { $script:rates++; "RATÉ  $nom : $($_.Exception.Message) (ligne $($_.InvocationInfo.ScriptLineNumber)) ; devant : $(Devant)"; Photo "echec-$nom"; try { if (Taniere) { Taper '{ESC}' } } catch { } }
 }
 
 if (Test-Path $donnees) { Remove-Item $donnees -Recurse -Force }
+# Windows ne laisse passer devant qu'un programme ouvert d'un vrai clic. Ici c'est le script qui l'ouvre : on lève ce verrou.
+if (-not [Essai.Win]::SystemParametersInfo(0x2001, 0, [IntPtr]::Zero, 0)) { '      Le verrou de Windows est resté' }
+# Windows note chaque programme lancé, et par qui : la dernière étape vérifie que Tanière n'a rien lancé d'elle-même.
+Register-WmiEvent -Query 'SELECT * FROM Win32_ProcessStartTrace' -SourceIdentifier Departs
 Ecarter
 Start-Process $Exe
 Etape 'Premier jour' {
@@ -117,7 +111,7 @@ Etape 'Chercher en tapant' {
   Attendre 'la table des caractères' { Get-Process charmap -ErrorAction SilentlyContinue } | Out-Null
   Start-Sleep 2
   Photo 'charmap-devant'
-  Revenir
+  Relancer
   Exiger ((Taniere).Count -eq 1) 'deux Tanière à la fois'
 }
 Etape 'Ouvert et fermer' {
@@ -133,10 +127,10 @@ Etape 'Un outil web' {
   Attendre 'le plein écran' { [Essai.Win]::IsZoomed($h) } | Out-Null
   Start-Sleep 2
   Photo 'claude'
-  Revenir
+  Relancer
   Cliquer 'Claude'
   Attendre 'la même fenêtre' { [Essai.Win]::GetForegroundWindow() -eq $h } | Out-Null
-  Revenir
+  Relancer
   Cliquer (Attendre 'onglet Ouvert' { Bouton '^Ouvert \(' }).Current.Name
   Photo 'ouvert-claude'
   Cliquer 'Fermer Claude'
@@ -251,5 +245,15 @@ Etape 'Désinstaller' {
   Exiger ($reste.Count -eq 0) "il reste : $($reste.FullName -join ', ')"
 }
 Get-Process Taniere -ErrorAction SilentlyContinue | Stop-Process
+$departs = @(Get-Event -SourceIdentifier Departs | ForEach-Object { $_.SourceEventArgs.NewEvent })
+$noms = @{}; Get-Process | ForEach-Object { $noms[$_.Id] = $_.ProcessName + '.exe' }; $departs | ForEach-Object { $noms[[int]$_.ProcessID] = $_.ProcessName }
+Etape 'Rien lancé en cachette' {
+  Exiger ($departs.Count -gt 20) "Windows n'a noté que $($departs.Count) lancements"
+  $elle = @($departs | Where-Object { $noms[[int]$_.ParentProcessID] -like 'Taniere*' } | Group-Object ProcessName)
+  "      Lancés par Tanière : $(($elle | ForEach-Object { "$($_.Name) x$($_.Count)" }) -join ', ')"
+  $departs | Where-Object ProcessName -eq 'wsl.exe' | Group-Object { $noms[[int]$_.ParentProcessID] } | ForEach-Object { "      wsl.exe x$($_.Count) : lancé par $($_.Name)" }
+  $surprise = @($elle | Where-Object Name -notin 'Taniere.exe', 'charmap.exe', 'chrome.exe', 'msedge.exe')
+  Exiger ($surprise.Count -eq 0) "inattendu : $($surprise.Name -join ', ')"
+}
 foreach ($j in "$Photos\journal.txt", "$donnees\journal.txt") { if (Test-Path $j) { '--- journal'; Get-Content $j -Encoding UTF8 } }
 if ($script:rates) { exit 1 }
