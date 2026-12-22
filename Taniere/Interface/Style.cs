@@ -121,6 +121,48 @@ namespace Taniere.Interface
             return t;
         }
 
+        /// <summary>Une case à cocher assez grande pour tous les doigts.</summary>
+        public static ControlTemplate GabaritCase()
+        {
+            var ligne = new FrameworkElementFactory(typeof(Border), "ligne");
+            ligne.SetValue(Border.BackgroundProperty, Rien);
+            ligne.SetValue(Border.CornerRadiusProperty, new CornerRadius(10));
+            ligne.SetValue(Border.PaddingProperty, new Thickness(10, 0, 14, 0));
+            var d = new FrameworkElementFactory(typeof(DockPanel));
+            var c = new FrameworkElementFactory(typeof(Border), "case");
+            c.SetValue(FrameworkElement.WidthProperty, 30.0);
+            c.SetValue(FrameworkElement.HeightProperty, 30.0);
+            c.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 0, 16, 0));
+            c.SetValue(Border.CornerRadiusProperty, new CornerRadius(7));
+            c.SetValue(Border.BorderThicknessProperty, new Thickness(2));
+            c.SetValue(Border.BorderBrushProperty, Doux);
+            c.SetValue(Border.BackgroundProperty, Panneau);
+            var v = new FrameworkElementFactory(typeof(System.Windows.Shapes.Path), "coche");
+            v.SetValue(System.Windows.Shapes.Path.DataProperty, Geometry.Parse("M6 13l5 5 9-11"));
+            v.SetValue(System.Windows.Shapes.Shape.StrokeProperty, Blanc);
+            v.SetValue(System.Windows.Shapes.Shape.StrokeThicknessProperty, 3.0);
+            v.SetValue(UIElement.VisibilityProperty, Visibility.Hidden);
+            c.AppendChild(v);
+            d.AppendChild(c);
+            d.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
+            ligne.AppendChild(d);
+            var t = new ControlTemplate(typeof(CheckBox)) { VisualTree = ligne };
+            var coche = new Trigger { Property = System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, Value = true };
+            coche.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Visible, "coche"));
+            coche.Setters.Add(new Setter(Border.BackgroundProperty, Bleu, "case"));
+            coche.Setters.Add(new Setter(Border.BorderBrushProperty, Bleu, "case"));
+            t.Triggers.Add(coche);
+            foreach (var p in new[] { UIElement.IsMouseOverProperty, UIElement.IsKeyboardFocusedProperty })
+            {
+                var x = new Trigger { Property = p, Value = true };
+                x.Setters.Add(new Setter(Border.BackgroundProperty, Panneau, "ligne"));
+                x.Setters.Add(new Setter(Border.BorderBrushProperty, Alerte, "case"));
+                t.Triggers.Add(x);
+            }
+            t.Seal();
+            return t;
+        }
+
         private static Trigger Quand(DependencyProperty p, object v, DependencyProperty cible, object valeur)
         {
             var t = new Trigger { Property = p, Value = v };

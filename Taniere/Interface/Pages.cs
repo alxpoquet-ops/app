@@ -15,7 +15,7 @@ namespace Taniere.Interface
     internal sealed partial class Fenetre
     {
         private Entree choisi;
-        private double defilement;
+        private double defilement, hauteurOuvert;
 
         private static FrameworkElement Dessin(Entree e, double taille, double trait)
         {
@@ -62,7 +62,7 @@ namespace Taniere.Interface
                 var e = j;
                 var nom = Texte(j.Nom, 18, Demi);
                 nom.TextWrapping = TextWrapping.Wrap;
-                nom.MaxHeight = 50;
+                nom.MaxHeight = 62;
                 var contenu = new DockPanel();
                 DockPanel.SetDock(nom, Dock.Bottom);
                 contenu.Children.Add(nom);
@@ -154,7 +154,7 @@ namespace Taniere.Interface
             g.Children.Add(ronds);
 
             var ouvert = e == null ? null : Memoire.Trouver(e, ouverts);
-            var titre = Texte(e == null ? "Ajoute ton premier jeu" : e.Nom, e != null && e.Nom.Length < 13 ? 92 : 60, Gras);
+            var titre = Texte(e == null ? "Ton premier jeu" : e.Nom, e != null && e.Nom.Length < 13 ? 92 : 60, Gras);
             titre.MaxWidth = 700;
             titre.HorizontalAlignment = HorizontalAlignment.Left;
             var sous = e == null ? "Tanière n’a pas reconnu de jeu" : ouvert != null ? "Ouvert en ce moment" : e.MemoireConseillee > 0 ? "Gourmand en mémoire" : "Prêt à jouer";
@@ -223,7 +223,10 @@ namespace Taniere.Interface
             DockPanel.SetDock(bas, Dock.Bottom);
             g.Children.Add(entete);
             g.Children.Add(bas);
-            g.Children.Add(new ScrollViewer { Content = lignes, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Margin = new Thickness(0, 14, 0, 14) });
+            var defile = new ScrollViewer { Content = lignes, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Margin = new Thickness(0, 14, 0, 14) };
+            defile.ScrollToVerticalOffset(hauteurOuvert);
+            defile.ScrollChanged += (_, s) => { if (s.VerticalChange != 0) hauteurOuvert = s.VerticalOffset; };
+            g.Children.Add(defile);
             return g;
         }
 

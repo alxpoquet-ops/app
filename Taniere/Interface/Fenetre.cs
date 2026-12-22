@@ -31,7 +31,7 @@ namespace Taniere.Interface
         public string PageActuelle { get; private set; } = "Accueil";
         private List<LogicielOuvert> ouverts = new List<LogicielOuvert>();
         private long total = 1, utilise;
-        private string empreinte = "";
+        private string empreinte = "", pageAccueil;
 
         public Fenetre(string fichier, Reglages reglages)
         {
@@ -93,10 +93,19 @@ namespace Taniere.Interface
         /// <summary>Relit la mémoire et les logiciels ouverts, et ne redessine que si quelque chose a changé.</summary>
         public void Actualiser()
         {
+            // Ne rien redessiner entre l'appui et le relâchement : le clic serait perdu.
+            if (Mouse.LeftButton == MouseButtonState.Pressed && IsActive && empreinte.Length > 0) return;
             try
             {
                 Ordinateur.Mesurer(out total, out utilise);
-                ouverts = Ordinateur.Ouverts();
+                var lus = Ordinateur.Ouverts();
+                // Sur la page Ouvert, l'ordre ne bouge pas : une ligne ne doit pas changer sous la souris.
+                if (PageActuelle == "Ouvert" && empreinte.Length > 0)
+                {
+                    var ordre = ouverts.Select(o => o.Processus).ToList();
+                    lus = lus.OrderBy(o => ordre.Contains(o.Processus) ? ordre.IndexOf(o.Processus) : int.MaxValue).ToList();
+                }
+                ouverts = lus;
             }
             catch (Exception e) when (e is InvalidOperationException || e is System.ComponentModel.Win32Exception)
             {
@@ -108,6 +117,9 @@ namespace Taniere.Interface
             if (nouvelle == empreinte) return;
             empreinte = nouvelle;
             DessinerHaut();
+            // L'accueil ne dépend que des logiciels ouverts, pas du chiffre de la mémoire.
+            if (PageActuelle == "Accueil" && pageAccueil == detail && page.Children.Count > 0) return;
+            pageAccueil = PageActuelle == "Accueil" ? detail : null;
             // Redessiner sous les doigts ferait perdre la place au clavier et le défilement.
             if (PageActuelle == "Ouvert" || PageActuelle == "Accueil") DessinerPage();
         }
@@ -116,6 +128,7 @@ namespace Taniere.Interface
         {
             PageActuelle = nom;
             empreinte = "";
+            pageAccueil = null;
             if (nom == "Réglages" || nom == "Alléger") DessinerPage();
             Actualiser();
         }
@@ -257,7 +270,7 @@ namespace Taniere.Interface
                 {
                     Content = Colonnes("* a", Texte(o.Nom, 20, Demi), Texte(Memoire.Texte(Memoire.EnGo(o.Octets)) + " Go", 18, Normal, Doux)),
                     Height = 52, VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Stretch, Foreground = Blanc,
-                    Padding = new Thickness(14, 0, 14, 0), Cursor = Cursors.Hand
+                    Cursor = Cursors.Hand, FocusVisualStyle = null, Template = GabaritCase()
                 };
                 choix.Add(new KeyValuePair<CheckBox, LogicielOuvert>(c, o));
                 liste.Children.Add(c);

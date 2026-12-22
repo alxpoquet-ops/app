@@ -20,7 +20,7 @@ namespace Taniere.Interface
     {
         public static string Touches = "Ctrl + Alt + T";
         private readonly Fenetre principale;
-        private IntPtr poignee;
+        private IntPtr poignee, dAvant;
 
         public Volet(Fenetre f)
         {
@@ -34,7 +34,7 @@ namespace Taniere.Interface
             FontFamily = Police;
             UseLayoutRounding = true;
             Deactivated += (_, __) => Hide();
-            KeyDown += (_, e) => { if (e.Key == Key.Escape) Hide(); };
+            KeyDown += (_, e) => { if (e.Key == Key.Escape) Rendre(); };
             Closing += (_, e) => { if (!Fermeture) { e.Cancel = true; Hide(); } };
         }
 
@@ -63,12 +63,20 @@ namespace Taniere.Interface
         {
             if (m != 0x0312) return IntPtr.Zero;
             traite = true;
-            if (IsVisible) Hide(); else Montrer();
+            if (IsVisible) Rendre(); else Montrer();
             return IntPtr.Zero;
+        }
+
+        /// <summary>Referme le volet et rend la main au jeu.</summary>
+        private void Rendre()
+        {
+            Hide();
+            if (Natif.IsWindow(dAvant)) Natif.SetForegroundWindow(dAvant);
         }
 
         public void Montrer()
         {
+            dAvant = Natif.GetForegroundWindow();
             Left = Top = 0;
             Height = SystemParameters.PrimaryScreenHeight;
             var e = Height / 768;

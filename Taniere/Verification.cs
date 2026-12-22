@@ -26,6 +26,7 @@ namespace Taniere
             Directory.CreateDirectory(dossier);
             new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             Interface.Style.ChargerPolice();
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
             var noms = new[] { "Dofus", "Minecraft Launcher", "Petit Planet", "League of Legends", "Steam", "Google Chrome", "Discord" };
             var r = new Reglages { Entrees = Catalogue.Composer(noms.Select(n => new AppInstallee { Nom = n, Cible = "app:" + n })) };
             foreach (var taille in new[] { new Size(1366, 768), new Size(1920, 1200) })
@@ -43,6 +44,17 @@ namespace Taniere
                     using (var s = File.Create(Path.Combine(dossier, taille.Width + "-" + nom + ".png"))) png.Save(s);
                 }
                 f.Aller("Accueil"); Photo("accueil");
+                foreach (var p in new[] { "Alléger", "Réglages", "Accueil" })
+                {
+                    Cliquer(f, p);
+                    if (f.PageActuelle != p) throw new InvalidOperationException("Le clic ne mène pas à " + p);
+                }
+                Cliquer(f, "Minecraft");
+                if (Chercher((DependencyObject)f.Content, "Jouer à Minecraft") == null) throw new InvalidOperationException("Le clic ne choisit pas Minecraft");
+                Cliquer(f, "Ajouter un jeu");
+                for (var i = 0; i < 80; i++) { Thread.Sleep(50); f.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle); }
+                Photo("ajouter");
+                Cliquer(f, "Annuler");
                 f.Choisir(r.Entrees.First(e => e.Nom == "League of Legends")); Photo("accueil-lol");
                 f.Ouvrir(r.Entrees.First(e => e.Nom == "Petit Planet")); Photo("place");
                 f.Close();
@@ -71,6 +83,26 @@ namespace Taniere
                 f.Close();
             }
             return 0;
+        }
+
+        private static void Cliquer(Fenetre f, string nom)
+        {
+            f.UpdateLayout();
+            var b = Chercher((DependencyObject)f.Content, nom) ?? throw new InvalidOperationException("Bouton introuvable : " + nom);
+            b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, b));
+            f.UpdateLayout();
+        }
+
+        private static System.Windows.Controls.Button Chercher(DependencyObject o, string nom)
+        {
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++)
+            {
+                var e = VisualTreeHelper.GetChild(o, i);
+                if (e is System.Windows.Controls.Button b && System.Windows.Automation.AutomationProperties.GetName(b) == nom) return b;
+                var r = Chercher(e, nom);
+                if (r != null) return r;
+            }
+            return null;
         }
 
         /// <summary>Essaie pour de vrai ce qui touche à Windows, et écrit le résultat.</summary>
