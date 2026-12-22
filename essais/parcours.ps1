@@ -106,6 +106,7 @@ if (Test-Path $donnees) { Remove-Item $donnees -Recurse -Force }
 # Windows ne laisse passer devant qu'un programme ouvert d'un vrai clic. Ici c'est le script qui l'ouvre : on lève ce verrou.
 if (-not [Essai.Win]::SystemParametersInfo(0x2001, 0, [IntPtr]::Zero, 0)) { '      Le verrou de Windows est resté' }
 # Windows note chaque programme lancé, et par qui : la dernière étape vérifie que Tanière n'a rien lancé d'elle-même.
+$noms = @{}; Get-Process | ForEach-Object { $noms[$_.Id] = $_.ProcessName + '.exe' }
 Register-WmiEvent -Query 'SELECT * FROM Win32_ProcessStartTrace' -SourceIdentifier Departs
 Ecarter
 $lancee = Get-Date
@@ -267,15 +268,22 @@ Etape 'Désinstaller' {
   Exiger ($reste.Count -eq 0) "il reste : $($reste.FullName -join ', ')"
 }
 Get-Process Taniere -ErrorAction SilentlyContinue | Stop-Process
-$departs = @(Get-Event -SourceIdentifier Departs | ForEach-Object { $_.SourceEventArgs.NewEvent })
-$noms = @{}; Get-Process | ForEach-Object { $noms[$_.Id] = $_.ProcessName + '.exe' }; $departs | ForEach-Object { $noms[[int]$_.ProcessID] = $_.ProcessName }
+# Windows redonne vite le numéro d'un programme fermé à un autre : on suit donc les numéros dans l'ordre des lancements.
+$departs = @(foreach ($e in Get-Event -SourceIdentifier Departs) {
+  $d = $e.SourceEventArgs.NewEvent
+  [pscustomobject]@{ Nom = $d.ProcessName; Numero = [int]$d.ProcessID; De = [int]$d.ParentProcessID; Parent = [string]$noms[[int]$d.ParentProcessID]; Heure = [DateTime]::FromFileTime([long]$d.TIME_CREATED).ToString('HH:mm:ss.fff') }
+  $noms[[int]$d.ProcessID] = $d.ProcessName
+})
 Etape 'Rien lancé en cachette' {
   Exiger ($departs.Count -gt 20) "Windows n'a noté que $($departs.Count) lancements"
-  $elle = @($departs | Where-Object { $noms[[int]$_.ParentProcessID] -like 'Taniere*' } | Group-Object ProcessName)
-  "      Lancés par Tanière : $(($elle | ForEach-Object { "$($_.Name) x$($_.Count)" }) -join ', ')"
-  $departs | Where-Object ProcessName -eq 'wsl.exe' | Group-Object { $noms[[int]$_.ParentProcessID] } | ForEach-Object { "      wsl.exe x$($_.Count) : lancé par $($_.Name)" }
-  $surprise = @($elle | Where-Object Name -notin 'Taniere.exe', 'charmap.exe', 'chrome.exe', 'msedge.exe')
-  Exiger ($surprise.Count -eq 0) "inattendu : $($surprise.Name -join ', ')"
+  $elle = @($departs | Where-Object Parent -like 'Taniere*')
+  "      Lancés par Tanière : $(($elle | Group-Object Nom | ForEach-Object { "$($_.Name) x$($_.Count)" }) -join ', ')"
+  $repris = @($departs | Where-Object { $_.Parent -notlike 'Taniere*' -and $noms[$_.De] -like 'Taniere*' })
+  foreach ($r in $repris) { "      $($r.Heure) $($r.Nom), lancé par $($r.Parent) dont le numéro $($r.De) a ensuite été donné à Tanière" }
+  $departs | Where-Object Nom -eq 'wsl.exe' | Group-Object Parent | ForEach-Object { "      wsl.exe x$($_.Count) : lancé par $($_.Name)" }
+  $surprise = @($elle | Where-Object Nom -notin 'Taniere.exe', 'charmap.exe', 'chrome.exe', 'msedge.exe')
+  foreach ($x in $surprise) { "      $($x.Heure) $($x.Nom) n° $($x.Numero), lancé par $($x.Parent) n° $($x.De)" }
+  Exiger ($surprise.Count -eq 0) "inattendu : $($surprise.Nom -join ', ')"
 }
 foreach ($j in "$Photos\journal.txt", "$donnees\journal.txt") { if (Test-Path $j) { '--- journal'; Get-Content $j -Encoding UTF8 } }
 if ($script:rates) { exit 1 }
