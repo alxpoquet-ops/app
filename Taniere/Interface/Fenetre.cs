@@ -359,6 +359,15 @@ namespace Taniere.Interface
             if (!((premier ?? boutons.LastOrDefault())?.Focus() ?? false)) Dispatcher.BeginInvoke(new Action(() => (premier ?? boutons.LastOrDefault())?.Focus()), DispatcherPriority.Input);
         }
 
+        /// <summary>Une question que personne n'a demandée : la touche ou le clic déjà partis vers autre chose ne doivent pas y répondre.</summary>
+        private async void Proposer(string titre, UIElement corps, double largeur, params Button[] boutons)
+        {
+            Demander(titre, corps, largeur, null, this, boutons);
+            questions.IsHitTestVisible = false;
+            await Task.Delay(500);
+            questions.IsHitTestVisible = true;
+        }
+
         private void FermerQuestion()
         {
             questions.Children.Clear();
@@ -367,9 +376,9 @@ namespace Taniere.Interface
             if (!(avantQuestion is FrameworkElement f) || !(f.IsVisible && f.Focus())) Focus();
         }
 
-        private void Confirmer(string titre, string detail, string oui, Action faire, string non = "Annuler") =>
+        private void Confirmer(string titre, string detail, string oui, Action faire) =>
             Demander(titre, Paragraphe(detail, 19), 660,
-                BoutonTexte(non, false, FermerQuestion),
+                BoutonTexte("Annuler", false, FermerQuestion),
                 BoutonTexte(oui, true, () => { FermerQuestion(); faire(); }));
 
         private void Signaler(string titre, string detail) =>

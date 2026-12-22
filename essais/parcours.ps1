@@ -112,11 +112,15 @@ Ecarter
 $lancee = Get-Date
 Start-Process $Exe
 Etape 'Premier jour' {
-  Attendre 'la fenêtre' { Taniere } 90 | Out-Null
+  Attendre 'la fenêtre' { Taniere } 180 | Out-Null
   "      Fenêtre vue après $([math]::Round(((Get-Date) - $lancee).TotalSeconds, 1)) s"
   Attendre 'la bienvenue' { Element 'Juste essayer' 'Button' } 40 | Out-Null
   if ((Devant) -ne 'Tanière') { "      Devant au départ : $(Devant)"; Ecarter; Revenir; Start-Sleep 1 }
   Photo 'bienvenue'
+  # Une touche tapée au moment où la question surgit ne doit pas installer Tanière à la place de la personne.
+  Taper ' {ENTER}'
+  Start-Sleep 1
+  Exiger ((Element 'Juste essayer' 'Button') -and -not (Test-Path $installee)) 'une touche a répondu à la bienvenue'
   Cliquer 'Juste essayer'
   Attendre 'le jeu Steam' { Element 'Essai Steam' 'Button' } | Out-Null
   Photo 'accueil'

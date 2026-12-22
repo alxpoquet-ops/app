@@ -106,7 +106,9 @@ namespace Taniere.Interface
 
         /// <summary>Discord, Steam et d'autres se cachent quand on les ferme, et gardent leur mémoire.</summary>
         private void ProposerArret(string famille, string nom, long octets) =>
-            Confirmer(nom + " continue derrière", "Il garde " + Memoire.Taille(octets) + " de mémoire. C’est utile s’il télécharge ou s’il attend un message. Sinon, tu peux l’arrêter : il reviendra quand tu l’ouvriras.", "Arrêter", () => Arreter(famille, nom), "Laisser");
+            Proposer(nom + " continue derrière", Paragraphe("Il garde " + Memoire.Taille(octets) + " de mémoire. C’est utile s’il télécharge ou s’il attend un message. Sinon, tu peux l’arrêter : il reviendra quand tu l’ouvriras.", 19), 660,
+                BoutonTexte("Laisser", false, FermerQuestion),
+                BoutonTexte("Arrêter", true, () => { FermerQuestion(); Arreter(famille, nom); }));
 
         private async void Arreter(string famille, string nom)
         {

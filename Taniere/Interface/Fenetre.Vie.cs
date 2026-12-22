@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -22,8 +24,12 @@ namespace Taniere.Interface
         public async void Commencer(bool nouveau)
         {
             if (nouveau) await Composer();
-            if (Installation.EnRetard) Accueillir("Une version plus récente", "Plus tard", "Mettre à jour");
-            else if (!Reglages.Accueilli) Accueillir("Bienvenue dans Tanière", "Juste essayer", "Installer sur ce PC");
+            var retard = Installation.EnRetard;
+            if (!retard && Reglages.Accueilli) return;
+            // Sur un PC lent, la personne a peut-être déjà commencé autre chose : la question attend son tour.
+            while (questions.Children.Count > 0 || photo != null) await Task.Delay(300);
+            if (retard) Accueillir("Une version plus récente", "Plus tard", "Mettre à jour");
+            else Accueillir("Bienvenue dans Tanière", "Juste essayer", "Installer sur ce PC");
         }
 
         /// <summary>Au tout premier lancement : cherche les jeux et les outils déjà installés.</summary>
@@ -31,7 +37,10 @@ namespace Taniere.Interface
         {
             Annoncer("Je cherche tes jeux et tes outils…");
             finAnnonce.Stop(); // reste affiché jusqu'au bout, même sur un PC lent
-            Reglages.Entrees = Catalogue.Composer(await LireInstallees() ?? new System.Collections.Generic.List<AppInstallee>());
+            var trouves = Catalogue.Composer(await LireInstallees() ?? new List<AppInstallee>());
+            // Ce que la personne a ajouté elle-même pendant ce temps reste.
+            trouves.AddRange(Reglages.Entrees.Where(a => trouves.All(t => t.Cible != a.Cible)).ToList());
+            Reglages.Entrees = trouves;
             Enregistrer();
             Taire();
             Redessiner();
@@ -55,8 +64,8 @@ namespace Taniere.Interface
                 Point("bouclier", "Rien de caché", "Pas de compte, pas de pub, rien n’est envoyé. Chaque réglage changé se remet comme avant."),
                 allumage);
             void Fini() { Reglages.Accueilli = true; Enregistrer(); FermerQuestion(); }
-            if (installee) Demander(titre, corps, 820, BoutonTexte("C’est parti", true, Fini));
-            else Demander(titre, corps, 820, BoutonTexte(non, false, Fini), BoutonTexte(oui, true, () => { Fini(); Installer(allumage.IsChecked == true); }));
+            if (installee) Proposer(titre, corps, 820, BoutonTexte("C’est parti", true, Fini));
+            else Proposer(titre, corps, 820, BoutonTexte(non, false, Fini), BoutonTexte(oui, true, () => { Fini(); Installer(allumage.IsChecked == true); }));
         }
 
         /// <summary>Range Tanière sur le PC, puis passe la main à la version installée.</summary>
