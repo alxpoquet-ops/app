@@ -28,16 +28,16 @@ namespace Taniere.Systeme
                     new ProgrammeAuDemarrage { Nom = "Logiciel du constructeur", Processus = "constructeur", Actif = true }
                 };
             var r = new List<ProgrammeAuDemarrage>();
-            Registre(r, Registry.CurrentUser, Run, "Run", true);
-            Registre(r, Registry.LocalMachine, Run, "Run", false);
-            Registre(r, Registry.LocalMachine, Run32, "Run32", false);
-            Dossier(r, Environment.SpecialFolder.Startup, Registry.CurrentUser, true);
-            Dossier(r, Environment.SpecialFolder.CommonStartup, Registry.LocalMachine, false);
+            DansRegistre(r, Registry.CurrentUser, Run, "Run", true);
+            DansRegistre(r, Registry.LocalMachine, Run, "Run", false);
+            DansRegistre(r, Registry.LocalMachine, Run32, "Run32", false);
+            DansDossier(r, Environment.SpecialFolder.Startup, Registry.CurrentUser, true);
+            DansDossier(r, Environment.SpecialFolder.CommonStartup, Registry.LocalMachine, false);
             return r.Where(p => p.Cle != "Taniere" && p.Cle != "SecurityHealth")
                 .OrderByDescending(p => p.Modifiable).ThenBy(p => p.Nom, StringComparer.CurrentCultureIgnoreCase).ToList();
         }
 
-        private static void Registre(List<ProgrammeAuDemarrage> r, RegistryKey racine, string cle, string approbation, bool modifiable)
+        private static void DansRegistre(List<ProgrammeAuDemarrage> r, RegistryKey racine, string cle, string approbation, bool modifiable)
         {
             using (var k = racine.OpenSubKey(cle))
             {
@@ -54,7 +54,7 @@ namespace Taniere.Systeme
             }
         }
 
-        private static void Dossier(List<ProgrammeAuDemarrage> r, Environment.SpecialFolder d, RegistryKey racine, bool modifiable)
+        private static void DansDossier(List<ProgrammeAuDemarrage> r, Environment.SpecialFolder d, RegistryKey racine, bool modifiable)
         {
             var chemin = Environment.GetFolderPath(d);
             if (chemin.Length == 0 || !Directory.Exists(chemin)) return;
@@ -85,8 +85,16 @@ namespace Taniere.Systeme
         public static void Changer(ProgrammeAuDemarrage p, bool actif)
         {
             if (!p.Modifiable) throw new InvalidOperationException("Réservé à un administrateur : " + p.Nom);
-            using (var k = Registry.CurrentUser.CreateSubKey(Approuves + p.Approbation))
-                k.SetValue(p.Cle, Demarrage.Valeur(actif, DateTime.Now), RegistryValueKind.Binary);
+            var cle = Approuves + p.Approbation;
+            if (actif && Registre.Remettre(cle, p.Cle) && Demarrage.EstActif(Lire(Registry.CurrentUser, p.Approbation, p.Cle))) return;
+            Registre.Ecrire(p.Nom + (actif ? " démarre avec Windows" : " ne démarre plus avec Windows"), cle, p.Cle, Registre.EnTexte(Demarrage.Valeur(actif, DateTime.Now)));
+        }
+
+        /// <summary>La commande que Windows utilise pour lancer ce programme derrière, sans l'ouvrir en grand. Null s'il n'y en a pas.</summary>
+        public static string Commande(string famille)
+        {
+            using (var k = Registry.CurrentUser.OpenSubKey(Run))
+                return k?.GetValueNames().Select(n => k.GetValue(n) as string).FirstOrDefault(c => Memoire.Famille(Demarrage.ProcessusReel(c)) == famille);
         }
 
         // ---- Extras de Windows, pour cet utilisateur seulement
@@ -101,16 +109,15 @@ namespace Taniere.Systeme
                 get
                 {
                     if (Ordinateur.Exemple) return Nom.StartsWith("Tr");
-                    foreach (var v in Valeurs)
-                        using (var k = Registry.CurrentUser.OpenSubKey(v[0]))
-                            if (!(k?.GetValue(v[1]) is int n) || n != 0) return true;
-                    return false;
+                    return Valeurs.Any(v => Registre.Lire(v[0], v[1]) != "d:0");
                 }
                 set
                 {
                     foreach (var v in Valeurs)
-                        using (var k = Registry.CurrentUser.CreateSubKey(v[0]))
-                            k.SetValue(v[1], value ? 1 : 0, RegistryValueKind.DWord);
+                    {
+                        if (value && Registre.Remettre(v[0], v[1]) && Registre.Lire(v[0], v[1]) != "d:0") continue;
+                        Registre.Ecrire(Nom + (value ? " : remis" : " : coupé"), v[0], v[1], value ? "d:1" : "d:0");
+                    }
                 }
             }
         }
@@ -121,6 +128,7 @@ namespace Taniere.Systeme
         {
             new Extra { Nom = "Enregistrement des jeux", Detail = "Les vidéos de la Game Bar", Valeurs = new[]
                 { new[] { @"System\GameConfigStore", "GameDVR_Enabled" }, new[] { @"Software\Microsoft\Windows\CurrentVersion\GameDVR", "AppCaptureEnabled" } } },
+            new Extra { Nom = "Animations", Detail = "Les fenêtres qui glissent : sans elles, tout paraît plus vif", Valeurs = new[] { new[] { Registre.Animations, "" } } },
             new Extra { Nom = "Transparence", Detail = "Les effets de verre de Windows", Valeurs = new[]
                 { new[] { @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency" } } },
             new Extra { Nom = "Astuces et suggestions", Detail = "Les conseils et pubs de Windows", Valeurs = new[]

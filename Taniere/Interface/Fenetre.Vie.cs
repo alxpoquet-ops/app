@@ -1,35 +1,71 @@
 using System;
+using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using Taniere.Core;
 using Taniere.Systeme;
+using static Taniere.Interface.Style;
 
 namespace Taniere.Interface
 {
+    /// <summary>Le premier jour, l'installation, et le retour à l'écran.</summary>
     internal sealed partial class Fenetre
     {
-        /// <summary>Ramène Tanière devant.</summary>
+        /// <summary>Ramène Tanière devant, sans perdre une question en cours.</summary>
         public void Revenir()
         {
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Maximized;
             Activate();
-            Aller("Accueil");
+            if (questions.Children.Count == 0 && photo == null) Aller("Accueil");
+        }
+
+        public async void Commencer(bool nouveau)
+        {
+            if (nouveau) await Composer();
+            if (Installation.EnRetard) Accueillir("Une version plus récente", "Plus tard", "Mettre à jour");
+            else if (!Reglages.Accueilli) Accueillir("Bienvenue dans Tanière", "Juste essayer", "Installer sur ce PC");
         }
 
         /// <summary>Au tout premier lancement : cherche les jeux et les outils déjà installés.</summary>
-        public async void Composer()
+        private async Task Composer()
         {
             Annoncer("Je cherche tes jeux et tes outils…");
-            try
-            {
-                Reglages.Entrees = Catalogue.Composer(await Logiciels.Installes());
-            }
-            catch (Exception e)
-            {
-                Journal.Noter("Premier lancement", e);
-                Reglages.Entrees = Catalogue.Composer(new AppInstallee[0]);
-            }
+            Reglages.Entrees = Catalogue.Composer(await LireInstallees() ?? new System.Collections.Generic.List<AppInstallee>());
             Enregistrer();
             Redessiner();
+        }
+
+        public void Accueillir(string titre, string non, string oui)
+        {
+            UIElement Point(string icone, string nom, string detail)
+            {
+                var i = Icones.Creer(icone, 30, Blanc);
+                i.HorizontalAlignment = HorizontalAlignment.Center;
+                var rond = new Border { Width = 60, Height = 60, CornerRadius = new CornerRadius(30), Background = Bleu, Child = i, VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left };
+                return Colonnes("84 *", rond, Colonne(3, Texte(nom, 21, Demi), Paragraphe(detail, 17)));
+            }
+            var installee = Installation.Ici;
+            var allumage = CaseACocher("L’ouvrir dès l’allumage du PC", "Windows reste derrière", !Installation.Faite || Allumage.Demande);
+            allumage.Visibility = installee ? Visibility.Collapsed : Visibility.Visible;
+            var corps = Colonne(20,
+                Point("manette", "Tes jeux et tes outils, en grand", "Un clic pour ouvrir. Un clic droit pour changer un bouton."),
+                Point("plume", "Peu de choses derrière", "La page Alléger montre ce qui tourne et ce que ça coûte. C’est toi qui choisis quoi arrêter."),
+                Point("bouclier", "Rien de caché", "Pas de compte, pas de pub, rien n’est envoyé. Chaque réglage changé se remet comme avant."),
+                allumage);
+            void Fini() { Reglages.Accueilli = true; Enregistrer(); FermerQuestion(); }
+            if (installee) Demander(titre, corps, 820, BoutonTexte("C’est parti", true, Fini));
+            else Demander(titre, corps, 820, BoutonTexte(non, false, Fini), BoutonTexte(oui, true, () => { Fini(); Installer(allumage.IsChecked == true); }));
+        }
+
+        /// <summary>Range Tanière sur le PC, puis passe la main à la version installée.</summary>
+        private void Installer(bool aLAllumage)
+        {
+            if (Ordinateur.Exemple || !Tenter("Installation", Installation.Installer)) return;
+            if (aLAllumage) Tenter("Ouverture à l’allumage", () => Allumage.Actif = true);
+            Reglages.Accueilli = true;
+            Enregistrer();
+            if (Installation.Ici) { Annoncer("Tanière est installée"); DessinerPage(); return; }
+            if (Tenter("Ouverture de Tanière", () => Logiciels.Demarrer(Installation.Exe, "--suite"))) Application.Current.Shutdown();
         }
     }
 }

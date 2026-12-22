@@ -1,0 +1,92 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Taniere.Core
+{
+    /// <summary>Le temps de jeu, en mots simples.</summary>
+    public static class Temps
+    {
+        private static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
+
+        public static string Jour(DateTime d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        public static string Duree(long secondes) =>
+            secondes < 60 ? "" : secondes < 3600 ? secondes / 60 + " min de jeu" : secondes / 3600 + " h de jeu";
+
+        public static string Derniere(string jour, DateTime maintenant)
+        {
+            if (!DateTime.TryParseExact(jour, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)) return "";
+            var n = (maintenant.Date - d).Days;
+            if (n < 0) return "";
+            if (n == 0) return "joué aujourd’hui";
+            if (n == 1) return "joué hier";
+            if (n < 7) return "joué il y a " + n + " jours";
+            return "joué le " + (d.Day == 1 ? "1er" : d.Day.ToString()) + d.ToString(d.Year == maintenant.Year ? " MMMM" : " MMMM yyyy", Fr);
+        }
+
+        /// <summary>« 12 h de jeu · joué hier », ou vide si le jeu n'a pas encore servi.</summary>
+        public static string Resume(Entree e, DateTime maintenant)
+        {
+            var a = Duree(e.TempsSecondes);
+            var b = Derniere(e.DernierJeu, maintenant);
+            return a.Length > 0 && b.Length > 0 ? a + " · " + b : a + (b.Length > 0 ? char.ToUpper(b[0], Fr) + b.Substring(1) : "");
+        }
+    }
+
+    /// <summary>
+    /// Suit un jeu lancé depuis Tanière, pour savoir quand il est vraiment terminé.
+    /// Un lanceur peut mettre plusieurs minutes, puis se fermer juste avant que le jeu apparaisse.
+    /// </summary>
+    public sealed class SuiviJeu
+    {
+        private static readonly TimeSpan Patience = TimeSpan.FromMinutes(15), Absence = TimeSpan.FromSeconds(45);
+        private DateTime vu;
+
+        public SuiviJeu(Entree jeu, DateTime maintenant) { Jeu = jeu; Depart = vu = maintenant; }
+
+        public Entree Jeu { get; }
+        public DateTime Depart { get; }
+        /// <summary>Vrai dès que le jeu lui-même a été vu, pas seulement son lanceur.</summary>
+        public bool Commence { get; private set; }
+
+        /// <summary>
+        /// Rend vrai une fois le jeu terminé. S'il n'a jamais été reconnu, on attend longtemps,
+        /// puis que la personne soit revenue dans Tanière : mieux vaut trop tard qu'en pleine partie.
+        /// </summary>
+        public bool Fini(bool enJeu, bool lanceurOuvert, bool revenu, DateTime maintenant)
+        {
+            if (enJeu) Commence = true;
+            if (enJeu || (lanceurOuvert && !Commence && !revenu)) { vu = maintenant; return false; }
+            return Commence ? maintenant - vu >= Absence : revenu && maintenant - vu >= Patience;
+        }
+    }
+
+    /// <summary>Compte le temps passé, sans se laisser tromper par une mise en veille du PC.</summary>
+    public sealed class Compteur
+    {
+        private const double TropLong = 60;
+        private DateTime? dernier;
+
+        /// <summary>Secondes écoulées depuis le passage précédent.</summary>
+        public long Passer(DateTime maintenant)
+        {
+            var s = dernier == null ? 0 : (maintenant - dernier.Value).TotalSeconds;
+            dernier = maintenant;
+            return s <= 0 || s > TropLong ? 0 : (long)Math.Round(s);
+        }
+
+        public static bool Ajouter(IEnumerable<Entree> enCours, long secondes, DateTime maintenant)
+        {
+            var change = false;
+            foreach (var e in enCours)
+            {
+                if (secondes == 0) continue;
+                e.TempsSecondes += secondes;
+                e.DernierJeu = Temps.Jour(maintenant);
+                change = true;
+            }
+            return change;
+        }
+    }
+}

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -14,7 +15,7 @@ namespace Taniere.Interface
     internal static class Style
     {
         public static readonly Brush Fond = B("#0C0E14"), Panneau = B("#1B1F2B"), Ligne = B("#2A3040"), Gris = B("#5A647E"),
-            Doux = B("#C3C9DA"), Blanc = B("#FFFFFF"), Bleu = B("#4468FF"), Alerte = B("#FFC857"), Voile = B("#E60C0E14"), Rien = Brushes.Transparent;
+            Doux = B("#C3C9DA"), Blanc = B("#FFFFFF"), Bleu = B("#4468FF"), Alerte = B("#FFC857"), Vert = B("#4CC38A"), Voile = B("#E60C0E14"), Rien = Brushes.Transparent;
 
         /// <summary>Fond, grand rond, petit rond, tuile.</summary>
         public static readonly Brush[][] Palettes =
@@ -27,6 +28,9 @@ namespace Taniere.Interface
         public static FontFamily Police = new FontFamily("Segoe UI");
         /// <summary>Agrandit les textes, pas les grands titres.</summary>
         public static double Echelle = 1;
+
+        /// <summary>Vrai quand on se déplace au clavier ou à la manette : le contour ne se montre qu'à ce moment-là.</summary>
+        public static readonly DependencyProperty AuxTouches = DependencyProperty.RegisterAttached("AuxTouches", typeof(bool), typeof(Style), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
 
         private static Brush B(string c)
         {
@@ -114,9 +118,7 @@ namespace Taniere.Interface
             var t = new ControlTemplate(typeof(Button)) { VisualTree = g };
             t.Triggers.Add(Quand(UIElement.IsMouseOverProperty, true, UIElement.OpacityProperty, .86));
             t.Triggers.Add(Quand(UIElement.IsEnabledProperty, false, UIElement.OpacityProperty, .4));
-            var clavier = new Trigger { Property = UIElement.IsKeyboardFocusedProperty, Value = true };
-            clavier.Setters.Add(new Setter(Border.BorderBrushProperty, Alerte, "contour"));
-            t.Triggers.Add(clavier);
+            t.Triggers.Add(AuClavier(new Setter(Border.BorderBrushProperty, Alerte, "contour")));
             t.Seal();
             return t;
         }
@@ -152,14 +154,20 @@ namespace Taniere.Interface
             coche.Setters.Add(new Setter(Border.BackgroundProperty, Bleu, "case"));
             coche.Setters.Add(new Setter(Border.BorderBrushProperty, Bleu, "case"));
             t.Triggers.Add(coche);
-            foreach (var p in new[] { UIElement.IsMouseOverProperty, UIElement.IsKeyboardFocusedProperty })
-            {
-                var x = new Trigger { Property = p, Value = true };
-                x.Setters.Add(new Setter(Border.BackgroundProperty, Panneau, "ligne"));
-                x.Setters.Add(new Setter(Border.BorderBrushProperty, Alerte, "case"));
-                t.Triggers.Add(x);
-            }
+            var survol = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
+            survol.Setters.Add(new Setter(Border.BackgroundProperty, Panneau, "ligne"));
+            t.Triggers.Add(survol);
+            t.Triggers.Add(AuClavier(new Setter(Border.BackgroundProperty, Panneau, "ligne"), new Setter(Border.BorderBrushProperty, Alerte, "case")));
             t.Seal();
+            return t;
+        }
+
+        private static MultiTrigger AuClavier(params Setter[] effets)
+        {
+            var t = new MultiTrigger();
+            t.Conditions.Add(new Condition(UIElement.IsKeyboardFocusedProperty, true));
+            t.Conditions.Add(new Condition(AuxTouches, true));
+            foreach (var s in effets) t.Setters.Add(s);
             return t;
         }
 
@@ -168,6 +176,123 @@ namespace Taniere.Interface
             var t = new Trigger { Property = p, Value = v };
             t.Setters.Add(new Setter(cible, valeur));
             return t;
+        }
+
+        /// <summary>Un champ de texte avec son indication, qui s'efface dès qu'on écrit.</summary>
+        public static Grid Champ(string indice, out TextBox champ, double hauteur = 58)
+        {
+            var bord = new FrameworkElementFactory(typeof(Border), "bord");
+            bord.SetValue(Border.CornerRadiusProperty, new CornerRadius(12));
+            bord.SetValue(Border.BackgroundProperty, Panneau);
+            bord.SetValue(Border.BorderThicknessProperty, new Thickness(2));
+            bord.SetValue(Border.BorderBrushProperty, Gris);
+            var hote = new FrameworkElementFactory(typeof(ScrollViewer), "PART_ContentHost");
+            hote.SetValue(FrameworkElement.MarginProperty, new Thickness(16, 0, 16, 0));
+            hote.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+            bord.AppendChild(hote);
+            var g = new ControlTemplate(typeof(TextBox)) { VisualTree = bord };
+            var t = new Trigger { Property = UIElement.IsKeyboardFocusedProperty, Value = true };
+            t.Setters.Add(new Setter(Border.BorderBrushProperty, Blanc, "bord"));
+            g.Triggers.Add(t);
+            g.Seal();
+            var c = champ = new TextBox { FontSize = 20 * Echelle, Height = hauteur, Foreground = Blanc, CaretBrush = Blanc, SelectionBrush = Bleu, FontFamily = Police, Template = g };
+            System.Windows.Automation.AutomationProperties.SetName(c, indice);
+            var aide = Texte(indice, 20, FontWeights.Normal, Doux);
+            aide.Margin = new Thickness(20, 0, 20, 0);
+            aide.IsHitTestVisible = false;
+            c.TextChanged += (_, __) => aide.Visibility = c.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            var r = new Grid();
+            r.Children.Add(c);
+            r.Children.Add(aide);
+            return r;
+        }
+
+        /// <summary>Plusieurs choix côte à côte, un seul actif : les onglets à l'intérieur d'une page.</summary>
+        public static Border Segments(string actif, Action<string> choisir, params string[] choix)
+        {
+            var r = new StackPanel { Orientation = Orientation.Horizontal };
+            foreach (var c in choix)
+            {
+                var b = Bouton(Texte(c, 18, FontWeights.SemiBold, c == actif ? Fond : Blanc), c == actif ? Blanc : Rien, 10, () => choisir(c), c);
+                b.Height = 50;
+                b.Padding = new Thickness(22, 0, 22, 0);
+                System.Windows.Automation.AutomationProperties.SetItemStatus(b, c == actif ? "choisi" : "");
+                r.Children.Add(b);
+            }
+            return new Border { Background = Panneau, CornerRadius = new CornerRadius(14), Padding = new Thickness(5), Child = r, HorizontalAlignment = HorizontalAlignment.Left };
+        }
+
+        /// <summary>La barre de défilement, fine et sombre. Écrite en XAML car ses morceaux ne se posent pas autrement.</summary>
+        public static void PreparerDefilement(ResourceDictionary r) => r.Add(typeof(System.Windows.Controls.Primitives.ScrollBar), System.Windows.Markup.XamlReader.Parse(@"
+<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='ScrollBar'>
+  <Setter Property='Width' Value='16'/>
+  <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ScrollBar'>
+    <Grid Background='Transparent'><Track x:Name='PART_Track' IsDirectionReversed='True'>
+      <Track.DecreaseRepeatButton><RepeatButton Command='ScrollBar.PageUpCommand' Opacity='0' Focusable='False'/></Track.DecreaseRepeatButton>
+      <Track.IncreaseRepeatButton><RepeatButton Command='ScrollBar.PageDownCommand' Opacity='0' Focusable='False'/></Track.IncreaseRepeatButton>
+      <Track.Thumb><Thumb MinHeight='44'><Thumb.Template><ControlTemplate TargetType='Thumb'>
+        <Border Background='Transparent'><Border x:Name='b' Width='8' CornerRadius='4' Background='#5A647E' HorizontalAlignment='Right'/></Border>
+        <ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Background' Value='#C3C9DA'/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+    </Track></Grid>
+  </ControlTemplate></Setter.Value></Setter>
+</Style>"));
+
+        /// <summary>Une zone qui défile de haut en bas et retrouve sa place quand la page est redessinée.</summary>
+        public static ScrollViewer Defilante(UIElement e, double place = 0, Action<double> retenir = null)
+        {
+            var s = new ScrollViewer { Content = e, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false };
+            s.ScrollToVerticalOffset(place);
+            if (retenir != null) s.ScrollChanged += (_, x) => { if (x.VerticalChange != 0) retenir(x.VerticalOffset); };
+            return s;
+        }
+
+        /// <summary>Une rangée de la liste ci-dessous, dessinée seulement quand elle arrive à l'écran.</summary>
+        private sealed class RangeeVirtuelle : ContentControl
+        {
+            public RangeeVirtuelle()
+            {
+                Focusable = false;
+                DataContextChanged += (_, e) => Content = (e.NewValue as Func<FrameworkElement>)?.Invoke();
+            }
+        }
+
+        /// <summary>Une longue liste dont seules les rangées visibles existent : mille photos ne pèsent pas plus que vingt.</summary>
+        public static ItemsControl Virtuelle(List<Func<FrameworkElement>> rangees, double place, Action<double> retenir)
+        {
+            var zone = new FrameworkElementFactory(typeof(ScrollViewer));
+            zone.SetValue(ScrollViewer.CanContentScrollProperty, true);
+            zone.SetValue(ScrollViewer.VerticalScrollBarVisibilityProperty, ScrollBarVisibility.Auto);
+            zone.SetValue(UIElement.FocusableProperty, false);
+            zone.AppendChild(new FrameworkElementFactory(typeof(ItemsPresenter)));
+            var l = new ItemsControl
+            {
+                Focusable = false, ItemsSource = rangees, Template = new ControlTemplate(typeof(ItemsControl)) { VisualTree = zone },
+                ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(VirtualizingStackPanel))),
+                ItemTemplate = new DataTemplate { VisualTree = new FrameworkElementFactory(typeof(RangeeVirtuelle)) }
+            };
+            VirtualizingPanel.SetIsVirtualizing(l, true);
+            VirtualizingPanel.SetVirtualizationMode(l, VirtualizationMode.Recycling);
+            VirtualizingPanel.SetScrollUnit(l, ScrollUnit.Pixel);
+            l.Loaded += (_, __) => { if (VisualTreeHelper.GetChildrenCount(l) > 0 && VisualTreeHelper.GetChild(l, 0) is ScrollViewer s) s.ScrollToVerticalOffset(place); };
+            l.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler((_, x) => { if (x.VerticalChange != 0) retenir(x.VerticalOffset); }));
+            return l;
+        }
+
+        /// <summary>La pile de la batterie, remplie selon ce qu'il reste.</summary>
+        public static FrameworkElement Pile(int pourcent, bool branche)
+        {
+            var c = new Canvas { Width = 30, Height = 16, IsHitTestVisible = false };
+            c.Children.Add(new Border { Width = 27, Height = 16, BorderBrush = Blanc, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(4) });
+            var bout = new Border { Width = 2.5, Height = 6, Background = Blanc, CornerRadius = new CornerRadius(0, 1.5, 1.5, 0) };
+            Canvas.SetLeft(bout, 27.5);
+            Canvas.SetTop(bout, 5);
+            c.Children.Add(bout);
+            var plein = new Border { Width = Math.Max(2, 19 * pourcent / 100.0), Height = 8, Background = branche ? Vert : pourcent <= 20 ? Alerte : Blanc, CornerRadius = new CornerRadius(1.5) };
+            Canvas.SetLeft(plein, 4);
+            Canvas.SetTop(plein, 4);
+            c.Children.Add(plein);
+            return c;
         }
 
         public static StackPanel Rangee(double ecart, params UIElement[] e) => Pile(Orientation.Horizontal, ecart, e);

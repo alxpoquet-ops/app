@@ -1,0 +1,115 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Taniere.Core
+{
+    /// <summary>Lit les petits fichiers texte de Steam, au format "clé" "valeur".</summary>
+    public static class Steam
+    {
+        private static readonly Regex Paire = new Regex("^\\s*\"([^\"]+)\"\\s+\"((?:[^\"\\\\]|\\\\.)*)\"", RegexOptions.Multiline);
+
+        public static List<string> Bibliotheques(string libraryfolders)
+        {
+            var r = new List<string>();
+            foreach (Match m in Paire.Matches(libraryfolders))
+                if (m.Groups[1].Value == "path") r.Add(m.Groups[2].Value.Replace("\\\\", "\\"));
+            return r;
+        }
+
+        /// <summary>Rend null si le fichier ne décrit pas un vrai jeu.</summary>
+        public static AppInstallee Jeu(string appmanifest)
+        {
+            string id = null, nom = null;
+            long quand = 0;
+            foreach (Match m in Paire.Matches(appmanifest))
+            {
+                var v = m.Groups[2].Value;
+                switch (m.Groups[1].Value.ToLowerInvariant())
+                {
+                    case "appid": id = id ?? v; break;
+                    case "name": nom = nom ?? v.Replace("\\\"", "\""); break;
+                    case "lastplayed": if (quand == 0) long.TryParse(v, out quand); break;
+                }
+            }
+            if (id == null || nom == null || !Regex.IsMatch(id, "^[0-9]+$")) return null;
+            if (nom.StartsWith("Steamworks") || nom.StartsWith("Steam Linux") || nom.StartsWith("Proton")) return null;
+            return new AppInstallee { Nom = nom, Cible = "steam:" + id, DernierLancement = quand, Boutique = true };
+        }
+
+        /// <summary>
+        /// Les images que Steam garde déjà sur le PC : « library_hero.jpg » (grande) ou « library_600x900.jpg » (jaquette).
+        /// Leur rangement a changé plusieurs fois, on regarde les trois.
+        /// </summary>
+        public static string Image(string dossierSteam, string id, params string[] noms)
+        {
+            if (string.IsNullOrEmpty(dossierSteam) || !Regex.IsMatch(id ?? "", "^[0-9]+$")) return null;
+            var cache = Path.Combine(dossierSteam, "appcache", "librarycache");
+            var propre = Path.Combine(cache, id);
+            foreach (var n in noms)
+            {
+                var ancien = Path.Combine(cache, id + "_" + n);
+                if (File.Exists(ancien)) return ancien;
+                if (!Directory.Exists(propre)) continue;
+                var direct = Path.Combine(propre, n);
+                if (File.Exists(direct)) return direct;
+                var plusBas = Directory.GetDirectories(propre).Select(d => Path.Combine(d, n)).FirstOrDefault(File.Exists);
+                if (plusBas != null) return plusBas;
+            }
+            return null;
+        }
+    }
+
+    /// <summary>Lit les fiches de jeux d'Epic Games.</summary>
+    public static class Epic
+    {
+        [DataContract]
+        private sealed class Fiche
+        {
+            [DataMember] public string DisplayName { get; set; }
+            [DataMember] public string AppName { get; set; }
+            [DataMember] public string MainGameAppName { get; set; }
+            [DataMember] public string InstallLocation { get; set; }
+            [DataMember] public string LaunchExecutable { get; set; }
+            [DataMember] public string CatalogNamespace { get; set; }
+            [DataMember] public string CatalogItemId { get; set; }
+            [DataMember(Name = "bIsIncompleteInstall")] public bool Incomplet { get; set; }
+            [DataMember] public string[] AppCategories { get; set; }
+        }
+
+        private static readonly Regex Propre = new Regex("^[A-Za-z0-9_.\\-]+$");
+
+        /// <summary>Rend null si la fiche est abîmée, incomplète, ou décrit un ajout plutôt qu'un jeu.</summary>
+        public static AppInstallee Jeu(string json)
+        {
+            Fiche f;
+            try
+            {
+                using (var m = new MemoryStream(Encoding.UTF8.GetBytes(json)))
+                    f = (Fiche)new DataContractJsonSerializer(typeof(Fiche)).ReadObject(m);
+            }
+            catch (Exception e) when (e is SerializationException || e is FormatException || e is InvalidCastException) { return null; }
+            if (f == null || f.Incomplet || string.IsNullOrWhiteSpace(f.DisplayName)) return null;
+            // Ces trois morceaux finissent dans une adresse : on refuse tout caractère inattendu.
+            if (!Propre.IsMatch(f.AppName ?? "") || !Propre.IsMatch(f.CatalogNamespace ?? "") || !Propre.IsMatch(f.CatalogItemId ?? "")) return null;
+            if (!string.IsNullOrEmpty(f.MainGameAppName) && f.MainGameAppName != f.AppName) return null;
+            if (f.AppCategories != null && !f.AppCategories.Contains("games")) return null;
+            return new AppInstallee { Nom = f.DisplayName.Trim(), Cible = "epic:" + f.CatalogNamespace + ":" + f.CatalogItemId + ":" + f.AppName, Boutique = true, Programme = Exe(f) };
+        }
+
+        private static string Exe(Fiche f)
+        {
+            var exe = (f.LaunchExecutable ?? "").Replace('/', '\\').TrimStart('\\');
+            return string.IsNullOrEmpty(f.InstallLocation) || !exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? ""
+                : f.InstallLocation.Replace('/', '\\').TrimEnd('\\') + "\\" + exe;
+        }
+
+        public static string Adresse(string cible) =>
+            "com.epicgames.launcher://apps/" + cible.Replace(":", "%3A") + "?action=launch&silent=true";
+    }
+}

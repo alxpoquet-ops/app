@@ -9,41 +9,58 @@ namespace Taniere.Core
     /// <summary>Reconnaît les jeux et outils courants parmi les logiciels installés.</summary>
     public static class Catalogue
     {
-        private sealed class Regle
+        /// <summary>Un logiciel connu, avec sa page officielle pour l'installer sans risque.</summary>
+        public sealed class Connu
         {
-            public string Nom, Icone;
+            public string Nom, Icone, Site;
             public string[] Cherche, Processus;
             public bool Jeu;
             public int Couleur;
             public double Memoire;
         }
 
+        /// <summary>Combien de jeux trouvés dans les boutiques on pose d'office sur l'accueil.</summary>
+        public const int JeuxAuto = 8;
+
         // Dans « Cherche », le premier nom trouvé gagne : Dofus lui-même avant son lanceur.
-        private static readonly Regle[] Regles =
+        public static readonly Connu[] Connus =
         {
-            new Regle { Nom = "Dofus", Icone = "oeuf", Jeu = true, Couleur = 0, Cherche = new[] { "dofus", "ankama launcher", "ankama" }, Processus = new[] { "dofus", "ankama launcher" } },
-            new Regle { Nom = "Minecraft", Icone = "cube", Jeu = true, Couleur = 1, Cherche = new[] { "minecraft launcher", "minecraft", "minecraft for windows" }, Processus = new[] { "minecraftlauncher", "minecraft.windows", "javaw" } },
-            new Regle { Nom = "Petit Planet", Icone = "planete", Jeu = true, Couleur = 2, Memoire = 4, Cherche = new[] { "petit planet" }, Processus = new[] { "petitplanet" } },
-            new Regle { Nom = "League of Legends", Icone = "bouclier", Jeu = true, Couleur = 3, Cherche = new[] { "league of legends" }, Processus = new[] { "leagueclientux", "leagueclient", "league of legends" } },
-            new Regle { Nom = "HoYoPlay", Icone = "manette", Jeu = true, Couleur = 5, Cherche = new[] { "hoyoplay" }, Processus = new[] { "hyp" } },
-            new Regle { Nom = "Steam", Icone = "manette", Jeu = true, Couleur = 4, Cherche = new[] { "steam" }, Processus = new[] { "steam" } },
-            new Regle { Nom = "Internet", Icone = "globe", Cherche = new[] { "google chrome" }, Processus = new[] { "chrome" } },
-            new Regle { Nom = "Claude", Icone = "bulle", Cherche = new[] { "claude" }, Processus = new[] { "claude" } },
-            new Regle { Nom = "Discord", Icone = "casque", Cherche = new[] { "discord" }, Processus = new[] { "discord" } },
-            new Regle { Nom = "Musique", Icone = "note", Cherche = new[] { "spotify", "deezer" }, Processus = new[] { "spotify", "deezer" } },
+            new Connu { Nom = "Dofus", Icone = "oeuf", Jeu = true, Couleur = 0, Cherche = new[] { "dofus", "ankama launcher", "ankama" }, Processus = new[] { "dofus", "ankama launcher" }, Site = "https://www.dofus.com/fr/telecharger" },
+            new Connu { Nom = "Minecraft", Icone = "cube", Jeu = true, Couleur = 1, Cherche = new[] { "minecraft launcher", "minecraft", "minecraft for windows" }, Processus = new[] { "minecraftlauncher", "minecraft.windows", "javaw" }, Site = "https://www.minecraft.net/fr-fr/download" },
+            // Vendu en France sous le nom « P'tite Planète ».
+            new Connu { Nom = "P’tite Planète", Icone = "planete", Jeu = true, Couleur = 2, Memoire = 4, Cherche = new[] { "p'tite planete", "petit planet", "petite planete" }, Processus = new[] { "petitplanet" }, Site = "https://planet.hoyoverse.com/" },
+            new Connu { Nom = "League of Legends", Icone = "bouclier", Jeu = true, Couleur = 3, Cherche = new[] { "league of legends" }, Processus = new[] { "league of legends", "leagueclient" }, Site = "https://www.leagueoflegends.com/fr-fr/" },
+            new Connu { Nom = "HoYoPlay", Icone = "manette", Jeu = true, Couleur = 5, Cherche = new[] { "hoyoplay" }, Processus = new[] { "hyp" }, Site = "https://hoyoplay.hoyoverse.com/" },
+            new Connu { Nom = "Steam", Icone = "manette", Jeu = true, Couleur = 4, Cherche = new[] { "steam" }, Processus = new[] { "steam" }, Site = "https://store.steampowered.com/about/" },
+            new Connu { Nom = "Epic Games", Icone = "manette", Jeu = true, Couleur = 4, Cherche = new[] { "epic games launcher" }, Processus = new[] { "epicgameslauncher" }, Site = "https://store.epicgames.com/fr/download" },
+            new Connu { Nom = "Roblox", Icone = "cube", Jeu = true, Couleur = 5, Cherche = new[] { "roblox player", "roblox" }, Processus = new[] { "robloxplayerbeta" }, Site = "https://www.roblox.com/fr/download" },
+            new Connu { Nom = "Internet", Icone = "globe", Cherche = new[] { "google chrome" }, Processus = new[] { "chrome" }, Site = "https://www.google.com/intl/fr_fr/chrome/" },
+            new Connu { Nom = "Claude", Icone = "bulle", Cherche = new[] { "claude" }, Processus = new[] { "claude" }, Site = "https://claude.com/download" },
+            new Connu { Nom = "Discord", Icone = "casque", Cherche = new[] { "discord" }, Processus = new[] { "discord" }, Site = "https://discord.com/download" },
+            new Connu { Nom = "Musique", Icone = "note", Cherche = new[] { "spotify", "deezer" }, Processus = new[] { "spotify", "deezer" }, Site = "https://www.spotify.com/fr/download/windows/" },
         };
 
-        /// <summary>Compose l'accueil de départ. Les outils web servent quand le logiciel n'est pas installé.</summary>
+        /// <summary>
+        /// Compose l'accueil de départ. Les outils web servent quand le logiciel n'est pas installé.
+        /// Les jeux des boutiques viennent ensuite, les plus récemment lancés d'abord.
+        /// </summary>
         public static List<Entree> Composer(IEnumerable<AppInstallee> installees)
         {
             var apps = installees.Where(a => !EstDesinstalleur(a.Nom)).ToList();
             var r = new List<Entree>();
-            foreach (var regle in Regles)
+            foreach (var c in Connus)
             {
-                var app = Trouver(apps, regle.Cherche);
-                if (app != null) r.Add(Creer(regle, app.Cible));
-                else if (regle.Nom == "Internet") r.Add(Creer(regle, "web:https://www.google.com"));
-                else if (regle.Nom == "Claude") r.Add(Creer(regle, "web:https://claude.ai"));
+                var app = Trouver(apps, c.Cherche);
+                if (app != null) r.Add(Creer(c, app.Cible));
+                else if (c.Nom == "Internet") r.Add(Creer(c, "web:https://www.google.com"));
+                else if (c.Nom == "Claude") r.Add(Creer(c, "web:https://claude.ai"));
+            }
+            var deja = new HashSet<string>(r.Select(e => e.Cible));
+            var rang = r.FindLastIndex(e => e.EstJeu) + 1;
+            foreach (var a in apps.Where(a => a.Boutique && !deja.Contains(a.Cible)).OrderByDescending(a => a.DernierLancement).ThenBy(a => a.Nom).Take(JeuxAuto))
+            {
+                r.Insert(rang, Depuis(a, true, rang));
+                rang++;
             }
             r.Add(new Entree { Nom = "Mails", Icone = "lettre", Cible = "web:https://mail.google.com" });
             r.Add(new Entree { Nom = "Fichiers", Icone = "dossier", Cible = "dossier:" });
@@ -60,26 +77,44 @@ namespace Taniere.Core
             return null;
         }
 
-        private static Entree Creer(Regle r, string cible) => new Entree
+        private static Entree Creer(Connu c, string cible) => new Entree
         {
-            Nom = r.Nom, Icone = r.Icone, EstJeu = r.Jeu, Couleur = r.Couleur, Cible = cible,
-            MemoireConseillee = r.Memoire,
-            // Un outil web vit dans Chrome : son processus ne permet pas de le reconnaître.
-            Processus = cible.StartsWith("web:") && r.Nom != "Internet" ? new List<string>() : r.Processus.ToList()
+            Nom = c.Nom, Icone = c.Icone, EstJeu = c.Jeu, Couleur = c.Couleur, Cible = cible,
+            MemoireConseillee = c.Memoire,
+            // Un outil web vit dans le navigateur : son processus ne permet pas de le reconnaître.
+            Processus = cible.StartsWith("web:") && c.Nom != "Internet" ? new List<string>() : c.Processus.ToList()
         };
 
         /// <summary>Crée un bouton pour un logiciel choisi à la main, avec le bon dessin s'il est connu.</summary>
         public static Entree Depuis(AppInstallee app, bool jeu, int rang)
         {
             var n = Simplifier(app.Nom);
-            var regle = Regles.FirstOrDefault(r => r.Cherche.Contains(n));
-            if (regle != null)
+            var c = Connus.FirstOrDefault(r => r.Cherche.Contains(n));
+            if (c != null)
             {
-                var e = Creer(regle, app.Cible);
+                var e = Creer(c, app.Cible);
                 e.EstJeu = jeu;
                 return e;
             }
-            return new Entree { Nom = app.Nom, Cible = app.Cible, EstJeu = jeu, Couleur = rang % 6 };
+            var seul = new Entree { Nom = app.Nom, Cible = app.Cible, EstJeu = jeu, Couleur = rang % 6, Programme = app.Programme };
+            if (app.Programme.Length > 0) seul.Processus.Add(Memoire.Famille(app.Programme.Split('\\').Last()));
+            return seul;
+        }
+
+        /// <summary>Logiciels connus qui répondent à la recherche mais ne sont pas installés.</summary>
+        public static List<Connu> AInstaller(string recherche, IEnumerable<AppInstallee> installees, bool? jeu)
+        {
+            var noms = new HashSet<string>(installees.Select(a => Simplifier(a.Nom)));
+            return Connus.Where(c => (jeu == null || c.Jeu == jeu) && !c.Cherche.Any(noms.Contains) && Note(c.Nom, recherche) >= 0).ToList();
+        }
+
+        /// <summary>Comme Recherche.Note, en acceptant aussi les autres noms du logiciel : « petit planet » trouve « P’tite Planète ».</summary>
+        public static int Note(string nom, string texte)
+        {
+            var s = Simplifier(nom);
+            var c = Connus.FirstOrDefault(x => Simplifier(x.Nom) == s || x.Cherche.Contains(s));
+            var notes = new[] { nom }.Concat(c == null ? new string[0] : c.Cherche).Select(n => Recherche.Note(n, texte)).Where(n => n >= 0).ToList();
+            return notes.Count == 0 ? -1 : notes.Min();
         }
 
         public static bool EstDesinstalleur(string nom)
@@ -88,15 +123,15 @@ namespace Taniere.Core
             return n.Contains("uninstall") || n.Contains("desinstall");
         }
 
-        /// <summary>Minuscules, sans accents ni symboles de marque.</summary>
+        /// <summary>Minuscules, sans accents ni symboles de marque, avec une apostrophe simple.</summary>
         public static string Simplifier(string s)
         {
             var b = new StringBuilder();
             foreach (var c in (s ?? "").Normalize(NormalizationForm.FormD))
             {
                 if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) continue;
-                if (c == '\u2122' || c == '\u00AE' || c == '\u00A9') continue;
-                b.Append(char.ToLowerInvariant(c));
+                if (c == '\u2122' || c == '\u00AE' || c == '\u00A9' || c == '\u200B') continue;
+                b.Append(c == '\u2019' ? '\'' : c == '\u00A0' ? ' ' : char.ToLowerInvariant(c));
             }
             return b.ToString().Trim();
         }

@@ -8,7 +8,7 @@
     <RootNamespace>Taniere</RootNamespace>
     <LangVersion>latest</LangVersion>
     <PlatformTarget>x64</PlatformTarget>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Product>Tanière</Product>
     <AssemblyTitle>Tanière</AssemblyTitle>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -16,7 +16,12 @@
     <DebugType>none</DebugType>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
+    <!-- Les contrôles automatiques ne sont pas dans le programme livré : ils se compilent avec -p:Essai=true. -->
+    <DefineConstants Condition="'$(Essai)' == 'true'">$(DefineConstants);ESSAI</DefineConstants>
   </PropertyGroup>
+  <ItemGroup Condition="'$(Essai)' != 'true'">
+    <Compile Remove="Essais/**" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <Reference Include="PresentationCore;PresentationFramework;WindowsBase;System.Xaml;System.Management;System.Runtime.Serialization;Microsoft.CSharp" />

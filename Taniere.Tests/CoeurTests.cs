@@ -14,6 +14,7 @@ public class CoeurTests
         var r = Catalogue.Composer(new[] { A("Ankama Launcher"), A("DOFUS"), A("Minecraft Launcher"), A("Steam"), A("Google Chrome"), A("Discord"), A("Bloc-notes") });
         Assert.Equal("app:DOFUS", r.Single(e => e.Nom == "Dofus").Cible);
         Assert.Equal(new[] { "Dofus", "Minecraft", "Steam" }, r.Where(e => e.EstJeu).Select(e => e.Nom));
+        Assert.Contains("ankama launcher", r[0].Processus);
         Assert.Equal(new[] { "Internet", "Claude", "Discord", "Mails", "Fichiers" }, r.Where(e => !e.EstJeu).Select(e => e.Nom));
     }
 
@@ -120,4 +121,417 @@ public class CoeurTests
     [InlineData("\"C:\\x\\Discord\\Update.exe\" --processStart Discord.exe", "Discord")]
     [InlineData(null, "")]
     public void Demarrage_retrouve_le_programme(string commande, string attendu) => Assert.Equal(attendu, Demarrage.ProcessusReel(commande));
+
+    // ---- Reconnaissance et recherche
+
+    [Theory]
+    [InlineData("P’tite Planète")] [InlineData("P'tite Planète")] [InlineData("Petit Planet")]
+    public void La_petite_planete_est_reconnue_en_francais_et_en_anglais(string nom)
+    {
+        var e = Catalogue.Composer(new[] { A(nom) }).Single(x => x.EstJeu);
+        Assert.Equal("P’tite Planète", e.Nom);
+        Assert.Contains("petitplanet", e.Processus);
+    }
+
+    [Fact]
+    public void Accueil_pose_les_jeux_des_boutiques_les_plus_recents()
+    {
+        var jeux = Enumerable.Range(1, 20).Select(i => new AppInstallee { Nom = "Jeu " + i, Cible = "steam:" + i, DernierLancement = i, Boutique = true });
+        var r = Catalogue.Composer(jeux.Concat(new[] { A("Steam"), A("Dofus") }));
+        var noms = r.Where(e => e.EstJeu).Select(e => e.Nom).ToList();
+        Assert.Equal(2 + Catalogue.JeuxAuto, noms.Count);
+        Assert.Equal(new[] { "Dofus", "Steam", "Jeu 20", "Jeu 19" }, noms.Take(4));
+        Assert.Equal("Fichiers", r.Last().Nom);
+        Assert.True(r.FindLastIndex(e => e.EstJeu) < r.FindIndex(e => !e.EstJeu));
+    }
+
+    [Fact]
+    public void Recherche_classe_le_plus_ressemblant_d_abord()
+    {
+        var noms = new[] { "Mode d'emploi Dofus", "Dofus", "Dofus Retro", "League of Legends", "Éditeur vidéo", "P’tite Planète" };
+        Assert.Equal(new[] { "Dofus", "Dofus Retro", "Mode d'emploi Dofus" }, Recherche.Classer(noms, n => n, "dofus"));
+        Assert.Equal(new[] { "League of Legends" }, Recherche.Classer(noms, n => n, "LOL"));
+        Assert.Equal(new[] { "Éditeur vidéo" }, Recherche.Classer(noms, n => n, "editeur video"));
+        Assert.Equal(new[] { "P’tite Planète" }, Recherche.Classer(noms, n => n, "petit"));
+        Assert.Equal(noms.Length, Recherche.Classer(noms, n => n, " ").Count);
+        Assert.Empty(Recherche.Classer(noms, n => n, "zzz"));
+    }
+
+    [Theory]
+    [InlineData("netflix.com", "https://netflix.com/")] [InlineData(" https://www.caf.fr/compte ", "https://www.caf.fr/compte")]
+    [InlineData("jeu.exe", null)] [InlineData("3.5", null)] [InlineData("bonjour", null)] [InlineData("deux mots.fr", null)]
+    [InlineData("javascript://a.fr/%0aalert(1)", null)] [InlineData("file://serveur.fr/x", null)] [InlineData("moi@exemple.fr", null)] [InlineData(null, null)]
+    [InlineData("a.fr\" --autre", null)]
+    public void Recherche_reconnait_une_adresse(string texte, string attendu) => Assert.Equal(attendu, Recherche.Adresse(texte));
+
+    [Theory]
+    [InlineData("https://www.netflix.com/browse", "netflix")] [InlineData("https://mail.google.com", "gmail")] [InlineData("https://claude.ai", "claude")]
+    [InlineData("https://www.bbc.co.uk/", "bbc")] [InlineData("https://www.impots.gouv.fr", "impots")] [InlineData("n'importe quoi", "")]
+    public void Recherche_nomme_un_site(string adresse, string attendu) => Assert.Equal(attendu, Recherche.NomDuSite(adresse));
+
+    [Fact]
+    public void Installer_propose_ce_qui_manque_et_pas_ce_qui_est_deja_la()
+    {
+        var la = new[] { A("Ankama Launcher"), A("Discord") };
+        Assert.Equal(new[] { "P’tite Planète" }, Catalogue.AInstaller("planet", la, true).Select(c => c.Nom));
+        Assert.DoesNotContain(Catalogue.AInstaller("", la, null), c => c.Nom == "Dofus" || c.Nom == "Discord");
+        Assert.All(Catalogue.Connus, c => Assert.StartsWith("https://", c.Site));
+    }
+
+    // ---- Fenêtres web
+
+    static LogicielOuvert Chrome(params string[] titres) => new LogicielOuvert
+    {
+        Processus = "chrome", Nom = "Chrome", Octets = 900,
+        Fenetres = titres.Select((t, i) => new FenetreVue { Titre = t, Poignee = new IntPtr(i + 1) }).ToList()
+    };
+
+    [Fact]
+    public void Claude_et_Mails_sont_separes_de_Chrome()
+    {
+        var entrees = Catalogue.Composer(new[] { A("Google Chrome") });
+        entrees.Add(new Entree { Nom = "Ma banque", Cible = "web:https://www.xyz-banque.fr" });
+        var connues = new System.Collections.Generic.Dictionary<string, IntPtr> { { "web:https://www.xyz-banque.fr", new IntPtr(4) } };
+        var r = Memoire.SeparerWeb(new System.Collections.Generic.List<LogicielOuvert> { Chrome("Claude - Google Chrome", "Boîte de réception - Gmail", "Claude", "Bonjour", "DevTools") }, entrees, connues);
+        Assert.Equal(new[] { "Chrome", "Mails", "Claude", "Ma banque" }, r.Select(o => o.Nom));
+        Assert.Equal(new[] { "Claude - Google Chrome", "DevTools" }, r[0].Fenetres.Select(f => f.Titre));
+        Assert.Equal(new[] { "Mails", "Claude", "Ma banque" }, r[0].Sert);
+        Assert.Equal("Claude", Memoire.Trouver(entrees.Single(e => e.Nom == "Claude"), r).Fenetres.Single().Titre);
+        Assert.Equal("Chrome", Memoire.Trouver(entrees.Single(e => e.Nom == "Internet"), r).Nom);
+    }
+
+    [Fact]
+    public void Internet_n_est_pas_ouvert_quand_seul_Claude_l_est()
+    {
+        var entrees = Catalogue.Composer(new[] { A("Google Chrome") });
+        var r = Memoire.SeparerWeb(new System.Collections.Generic.List<LogicielOuvert> { Chrome("Claude") }, entrees, new System.Collections.Generic.Dictionary<string, IntPtr>());
+        Assert.Null(Memoire.Trouver(entrees.Single(e => e.Nom == "Internet"), r));
+        Assert.NotNull(Memoire.Trouver(entrees.Single(e => e.Nom == "Claude"), r));
+        Assert.Null(Memoire.Trouver(entrees.Single(e => e.Nom == "Mails"), r));
+        // Sans Chrome, « Internet » retrouve le navigateur habituel.
+        var edge = new[] { new LogicielOuvert { Processus = "msedge", Nom = "Edge", Fenetres = { new FenetreVue { Titre = "Google - Microsoft Edge" } } } };
+        Assert.Equal("Edge", Memoire.Trouver(Catalogue.Composer(new AppInstallee[0]).Single(e => e.Nom == "Internet"), edge).Nom);
+    }
+
+    [Theory]
+    [InlineData("Accueil - Personnel - Microsoft\u200B Edge", true)] [InlineData("Nouvel onglet - Google Chrome", true)] [InlineData("Claude", false)]
+    public void Une_fenetre_de_navigation_se_reconnait_a_son_titre(string titre, bool attendu) => Assert.Equal(attendu, Memoire.EstNavigation(titre));
+
+    [Fact]
+    public void Le_moteur_web_est_compte_chez_son_proprietaire()
+    {
+        var p = new[]
+        {
+            new ProcessusVu { Id = 1, Nom = "WidgetBoard.exe", Octets = 5, Naissance = 10 }, new ProcessusVu { Id = 2, Nom = "msedgewebview2.exe", Parent = 1, Octets = 50, Naissance = 11 },
+            new ProcessusVu { Id = 3, Nom = "msedgewebview2.exe", Parent = 2, Octets = 100, Naissance = 12 },
+            new ProcessusVu { Id = 4, Nom = "msedgewebview2.exe", Parent = 99, Octets = 7, Naissance = 12 },
+            // Numéro de parent réutilisé par un programme plus jeune : ce n'est pas le vrai parent.
+            new ProcessusVu { Id = 5, Nom = "msedgewebview2.exe", Parent = 6, Octets = 7, Naissance = 12 }, new ProcessusVu { Id = 6, Nom = "dofus.exe", Naissance = 50 },
+        };
+        var f = Memoire.Familles(p);
+        Assert.Equal(new[] { "widgets", "widgets", "widgets", "msedgewebview2", "msedgewebview2", "dofus" }, p.Select(x => f[x.Id]));
+    }
+
+    [Fact]
+    public void Un_jeu_inconnu_est_devine_et_un_lanceur_n_est_pas_un_jeu()
+    {
+        LogicielOuvert O(string p, long mo) => new LogicielOuvert { Processus = p, Octets = mo << 20, Fenetres = { new FenetreVue() } };
+        var entrees = Catalogue.Composer(new[] { A("Discord") });
+        Assert.Equal("celeste", Memoire.Deviner(new[] { O("notepad", 900) }, new[] { O("notepad", 900), O("chrome", 2000), O("discord", 800), O("steam", 700), O("celeste", 400), O("petit", 100) }, entrees));
+        Assert.Null(Memoire.Deviner(new LogicielOuvert[0], new[] { O("petit", 100), O("explorer", 500) }, entrees));
+        var m = Catalogue.Composer(new[] { A("Minecraft Launcher"), A("Steam"), A("Dofus") });
+        Assert.False(Memoire.EnJeu(m.Single(e => e.Nom == "Minecraft"), new[] { O("minecraftlauncher", 1) }));
+        Assert.True(Memoire.EnJeu(m.Single(e => e.Nom == "Minecraft"), new[] { O("minecraftlauncher", 1), O("javaw", 1) }));
+        Assert.False(Memoire.EnJeu(m.Single(e => e.Nom == "Minecraft"), new LogicielOuvert[0]));
+        Assert.True(Memoire.EstLanceur(m.Single(e => e.Nom == "Steam")));
+        Assert.False(Memoire.EstLanceur(m.Single(e => e.Nom == "Dofus")));
+        Assert.Equal("steam", Memoire.LanceurDe(new Entree { Cible = "steam:10" }));
+        Assert.Equal("riot client", Memoire.LanceurDe(Catalogue.Composer(new[] { A("League of Legends") })[0]));
+        Assert.Null(Memoire.LanceurDe(m.Single(e => e.Nom == "Dofus")));
+    }
+
+    [Fact]
+    public void Un_jeu_choisi_par_fichier_est_retrouve_par_son_programme()
+    {
+        var o = new[] { new LogicielOuvert { Processus = "celeste", Nom = "xyz", Fenetres = { new FenetreVue { Titre = "autre" } } } };
+        Assert.NotNull(Memoire.Trouver(new Entree { Nom = "Mon jeu", Cible = @"fichier:C:\Jeux\Celeste.exe" }, o));
+        Assert.Null(Memoire.Trouver(new Entree { Nom = "Mon jeu", Cible = @"fichier:C:\Jeux\autre.lnk" }, o));
+    }
+
+    [Theory]
+    [InlineData(0, "0 Mo")] [InlineData(300 << 10, "1 Mo")] [InlineData(540 << 20, "540 Mo")] [InlineData(1288490188, "1,2 Go")]
+    public void Taille_lisible(long octets, string attendu) => Assert.Equal(attendu, Memoire.Taille(octets).Replace('\u202F', ' '));
+
+    // ---- Boutiques
+
+    const string FicheEpic = "{\"FormatVersion\":0,\"bIsIncompleteInstall\":false,\"LaunchExecutable\":\"Jeu.exe\",\"DisplayName\":\"Petit Jeu\",\"AppCategories\":[\"public\",\"games\",\"applications\"],\"CatalogNamespace\":\"9d2d\",\"CatalogItemId\":\"ab12\",\"AppName\":\"Sugar\",\"MainGameAppName\":\"Sugar\"}";
+
+    [Fact]
+    public void Epic_lit_un_jeu_et_refuse_le_reste()
+    {
+        var j = Epic.Jeu(FicheEpic);
+        Assert.Equal("Petit Jeu", j.Nom);
+        Assert.Equal("com.epicgames.launcher://apps/9d2d%3Aab12%3ASugar?action=launch&silent=true", Epic.Adresse(j.Cible.Substring(5)));
+        Assert.Equal("", j.Programme);
+        var place = Epic.Jeu(FicheEpic.Replace("\"FormatVersion\"", "\"InstallLocation\":\"D:\\\\Jeux/Petit Jeu\",\"FormatVersion\"").Replace("Jeu.exe", "Bin/Jeu.exe"));
+        Assert.Equal(@"D:\Jeux\Petit Jeu\Bin\Jeu.exe", place.Programme);
+        Assert.Equal(new[] { "jeu" }, Catalogue.Depuis(place, true, 0).Processus);
+        Assert.Null(Epic.Jeu(FicheEpic.Replace("\"bIsIncompleteInstall\":false", "\"bIsIncompleteInstall\":true")));
+        Assert.Null(Epic.Jeu(FicheEpic.Replace("\"MainGameAppName\":\"Sugar\"", "\"MainGameAppName\":\"Autre\"")));
+        Assert.Null(Epic.Jeu(FicheEpic.Replace("\"games\",", "")));
+        Assert.Null(Epic.Jeu(FicheEpic.Replace("\"AppName\":\"Sugar\"", "\"AppName\":\"Su&action=x\"")));
+        Assert.Null(Epic.Jeu("{ abîmé"));
+        Assert.Null(Epic.Jeu(""));
+    }
+
+    [Fact]
+    public void Steam_trouve_ses_images_quel_que_soit_leur_rangement()
+    {
+        var d = Path.Combine(Path.GetTempPath(), "taniere-" + Guid.NewGuid());
+        var cache = Path.Combine(d, "appcache", "librarycache");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(cache, "20", "abcdef"));
+            Directory.CreateDirectory(Path.Combine(cache, "30"));
+            File.WriteAllText(Path.Combine(cache, "10_library_hero.jpg"), "");
+            File.WriteAllText(Path.Combine(cache, "20", "abcdef", "library_hero.jpg"), "");
+            File.WriteAllText(Path.Combine(cache, "30", "header.jpg"), "");
+            foreach (var id in new[] { "10", "20", "30" }) Assert.NotNull(Steam.Image(d, id, "library_hero.jpg", "header.jpg"));
+            Assert.Null(Steam.Image(d, "40", "library_hero.jpg"));
+            Assert.Null(Steam.Image(d, "..", "library_hero.jpg"));
+            Assert.Null(Steam.Image(null, "10", "library_hero.jpg"));
+        }
+        finally { Directory.Delete(d, true); }
+    }
+
+    // ---- Temps de jeu
+
+    [Fact]
+    public void Temps_de_jeu_en_mots_simples()
+    {
+        var n = new DateTime(2026, 12, 22, 18, 0, 0);
+        Assert.Equal("", Temps.Resume(new Entree(), n));
+        Assert.Equal("12 h de jeu · joué hier", Temps.Resume(new Entree { TempsSecondes = 12 * 3600 + 59, DernierJeu = "2026-12-21" }, n));
+        Assert.Equal("Joué aujourd’hui", Temps.Resume(new Entree { TempsSecondes = 30, DernierJeu = "2026-12-22" }, n));
+        Assert.Equal("joué il y a 6 jours", Temps.Derniere("2026-12-16", n));
+        Assert.Equal("joué le 1er décembre", Temps.Derniere("2026-12-01", n));
+        Assert.Equal("joué le 3 mai 2025", Temps.Derniere("2025-05-03", n));
+        Assert.Equal("", Temps.Derniere("abîmé", n));
+        Assert.Equal("", Temps.Derniere("2027-01-01", n));
+    }
+
+    [Fact]
+    public void Une_mise_en_veille_ne_compte_pas_comme_du_jeu()
+    {
+        var c = new Compteur();
+        var t = new DateTime(2026, 12, 22, 18, 0, 0);
+        Assert.Equal(0, c.Passer(t));
+        Assert.Equal(10, c.Passer(t.AddSeconds(10)));
+        Assert.Equal(0, c.Passer(t.AddHours(8)));
+        Assert.Equal(10, c.Passer(t.AddHours(8).AddSeconds(10)));
+        Assert.Equal(0, c.Passer(t));
+        var e = new Entree();
+        Assert.True(Compteur.Ajouter(new[] { e }, 10, t));
+        Assert.False(Compteur.Ajouter(new[] { e }, 0, t));
+        Assert.Equal(10, e.TempsSecondes);
+        Assert.Equal("2026-12-22", e.DernierJeu);
+    }
+
+    [Fact]
+    public void La_fin_du_jeu_n_est_pas_confondue_avec_son_lanceur()
+    {
+        var t = new DateTime(2026, 12, 22, 18, 0, 0);
+        var s = new SuiviJeu(new Entree(), t);
+        Assert.False(s.Fini(false, false, true, t.AddMinutes(5)));    // rien encore : on patiente
+        Assert.False(s.Fini(false, true, false, t.AddMinutes(14)));   // le lanceur télécharge une mise à jour
+        Assert.False(s.Fini(false, false, true, t.AddMinutes(20)));   // il se ferme juste avant le jeu
+        Assert.False(s.Commence);
+        Assert.False(s.Fini(true, false, false, t.AddMinutes(21)));
+        Assert.True(s.Commence);
+        Assert.False(s.Fini(false, true, false, t.AddMinutes(21).AddSeconds(20)));
+        Assert.True(s.Fini(false, true, false, t.AddMinutes(22)));    // le jeu est fermé, le lanceur reste
+    }
+
+    [Fact]
+    public void Un_jeu_jamais_reconnu_n_est_pas_derange()
+    {
+        var t = new DateTime(2026, 12, 22, 18, 0, 0);
+        var s = new SuiviJeu(new Entree(), t);
+        Assert.False(s.Fini(false, false, false, t.AddHours(3)));
+        Assert.True(s.Fini(false, false, true, t.AddHours(3)));
+        // La personne a renoncé : le lanceur reste ouvert mais elle est revenue dans Tanière.
+        Assert.True(new SuiviJeu(new Entree(), t).Fini(false, true, true, t.AddMinutes(16)));
+    }
+
+    // ---- Arrière-plan
+
+    [Theory]
+    [InlineData("discord", @"C:\Users\a\AppData\Local\Discord\Discord.exe", "Discord Inc.", Sorte.Libre)]
+    [InlineData("onedrive", @"C:\Program Files\Microsoft OneDrive\OneDrive.exe", "Microsoft Corporation", Sorte.Libre)]
+    [InlineData("runtimebroker", @"c:\windows\System32\RuntimeBroker.exe", "Microsoft Corporation", Sorte.Windows)]
+    [InlineData("faux", @"C:\WindowsVieux\faux.exe", "", Sorte.Libre)]
+    [InlineData("rtkaud", @"C:\Program Files\Realtek\rtkaud.exe", "Realtek Semiconductor", Sorte.Materiel)]
+    [InlineData("igfx", @"C:\Program Files\Intel\igfx.exe", "Intel Corporation", Sorte.Materiel)]
+    [InlineData("truc", @"C:\Program Files\Truc\truc.exe", "Intelligent Software", Sorte.Libre)]
+    [InlineData("avastui", @"C:\Program Files\Avast\AvastUI.exe", "Gen Digital Inc.", Sorte.Protection)]
+    [InlineData("vgtray", @"C:\Program Files\Riot Vanguard\vgtray.exe", "Riot Games, Inc.", Sorte.Protection)]
+    [InlineData("nvda", @"C:\Program Files\NVDA\nvda.exe", "NV Access", Sorte.Protection)]
+    [InlineData("secret", null, null, Sorte.Protection)]
+    [InlineData("explorer", @"C:\Windows\explorer.exe", "Microsoft Corporation", Sorte.Windows)]
+    public void Arriere_plan_ne_touche_ni_au_materiel_ni_a_la_securite(string famille, string chemin, string societe, Sorte attendu) =>
+        Assert.Equal(attendu, Programmes.Classer(famille, chemin, societe, @"C:\Windows"));
+
+    // ---- Tout remettre comme avant
+
+    [Fact]
+    public void Un_changement_garde_la_toute_premiere_valeur()
+    {
+        var r = new Reglages();
+        var t = new DateTime(2026, 12, 22);
+        r.Noter("rien", "k", "v", "d:1", "d:1", t);
+        Assert.Empty(r.Changements);
+        r.Noter("coupé", "k", "v", null, "d:0", t);
+        r.Noter("encore", "k", "v", "d:0", "d:5", t);
+        var c = Assert.Single(r.Changements);
+        Assert.Null(c.Avant);
+        Assert.Equal("encore", c.Quoi);
+        r.Noter("remis", "k", "v", "d:5", null, t);
+        Assert.Empty(r.Changements);
+    }
+
+    [Fact]
+    public void Les_reglages_de_la_version_0_1_sont_repris()
+    {
+        var d = Path.Combine(Path.GetTempPath(), "taniere-" + Guid.NewGuid());
+        var c = Path.Combine(d, "reglages.json");
+        Directory.CreateDirectory(d);
+        try
+        {
+            File.WriteAllText(c, "{\"Entrees\":[{\"Cible\":\"app:Chrome\",\"Couleur\":0,\"EstJeu\":false,\"Icone\":\"globe\",\"MemoireConseillee\":0,\"Nom\":\"Internet\",\"Processus\":[\"chrome\"]},null],\"PrevenirMemoire\":false,\"TailleTexte\":7,\"VerifierAvantJeu\":true}");
+            var r = Reglages.Lire(c);
+            var e = Assert.Single(r.Entrees);
+            Assert.Equal("", e.Image);
+            Assert.Equal("", e.DernierJeu);
+            Assert.False(r.PrevenirMemoire);
+            Assert.True(r.CompterTemps && r.RouvrirApres);
+            Assert.False(r.Accueilli || r.CouperBureau);
+            Assert.Equal(2, r.TailleTexte);
+            Assert.Empty(r.Changements);
+            Assert.Empty(r.ArreterAvantJeu);
+        }
+        finally { Directory.Delete(d, true); }
+    }
+
+    // ---- Ménage
+
+    [Fact]
+    public void Menage_ne_suit_pas_les_liens_et_ne_touche_qu_au_dossier_provisoire()
+    {
+        var d = Path.Combine(Path.GetTempPath(), "taniere-" + Guid.NewGuid());
+        var temp = Path.Combine(d, "Local", "Temp");
+        var documents = Path.Combine(d, "Documents");
+        Directory.CreateDirectory(Path.Combine(temp, "a", "b"));
+        Directory.CreateDirectory(documents);
+        try
+        {
+            File.WriteAllText(Path.Combine(documents, "photo.jpg"), "précieux");
+            File.WriteAllText(Path.Combine(temp, "vieux.tmp"), "12345");
+            File.WriteAllText(Path.Combine(temp, "a", "b", "vieux2.tmp"), "123");
+            File.WriteAllText(Path.Combine(temp, "neuf.tmp"), "1");
+            var avant = DateTime.Now.AddMinutes(5);
+            File.SetLastWriteTime(Path.Combine(temp, "neuf.tmp"), DateTime.Now.AddHours(1));
+            Directory.CreateSymbolicLink(Path.Combine(temp, "lien"), documents);
+            File.CreateSymbolicLink(Path.Combine(temp, "lien.jpg"), Path.Combine(documents, "photo.jpg"));
+            Assert.Equal(8, Menage.Analyser(temp, avant).Octets);
+            var b = Menage.Vider(temp, avant);
+            Assert.Equal(8, b.Octets);
+            Assert.Equal(2, b.Fichiers);
+            Assert.True(File.Exists(Path.Combine(documents, "photo.jpg")));
+            Assert.True(File.Exists(Path.Combine(temp, "neuf.tmp")));
+            Assert.False(Directory.Exists(Path.Combine(temp, "a")));
+            Assert.True(Directory.Exists(temp));
+            Assert.Throws<InvalidOperationException>(() => Menage.Vider(documents, avant));
+            Assert.Throws<InvalidOperationException>(() => Menage.Analyser("/", avant));
+        }
+        finally { Directory.Delete(d, true); }
+    }
+
+    [Theory]
+    [InlineData("\"C:\\a b\\x.exe\" /fond --y", true, @"C:\a b\x.exe", "/fond --y")] [InlineData(@"C:\a b\X.EXE -s", true, @"C:\a b\X.EXE", "-s")]
+    [InlineData("\"C:\\a.exe\"", true, @"C:\a.exe", "")] [InlineData("\"C:\\a.exe", false, "", "")] [InlineData("rundll32 truc", false, "", "")] [InlineData(null, false, "", "")]
+    public void Commande_de_demarrage_separee(string commande, bool bon, string programme, string options)
+    {
+        Assert.Equal(bon, Demarrage.Separer(commande, out var p, out var o));
+        if (bon) { Assert.Equal(programme, p); Assert.Equal(options, o); }
+    }
+
+    [Theory]
+    [InlineData("0.2.0.0", "0.1.0.0", true)] [InlineData("0.2.0.0", "0.2.0.0", false)] [InlineData("0.10.0.0", "0.9.0.0", true)]
+    [InlineData("0.2.0.0", null, true)] [InlineData("abîmée", "0.1.0.0", false)]
+    public void Versions_comparees(string a, string b, bool attendu) => Assert.Equal(attendu, Versions.PlusRecente(a, b));
+
+    // ---- Fichiers
+
+    static Element F(string nom, int jour = 1, long octets = 3 << 20) => new Element { Nom = nom, Genre = Fichiers.GenreDe(nom), Date = new DateTime(2026, 5, jour), Octets = octets };
+
+    [Fact]
+    public void Fichiers_ranges_comme_on_les_cherche()
+    {
+        var d = new Element { Nom = "Été", Genre = Genre.Dossier, Date = new DateTime(2020, 1, 1) };
+        var d2 = new Element { Nom = "album", Genre = Genre.Dossier, Date = new DateTime(2026, 1, 1) };
+        var tout = new[] { F("photo 10.jpg", 3), F("Photo 2.jpg", 9), F("photo 1.jpg", 5), d, d2 };
+        Assert.Equal(new[] { "album", "Été", "photo 1.jpg", "Photo 2.jpg", "photo 10.jpg" }, Fichiers.Ranger(tout, false).Select(e => e.Nom));
+        Assert.Equal(new[] { "album", "Été", "Photo 2.jpg", "photo 1.jpg", "photo 10.jpg" }, Fichiers.Ranger(tout, true).Select(e => e.Nom));
+        Assert.True(Fichiers.ComparerNoms("a", "a1") < 0);
+        Assert.Equal(0, Fichiers.ComparerNoms("Élan", "elan"));
+        Assert.Equal(0, Fichiers.ComparerNoms("img007", "img7"));
+    }
+
+    [Fact]
+    public void Un_programme_deguise_garde_son_vrai_nom()
+    {
+        Assert.Equal("facture.pdf.exe", F("facture.pdf.exe").NomCourt);
+        Assert.Equal("facture", F("facture.pdf").NomCourt);
+        Assert.Equal("Programme · 1er mai", Fichiers.Detail(F("x.lnk"), new DateTime(2026, 6, 1)));
+        Assert.Equal("3 Mo · hier", Fichiers.Detail(F("a.JPG", 9), new DateTime(2026, 5, 10)));
+        Assert.Equal("3 Mo · 9 mai 2026", Fichiers.Detail(F("a.jpg", 9), new DateTime(2027, 5, 10)));
+    }
+
+    [Theory]
+    [InlineData("desktop.ini", FileAttributes.Normal, true)] [InlineData(".DS_Store", FileAttributes.Normal, true)] [InlineData("@eaDir", FileAttributes.Directory, true)]
+    [InlineData("vacances.jpg", FileAttributes.Hidden, true)] [InlineData("vacances.jpg", FileAttributes.Archive, false)]
+    public void Fichiers_de_rangement_caches(string nom, FileAttributes a, bool attendu) => Assert.Equal(attendu, Fichiers.ACacher(nom, a));
+
+    [Theory]
+    [InlineData("Vacances 2026", true)] [InlineData("", false)] [InlineData("a/b", false)] [InlineData("nul", false)] [InlineData("COM1.txt", false)] [InlineData("Fin.", false)] [InlineData("Nulle part", true)]
+    public void Noms_interdits_par_Windows(string nom, bool bon) => Assert.Equal(bon, Fichiers.Refus(nom) == null);
+
+    [Fact]
+    public void On_ne_copie_pas_un_dossier_dans_lui_meme()
+    {
+        Assert.True(Fichiers.Contient(@"C:\Photos", @"c:\photos\Été"));
+        Assert.True(Fichiers.Contient(@"C:\Photos\", @"C:\Photos"));
+        Assert.False(Fichiers.Contient(@"C:\Photos", @"C:\Photos 2"));
+        Assert.True(Fichiers.EstReseau(@"\\grenier\famille"));
+        Assert.False(Fichiers.EstReseau(@"C:\a"));
+    }
+
+    [Theory]
+    [InlineData(8, 1, 2, false, 100, "place libre")] [InlineData(8, 2, 2, false, 100, "navigateur")] [InlineData(8, 1, 2, true, 5, "SSD")] [InlineData(16, 2, 2, false, 5, "Ménage")] [InlineData(16, 2, 2, false, 100, "Rien à changer")]
+    public void Un_seul_conseil_le_plus_utile(int go, int barrettes, int places, bool plateau, double libre, string attendu) => Assert.Contains(attendu, Conseils.Pour(go, barrettes, places, plateau, libre));
+
+    [Theory]
+    [InlineData("grenier/photos", @"\\grenier\photos")]
+    [InlineData(@"\\grenier\photos\", @"\\grenier\photos")]
+    [InlineData("smb://192.168.1.20/famille/Été 2024", @"\\192.168.1.20\famille\Été 2024")]
+    [InlineData(" \"D:\\Films\" ", @"D:\Films")]
+    [InlineData("E:", @"E:\")]
+    [InlineData(@"\\grenier", null)]
+    [InlineData("grenier", null)]
+    [InlineData("", null)]
+    [InlineData("https://exemple.fr/photos", null)]
+    [InlineData(@"\\grenier\..\c$", null)]
+    [InlineData("C:photos", null)]
+    [InlineData("a|b/c", null)]
+    public void L_adresse_d_un_dossier_est_remise_d_aplomb(string tapee, string attendue) => Assert.Equal(attendue, Fichiers.Adresse(tapee));
 }

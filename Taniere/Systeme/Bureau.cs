@@ -1,0 +1,74 @@
+using System;
+using System.Diagnostics;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using Taniere.Core;
+
+namespace Taniere.Systeme
+{
+    /// <summary>
+    /// Le bureau et la barre des tâches de Windows, qu'on peut couper le temps d'un jeu pour gagner de la mémoire.
+    /// Une petite garde les remet même si Tanière s'arrête sans prévenir.
+    /// </summary>
+    internal static class Bureau
+    {
+        private static IntPtr Barre => Natif.FindWindow("Shell_TrayWnd", null);
+        public static bool Present => Barre != IntPtr.Zero;
+        public static bool Coupe { get; private set; }
+        /// <summary>Le bureau vient d'être coupé ou remis.</summary>
+        public static event Action Change;
+
+        /// <summary>Ne fait rien si un dossier est ouvert : une copie de fichiers pourrait être en cours.</summary>
+        public static async Task<bool> Couper()
+        {
+            var barre = Barre;
+            if (Coupe || barre == IntPtr.Zero) return Coupe;
+            var tous = Ordinateur.Processus();
+            Natif.GetWindowThreadProcessId(barre, out var pid);
+            if (tous.FirstOrDefault(p => p.Id == pid)?.Nom.Equals("explorer.exe", StringComparison.OrdinalIgnoreCase) != true) return false;
+            if (Memoire.Regrouper(tous, Ordinateur.Fenetres()).Any(o => o.Processus == "explorer")) return false;
+            var moi = Assembly.GetExecutingAssembly().Location;
+            using (Process.Start(new ProcessStartInfo(moi, "--garde " + Process.GetCurrentProcess().Id) { UseShellExecute = false })) { }
+            Coupe = true;
+            // Le même message que « Quitter l'Explorateur » : il se ferme proprement et Windows ne le relance pas.
+            Natif.PostMessage(barre, 0x5B4, IntPtr.Zero, IntPtr.Zero);
+            for (var i = 0; i < 20 && Present; i++) await Task.Delay(250);
+            Coupe = !Present;
+            Change?.Invoke();
+            return Coupe;
+        }
+
+        public static void Remettre()
+        {
+            if (!Coupe) return;
+            Coupe = false;
+            Relancer();
+            Change?.Invoke();
+        }
+
+        private static void Relancer()
+        {
+            if (!Present) Logiciels.Demarrer("explorer.exe", null);
+        }
+
+        /// <summary>La garde : un programme minuscule qui attend, puis remet le bureau si Tanière a disparu.</summary>
+        public static int Garder(string numero)
+        {
+            if (!int.TryParse(numero, out var pid)) return 1;
+            try
+            {
+                using (var p = Process.GetProcessById(pid))
+                {
+                    Thread.Sleep(15000);
+                    // Le bureau est revenu : la garde a fini.
+                    while (!p.WaitForExit(5000)) if (Present) return 0;
+                }
+            }
+            catch (ArgumentException) { } // Tanière a déjà disparu
+            Relancer();
+            return 0;
+        }
+    }
+}

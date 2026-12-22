@@ -5,7 +5,15 @@ using System.Linq;
 
 namespace Taniere.Core
 {
-    public sealed class ProcessusVu { public int Id; public string Nom = ""; public long Octets; }
+    public sealed class ProcessusVu
+    {
+        public int Id, Parent, Session;
+        public string Nom = "";
+        public long Octets;
+        /// <summary>Moment du démarrage : deux programmes peuvent avoir le même numéro l'un après l'autre.</summary>
+        public long Naissance;
+    }
+
     public sealed class FenetreVue { public IntPtr Poignee; public int Processus; public string Titre = ""; }
 
     /// <summary>Un logiciel ouvert : toutes ses fenêtres et tous ses processus réunis.</summary>
@@ -15,6 +23,10 @@ namespace Taniere.Core
         public string Nom = "";
         public long Octets;
         public List<FenetreVue> Fenetres = new List<FenetreVue>();
+        /// <summary>Pour un outil web : la cible de son bouton, et le navigateur qui l'affiche.</summary>
+        public string Cible = "", Dans = "";
+        /// <summary>Pour un navigateur : les outils web qu'il fait marcher.</summary>
+        public List<string> Sert = new List<string>();
     }
 
     public static class Memoire
@@ -26,6 +38,14 @@ namespace Taniere.Core
 
         /// <summary>« 6,2 » : une décimale, virgule française.</summary>
         public static string Texte(double go) => Math.Max(0, go).ToString("0.0", Fr);
+
+        /// <summary>« 540 Mo » ou « 1,2 Go ».</summary>
+        public static string Taille(long octets)
+        {
+            if (octets <= 0) return "0 Mo";
+            var mo = octets / (1024.0 * 1024);
+            return mo < 1000 ? Math.Max(1, Math.Round(mo)).ToString("0", Fr) + " Mo" : Texte(EnGo(octets)) + " Go";
+        }
 
         /// <summary>La mémoire installée est un peu plus grande que celle que Windows peut utiliser : 7,8 devient 8.</summary>
         public static int Installee(long octets)
@@ -43,26 +63,47 @@ namespace Taniere.Core
             {
                 case "steamwebhelper": return "steam";
                 case "leagueclientux": case "leagueclientuxrender": return "leagueclient";
+                case "epicwebhelper": return "epicgameslauncher";
+                case "widgetboard": case "widgetservice": return "widgets";
+                case "filecoauth": case "microsoft.sharepoint": case "onedrive.sync.service": return "onedrive";
                 default: return p;
             }
+        }
+
+        /// <summary>
+        /// Associe chaque processus à sa famille. Certains programmes ne font que travailler pour un autre
+        /// (le moteur web de Windows, par exemple) : on compte leur mémoire chez celui qui les a lancés.
+        /// </summary>
+        private static readonly HashSet<string> Aides = new HashSet<string> { "msedgewebview2", "crashpad_handler", "conhost", "qtwebengineprocess", "cefsharp.browsersubprocess" };
+
+        public static Dictionary<int, string> Familles(IEnumerable<ProcessusVu> processus)
+        {
+            var parId = new Dictionary<int, ProcessusVu>();
+            foreach (var p in processus) parId[p.Id] = p;
+            var r = new Dictionary<int, string>();
+            foreach (var p in parId.Values)
+            {
+                var q = p;
+                for (var i = 0; i < 6 && Aides.Contains(Famille(q.Nom)) && parId.TryGetValue(q.Parent, out var parent) && parent.Naissance <= q.Naissance; i++) q = parent;
+                r[p.Id] = Famille(q.Nom);
+            }
+            return r;
         }
 
         public static List<LogicielOuvert> Regrouper(IEnumerable<ProcessusVu> processus, IEnumerable<FenetreVue> fenetres)
         {
             var liste = processus.ToList();
-            var nomParId = new Dictionary<int, string>();
+            var famille = Familles(liste);
             var total = new Dictionary<string, long>();
             foreach (var p in liste)
             {
-                var f = Famille(p.Nom);
-                nomParId[p.Id] = f;
-                total.TryGetValue(f, out var t);
-                total[f] = t + p.Octets;
+                total.TryGetValue(famille[p.Id], out var t);
+                total[famille[p.Id]] = t + p.Octets;
             }
             var r = new Dictionary<string, LogicielOuvert>();
             foreach (var f in fenetres)
             {
-                if (!nomParId.TryGetValue(f.Processus, out var nom)) continue;
+                if (!famille.TryGetValue(f.Processus, out var nom)) continue;
                 if (!r.TryGetValue(nom, out var l))
                     r[nom] = l = new LogicielOuvert { Processus = nom, Nom = nom, Octets = total[nom] };
                 l.Fenetres.Add(f);
@@ -70,22 +111,106 @@ namespace Taniere.Core
             return r.Values.OrderByDescending(l => l.Octets).ToList();
         }
 
+        /// <summary>
+        /// Sort les outils web (Claude, Mails…) de la ligne du navigateur, pour pouvoir les afficher et les fermer un par un.
+        /// Leur mémoire reste comptée chez le navigateur, qui la partage entre eux.
+        /// </summary>
+        public static List<LogicielOuvert> SeparerWeb(List<LogicielOuvert> ouverts, IEnumerable<Entree> entrees, IDictionary<string, IntPtr> connues)
+        {
+            var web = entrees.Where(e => e.EstWeb && e.Processus.Count == 0).ToList();
+            var r = new List<LogicielOuvert>();
+            foreach (var o in ouverts)
+            {
+                r.Add(o);
+                if (!EstNavigateur(o.Processus)) continue;
+                foreach (var f in o.Fenetres.ToList())
+                {
+                    var e = web.FirstOrDefault(x => connues.TryGetValue(x.Cible, out var h) && h == f.Poignee) ??
+                        (EstNavigation(f.Titre) ? null : web.FirstOrDefault(x => TitreDe(x, f.Titre)));
+                    if (e == null) continue;
+                    var l = r.FirstOrDefault(x => x.Cible == e.Cible);
+                    if (l == null)
+                    {
+                        r.Add(l = new LogicielOuvert { Processus = o.Processus, Nom = e.Nom, Cible = e.Cible, Dans = o.Nom });
+                        o.Sert.Add(e.Nom);
+                    }
+                    l.Fenetres.Add(f);
+                    o.Fenetres.Remove(f);
+                }
+            }
+            return r;
+        }
+
+        /// <summary>Vrai pour une fenêtre normale du navigateur, avec ses onglets.</summary>
+        public static bool EstNavigation(string titre)
+        {
+            var t = Catalogue.Simplifier(titre);
+            return t.EndsWith("google chrome") || t.EndsWith("microsoft edge") || t.EndsWith("mozilla firefox") || t.EndsWith("- brave") || t.EndsWith("- opera");
+        }
+
+        private static bool TitreDe(Entree e, string titre)
+        {
+            var site = Recherche.NomDuSite(e.Cible.Substring(4));
+            return site.Length > 2 && Catalogue.Simplifier(titre).Contains(site);
+        }
+
         /// <summary>Le logiciel ouvert qui correspond à un bouton, ou null.</summary>
         public static LogicielOuvert Trouver(Entree e, IEnumerable<LogicielOuvert> ouverts)
         {
-            var liste = ouverts.ToList();
-            foreach (var p in e.Processus)
+            var liste = ouverts.Where(x => x.Fenetres.Count > 0).ToList();
+            if (e.EstWeb && e.Processus.Count == 0) return liste.FirstOrDefault(x => x.Cible == e.Cible);
+            liste.RemoveAll(x => x.Cible.Length > 0);
+            // « Internet » sans Chrome : c'est le navigateur habituel de la personne.
+            if (e.EstWeb) return liste.FirstOrDefault(x => EstNavigateur(x.Processus));
+            // Le jeu passe avant son lanceur, qui reste souvent ouvert derrière.
+            foreach (var f in e.Processus.Select(Famille).OrderBy(p => Lanceurs.Contains(p) ? 1 : 0))
             {
-                var f = Famille(p);
                 var l = liste.FirstOrDefault(x => x.Processus == f);
                 if (l != null) return l;
             }
-            // Les outils web et les dossiers partagent un programme commun : on ne devine pas.
-            if (e.Processus.Count > 0 || e.Cible.StartsWith("web:") || e.Cible.StartsWith("dossier:")) return null;
+            if (e.Processus.Count > 0 || e.Cible.StartsWith("dossier:")) return null;
+            if (e.Cible.StartsWith("fichier:"))
+            {
+                var exe = e.Cible.Substring(8).Split('\\', '/').Last();
+                var l = exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? liste.FirstOrDefault(x => x.Processus == Famille(exe)) : null;
+                if (l != null) return l;
+            }
             var nom = Catalogue.Simplifier(e.Nom);
             if (nom.Length == 0) return null;
             return liste.FirstOrDefault(x => !EstNavigateur(x.Processus) &&
                 (Catalogue.Simplifier(x.Nom) == nom || x.Fenetres.Any(f => Catalogue.Simplifier(f.Titre).StartsWith(nom))));
+        }
+
+        private static readonly HashSet<string> Lanceurs = new HashSet<string> { "steam", "epicgameslauncher", "ankama launcher", "minecraftlauncher", "hyp", "riot client", "upc", "eadesktop", "battle.net", "galaxyclient" };
+
+        /// <summary>Vrai quand le jeu lui-même est ouvert, pas seulement son lanceur.</summary>
+        public static bool EnJeu(Entree e, IEnumerable<LogicielOuvert> ouverts)
+        {
+            var o = Trouver(e, ouverts);
+            return o != null && !Lanceurs.Contains(o.Processus);
+        }
+
+        /// <summary>Vrai pour un bouton comme Steam : il ouvre un lanceur, pas un jeu.</summary>
+        public static bool EstLanceur(Entree e) => e.Processus.Count > 0 && e.Processus.All(p => Lanceurs.Contains(Famille(p)));
+
+        public static bool EstLanceur(LogicielOuvert o) => Lanceurs.Contains(o.Processus);
+
+        /// <summary>Le lanceur dont ce jeu a besoin pour marcher, ou null.</summary>
+        public static string LanceurDe(Entree e) =>
+            e.Cible.StartsWith("steam:") ? "steam" : e.Cible.StartsWith("epic:") ? "epicgameslauncher" : e.Cible.StartsWith("ubisoft:") ? "upc" :
+            e.Processus.Select(Famille).Any(p => p == "leagueclient") ? "riot client" : null;
+
+        /// <summary>
+        /// Pour un jeu dont on ne connaît pas le programme : le plus gros logiciel apparu depuis qu'on l'a lancé.
+        /// Rend null s'il n'y a pas de candidat sérieux.
+        /// </summary>
+        public static string Deviner(IEnumerable<LogicielOuvert> avant, IEnumerable<LogicielOuvert> maintenant, IEnumerable<Entree> entrees)
+        {
+            var exclus = new HashSet<string>(avant.Select(o => o.Processus));
+            exclus.UnionWith(entrees.SelectMany(e => e.Processus).Select(Famille));
+            var c = maintenant.Where(o => o.Cible.Length == 0 && o.Fenetres.Count > 0 && !exclus.Contains(o.Processus) && !EstNavigateur(o.Processus) &&
+                !Lanceurs.Contains(o.Processus) && o.Processus != "explorer" && o.Octets > 300L << 20).OrderByDescending(o => o.Octets).FirstOrDefault();
+            return c?.Processus;
         }
 
         public static bool EstNavigateur(string p) =>

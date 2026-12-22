@@ -1,56 +1,64 @@
 name: Tanière
 on:
   push:
-    paths: ['Taniere/**', 'Taniere.Tests/**', '.github/workflows/taniere.yml']
+    paths: ['Taniere/**', 'Taniere.Tests/**', 'essais/**', '.github/workflows/taniere.yml']
 permissions:
   contents: read
 jobs:
   windows:
-    runs-on: windows-latest
-    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # windows-latest est un Windows Server ; windows-11-arm est un vrai Windows 11.
+        machine: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
       - run: dotnet test Taniere.Tests
-      - run: dotnet build Taniere -c Release
+      - name: Le programme livré
+        run: dotnet build Taniere -c Release
+      - name: Le même, avec les contrôles automatiques
+        run: dotnet build Taniere -c Release -p:Essai=true -o essai
+      - name: Faux jeux et dossier partagé
+        shell: powershell
+        run: essais/preparer.ps1
       - name: Contrôles sur Windows
         shell: pwsh
         run: |
-          $exe = "Taniere/bin/Release/net48/Taniere.exe"
-          $p = Start-Process $exe -ArgumentList '--verifier','controle.txt' -PassThru
-          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Contrôles trop longs' }
+          $p = Start-Process essai/Taniere.exe -ArgumentList '--controler',"$PWD\controle.txt" -PassThru
+          $fini = $p.WaitForExit(420000)
           Get-Content controle.txt -Encoding utf8
+          if (-not $fini) { $p.Kill(); throw 'Contrôles trop longs' }
           if ($p.ExitCode -ne 0) { exit 1 }
       - name: Photos des écrans
         if: always()
         shell: pwsh
         run: |
-          $p = Start-Process Taniere/bin/Release/net48/Taniere.exe -ArgumentList '--captures','captures' -PassThru
-          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw 'Photos trop longues' }
+          $p = Start-Process essai/Taniere.exe -ArgumentList '--captures',"$PWD\captures" -PassThru
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); throw 'Photos trop longues' }
           if (Test-Path $env:APPDATA/Taniere/journal.txt) { Get-Content $env:APPDATA/Taniere/journal.txt -Encoding utf8 }
           if ($p.ExitCode -ne 0) { exit 1 }
-      - name: Ouverture normale et mémoire utilisée
+      - name: Parcours d’une personne, avec le programme livré
+        if: always()
+        shell: powershell
+        run: essais/parcours.ps1 -Exe "$PWD\Taniere\bin\Release\net48\Taniere.exe" -Photos "$PWD\parcours"
+      - name: Antivirus de Windows
         if: always()
         shell: pwsh
         run: |
-          $p = Start-Process Taniere/bin/Release/net48/Taniere.exe -PassThru
-          Start-Sleep 20
-          $p.Refresh()
-          if ($p.HasExited) { throw 'Tanière s''est arrêtée' }
-          "Mémoire privée : $([int]($p.PrivateMemorySize64/1MB)) Mo, processeur : $([math]::Round($p.CPU,1)) s"
-          $avant = $p.CPU; Start-Sleep 20; $p.Refresh()
-          "Processeur en 20 s au repos : $([math]::Round($p.CPU-$avant,2)) s"
-          Get-Content $env:APPDATA/Taniere/reglages.json -Encoding utf8
-          if (Test-Path $env:APPDATA/Taniere/journal.txt) { Get-Content $env:APPDATA/Taniere/journal.txt -Encoding utf8 }
-          $p.CloseMainWindow() | Out-Null
-          if (-not $p.WaitForExit(10000)) { throw 'Tanière ne se ferme pas' }
+          $m = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          if (Test-Path $m) { & $m -Scan -ScanType 3 -File "$PWD\Taniere\bin\Release\net48\Taniere.exe" -DisableRemediation; "Code : $LASTEXITCODE" } else { 'Absent ici' }
+          exit 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: taniere
+          name: taniere-${{ matrix.machine }}
           path: |
             Taniere/bin/Release/net48/Taniere.exe
             captures
+            parcours
             controle.txt

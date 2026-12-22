@@ -3,8 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Taniere.Core;
@@ -17,6 +20,7 @@ namespace Taniere.Interface
     internal sealed partial class Fenetre : Window
     {
         private const double LargeurMin = 1366, HauteurMin = 768;
+        private static readonly string[] Pages = { "Accueil", "Ouvert", "Fichiers", "Alléger", "Réglages" };
         private static readonly FontWeight Normal = FontWeights.Normal, Demi = FontWeights.SemiBold, Gras = FontWeights.ExtraBold;
 
         private readonly string fichier;
@@ -26,24 +30,33 @@ namespace Taniere.Interface
         private readonly Border cadreAnnonce;
         private readonly DispatcherTimer horloge = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         private readonly DispatcherTimer finAnnonce = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+        private readonly Manette manette;
 
         public Reglages Reglages { get; private set; }
+        public Partie Partie { get; }
         public string PageActuelle { get; private set; } = "Accueil";
         private List<LogicielOuvert> ouverts = new List<LogicielOuvert>();
         private long total = 1, utilise;
         private string empreinte = "", pageAccueil;
+        private IInputElement avantQuestion;
+        /// <summary>Ce que fait Échap dans la question affichée, si ce n'est pas seulement la fermer.</summary>
+        private Action renoncer;
 
         public Fenetre(string fichier, Reglages reglages)
         {
             this.fichier = fichier;
             Reglages = reglages;
+            Partie = new Partie(reglages, Enregistrer, Annoncer);
+            manette = new Manette(Toucher);
             Title = "Tanière";
             FontFamily = Police;
             Background = Fond;
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
             UseLayoutRounding = true;
+            FocusVisualStyle = null;
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
+            PreparerDefilement(Resources);
 
             cadreAnnonce = new Border
             {
@@ -53,20 +66,29 @@ namespace Taniere.Interface
             annonce.Foreground = Fond;
             racine.Children.Add(page);
             racine.Children.Add(haut);
-            racine.Children.Add(cadreAnnonce);
             racine.Children.Add(questions);
+            racine.Children.Add(cadreAnnonce);
             Content = racine;
 
             SizeChanged += (_, __) => Agrandir();
             // Tanière ne travaille que lorsqu'on la regarde.
-            Activated += (_, __) => { Actualiser(); horloge.Start(); };
-            Deactivated += (_, __) => horloge.Stop();
-            horloge.Tick += (_, __) => Actualiser();
+            Activated += (_, __) => { Actualiser(); horloge.Start(); manette.Chercher(); if (PageActuelle == "Fichiers") Relire(); };
+            Deactivated += (_, __) => { horloge.Stop(); manette.Reposer(); };
+            horloge.Tick += (_, __) => { Actualiser(); manette.Chercher(); };
             finAnnonce.Tick += (_, __) => { finAnnonce.Stop(); cadreAnnonce.Visibility = Visibility.Collapsed; };
-            KeyDown += (_, e) =>
+            PreviewMouseDown += (_, __) => SetValue(AuxTouches, false);
+            PreviewKeyDown += (_, e) =>
             {
-                if (e.Key != Key.Escape) return;
-                if (questions.Children.Count > 0) FermerQuestion(); else Aller("Accueil");
+                if (e.Key == Key.Tab || e.Key == Key.Enter || e.Key == Key.Space || (e.Key >= Key.Left && e.Key <= Key.Down)) SetValue(AuxTouches, true);
+                if (photo != null && (e.Key == Key.Left || e.Key == Key.Right)) { TournerPage(e.Key == Key.Left ? -1 : 1); e.Handled = true; }
+            };
+            KeyDown += (_, e) => { if (e.Key == Key.Escape) Retour(); };
+            // Taper une lettre suffit pour chercher, comme dans le menu Démarrer.
+            PreviewTextInput += (_, e) =>
+            {
+                if (questions.Children.Count > 0 || photo != null || Keyboard.FocusedElement is TextBox || e.Text.Length != 1 || !char.IsLetterOrDigit(e.Text[0])) return;
+                e.Handled = true;
+                Rechercher(e.Text);
             };
             AppliquerTaille();
         }
@@ -78,6 +100,8 @@ namespace Taniere.Interface
         }
 
         private void AppliquerTaille() => Echelle = new[] { .92, 1, 1.12 }[Reglages.TailleTexte];
+
+        private IntPtr Poignee => new WindowInteropHelper(this).Handle;
 
         public void Enregistrer()
         {
@@ -98,12 +122,12 @@ namespace Taniere.Interface
             try
             {
                 Ordinateur.Mesurer(out total, out utilise);
-                var lus = Ordinateur.Ouverts();
+                var lus = Ordinateur.Ouverts(Reglages.Entrees);
                 // Sur la page Ouvert, l'ordre ne bouge pas : une ligne ne doit pas changer sous la souris.
                 if (PageActuelle == "Ouvert" && empreinte.Length > 0)
                 {
-                    var ordre = ouverts.Select(o => o.Processus).ToList();
-                    lus = lus.OrderBy(o => ordre.Contains(o.Processus) ? ordre.IndexOf(o.Processus) : int.MaxValue).ToList();
+                    var ordre = ouverts.Select(o => o.Processus + o.Cible).ToList();
+                    lus = lus.OrderBy(o => ordre.Contains(o.Processus + o.Cible) ? ordre.IndexOf(o.Processus + o.Cible) : int.MaxValue).ToList();
                 }
                 ouverts = lus;
             }
@@ -112,8 +136,10 @@ namespace Taniere.Interface
                 Journal.Noter("Lecture de l’état du PC", e);
                 return;
             }
-            var detail = PageActuelle == "Ouvert" ? string.Join("|", ouverts.Select(o => o.Processus + o.Fenetres.Count + Memoire.Texte(Memoire.EnGo(o.Octets)))) : string.Join("|", ouverts.Select(o => o.Processus));
-            var nouvelle = PageActuelle + detail + Memoire.Texte(Memoire.EnGo(utilise)) + DateTime.Now.ToString("HHmm");
+            _ = Reseau.Relire();
+            Batterie.Lire(out var pile, out var branche);
+            var detail = string.Join("|", ouverts.Select(o => o.Processus + o.Cible + (PageActuelle == "Ouvert" ? o.Fenetres.Count + Memoire.Texte(Memoire.EnGo(o.Octets)) : ""))) + Partie.NomsDeCote;
+            var nouvelle = PageActuelle + detail + Memoire.Texte(Memoire.EnGo(utilise)) + DateTime.Now.ToString("HHmm") + pile + branche + Reseau.Internet;
             if (nouvelle == empreinte) return;
             empreinte = nouvelle;
             DessinerHaut();
@@ -129,53 +155,77 @@ namespace Taniere.Interface
             PageActuelle = nom;
             empreinte = "";
             pageAccueil = null;
-            if (nom == "Réglages" || nom == "Alléger") DessinerPage();
+            if (nom == "Fichiers") Relire();
+            if (nom != "Ouvert" && nom != "Accueil") DessinerPage();
             Actualiser();
         }
 
         private void DessinerPage()
         {
-            var auClavier = Keyboard.FocusedElement as FrameworkElement;
-            var repere = auClavier == null ? null : System.Windows.Automation.AutomationProperties.GetName(auClavier);
+            var repere = Keyboard.FocusedElement is FrameworkElement f ? AutomationProperties.GetName(f) : null;
             page.Children.Clear();
-            page.Children.Add(PageActuelle == "Ouvert" ? PageOuvert() : PageActuelle == "Alléger" ? PageAlleger() : PageActuelle == "Réglages" ? PageReglages() : PageAccueil());
-            if (string.IsNullOrEmpty(repere) || questions.Children.Count > 0) return;
+            page.Children.Add(PageActuelle == "Ouvert" ? PageOuvert() : PageActuelle == "Fichiers" ? PageFichiers() : PageActuelle == "Alléger" ? PageAlleger() : PageActuelle == "Réglages" ? PageReglages() : PageAccueil());
+            if (questions.Children.Count > 0) return;
             page.UpdateLayout();
-            Retrouver(page, repere)?.Focus();
+            // Sans rien de choisi au clavier, la fenêtre garde la main pour entendre les touches.
+            if (string.IsNullOrEmpty(repere) || !(Retrouver(page, repere)?.Focus() ?? false)) Focus();
         }
 
-        private static Button Retrouver(DependencyObject o, string nom)
+        public static ButtonBase Retrouver(DependencyObject o, string nom)
         {
             for (var i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++)
             {
                 var e = VisualTreeHelper.GetChild(o, i);
-                if (e is Button b && System.Windows.Automation.AutomationProperties.GetName(b) == nom) return b;
+                if (e is ButtonBase b && AutomationProperties.GetName(b) == nom) return b;
                 var r = Retrouver(e, nom);
                 if (r != null) return r;
             }
             return null;
         }
 
+        private void Redessiner()
+        {
+            empreinte = "";
+            DessinerPage();
+            Actualiser();
+        }
+
+        // ---- Barre du haut
+
         private void DessinerHaut()
         {
-            Button Onglet(string t, string cible)
+            Button Onglet(string cible)
             {
-                var choisi = PageActuelle == cible;
-                var b = Bouton(Texte(t, 18, Demi, choisi ? Fond : Blanc), choisi ? Blanc : Rien, 10, () => Aller(cible), t);
+                var ici = PageActuelle == cible;
+                var t = cible == "Ouvert" && ouverts.Count > 0 ? "Ouvert (" + ouverts.Count + ")" : cible;
+                var b = Bouton(Texte(t, 18, Demi, ici ? Fond : Blanc), ici ? Blanc : Rien, 10, () => Aller(cible), t);
                 b.Height = 48;
-                b.Padding = new Thickness(20, 0, 20, 0);
+                b.Padding = new Thickness(18, 0, 18, 0);
+                return b;
+            }
+            Button Petit(string icone, string nom, Action clic, Brush couleur = null)
+            {
+                var b = Bouton(Icones.Creer(icone, 25, couleur ?? Blanc), Rien, 10, clic, nom);
+                b.Width = b.Height = 48;
                 return b;
             }
             var jauge = Jauge((double)utilise / total, 8, new SolidColorBrush(Color.FromArgb(72, 255, 255, 255)), Presque ? Alerte : Blanc);
-            jauge.Width = 120;
+            jauge.Width = 96;
             var memoire = Bouton(Rangee(12, jauge, Texte(TexteMemoire(), 17, Demi)), Rien, 10, () => Aller("Ouvert"), "Mémoire utilisée : " + TexteMemoire());
             memoire.Height = 48;
-            memoire.Padding = new Thickness(14, 0, 14, 0);
-            var n = ouverts.Count;
+            memoire.Padding = new Thickness(12, 0, 12, 0);
+            var droite = Rangee(4, Petit("loupe", "Chercher", () => Rechercher("")),
+                Petit(Reseau.Internet ? "wifi" : "sanswifi", Reseau.Internet ? "Internet : connecté" : "Internet : coupé", () => Vers(Logiciels.PageReseau), Reseau.Internet ? null : Alerte));
+            if (Batterie.Lire(out var pile, out var branche))
+            {
+                var b = Rangee(9, Pile(pile, branche), Texte(pile + " %", 17, Demi));
+                AutomationProperties.SetName(b, "Batterie : " + pile + " %" + (branche ? ", branché" : ""));
+                droite.Children.Add(Place(b, 10, 0, 6));
+            }
+            droite.Children.Add(memoire);
+            droite.Children.Add(Place(Texte(DateTime.Now.ToString("HH:mm"), 19, Demi), 8));
             haut.Children.Clear();
-            haut.Children.Add(Place(Colonnes("a * a",
-                Rangee(4, Onglet("Accueil", "Accueil"), Onglet(n == 0 ? "Ouvert" : "Ouvert (" + n + ")", "Ouvert"), Onglet("Alléger", "Alléger"), Onglet("Réglages", "Réglages")),
-                new Border(), Rangee(16, memoire, Texte(DateTime.Now.ToString("HH:mm"), 19, Demi))), 36, 24, 56));
+            haut.Children.Add(Place(Colonnes("a * a", Rangee(2, Pages.Select(Onglet).ToArray<UIElement>()), new Border(), droite), 38, 24, 56));
             haut.VerticalAlignment = VerticalAlignment.Top;
         }
 
@@ -190,12 +240,69 @@ namespace Taniere.Interface
             finAnnonce.Start();
         }
 
+        /// <summary>Ouvre une page des réglages de Windows.</summary>
+        private void Vers(string adresse) => Tenter("Ouverture de " + adresse, () => { Bureau.Remettre(); Logiciels.Demarrer(adresse, null); });
+
+        /// <summary>Fait quelque chose que Windows peut refuser, et le dit simplement si c'est le cas.</summary>
+        private bool Tenter(string quoi, Action faire)
+        {
+            try { faire(); return true; }
+            catch (Exception e) when (Registre.EstRefus(e) || e is System.ComponentModel.Win32Exception || e is System.Runtime.InteropServices.COMException || e is System.Management.ManagementException)
+            {
+                Journal.Noter(quoi, e);
+                Annoncer("Windows a refusé");
+                return false;
+            }
+        }
+
+        // ---- Clavier et manette
+
+        /// <summary>Échap, ou B sur la manette : ferme ce qui est devant, sinon revient en arrière.</summary>
+        private void Retour()
+        {
+            if (photo != null) FermerPhoto();
+            else if (questions.Children.Count > 0) (renoncer ?? FermerQuestion)();
+            else if (PageActuelle == "Fichiers" && Remonter()) { }
+            else if (PageActuelle != "Accueil") Aller("Accueil");
+        }
+
+        private void Toucher(Manette.Touche t)
+        {
+            bool Est(Manette.Touche x) => (t & x) != 0;
+            SetValue(AuxTouches, true);
+            var libre = questions.Children.Count == 0 && photo == null;
+            if (Est(Manette.Touche.B)) Retour();
+            else if (photo != null && (Est(Manette.Touche.Gauche) || Est(Manette.Touche.Droite))) TournerPage(Est(Manette.Touche.Gauche) ? -1 : 1);
+            else if (libre && (Est(Manette.Touche.PageG) || Est(Manette.Touche.PageD))) Aller(Pages[(Array.IndexOf(Pages, PageActuelle) + (Est(Manette.Touche.PageG) ? Pages.Length - 1 : 1)) % Pages.Length]);
+            else if (libre && Est(Manette.Touche.Y)) Rechercher("");
+            else if (libre && Est(Manette.Touche.X) && PageActuelle == "Accueil" && choisi != null) Modifier(choisi);
+            else if (Est(Manette.Touche.A))
+            {
+                if (Keyboard.FocusedElement is CheckBox c) c.IsChecked = c.IsChecked != true;
+                else if (Keyboard.FocusedElement is Button b) b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, b));
+                else MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+            }
+            else if (Est(Manette.Touche.Haut)) Deplacer(FocusNavigationDirection.Up);
+            else if (Est(Manette.Touche.Bas)) Deplacer(FocusNavigationDirection.Down);
+            else if (Est(Manette.Touche.Gauche)) Deplacer(FocusNavigationDirection.Left);
+            else if (Est(Manette.Touche.Droite)) Deplacer(FocusNavigationDirection.Right);
+        }
+
+        private void Deplacer(FocusNavigationDirection sens)
+        {
+            if (Keyboard.FocusedElement is UIElement e && e != this) e.MoveFocus(new TraversalRequest(sens));
+            else (questions.Children.Count > 0 ? questions : page).MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        }
+
         // ---- Questions par-dessus la page
 
-        private void Demander(string titre, UIElement corps, double largeur, params Button[] boutons)
+        private void Demander(string titre, UIElement corps, double largeur, params Button[] boutons) => Demander(titre, corps, largeur, null, null, boutons);
+
+        private void Demander(string titre, UIElement corps, double largeur, Button aGauche, UIElement premier, Button[] boutons)
         {
-            var bas = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
-            foreach (var b in boutons) bas.Children.Add(Place(b, 12));
+            var droite = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            foreach (var b in boutons) droite.Children.Add(Place(b, 12));
+            var bas = Colonnes("a *", aGauche ?? (UIElement)new Border(), droite);
             var t = Texte(titre, 34, Gras);
             t.TextWrapping = TextWrapping.Wrap;
             var g = new DockPanel();
@@ -206,15 +313,17 @@ namespace Taniere.Interface
             g.Children.Add(bas);
             if (corps is FrameworkElement f) f.Margin = new Thickness(0, 18, 0, 0);
             g.Children.Add(corps);
+            if (questions.Children.Count == 0) avantQuestion = Keyboard.FocusedElement;
+            renoncer = null;
             questions.Children.Clear();
             questions.Background = Voile;
             page.IsEnabled = haut.IsEnabled = false;
             questions.Children.Add(new Border
             {
-                Width = largeur, MaxHeight = 660, Background = Fond, BorderBrush = Gris, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(18),
-                Padding = new Thickness(36), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = g
+                Width = largeur, MaxHeight = 690, Background = Fond, BorderBrush = Gris, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(18),
+                Padding = new Thickness(36, 32, 36, 32), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = g
             });
-            Dispatcher.BeginInvoke(new Action(() => boutons.LastOrDefault()?.Focus()), DispatcherPriority.Input);
+            Dispatcher.BeginInvoke(new Action(() => (premier ?? boutons.LastOrDefault())?.Focus()), DispatcherPriority.Input);
         }
 
         private void FermerQuestion()
@@ -222,167 +331,33 @@ namespace Taniere.Interface
             questions.Children.Clear();
             questions.Background = null;
             page.IsEnabled = haut.IsEnabled = true;
+            if (!(avantQuestion is FrameworkElement f) || !(f.IsVisible && f.Focus())) Focus();
         }
 
-        private void Confirmer(string titre, string detail, string oui, Action faire) =>
-            Demander(titre, Paragraphe(detail, 19), 640,
-                BoutonTexte("Annuler", false, FermerQuestion),
+        private void Confirmer(string titre, string detail, string oui, Action faire, string non = "Annuler") =>
+            Demander(titre, Paragraphe(detail, 19), 660,
+                BoutonTexte(non, false, FermerQuestion),
                 BoutonTexte(oui, true, () => { FermerQuestion(); faire(); }));
 
         private void Signaler(string titre, string detail) =>
-            Demander(titre, Paragraphe(detail, 19), 640, BoutonTexte("D’accord", true, FermerQuestion));
+            Demander(titre, Paragraphe(detail, 19), 660, BoutonTexte("D’accord", true, FermerQuestion));
 
-        // ---- Lancer et passer d'un logiciel à l'autre
+        // ---- Images : gardées après la première lecture, pour qu'une page redessinée ne clignote pas
 
-        public void Ouvrir(Entree e)
+        private static readonly Dictionary<string, ImageSource> images = new Dictionary<string, ImageSource>();
+
+        private static async void Remplir(string cle, Func<Task<ImageSource>> lire, Action<ImageSource> montrer)
         {
-            Actualiser();
-            var deja = Memoire.Trouver(e, ouverts);
-            if (deja != null) { Ordinateur.Afficher(deja); return; }
-            var conseil = e.MemoireConseillee > 0 ? e.MemoireConseillee : 1.5;
-            var libre = Memoire.EnGo(total - utilise);
-            if (e.EstJeu && Reglages.VerifierAvantJeu && libre < conseil && ouverts.Count > 0) FaireDeLaPlace(e, libre);
-            else Lancer(e);
+            if (!images.TryGetValue(cle, out var s))
+            {
+                s = await lire();
+                if (images.Count > 80) images.Clear();
+                images[cle] = s;
+            }
+            if (s != null) montrer(s);
         }
 
-        private void Lancer(Entree e)
-        {
-            try
-            {
-                Logiciels.Lancer(e);
-                Annoncer("Ouverture de " + e.Nom);
-            }
-            catch (Exception x) when (x is System.ComponentModel.Win32Exception || x is System.IO.IOException || x is InvalidOperationException)
-            {
-                Journal.Noter("Lancement de " + e.Nom + " (" + e.Cible + ")", x);
-                Signaler(e.Nom + " ne s’ouvre pas", "Le logiciel a peut-être été déplacé ou désinstallé. Retire son bouton avec un clic droit, puis ajoute-le de nouveau.");
-            }
-        }
-
-        /// <summary>Propose de fermer des logiciels. Rien n'est coché d'avance : c'est la personne qui choisit.</summary>
-        private void FaireDeLaPlace(Entree puis, double libre)
-        {
-            var choix = new List<KeyValuePair<CheckBox, LogicielOuvert>>();
-            var liste = new StackPanel();
-            foreach (var o in ouverts)
-            {
-                var c = new CheckBox
-                {
-                    Content = Colonnes("* a", Texte(o.Nom, 20, Demi), Texte(Memoire.Texte(Memoire.EnGo(o.Octets)) + " Go", 18, Normal, Doux)),
-                    Height = 52, VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Stretch, Foreground = Blanc,
-                    Cursor = Cursors.Hand, FocusVisualStyle = null, Template = GabaritCase()
-                };
-                choix.Add(new KeyValuePair<CheckBox, LogicielOuvert>(c, o));
-                liste.Children.Add(c);
-            }
-            var corps = new DockPanel();
-            var intro = Paragraphe(puis == null ? "Coche ce que tu veux fermer. Enregistre d’abord ton travail en cours."
-                : "Il reste " + Memoire.Texte(libre) + " Go de mémoire. " + puis.Nom + " risque de ramer. Tu peux fermer un ou deux logiciels avant de jouer.", 19);
-            DockPanel.SetDock(intro, Dock.Top);
-            corps.Children.Add(intro);
-            corps.Children.Add(new ScrollViewer { Content = Place(liste, 0, 12), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
-            async void Fermer()
-            {
-                var a = choix.Where(k => k.Key.IsChecked == true).Select(k => k.Value).ToList();
-                FermerQuestion();
-                foreach (var o in a) Ordinateur.Fermer(o);
-                if (a.Count > 0) Annoncer("Fermeture en cours");
-                for (var i = 0; i < 20 && !a.All(Ordinateur.EstFerme); i++) await Task.Delay(250);
-                var restent = a.Where(o => !Ordinateur.EstFerme(o)).ToList();
-                Actualiser();
-                if (restent.Count > 0)
-                {
-                    Annoncer(restent[0].Nom + " attend ta réponse");
-                    Ordinateur.Afficher(restent[0]);
-                }
-                else if (puis != null) Lancer(puis);
-            }
-            var boutons = new List<Button> { BoutonTexte("Annuler", false, FermerQuestion) };
-            if (puis != null) boutons.Add(BoutonTexte("Jouer quand même", false, () => { FermerQuestion(); Lancer(puis); }));
-            boutons.Add(BoutonTexte(puis == null ? "Fermer la sélection" : "Fermer et jouer", true, Fermer));
-            Demander(puis == null ? "Faire de la place" : "La mémoire est presque pleine", corps, 760, boutons.ToArray());
-        }
-
-        // ---- Ajouter et retirer des boutons
-
-        public async void Ajouter(bool jeu)
-        {
-            var titre = jeu ? "Ajouter un jeu" : "Ajouter un outil";
-            var cherche = new TextBox { FontSize = 20 * Echelle, Height = 56, Padding = new Thickness(16, 0, 16, 0), VerticalContentAlignment = VerticalAlignment.Center, Background = Panneau, Foreground = Blanc, CaretBrush = Blanc, BorderBrush = Gris, FontFamily = Police };
-            System.Windows.Automation.AutomationProperties.SetName(cherche, "Chercher un logiciel");
-            var liste = new StackPanel();
-            liste.Children.Add(Paragraphe("Je regarde ce qui est installé…", 18));
-            var corps = new DockPanel { Height = 400 };
-            var aide = Texte("Tape le début du nom :", 17, Normal, Doux);
-            DockPanel.SetDock(aide, Dock.Top);
-            DockPanel.SetDock(cherche, Dock.Top);
-            corps.Children.Add(aide);
-            corps.Children.Add(Place(cherche, 0, 8, 0, 12));
-            corps.Children.Add(new ScrollViewer { Content = liste, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false });
-
-            void Choisir(AppInstallee a)
-            {
-                FermerQuestion();
-                if (Reglages.Entrees.Any(x => x.Cible == a.Cible && x.EstJeu == jeu)) { Annoncer(a.Nom + " est déjà là"); return; }
-                Reglages.Entrees.Add(Catalogue.Depuis(a, jeu, Reglages.Entrees.Count(x => x.EstJeu)));
-                Enregistrer();
-                Redessiner();
-            }
-            void Parcourir()
-            {
-                var d = new Microsoft.Win32.OpenFileDialog { Title = titre, Filter = "Programmes et raccourcis|*.exe;*.lnk;*.url", DereferenceLinks = false };
-                if (d.ShowDialog(this) == true) Choisir(new AppInstallee { Nom = System.IO.Path.GetFileNameWithoutExtension(d.FileName), Cible = "fichier:" + d.FileName });
-            }
-            Demander(titre, corps, 760, BoutonTexte("Choisir un fichier", false, Parcourir), BoutonTexte("Annuler", false, FermerQuestion));
-            _ = Dispatcher.BeginInvoke(new Action(() => cherche.Focus()), DispatcherPriority.ContextIdle);
-
-            List<AppInstallee> apps;
-            try { apps = await Logiciels.Installes(); }
-            catch (Exception e)
-            {
-                Journal.Noter("Liste des logiciels", e);
-                liste.Children.Clear();
-                liste.Children.Add(Paragraphe("Windows n’a pas donné la liste. Utilise « Choisir un fichier ».", 18));
-                return;
-            }
-            void Montrer()
-            {
-                var m = Catalogue.Simplifier(cherche.Text);
-                var trouves = apps.Where(a => Catalogue.Simplifier(a.Nom).Contains(m)).ToList();
-                liste.Children.Clear();
-                if (trouves.Count == 0) liste.Children.Add(Paragraphe("Rien à ce nom. Tu peux aussi choisir un fichier.", 18));
-                foreach (var a in trouves.Take(40))
-                {
-                    var image = new Image { Width = 32, Height = 32 };
-                    Remplir(image, a.Cible, 32);
-                    var b = Bouton(Colonnes("52 *", image, Texte(a.Nom, 19, Demi)), Panneau, 10, () => Choisir(a), a.Nom);
-                    b.Height = 54;
-                    b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-                    b.Padding = new Thickness(10, 0, 14, 0);
-                    liste.Children.Add(Place(b, 4, 4, 10, 4));
-                }
-                if (trouves.Count > 40) liste.Children.Add(Place(Paragraphe("Il y en a " + (trouves.Count - 40) + " autres : tape quelques lettres.", 17), 4, 10));
-            }
-            cherche.TextChanged += (_, __) => Montrer();
-            Montrer();
-        }
-
-        private static async void Remplir(Image i, string cible, int taille) => i.Source = await Logiciels.Image(cible, taille);
-
-        private void Redessiner()
-        {
-            empreinte = "";
-            DessinerPage();
-            Actualiser();
-        }
-
-        /// <summary>Clic droit : retirer le bouton. Le logiciel reste installé.</summary>
-        private void ProposerRetrait(Button b, Entree e) => b.MouseRightButtonUp += (_, __) =>
-            Confirmer("Retirer " + e.Nom + " ?", "Le bouton disparaît de Tanière. Le logiciel reste installé et tu peux le remettre quand tu veux.", "Retirer", () =>
-            {
-                Reglages.Entrees.Remove(e);
-                Enregistrer();
-                Redessiner();
-            });
+        private static void RemplirIcone(Image i, string cible, string programme, int taille) =>
+            Remplir(taille + cible + programme, () => Logiciels.Icone(cible, programme, taille), s => i.Source = s);
     }
 }

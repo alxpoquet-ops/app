@@ -1,0 +1,201 @@
+﻿# Se sert de la vraie Tanière comme une personne : souris, clavier, et l'écran pris en photo à chaque étape.
+param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$Photos)
+$ErrorActionPreference = 'Stop'
+if (-not $env:GITHUB_ACTIONS) { throw 'Réservé aux machines d''essai de GitHub' }
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+Add-Type -Namespace Essai -Name Win -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, IntPtr e);
+[DllImport("user32.dll")] public static extern void keybd_event(byte t, byte s, int f, IntPtr e);
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder t, int n);
+'@
+$A = [Windows.Automation.AutomationElement]
+$donnees = "$env:APPDATA\Taniere"
+$installee = "$env:LOCALAPPDATA\Programs\Taniere\Taniere.exe"
+New-Item -ItemType Directory -Force $Photos | Out-Null
+$script:n = 0
+$script:rates = 0
+
+function Photo($nom) {
+  $script:n++
+  $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $i = New-Object Drawing.Bitmap $b.Width, $b.Height
+  $g = [Drawing.Graphics]::FromImage($i)
+  $g.CopyFromScreen(0, 0, 0, 0, $i.Size)
+  $i.Save(('{0}\{1:00}-{2}.png' -f $Photos, $script:n, $nom)); $g.Dispose(); $i.Dispose()
+}
+function Attendre([string]$quoi, [scriptblock]$f, [int]$s = 20) {
+  $fin = (Get-Date).AddSeconds($s)
+  while ((Get-Date) -lt $fin) { $r = & $f; if ($r) { return $r }; Start-Sleep -Milliseconds 200 }
+  throw "Rien vu : $quoi"
+}
+function Fenetre($titre = 'Tanière') { $A::RootElement.FindFirst('Children', (New-Object Windows.Automation.PropertyCondition $A::NameProperty, $titre)) }
+function Element($nom, $genre, $titre = 'Tanière') {
+  $f = Fenetre $titre
+  if (-not $f) { return $null }
+  $c = New-Object Windows.Automation.PropertyCondition $A::NameProperty, $nom
+  if ($genre) { $c = New-Object Windows.Automation.AndCondition $c, (New-Object Windows.Automation.PropertyCondition $A::ControlTypeProperty, ([Windows.Automation.ControlType]::$genre)) }
+  $f.FindFirst('Descendants', $c)
+}
+function Devant { $t = New-Object Text.StringBuilder 300; [Essai.Win]::GetWindowText([Essai.Win]::GetForegroundWindow(), $t, 300) | Out-Null; $t.ToString() }
+# Un vrai clic de souris au milieu du bouton : s'il est caché par autre chose, l'essai échoue.
+function Cliquer($nom, $titre = 'Tanière', $genre = 'Button', [switch]$Droit) {
+  $b = Attendre "bouton « $nom »" { $e = Element $nom $genre $titre; if ($e -and $e.Current.IsEnabled -and -not $e.Current.IsOffscreen) { $e } }
+  $r = $b.Current.BoundingRectangle
+  [Essai.Win]::SetCursorPos($r.X + $r.Width / 2, $r.Y + $r.Height / 2) | Out-Null
+  Start-Sleep -Milliseconds 80
+  $bas, $haut = if ($Droit) { 8, 16 } else { 2, 4 }
+  [Essai.Win]::mouse_event($bas, 0, 0, 0, 0); Start-Sleep -Milliseconds 40; [Essai.Win]::mouse_event($haut, 0, 0, 0, 0)
+  Start-Sleep -Milliseconds 600
+}
+function Taper($t) { [Windows.Forms.SendKeys]::SendWait($t); Start-Sleep -Milliseconds 500 }
+function Exiger($vrai, $quoi) { if (-not $vrai) { throw $quoi } }
+function Etape($nom, [scriptblock]$f) {
+  try { & $f; "OK    $nom" }
+  catch { $script:rates++; "RATÉ  $nom : $($_.Exception.Message) (ligne $($_.InvocationInfo.ScriptLineNumber)) ; devant : $(Devant)"; Photo "echec-$nom"; Taper '{ESC}' }
+}
+function Taniere { @(Get-Process Taniere -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0) }
+
+if (Test-Path $donnees) { Remove-Item $donnees -Recurse -Force }
+Start-Process $Exe
+Etape 'Premier jour' {
+  Attendre 'la fenêtre' { Fenetre } 40 | Out-Null
+  Attendre 'la bienvenue' { Element 'Juste essayer' 'Button' } 40 | Out-Null
+  Photo 'bienvenue'
+  Cliquer 'Juste essayer'
+  Attendre 'le jeu Steam' { Element 'Essai Steam' 'Button' } | Out-Null
+  Photo 'accueil'
+  Exiger ((Devant) -eq 'Tanière') 'Tanière n''est pas devant'
+}
+Etape 'Chercher en tapant' {
+  Taper 'char'
+  Attendre 'la recherche' { Element 'Chercher sur internet : char' 'Button' } | Out-Null
+  Taper 'map'
+  Start-Sleep 1
+  Photo 'recherche'
+  Taper '{ENTER}'
+  Attendre 'la table des caractères' { Get-Process charmap -ErrorAction SilentlyContinue } | Out-Null
+  Start-Sleep 2
+  Photo 'charmap-devant'
+  Start-Process $Exe -Wait
+  Attendre 'Tanière devant' { (Devant) -eq 'Tanière' } | Out-Null
+  Exiger ((Taniere).Count -eq 1) 'deux Tanière à la fois'
+}
+Etape 'Ouvert et fermer' {
+  $b = Attendre 'l’onglet Ouvert' { (Fenetre).FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition $A::ControlTypeProperty, ([Windows.Automation.ControlType]::Button))) | Where-Object { $_.Current.Name -like 'Ouvert (*' } | Select-Object -First 1 }
+  Cliquer $b.Current.Name
+  Photo 'ouvert'
+  $x = Attendre 'la croix' { (Fenetre).FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition $A::ControlTypeProperty, ([Windows.Automation.ControlType]::Button))) | Where-Object { $_.Current.Name -match '^Fermer (Character Map|Table des)' } | Select-Object -First 1 }
+  Cliquer $x.Current.Name
+  Attendre 'la fermeture' { -not (Get-Process charmap -ErrorAction SilentlyContinue) } | Out-Null
+}
+Etape 'Modifier un bouton' {
+  Cliquer 'Accueil'
+  Cliquer 'Essai Steam' -Droit
+  Attendre 'la question' { Element 'Enregistrer' 'Button' } | Out-Null
+  Photo 'modifier'
+  Taper '{ESC}'
+  Exiger (-not (Element 'Enregistrer' 'Button')) 'Échap ne ferme pas'
+}
+Etape 'Fichiers et photos' {
+  Cliquer 'Fichiers'
+  Attendre 'une photo' { Element 'Essai 1.jpg' 'Button' } | Out-Null
+  Start-Sleep 3
+  Photo 'fichiers'
+  Cliquer 'Debout.jpg'
+  Start-Sleep 1
+  Photo 'photo-debout'
+  Taper '{RIGHT}'
+  Start-Sleep 1
+  Photo 'photo-suivante'
+  Taper '{ESC}'
+  Cliquer 'Vacances'
+  Attendre 'la plage' { Element 'Plage.jpg' 'Button' } | Out-Null
+  Taper '{ESC}'
+  Attendre 'le retour' { Element 'Debout.jpg' 'Button' } | Out-Null
+}
+Etape 'Dossier partagé' {
+  Cliquer 'Ajouter un endroit'
+  Taper 'Le Grenier{TAB}'
+  Taper 'localhost/grenier-essai'
+  Photo 'ajouter-endroit'
+  Cliquer 'Ajouter'
+  Attendre 'le contenu du partage' { Element 'bonjour.txt' 'Button' } | Out-Null
+  Start-Sleep 1
+  Photo 'grenier'
+  Cliquer 'Autres actions'
+  Cliquer 'Nouveau dossier'
+  Taper 'Noël 2026{ENTER}'
+  Attendre 'le nouveau dossier' { Element 'Noël 2026' 'Button' } | Out-Null
+  Exiger (Test-Path "$env:TANIERE_ESSAIS\partage\Noël 2026") 'dossier non créé'
+  Cliquer 'Choisir'
+  Cliquer 'bonjour.txt'
+  Cliquer 'Copier vers…'
+  Cliquer 'Documents'
+  Attendre 'la copie' { Test-Path ([Environment]::GetFolderPath('MyDocuments') + '\bonjour.txt') } | Out-Null
+  Photo 'copie'
+}
+Etape 'Alléger' {
+  Cliquer 'Alléger'; Start-Sleep 1; Photo 'alleger-allumage'
+  Cliquer 'En ce moment'; Attendre 'la liste' { Element 'Laissés tranquilles' } | Out-Null; Start-Sleep 1; Photo 'alleger-moment'
+  Cliquer 'Avant un jeu'; Start-Sleep 2; Photo 'alleger-jeu'
+  Cliquer 'Ménage'; Attendre 'le bilan' { Element 'Nettoyer' 'Button' } 60 | Out-Null; Photo 'alleger-menage'
+}
+Etape 'Réglages' {
+  Cliquer 'Réglages'; Start-Sleep 4; Photo 'reglages-pc'
+  Cliquer 'Plus, Texte'; Photo 'reglages-tres-grand'; Cliquer 'Moins, Texte'
+}
+Etape 'Volet' {
+  foreach ($t in 0x11, 0x12, 0x54) { [Essai.Win]::keybd_event($t, 0, 0, 0) }
+  foreach ($t in 0x54, 0x12, 0x11) { [Essai.Win]::keybd_event($t, 0, 2, 0) }
+  Attendre 'le volet' { Fenetre 'Volet de Tanière' } | Out-Null
+  Start-Sleep 1
+  Photo 'volet'
+  Taper '{ESC}'
+  Attendre 'le volet refermé' { $v = Fenetre 'Volet de Tanière'; -not $v -or $v.Current.IsOffscreen } | Out-Null
+}
+Etape 'Installer' {
+  Cliquer 'Réglages'
+  Cliquer 'Tanière'
+  Photo 'reglages-taniere'
+  Cliquer 'Installer sur ce PC'
+  Attendre 'la version installée' { $p = Taniere; $p.Count -eq 1 -and $p[0].Path -eq $installee } 40 | Out-Null
+  Attendre 'son accueil' { Element 'Essai Steam' 'Button' } | Out-Null
+  Start-Sleep 2
+  Photo 'installee'
+}
+Etape 'Légèreté' {
+  $p = (Taniere)[0]
+  Cliquer 'Accueil'
+  Start-Sleep 5; $p.Refresh(); $avant = $p.CPU
+  Start-Sleep 20; $p.Refresh()
+  "      Devant : $([int]($p.PrivateMemorySize64/1MB)) Mo privés, $([math]::Round($p.CPU - $avant, 2)) s de processeur en 20 s"
+  Start-Process notepad; Start-Sleep 3
+  $p.Refresh(); $avant = $p.CPU; Start-Sleep 30; $p.Refresh()
+  "      Derrière : $([int]($p.PrivateMemorySize64/1MB)) Mo privés, $([math]::Round($p.CPU - $avant, 2)) s de processeur en 30 s"
+  Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process
+  Exiger ($p.PrivateMemorySize64 -lt 200MB) 'trop lourde'
+}
+Etape 'Désinstaller' {
+  Start-Process $installee -Wait
+  Attendre 'Tanière devant' { (Devant) -eq 'Tanière' } | Out-Null
+  Cliquer 'Réglages'
+  Cliquer 'Tanière'
+  Cliquer 'Désinstaller Tanière'
+  Attendre 'la petite fenêtre' { Fenetre 'Désinstaller Tanière' } | Out-Null
+  Start-Sleep 1
+  Photo 'desinstaller'
+  Cliquer 'Désinstaller' 'Désinstaller Tanière'
+  Attendre 'la fin' { Element 'Fermer' 'Button' 'Désinstaller Tanière' } | Out-Null
+  Photo 'desinstallee'
+  Copy-Item "$donnees\journal.txt" "$Photos\journal.txt" -ErrorAction SilentlyContinue
+  Cliquer 'Fermer' 'Désinstaller Tanière'
+  Exiger (-not (Test-Path $installee)) 'le programme est encore là'
+  Exiger (-not (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Taniere')) 'la fiche est encore là'
+  $reste = @(Get-ChildItem $donnees -Recurse -File -ErrorAction SilentlyContinue)
+  Exiger ($reste.Count -eq 0) "il reste : $($reste.FullName -join ', ')"
+}
+Get-Process Taniere -ErrorAction SilentlyContinue | Stop-Process
+foreach ($j in "$Photos\journal.txt", "$donnees\journal.txt") { if (Test-Path $j) { '--- journal'; Get-Content $j -Encoding UTF8 } }
+if ($script:rates) { exit 1 }

@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
+using System.Security;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -18,19 +20,25 @@ namespace Taniere.Systeme
     /// <summary>Trouve, dessine et lance les logiciels installés.</summary>
     internal static class Logiciels
     {
-        /// <summary>Tout ce que montre le menu Démarrer, plus les jeux Steam.</summary>
+        private static List<AppInstallee> dernieres;
+        private static DateTime lues;
+
+        /// <summary>Tout ce que montre le menu Démarrer, plus les jeux des boutiques. La liste est gardée deux minutes.</summary>
         public static Task<List<AppInstallee>> Installes()
         {
+            if (Ordinateur.Exemple) return Task.FromResult(Exemple());
+            if (dernieres != null && DateTime.Now - lues < TimeSpan.FromMinutes(2)) return Task.FromResult(dernieres);
             var fin = new TaskCompletionSource<List<AppInstallee>>();
             var t = new Thread(() =>
             {
                 try
                 {
-                    var r = MenuDemarrer();
+                    var r = JeuxDesBoutiques();
                     var connus = new HashSet<string>(r.Select(a => Catalogue.Simplifier(a.Nom)));
-                    r.AddRange(JeuxSteam().Where(j => connus.Add(Catalogue.Simplifier(j.Nom))));
-                    fin.SetResult(r.Where(a => !Catalogue.EstDesinstalleur(a.Nom))
-                        .OrderBy(a => a.Nom, StringComparer.CurrentCultureIgnoreCase).ToList());
+                    r.AddRange(MenuDemarrer().Where(a => connus.Add(Catalogue.Simplifier(a.Nom))));
+                    dernieres = r.Where(a => !Catalogue.EstDesinstalleur(a.Nom)).OrderBy(a => a.Nom, StringComparer.CurrentCultureIgnoreCase).ToList();
+                    lues = DateTime.Now;
+                    fin.SetResult(dernieres);
                 }
                 catch (Exception e) { fin.SetException(e); }
             }) { IsBackground = true };
@@ -41,58 +49,141 @@ namespace Taniere.Systeme
 
         private static List<AppInstallee> MenuDemarrer()
         {
+            const uint NomAffiche = 0, NomUnique = 0x80018001;
             var r = new List<AppInstallee>();
-            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application", true));
-            dynamic dossier = shell.NameSpace((object)"shell:AppsFolder");
-            if (dossier == null) return r;
-            foreach (dynamic i in dossier.Items())
+            var dossier = Natif.ElementDe("shell:AppsFolder", IntPtr.Zero, typeof(Natif.IElement).GUID);
+            Marshal.ThrowExceptionForHR(dossier.BindToHandler(IntPtr.Zero, new Guid("94f60519-2850-4924-aa5a-d15e84868039"), typeof(Natif.IListeElements).GUID, out var o));
+            var liste = (Natif.IListeElements)o;
+            while (liste.Next(1, out var e, out var lus) == 0 && lus == 1)
             {
-                string nom = i.Name, id = i.Path;
-                if (!string.IsNullOrWhiteSpace(nom) && !string.IsNullOrWhiteSpace(id))
+                if (e.GetDisplayName(NomAffiche, out var nom) == 0 && e.GetDisplayName(NomUnique, out var id) == 0 && !string.IsNullOrWhiteSpace(nom) && !string.IsNullOrWhiteSpace(id))
                     r.Add(new AppInstallee { Nom = nom.Trim(), Cible = "app:" + id });
+                Marshal.ReleaseComObject(e);
             }
+            Marshal.ReleaseComObject(liste);
+            Marshal.ReleaseComObject(dossier);
             return r;
         }
 
-        private static List<AppInstallee> JeuxSteam()
+        // ---- Les boutiques de jeux : chacune range la liste de ses jeux à sa façon
+
+        private static List<AppInstallee> JeuxDesBoutiques()
         {
             var r = new List<AppInstallee>();
-            var racine = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;
-            if (string.IsNullOrEmpty(racine)) return r;
-            try
-            {
-                var index = Path.Combine(racine, "steamapps", "libraryfolders.vdf");
-                var libs = File.Exists(index) ? Steam.Bibliotheques(File.ReadAllText(index)) : new List<string> { racine };
-                foreach (var d in libs.Select(l => Path.Combine(l, "steamapps")).Where(Directory.Exists))
-                    foreach (var f in Directory.GetFiles(d, "appmanifest_*.acf"))
-                    {
-                        var j = Steam.Jeu(File.ReadAllText(f));
-                        if (j != null) r.Add(j);
-                    }
-            }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Journal.Noter("Bibliothèque Steam illisible", e); }
+            foreach (var lire in new Func<IEnumerable<AppInstallee>>[] { JeuxSteam, JeuxEpic, JeuxGog, JeuxUbisoft, JeuxHoyo })
+                try { r.AddRange(lire()); }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is SecurityException) { Journal.Noter("Boutique illisible : " + lire.Method.Name, e); }
+            return r.GroupBy(j => Catalogue.Simplifier(j.Nom)).Select(g => g.First()).ToList();
+        }
+
+        private static string DossierSteam => (Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string)?.Replace('/', '\\');
+
+        /// <summary>Le numéro du jeu Steam en cours, ou 0.</summary>
+        public static int JeuSteamEnCours => Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "RunningAppID", 0) as int? ?? 0;
+
+        private static IEnumerable<AppInstallee> JeuxSteam()
+        {
+            var racine = DossierSteam;
+            if (string.IsNullOrEmpty(racine)) return new AppInstallee[0];
+            var index = Path.Combine(racine, "steamapps", "libraryfolders.vdf");
+            var libs = File.Exists(index) ? Steam.Bibliotheques(File.ReadAllText(index)) : new List<string> { racine };
+            return libs.Select(l => Path.Combine(l, "steamapps")).Where(Directory.Exists)
+                .SelectMany(d => Directory.GetFiles(d, "appmanifest_*.acf")).Select(f => Steam.Jeu(File.ReadAllText(f))).Where(j => j != null).ToList();
+        }
+
+        private static IEnumerable<AppInstallee> JeuxEpic()
+        {
+            var d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Epic", "EpicGamesLauncher", "Data", "Manifests");
+            return !Directory.Exists(d) ? new List<AppInstallee>() : Directory.GetFiles(d, "*.item").Select(f => Epic.Jeu(File.ReadAllText(f))).Where(j => j != null).ToList();
+        }
+
+        private static IEnumerable<AppInstallee> JeuxGog()
+        {
+            var r = new List<AppInstallee>();
+            foreach (var k in SousCles(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\GOG.com\Games"))
+                using (k)
+                    if (k.GetValue("gameName") is string nom && k.GetValue("exe") is string exe && string.IsNullOrEmpty(k.GetValue("dependsOn") as string) && File.Exists(exe))
+                        r.Add(new AppInstallee { Nom = nom, Cible = "fichier:" + exe, Programme = exe, Boutique = true });
             return r;
         }
+
+        private static IEnumerable<AppInstallee> JeuxUbisoft()
+        {
+            var r = new List<AppInstallee>();
+            foreach (var k in SousCles(Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Ubisoft\Launcher\Installs"))
+                using (k)
+                {
+                    var id = k.Name.Split('\\').Last();
+                    if (!id.All(char.IsDigit) || !(k.GetValue("InstallDir") is string d)) continue;
+                    var nom = Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Uplay Install " + id, "DisplayName", null) as string;
+                    r.Add(new AppInstallee { Nom = nom ?? d.TrimEnd('/', '\\').Split('/', '\\').Last(), Cible = "ubisoft:" + id, Boutique = true });
+                }
+            return r;
+        }
+
+        /// <summary>HoYoPlay note le dossier de chaque jeu. On ne garde que les programmes connus.</summary>
+        private static IEnumerable<AppInstallee> JeuxHoyo()
+        {
+            var connus = new Dictionary<string, string> { { "PetitPlanet.exe", "Petit Planet" }, { "GenshinImpact.exe", "Genshin Impact" }, { "StarRail.exe", "Honkai: Star Rail" }, { "ZenlessZoneZero.exe", "Zenless Zone Zero" } };
+            var dossiers = new List<string>();
+            foreach (var version in SousCles(Registry.CurrentUser, @"Software\Cognosphere\HYP"))
+                using (version)
+                    foreach (var jeu in SousCles(version, null))
+                        using (jeu) if (jeu.GetValue("GameInstallPath") is string d) dossiers.Add(d);
+            var habituel = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "HoYoPlay", "games");
+            if (Directory.Exists(habituel)) dossiers.AddRange(Directory.GetDirectories(habituel));
+            return from d in dossiers.Where(Directory.Exists)
+                   from c in connus
+                   let exe = Path.Combine(d, c.Key)
+                   where File.Exists(exe)
+                   select new AppInstallee { Nom = c.Value, Cible = "fichier:" + exe, Programme = exe, Boutique = true };
+        }
+
+        private static IEnumerable<RegistryKey> SousCles(RegistryKey racine, string chemin)
+        {
+            using (var k = chemin == null ? null : racine.OpenSubKey(chemin))
+            {
+                var mere = chemin == null ? racine : k;
+                if (mere == null) yield break;
+                foreach (var n in mere.GetSubKeyNames())
+                {
+                    var s = mere.OpenSubKey(n);
+                    if (s != null) yield return s;
+                }
+            }
+        }
+
+        // ---- Lancer
 
         public static void Lancer(Entree e)
         {
             var i = e.Cible.IndexOf(':');
             var genre = i < 0 ? "" : e.Cible.Substring(0, i);
             var quoi = e.Cible.Substring(i + 1);
+            // Les applis du Store et les dossiers sont montrés par le bureau Windows : on le remet s'il a été coupé pour un jeu.
+            if (e.EstDuStore || genre == "dossier") Bureau.Remettre();
             switch (genre)
             {
-                case "app": Demarrer("explorer.exe", "\"shell:AppsFolder\\" + quoi + "\""); break;
+                case "app": Demarrer("shell:AppsFolder\\" + quoi, null); break;
                 case "steam": Demarrer("steam://rungameid/" + quoi, null); break;
+                case "epic": Demarrer(Epic.Adresse(quoi), null); break;
+                case "ubisoft": Demarrer("uplay://launch/" + quoi + "/0", null); break;
                 case "fichier": Demarrer(quoi, null, Path.GetDirectoryName(quoi)); break;
                 case "dossier": Demarrer("explorer.exe", quoi.Length == 0 ? "shell:Personal" : "\"" + quoi + "\""); break;
-                case "web":
-                    var chrome = Chrome();
-                    // Une fenêtre à part, sans onglets ni barre d'adresse, avec le compte Chrome habituel.
-                    if (chrome != null && e.Nom != "Internet") Demarrer(chrome, "--app=" + quoi);
-                    else Demarrer(quoi, null);
-                    break;
+                case "web": Site(quoi, e.Processus.Count == 0); break;
                 default: throw new InvalidOperationException("Bouton mal enregistré : " + e.Nom);
             }
+        }
+
+        /// <summary>Ouvre un site, dans une fenêtre à part (sans onglets, avec le compte habituel du navigateur) ou dans le navigateur.</summary>
+        public static void Site(string adresse, bool aPart)
+        {
+            // L'adresse devient une option du navigateur : on n'accepte qu'une vraie adresse, réécrite sans espace ni guillemet.
+            if (!Uri.TryCreate(adresse, UriKind.Absolute, out var u) || (u.Scheme != "https" && u.Scheme != "http")) throw new InvalidOperationException("Adresse refusée : " + adresse);
+            var chrome = Navigateur("chrome");
+            var n = chrome ?? (aPart ? Navigateur("msedge") : null);
+            if (n != null) Demarrer(n, (aPart ? "--app=" : "") + u.AbsoluteUri);
+            else Demarrer(u.AbsoluteUri, null);
         }
 
         public static void Demarrer(string quoi, string options, string dossier = null)
@@ -100,36 +191,139 @@ namespace Taniere.Systeme
             using (Process.Start(new ProcessStartInfo(quoi, options ?? "") { UseShellExecute = true, WorkingDirectory = dossier ?? "" })) { }
         }
 
-        private static string Chrome()
+        private static string Navigateur(string nom)
         {
-            const string Cle = @"\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe";
             foreach (var racine in new[] { "HKEY_CURRENT_USER", "HKEY_LOCAL_MACHINE" })
-                if (Registry.GetValue(racine + Cle, null, null) is string c && File.Exists(c)) return c;
+                if (Registry.GetValue(racine + @"\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\" + nom + ".exe", null, null) is string c && File.Exists(c.Trim('"'))) return c.Trim('"');
             return null;
         }
 
+        public static string PageReseau =>
+            NetworkInterface.GetAllNetworkInterfaces().Any(n => n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211) ? "ms-settings:network-wifi" : "ms-settings:network";
+
+        // ---- Images
+
         /// <summary>L'icône d'origine du logiciel, ou null.</summary>
-        public static Task<ImageSource> Image(string cible, int taille)
+        public static Task<ImageSource> Icone(string cible, string programme, int taille)
         {
-            var nom = cible.StartsWith("app:") ? "shell:AppsFolder\\" + cible.Substring(4)
-                : cible.StartsWith("fichier:") ? cible.Substring(8) : null;
-            if (nom == null || Ordinateur.Exemple) return Task.FromResult<ImageSource>(null);
-            return Task.Run<ImageSource>(() =>
+            var nom = cible.StartsWith("app:") ? "shell:AppsFolder\\" + cible.Substring(4) : cible.StartsWith("fichier:") ? cible.Substring(8) : programme;
+            const int IconeSeule = 4;
+            return string.IsNullOrEmpty(nom) || Ordinateur.Exemple ? Task.FromResult<ImageSource>(null) : Task.Run(() => ImageDeWindows(nom, taille, IconeSeule));
+        }
+
+        private static readonly SemaphoreSlim troisALaFois = new SemaphoreSlim(3);
+
+        /// <summary>L'aperçu d'un fichier, celui de l'Explorateur. « encore » dit s'il est toujours à l'écran : sinon, inutile de le calculer.</summary>
+        public static async Task<ImageSource> Miniature(string chemin, int taille, Func<bool> encore)
+        {
+            await troisALaFois.WaitAsync();
+            try { return encore() ? await Task.Run(() => ImageDeWindows(chemin, taille, 0)) : null; }
+            finally { troisALaFois.Release(); }
+        }
+
+        private static ImageSource ImageDeWindows(string nom, int taille, int options)
+        {
+            try
             {
+                var f = Natif.SHCreateItemFromParsingName(nom, IntPtr.Zero, typeof(Natif.IFabriqueImage).GUID);
+                if (f.GetImage(new Natif.Dimensions { L = taille, H = taille }, options, out var b) != 0) return null;
                 try
                 {
-                    var f = Natif.SHCreateItemFromParsingName(nom, IntPtr.Zero, typeof(Natif.IFabriqueImage).GUID);
-                    if (f.GetImage(new Natif.Dimensions { L = taille, H = taille }, 4, out var b) != 0) return null;
-                    try
-                    {
-                        var s = Imaging.CreateBitmapSourceFromHBitmap(b, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
-                        s.Freeze();
-                        return s;
-                    }
-                    finally { Natif.DeleteObject(b); }
+                    var s = Imaging.CreateBitmapSourceFromHBitmap(b, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+                    s.Freeze();
+                    return s;
                 }
-                catch (Exception e) when (e is COMException || e is FileNotFoundException || e is ArgumentException) { return null; }
-            });
+                finally { Natif.DeleteObject(b); }
+            }
+            catch (Exception e) when (e is COMException || e is IOException || e is ArgumentException || e is UnauthorizedAccessException) { return null; }
         }
+
+        /// <summary>L'image choisie par la personne, sinon celle que Steam garde déjà sur le PC. Null s'il n'y en a pas.</summary>
+        public static string Visuel(Entree e, bool grand)
+        {
+            try
+            {
+                if (e.Image.Length > 0) return File.Exists(e.Image) ? e.Image : null;
+                return !e.Cible.StartsWith("steam:") ? null
+                    : Steam.Image(DossierSteam, e.Cible.Substring(6), grand ? new[] { "library_hero.jpg" } : new[] { "library_600x900.jpg", "library_capsule.jpg", "header.jpg" });
+            }
+            catch (Exception x) when (x is IOException || x is UnauthorizedAccessException) { return null; }
+        }
+
+        /// <summary>Lit une image à la taille utile seulement, pour ménager la mémoire. Rend null si le fichier n'est pas une image.</summary>
+        public static Task<ImageSource> Photo(string chemin, int largeur) => Task.Run<ImageSource>(() =>
+        {
+            try { return Decoder(chemin, largeur); }
+            catch (Exception e) when (EstIllisible(e)) { return null; }
+        });
+
+        private static BitmapImage Decoder(string chemin, int largeur)
+        {
+            using (var f = new FileStream(chemin, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            {
+                var cadre = BitmapFrame.Create(f, BitmapCreateOptions.DelayCreation | BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.None);
+                var b = new BitmapImage();
+                b.BeginInit();
+                b.CacheOption = BitmapCacheOption.OnLoad;
+                b.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
+                b.DecodePixelWidth = Math.Min(cadre.PixelWidth, largeur);
+                b.Rotation = Sens(cadre);
+                f.Position = 0;
+                b.StreamSource = f;
+                b.EndInit();
+                b.Freeze();
+                return b;
+            }
+        }
+
+        /// <summary>Un téléphone enregistre la photo couchée et note dans quel sens la tourner.</summary>
+        private static Rotation Sens(BitmapFrame cadre)
+        {
+            const string Orientation = "System.Photo.Orientation";
+            try
+            {
+                if (!(cadre.Metadata is BitmapMetadata m) || !m.ContainsQuery(Orientation)) return Rotation.Rotate0;
+                switch (Convert.ToInt32(m.GetQuery(Orientation)))
+                {
+                    case 3: return Rotation.Rotate180;
+                    case 6: return Rotation.Rotate90;
+                    case 8: return Rotation.Rotate270;
+                    default: return Rotation.Rotate0;
+                }
+            }
+            catch (Exception e) when (EstIllisible(e)) { return Rotation.Rotate0; }
+        }
+
+        private static bool EstIllisible(Exception e) =>
+            e is IOException || e is NotSupportedException || e is ArgumentException || e is COMException || e is UnauthorizedAccessException || e is InvalidOperationException || e is OverflowException;
+
+        private static readonly string DossierImages = Path.Combine(Journal.Dossier, "images");
+
+        /// <summary>Garde une copie légère de l'image choisie : le bouton reste beau même si l'original est déplacé. Null si ce n'est pas une image.</summary>
+        public static string GarderImage(string source)
+        {
+            try
+            {
+                Directory.CreateDirectory(DossierImages);
+                var j = new JpegBitmapEncoder { QualityLevel = 88 };
+                j.Frames.Add(BitmapFrame.Create(Decoder(source, 1920)));
+                var chemin = Path.Combine(DossierImages, Guid.NewGuid().ToString("N") + ".jpg");
+                using (var f = File.Create(chemin)) j.Save(f);
+                return chemin;
+            }
+            catch (Exception e) when (EstIllisible(e)) { Journal.Noter("Image refusée : " + source, e); return null; }
+        }
+
+        /// <summary>Efface une copie faite par Tanière, jamais un fichier de la personne.</summary>
+        public static void OublierImage(string chemin)
+        {
+            if (string.IsNullOrEmpty(chemin) || !string.Equals(Path.GetDirectoryName(chemin), DossierImages, StringComparison.OrdinalIgnoreCase)) return;
+            try { File.Delete(chemin); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Journal.Noter("Image non effacée", e); }
+        }
+
+        private static List<AppInstallee> Exemple() =>
+            new[] { "Ankama Launcher", "Bloc-notes", "Calculatrice", "Capture d’écran", "Discord", "Google Chrome", "League of Legends", "Minecraft Launcher", "Paint", "Petit Planet", "Spotify", "Steam", "VLC media player" }
+                .Select(n => new AppInstallee { Nom = n, Cible = "app:" + n }).ToList();
     }
 }

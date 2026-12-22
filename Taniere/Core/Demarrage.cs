@@ -31,6 +31,30 @@ namespace Taniere.Core
             return r;
         }
 
+        /// <summary>Sépare le programme de ses options : « "C:\a b\x.exe" /fond » donne « C:\a b\x.exe » et « /fond ».</summary>
+        public static bool Separer(string commande, out string programme, out string options)
+        {
+            var c = (commande ?? "").Trim();
+            programme = options = "";
+            int fin;
+            if (c.StartsWith("\""))
+            {
+                fin = c.IndexOf('"', 1);
+                if (fin < 0) return false;
+                programme = c.Substring(1, fin - 1);
+                fin++;
+            }
+            else
+            {
+                fin = c.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
+                if (fin < 0) return false;
+                fin += 4;
+                programme = c.Substring(0, fin);
+            }
+            options = c.Substring(fin).Trim();
+            return programme.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+        }
+
         /// <summary>Extrait le programme d'une commande, avec ou sans guillemets.</summary>
         public static string Programme(string commande)
         {

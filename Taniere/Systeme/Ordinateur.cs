@@ -13,15 +13,20 @@ namespace Taniere.Systeme
     internal static class Ordinateur
     {
         /// <summary>Remplace les vraies données par un exemple, pour les captures d'écran.</summary>
-        public static bool Exemple;
+        public static bool Exemple { get; set; }
 
         private static readonly Dictionary<string, string> Noms = new Dictionary<string, string>
         {
             { "chrome", "Chrome" }, { "msedge", "Edge" }, { "firefox", "Firefox" }, { "discord", "Discord" }, { "claude", "Claude" },
             { "dofus", "Dofus" }, { "ankama launcher", "Ankama Launcher" }, { "steam", "Steam" }, { "leagueclient", "League of Legends" },
             { "league of legends", "League of Legends (partie)" }, { "minecraftlauncher", "Minecraft Launcher" }, { "javaw", "Minecraft (Java)" },
-            { "minecraft.windows", "Minecraft" }, { "explorer", "Dossiers" }, { "spotify", "Spotify" }, { "systemsettings", "Paramètres Windows" }
+            { "minecraft.windows", "Minecraft" }, { "explorer", "Dossiers" }, { "spotify", "Spotify" }, { "systemsettings", "Paramètres Windows" },
+            { "onedrive", "OneDrive" }, { "epicgameslauncher", "Epic Games" }, { "riot client", "Riot Client" }, { "petitplanet", "P’tite Planète" }, { "hyp", "HoYoPlay" },
+            { "widgets", "Widgets de Windows" }, { "phoneexperiencehost", "Mobile connecté" }, { "ms-teams", "Teams" }
         };
+
+        /// <summary>Fenêtres de Claude, Mails… ouvertes depuis Tanière : la cible du bouton, puis sa fenêtre.</summary>
+        public static readonly Dictionary<string, IntPtr> FenetresWeb = new Dictionary<string, IntPtr>();
 
         public static void Mesurer(out long total, out long utilise)
         {
@@ -38,12 +43,14 @@ namespace Taniere.Systeme
             return Memoire.EnGo(t - u);
         }
 
-        public static List<LogicielOuvert> Ouverts()
+        /// <summary>Les logiciels qui ont une fenêtre. Avec les boutons, les outils web ont leur propre ligne.</summary>
+        public static List<LogicielOuvert> Ouverts(IEnumerable<Entree> boutons = null)
         {
             if (Exemple) return OuvertsExemple();
             var r = Memoire.Regrouper(Processus(), Fenetres());
-            foreach (var l in r) l.Nom = NomLisible(l);
-            return r;
+            foreach (var l in r) l.Nom = NomLisible(l.Processus, l.Fenetres[0].Processus, l.Fenetres[0].Titre);
+            foreach (var vieille in FenetresWeb.Where(f => !Natif.IsWindow(f.Value)).ToList()) FenetresWeb.Remove(vieille.Key);
+            return boutons == null ? r : Memoire.SeparerWeb(r, boutons, FenetresWeb);
         }
 
         /// <summary>
@@ -72,6 +79,9 @@ namespace Taniere.Systeme
                         r.Add(new ProcessusVu
                         {
                             Octets = Marshal.ReadInt64(p, 8),
+                            Naissance = Marshal.ReadInt64(p, 32),
+                            Parent = (int)Marshal.ReadInt64(p, 88),
+                            Session = Marshal.ReadInt32(p, 100),
                             Nom = texte == IntPtr.Zero ? "" : Marshal.PtrToStringUni(texte, longueur / 2),
                             Id = (int)Marshal.ReadInt64(p, 80)
                         });
@@ -107,6 +117,13 @@ namespace Taniere.Systeme
             return r;
         }
 
+        public static List<FenetreVue> FenetresDesNavigateurs()
+        {
+            if (Exemple) return new List<FenetreVue>();
+            var n = new HashSet<int>(Processus().Where(p => Memoire.EstNavigateur(Memoire.Famille(p.Nom))).Select(p => p.Id));
+            return Fenetres().Where(f => n.Contains(f.Processus)).ToList();
+        }
+
         private static string Classe(IntPtr h)
         {
             var s = new StringBuilder(256);
@@ -128,29 +145,54 @@ namespace Taniere.Systeme
             return vrai;
         }
 
-        private static string NomLisible(LogicielOuvert l)
+        /// <summary>
+        /// Où se trouve un programme, demandé à Windows sans ouvrir le programme lui-même
+        /// (là encore, pour ne pas gêner les anti-triches). Null si Windows ne répond pas.
+        /// </summary>
+        public static string Chemin(int pid)
         {
-            if (Noms.TryGetValue(l.Processus, out var n)) return n;
+            const int CheminDuProcessus = 88, Place = 2048;
+            var texte = Marshal.AllocHGlobal(Place);
+            var demande = Marshal.AllocHGlobal(24);
             try
             {
-                var h = Natif.OpenProcess(0x1000, false, l.Fenetres[0].Processus);
-                if (h != IntPtr.Zero)
-                {
-                    try
-                    {
-                        var s = new StringBuilder(1024);
-                        var t = s.Capacity;
-                        if (Natif.QueryFullProcessImageName(h, 0, s, ref t))
-                        {
-                            var d = FileVersionInfo.GetVersionInfo(s.ToString()).FileDescription;
-                            if (!string.IsNullOrWhiteSpace(d)) return Noms[l.Processus] = d.Trim();
-                        }
-                    }
-                    finally { Natif.CloseHandle(h); }
-                }
+                Marshal.WriteInt64(demande, 0, pid);
+                Marshal.WriteInt64(demande, 8, (long)Place << 16); // longueur 0, place disponible
+                Marshal.WriteIntPtr(demande, 16, texte);
+                if (Natif.NtQuerySystemInformation(CheminDuProcessus, demande, 24, out _) != 0) return null;
+                var c = Marshal.PtrToStringUni(texte, (ushort)Marshal.ReadInt16(demande, 8) / 2);
+                foreach (var d in Disques())
+                    if (c.StartsWith(d.Value + "\\", StringComparison.OrdinalIgnoreCase)) return d.Key + c.Substring(d.Value.Length);
+                return null;
             }
-            catch (FileNotFoundException) { }
-            return l.Fenetres[0].Titre;
+            finally
+            {
+                Marshal.FreeHGlobal(texte);
+                Marshal.FreeHGlobal(demande);
+            }
+        }
+
+        private static Dictionary<string, string> disques;
+
+        /// <summary>« C: » et son vrai nom, « \Device\HarddiskVolume3 ».</summary>
+        private static Dictionary<string, string> Disques()
+        {
+            if (disques != null) return disques;
+            var r = new Dictionary<string, string>();
+            foreach (var l in Environment.GetLogicalDrives())
+            {
+                var s = new StringBuilder(512);
+                if (Natif.QueryDosDevice(l.Substring(0, 2), s, s.Capacity) > 0) r[l.Substring(0, 2)] = s.ToString();
+            }
+            return disques = r;
+        }
+
+        public static string NomLisible(string famille, int pid, string sinon)
+        {
+            if (Noms.TryGetValue(famille, out var n)) return n;
+            var c = Chemin(pid);
+            var d = c == null || !File.Exists(c) ? null : FileVersionInfo.GetVersionInfo(c).FileDescription;
+            return string.IsNullOrWhiteSpace(d) ? sinon : Noms[famille] = d.Trim();
         }
 
         public static void Afficher(LogicielOuvert l)
@@ -169,6 +211,17 @@ namespace Taniere.Systeme
         public static bool EstFerme(LogicielOuvert l) =>
             l.Fenetres.All(f => !Natif.IsWindow(f.Poignee) || !Natif.IsWindowVisible(f.Poignee));
 
+        /// <summary>Vrai si le logiciel n'a plus de fenêtre mais travaille encore derrière, comme Discord ou Steam.</summary>
+        public static bool TourneEncore(LogicielOuvert l, out long octets)
+        {
+            octets = 0;
+            if (l.Cible.Length > 0 || l.Processus == "explorer") return false;
+            var p = Processus();
+            var f = Memoire.Familles(p);
+            octets = p.Where(x => f[x.Id] == l.Processus).Sum(x => x.Octets);
+            return octets > 0;
+        }
+
         private static List<LogicielOuvert> OuvertsExemple()
         {
             LogicielOuvert L(string p, string n, double go, int fenetres = 1) => new LogicielOuvert
@@ -176,7 +229,12 @@ namespace Taniere.Systeme
                 Processus = p, Nom = n, Octets = (long)(go * (1L << 30)),
                 Fenetres = Enumerable.Range(0, fenetres).Select(_ => new FenetreVue { Titre = n }).ToList()
             };
-            return new List<LogicielOuvert> { L("dofus", "Dofus", 2.1), L("chrome", "Chrome", 1.4, 2), L("discord", "Discord", .5), L("claude", "Claude", .4), L("spotify", "Spotify", .3) };
+            var chrome = L("chrome", "Chrome", 1.8, 2);
+            chrome.Sert.Add("Claude");
+            var claude = L("chrome", "Claude", 0);
+            claude.Cible = "web:https://claude.ai";
+            claude.Dans = "Chrome";
+            return new List<LogicielOuvert> { L("dofus", "Dofus", 2.1), chrome, claude, L("discord", "Discord", .5), L("spotify", "Spotify", .3) };
         }
     }
 }
