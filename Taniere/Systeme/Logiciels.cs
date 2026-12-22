@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -198,12 +199,20 @@ namespace Taniere.Systeme
 
         // ---- Images
 
-        /// <summary>L'icône d'origine du logiciel, ou null.</summary>
+        private static readonly ConcurrentDictionary<string, object> verrous = new ConcurrentDictionary<string, object>();
+
+        /// <summary>
+        /// L'icône d'origine du logiciel, ou null. Demandée deux fois en même temps, pour une tuile et pour l'affiche,
+        /// Windows en rate une et rend une page blanche : pour un même fichier, c'est chacun son tour.
+        /// </summary>
         public static Task<ImageSource> Icone(string cible, string programme, int taille)
         {
             var nom = cible.StartsWith("app:") ? "shell:AppsFolder\\" + cible.Substring(4) : cible.StartsWith("fichier:") ? cible.Substring(8) : programme;
             const int IconeSeule = 4;
-            return string.IsNullOrEmpty(nom) || Ordinateur.Exemple ? Task.FromResult<ImageSource>(null) : Task.Run(() => ImageDeWindows(nom, taille, IconeSeule));
+            return string.IsNullOrEmpty(nom) || Ordinateur.Exemple ? Task.FromResult<ImageSource>(null) : Task.Run(() =>
+            {
+                lock (verrous.GetOrAdd(nom, _ => new object())) return ImageDeWindows(nom, taille, IconeSeule);
+            });
         }
 
         private static readonly SemaphoreSlim troisALaFois = new SemaphoreSlim(3);

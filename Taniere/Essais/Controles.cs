@@ -8,6 +8,7 @@ using System.Net;
 using System.Reflection;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -163,6 +164,31 @@ namespace Taniere.Essais
 
         private static void Programmes(string essais)
         {
+            Essai("Icônes demandées ensemble", () =>
+            {
+                byte[] Points(string fichier, int taille) => PointsDe(Logiciels.Icone("fichier:" + fichier, "", taille).Result);
+                byte[] PointsDe(ImageSource s)
+                {
+                    if (!(s is BitmapSource b)) return new byte[0];
+                    var p = new byte[b.PixelWidth * b.PixelHeight * 4];
+                    b.CopyPixels(p, b.PixelWidth * 4, 0);
+                    return p;
+                }
+                // Des fichiers que Windows n'a jamais vus, demandés tous à la fois et en deux tailles, comme par l'accueil.
+                var jeu = Path.Combine(essais, "jeu-essai.exe");
+                var neufs = Enumerable.Range(0, 12).Select(i => Path.Combine(essais, "icone-" + i + ".exe")).ToList();
+                foreach (var n in neufs) File.Copy(jeu, n, true);
+                var tailles = new[] { 96, 256 };
+                var ensemble = neufs.SelectMany(n => tailles.Select(t => Logiciels.Icone("fichier:" + n, "", t))).ToArray();
+                Task.WaitAll(ensemble);
+                var inconnu = Path.Combine(essais, "icone.zzz");
+                File.WriteAllText(inconnu, "");
+                var bonnes = tailles.Select(t => Points(jeu, t)).ToArray();
+                Exiger(bonnes[0].Length > 0 && !bonnes[0].SequenceEqual(Points(inconnu, 96)), "page blanche même seule");
+                var ratees = Enumerable.Range(0, ensemble.Length).Count(i => !PointsDe(ensemble[i].Result).SequenceEqual(bonnes[i % 2]));
+                Exiger(ratees == 0, ratees + " ratées sur " + ensemble.Length);
+                return ensemble.Length + " bonnes";
+            });
             Essai("Lancer, retrouver, afficher et fermer", () =>
             {
                 Logiciels.Lancer(new Entree { Nom = "Essai", Cible = "fichier:" + Path.Combine(Environment.SystemDirectory, "charmap.exe") });

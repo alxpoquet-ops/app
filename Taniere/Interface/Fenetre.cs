@@ -387,16 +387,16 @@ namespace Taniere.Interface
 
         // ---- Images : gardées après la première lecture, pour qu'une page redessinée ne clignote pas
 
-        private static readonly Dictionary<string, ImageSource> images = new Dictionary<string, ImageSource>();
+        private static readonly Dictionary<string, Task<ImageSource>> images = new Dictionary<string, Task<ImageSource>>();
 
         private static async void Remplir(string cle, Func<Task<ImageSource>> lire, Action<ImageSource> montrer)
         {
-            if (!images.TryGetValue(cle, out var s))
+            if (!images.TryGetValue(cle, out var lecture))
             {
-                s = await lire();
                 if (images.Count > 80) images.Clear();
-                images[cle] = s;
+                images[cle] = lecture = lire();
             }
+            var s = await lecture;
             if (s != null) montrer(s);
         }
 
