@@ -65,6 +65,31 @@ namespace Taniere.Core
         }
     }
 
+    /// <summary>HoYoPlay ne note que le dossier de chaque jeu : son programme et son nom se lisent dedans.</summary>
+    public static class Hoyo
+    {
+        private static readonly Dictionary<string, string> Connus = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            { "PetitPlanet", "Petit Planet" }, { "GenshinImpact", "Genshin Impact" }, { "StarRail", "Honkai: Star Rail" }, { "ZenlessZoneZero", "Zenless Zone Zero" }
+        };
+        private static readonly Regex Annexe = new Regex("crash|unins|install|setup|update|launcher|helper|report", RegexOptions.IgnoreCase);
+
+        /// <summary>Reçoit le dossier du jeu, ses programmes sans « .exe » et ses sous-dossiers. Rend null si rien n'y ressemble à un jeu.</summary>
+        public static AppInstallee Jeu(string dossier, IEnumerable<string> programmes, IEnumerable<string> sousDossiers)
+        {
+            dossier = dossier.TrimEnd('\\', '/');
+            var range = dossier.Split('\\', '/').Last();
+            var donnees = new HashSet<string>(sousDossiers, StringComparer.OrdinalIgnoreCase);
+            // À côté d'un jeu, son dossier de données porte souvent le même nom. Les programmes annexes n'en ont pas.
+            var exe = programmes.Where(p => !Annexe.IsMatch(p)).OrderByDescending(Connus.ContainsKey).ThenByDescending(p => donnees.Contains(p + "_Data") || donnees.Contains(p)).FirstOrDefault();
+            if (exe == null) return null;
+            var colle = Regex.Replace(exe + range, "\\W", "");
+            var nom = Connus.Where(c => colle.IndexOf(c.Key, StringComparison.OrdinalIgnoreCase) >= 0).Select(c => c.Value).FirstOrDefault() ?? Regex.Replace(range, "\\s*games?$", "", RegexOptions.IgnoreCase);
+            var chemin = dossier + "\\" + exe + ".exe";
+            return new AppInstallee { Nom = nom.Length > 0 ? nom : exe, Cible = "fichier:" + chemin, Programme = chemin, Boutique = true };
+        }
+    }
+
     /// <summary>Lit les fiches de jeux d'Epic Games.</summary>
     public static class Epic
     {

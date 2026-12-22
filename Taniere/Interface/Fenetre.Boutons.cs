@@ -219,7 +219,7 @@ namespace Taniere.Interface
                     return b;
                 }
                 lignes.Children.Add(Ligne2("Place", Rangee(14, Pas("versgauche", -1, "Avancer"), Texte(place + 1 + " sur " + voisins.Count, 19, Demi), Pas("versdroite", 1, "Reculer"))));
-                if (e.EstJeu && e.Processus.Count == 1 && e.Programme.Length == 0 && Catalogue.Connus.All(c => !c.Processus.Contains(e.Processus[0])))
+                if (e.EstJeu && e.Processus.Count == 1 && Catalogue.Connus.All(c => !c.Processus.Contains(e.Processus[0])))
                     lignes.Children.Add(Ligne2("Reconnu à", Rangee(14, Texte(e.Processus[0], 18, Normal), BoutonTexte("Oublier", false, () => { e.Processus.Clear(); Enregistrer(); Dessiner(); }, 48))));
             }
             void ChoisirImage()

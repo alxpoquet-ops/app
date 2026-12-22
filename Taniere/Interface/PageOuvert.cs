@@ -19,8 +19,7 @@ namespace Taniere.Interface
 
         /// <summary>Le bouton de l'accueil qui correspond à un logiciel ouvert, ou de quoi montrer son icône d'origine.</summary>
         public Entree EntreeDe(LogicielOuvert o) =>
-            (o.Cible.Length > 0 ? Reglages.Entrees.FirstOrDefault(e => e.Cible == o.Cible) : Reglages.Entrees.FirstOrDefault(e => e.Processus.Any(p => Memoire.Famille(p) == o.Processus)))
-            ?? new Entree { Nom = o.Nom, Programme = Ordinateur.Exemple || o.Fenetres.Count == 0 ? "" : Ordinateur.Chemin(o.Fenetres[0].Processus) ?? "" };
+            Memoire.BoutonDe(o, Reglages.Entrees) ?? new Entree { Nom = o.Nom, Programme = Ordinateur.Exemple || o.Fenetres.Count == 0 ? "" : Ordinateur.Chemin(o.Fenetres[0].Processus) ?? "" };
 
         private UIElement PageOuvert()
         {

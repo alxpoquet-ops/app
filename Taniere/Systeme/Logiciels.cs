@@ -121,10 +121,8 @@ namespace Taniere.Systeme
             return r;
         }
 
-        /// <summary>HoYoPlay note le dossier de chaque jeu. On ne garde que les programmes connus.</summary>
         private static IEnumerable<AppInstallee> JeuxHoyo()
         {
-            var connus = new Dictionary<string, string> { { "PetitPlanet.exe", "Petit Planet" }, { "GenshinImpact.exe", "Genshin Impact" }, { "StarRail.exe", "Honkai: Star Rail" }, { "ZenlessZoneZero.exe", "Zenless Zone Zero" } };
             var dossiers = new List<string>();
             foreach (var version in SousCles(Registry.CurrentUser, @"Software\Cognosphere\HYP"))
                 using (version)
@@ -132,11 +130,8 @@ namespace Taniere.Systeme
                         using (jeu) if (jeu.GetValue("GameInstallPath") is string d) dossiers.Add(d);
             var habituel = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "HoYoPlay", "games");
             if (Directory.Exists(habituel)) dossiers.AddRange(Directory.GetDirectories(habituel));
-            return from d in dossiers.Where(Directory.Exists)
-                   from c in connus
-                   let exe = Path.Combine(d, c.Key)
-                   where File.Exists(exe)
-                   select new AppInstallee { Nom = c.Value, Cible = "fichier:" + exe, Programme = exe, Boutique = true };
+            return dossiers.Where(Directory.Exists)
+                .Select(d => Hoyo.Jeu(d, Directory.GetFiles(d, "*.exe").Select(Path.GetFileNameWithoutExtension), Directory.GetDirectories(d).Select(Path.GetFileName))).Where(j => j != null).ToList();
         }
 
         private static IEnumerable<RegistryKey> SousCles(RegistryKey racine, string chemin)

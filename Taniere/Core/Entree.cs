@@ -22,7 +22,7 @@ namespace Taniere.Core
         [DataMember] public List<string> Processus { get; set; }
         /// <summary>Image choisie par la personne, ou vide.</summary>
         [DataMember] public string Image { get; set; }
-        /// <summary>Fichier .exe du jeu quand la boutique le donne : sert à son icône.</summary>
+        /// <summary>Fichier .exe du jeu quand la boutique le donne : sert à son icône, et à voir s'il est ouvert.</summary>
         [DataMember] public string Programme { get; set; }
         [DataMember] public long TempsSecondes { get; set; }
         /// <summary>Dernier jour de jeu, au format 2026-12-22, ou vide.</summary>
@@ -61,7 +61,7 @@ namespace Taniere.Core
         public string Cible = "";
         /// <summary>Date du dernier lancement selon la boutique, en secondes Unix (0 : inconnue).</summary>
         public long DernierLancement;
-        /// <summary>Vrai pour un jeu trouvé dans une boutique (Steam, Epic, GOG, Ubisoft).</summary>
+        /// <summary>Vrai pour un jeu trouvé dans une boutique (Steam, Epic, GOG, Ubisoft, HoYoPlay).</summary>
         public bool Boutique;
         /// <summary>Chemin du .exe quand la boutique le donne.</summary>
         public string Programme = "";

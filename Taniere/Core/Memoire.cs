@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace Taniere.Core
 {
@@ -66,7 +67,8 @@ namespace Taniere.Core
                 case "epicwebhelper": return "epicgameslauncher";
                 case "widgetboard": case "widgetservice": return "widgets";
                 case "filecoauth": case "microsoft.sharepoint": case "onedrive.sync.service": return "onedrive";
-                default: return p;
+                // Beaucoup de jeux passent par un petit programme qui ouvre le vrai : « jeu » puis « jeu-win64-shipping ».
+                default: return p.EndsWith("-win64-shipping", StringComparison.Ordinal) ? p.Substring(0, p.Length - 15) : p;
             }
         }
 
@@ -168,32 +170,38 @@ namespace Taniere.Core
                 var l = liste.FirstOrDefault(x => x.Processus == f);
                 if (l != null) return l;
             }
-            if (e.Processus.Count > 0 || e.Cible.StartsWith("dossier:")) return null;
-            if (e.Cible.StartsWith("fichier:"))
+            var exe = (e.Cible.StartsWith("fichier:") ? e.Cible.Substring(8) : e.Programme).Split('\\', '/').Last();
+            if (exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
             {
-                var exe = e.Cible.Substring(8).Split('\\', '/').Last();
-                var l = exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? liste.FirstOrDefault(x => x.Processus == Famille(exe)) : null;
+                var l = liste.FirstOrDefault(x => x.Processus == Famille(exe));
                 if (l != null) return l;
             }
-            var nom = Catalogue.Simplifier(e.Nom);
-            if (nom.Length == 0) return null;
-            return liste.FirstOrDefault(x => !EstNavigateur(x.Processus) &&
-                (Catalogue.Simplifier(x.Nom) == nom || x.Fenetres.Any(f => Catalogue.Simplifier(f.Titre).StartsWith(nom))));
+            if (e.Processus.Count > 0 || e.Cible.StartsWith("dossier:")) return null;
+            var noms = Catalogue.Noms(e.Nom).Select(Catalogue.Simplifier).ToList();
+            if (noms[0].Length == 0) return null;
+            return liste.FirstOrDefault(x => !EstNavigateur(x.Processus) && !(e.EstJeu && Lanceurs.Contains(x.Processus)) &&
+                (noms.Contains(Catalogue.Simplifier(x.Nom)) || x.Processus != "explorer" && x.Fenetres.Any(f => EstTitre(Catalogue.Simplifier(f.Titre), noms))));
         }
+
+        /// <summary>« Terraria: la suite » est bien Terraria. « Terraria.txt » ou « Terraria - Bloc-notes » n'est qu'un document.</summary>
+        private static bool EstTitre(string titre, List<string> noms) =>
+            noms.Contains(titre) || titre.StartsWith(noms[0], StringComparison.Ordinal) && !Regex.IsMatch(titre.Substring(noms[0].Length), @"^(\w|\.|\s*[-–—])");
+
+        /// <summary>Le bouton qui correspond à un logiciel ouvert, ou null.</summary>
+        public static Entree BoutonDe(LogicielOuvert o, IEnumerable<Entree> boutons) => boutons.FirstOrDefault(e => Trouver(e, new[] { o }) != null);
 
         private static readonly HashSet<string> Lanceurs = new HashSet<string> { "steam", "epicgameslauncher", "ankama launcher", "minecraftlauncher", "hyp", "riot client", "upc", "eadesktop", "battle.net", "galaxyclient" };
 
         /// <summary>
-        /// Un jeu ouvert porte le nom de son bouton : Minecraft s'appelle « OpenJDK Platform binary » pour Windows.
-        /// Son lanceur garde le sien, car les deux sont souvent ouverts en même temps.
+        /// Un jeu ouvert porte le nom de son bouton : Windows ne connaît parfois que celui de son moteur.
+        /// Son lanceur garde le sien, et deux lignes n'ont jamais le même.
         /// </summary>
         public static List<LogicielOuvert> Nommer(List<LogicielOuvert> ouverts, IEnumerable<Entree> boutons)
         {
-            var faits = new HashSet<LogicielOuvert>();
-            foreach (var e in boutons.Where(b => b.EstJeu))
+            foreach (var o in ouverts.Where(o => !Lanceurs.Contains(o.Processus)))
             {
-                var o = Trouver(e, ouverts);
-                if (o != null && !Lanceurs.Contains(o.Processus) && faits.Add(o)) o.Nom = e.Nom;
+                var e = BoutonDe(o, boutons);
+                if (e != null && e.EstJeu && ouverts.All(x => x.Nom != e.Nom)) o.Nom = e.Nom;
             }
             return ouverts;
         }

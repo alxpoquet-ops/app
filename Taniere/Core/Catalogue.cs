@@ -27,8 +27,8 @@ namespace Taniere.Core
         {
             new Connu { Nom = "Dofus", Icone = "oeuf", Jeu = true, Couleur = 0, Cherche = new[] { "dofus", "ankama launcher", "ankama" }, Processus = new[] { "dofus", "ankama launcher" }, Site = "https://www.dofus.com/fr/telecharger" },
             new Connu { Nom = "Minecraft", Icone = "cube", Jeu = true, Couleur = 1, Cherche = new[] { "minecraft launcher", "minecraft", "minecraft for windows" }, Processus = new[] { "minecraftlauncher", "minecraft.windows", "javaw" }, Site = "https://www.minecraft.net/fr-fr/download" },
-            // Vendu en France sous le nom « P'tite Planète ».
-            new Connu { Nom = "P’tite Planète", Icone = "planete", Jeu = true, Couleur = 2, Memoire = 4, Cherche = new[] { "p'tite planete", "petit planet", "petite planete" }, Processus = new[] { "petitplanet" }, Site = "https://planet.hoyoverse.com/" },
+            // Vendu en France sous le nom « P'tite Planète ». Son programme reste à confirmer : on le reconnaît à son fichier ou à son nom.
+            new Connu { Nom = "P’tite Planète", Icone = "planete", Jeu = true, Couleur = 2, Memoire = 4, Cherche = new[] { "p'tite planete", "petit planet", "petite planete" }, Processus = new string[0], Site = "https://planet.hoyoverse.com/" },
             new Connu { Nom = "League of Legends", Icone = "bouclier", Jeu = true, Couleur = 3, Cherche = new[] { "league of legends" }, Processus = new[] { "league of legends", "leagueclient" }, Site = "https://www.leagueoflegends.com/fr-fr/" },
             new Connu { Nom = "HoYoPlay", Icone = "manette", Jeu = true, Couleur = 5, Cherche = new[] { "hoyoplay" }, Processus = new[] { "hyp" }, Site = "https://hoyoplay.hoyoverse.com/" },
             new Connu { Nom = "Steam", Icone = "manette", Jeu = true, Couleur = 4, Cherche = new[] { "steam" }, Processus = new[] { "steam" }, Site = "https://store.steampowered.com/about/" },
@@ -51,13 +51,13 @@ namespace Taniere.Core
             foreach (var c in Connus)
             {
                 var app = Trouver(apps, c.Cherche);
-                if (app != null) r.Add(Creer(c, app.Cible));
+                // Le menu Démarrer dit parfois « P'tite Planète » quand la boutique dit « Petit Planet » : c'est le même jeu.
+                if (app != null) r.Add(Creer(c, app.Cible, apps.Where(a => c.Cherche.Contains(Simplifier(a.Nom))).Select(a => a.Programme).FirstOrDefault(p => p.Length > 0) ?? ""));
                 else if (c.Nom == "Internet") r.Add(Creer(c, "web:https://www.google.com"));
                 else if (c.Nom == "Claude") r.Add(Creer(c, "web:https://claude.ai"));
             }
-            var deja = new HashSet<string>(r.Select(e => e.Cible));
             var rang = r.FindLastIndex(e => e.EstJeu) + 1;
-            foreach (var a in apps.Where(a => a.Boutique && !deja.Contains(a.Cible)).OrderByDescending(a => a.DernierLancement).ThenBy(a => a.Nom).Take(JeuxAuto))
+            foreach (var a in apps.Where(a => a.Boutique && Deja(r, a.Nom, a.Cible) == null).OrderByDescending(a => a.DernierLancement).ThenBy(a => a.Nom).Take(JeuxAuto).ToList())
             {
                 r.Insert(rang, Depuis(a, true, rang));
                 rang++;
@@ -67,20 +67,28 @@ namespace Taniere.Core
             return r;
         }
 
-        /// <summary>
-        /// Ajoute à un accueil déjà rempli ce qu'il ne montre pas encore, sans rien déplacer ni retirer.
-        /// Un jeu déjà là sous un autre nom ou par un autre chemin ne vient pas en double.
-        /// </summary>
+        /// <summary>Le bouton qui ouvre déjà ce logiciel, même sous un autre nom ou par un autre chemin, ou null.</summary>
+        private static Entree Deja(List<Entree> boutons, string nom, string cible)
+        {
+            var c = Reconnaitre(nom);
+            return boutons.FirstOrDefault(d => d.Cible == cible || Simplifier(d.Nom) == Simplifier(nom) || c != null && Reconnaitre(d.Nom) == c);
+        }
+
+        /// <summary>Ajoute à un accueil déjà rempli ce qu'il ne montre pas encore, sans rien déplacer ni retirer.</summary>
         public static List<Entree> Completer(IEnumerable<Entree> deja, IEnumerable<Entree> trouves, bool outils)
         {
             var r = deja.ToList();
             foreach (var t in trouves.Where(t => t.EstJeu || outils))
             {
-                var c = Reconnaitre(t.Nom);
-                if (!r.Any(d => d.Cible == t.Cible || Simplifier(d.Nom) == Simplifier(t.Nom) || c != null && Reconnaitre(d.Nom) == c)) r.Add(t);
+                var la = Deja(r, t.Nom, t.Cible);
+                if (la == null) r.Add(t);
+                else if (la.Programme.Length == 0) la.Programme = t.Programme;
             }
             return r;
         }
+
+        /// <summary>Ce nom, puis les autres noms du même logiciel : « P’tite Planète » est aussi « petit planet ».</summary>
+        public static IEnumerable<string> Noms(string nom) => new[] { nom }.Concat(Reconnaitre(nom)?.Cherche ?? new string[0]);
 
         private static Connu Reconnaitre(string nom)
         {
@@ -98,9 +106,9 @@ namespace Taniere.Core
             return null;
         }
 
-        private static Entree Creer(Connu c, string cible) => new Entree
+        private static Entree Creer(Connu c, string cible, string programme = "") => new Entree
         {
-            Nom = c.Nom, Icone = c.Icone, EstJeu = c.Jeu, Couleur = c.Couleur, Cible = cible,
+            Nom = c.Nom, Icone = c.Icone, EstJeu = c.Jeu, Couleur = c.Couleur, Cible = cible, Programme = programme,
             MemoireConseillee = c.Memoire,
             // Un outil web vit dans le navigateur : son processus ne permet pas de le reconnaître.
             Processus = cible.StartsWith("web:") && c.Nom != "Internet" ? new List<string>() : c.Processus.ToList()
@@ -113,13 +121,11 @@ namespace Taniere.Core
             var c = Connus.FirstOrDefault(r => r.Cherche.Contains(n));
             if (c != null)
             {
-                var e = Creer(c, app.Cible);
+                var e = Creer(c, app.Cible, app.Programme);
                 e.EstJeu = jeu;
                 return e;
             }
-            var seul = new Entree { Nom = app.Nom, Cible = app.Cible, EstJeu = jeu, Couleur = rang % 6, Programme = app.Programme };
-            if (app.Programme.Length > 0) seul.Processus.Add(Memoire.Famille(app.Programme.Split('\\').Last()));
-            return seul;
+            return new Entree { Nom = app.Nom, Cible = app.Cible, EstJeu = jeu, Couleur = rang % 6, Programme = app.Programme };
         }
 
         /// <summary>Logiciels connus qui répondent à la recherche mais ne sont pas installés.</summary>
@@ -129,11 +135,10 @@ namespace Taniere.Core
             return Connus.Where(c => (jeu == null || c.Jeu == jeu) && !c.Cherche.Any(noms.Contains) && Note(c.Nom, recherche) >= 0).ToList();
         }
 
-        /// <summary>Comme Recherche.Note, en acceptant aussi les autres noms du logiciel : « petit planet » trouve « P’tite Planète ».</summary>
+        /// <summary>Comme Recherche.Note, en acceptant aussi les autres noms du logiciel.</summary>
         public static int Note(string nom, string texte)
         {
-            var c = Reconnaitre(nom);
-            var notes = new[] { nom }.Concat(c == null ? new string[0] : c.Cherche).Select(n => Recherche.Note(n, texte)).Where(n => n >= 0).ToList();
+            var notes = Noms(nom).Select(n => Recherche.Note(n, texte)).Where(n => n >= 0).ToList();
             return notes.Count == 0 ? -1 : notes.Min();
         }
 

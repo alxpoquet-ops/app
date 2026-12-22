@@ -39,8 +39,11 @@ public class CoeurTests
         var steam = A("Stardew Valley", "steam:413150");
         var hoyo = A("Petit Planet", @"fichier:D:\HoYo\PetitPlanet.exe");
         steam.Boutique = hoyo.Boutique = true;
+        hoyo.Programme = @"D:\HoYo\PetitPlanet.exe";
         var trouves = Catalogue.Composer(new[] { hoyo, A("DOFUS"), A("Steam"), A("Google Chrome"), A("Discord"), steam });
         Assert.Equal(new[] { "Dofus de Papa", "Petit Planet", "Internet", "Fichiers", "Steam", "Stardew Valley" }, Catalogue.Completer(avant, trouves, false).Select(e => e.Nom));
+        // Son fichier s'apprend en passant : il sert à voir que le jeu est ouvert.
+        Assert.Equal(hoyo.Programme, avant[1].Programme);
         Assert.Equal(trouves.Select(e => e.Nom), Catalogue.Completer(new Entree[0], trouves, true).Select(e => e.Nom));
         // Ajouté à la main pendant la toute première recherche : il reste, et n'est pas en double.
         Assert.Equal(new[] { "Discord", "Dofus" }, Catalogue.Completer(new[] { new Entree { Nom = "Discord", Cible = "app:Discord" } }, trouves, true).Take(2).Select(e => e.Nom));
@@ -150,7 +153,22 @@ public class CoeurTests
     {
         var e = Catalogue.Composer(new[] { A(nom) }).Single(x => x.EstJeu);
         Assert.Equal("P’tite Planète", e.Nom);
-        Assert.Contains("petitplanet", e.Processus);
+        // Son programme n'est pas connu d'avance : le nom de sa fenêtre suffit, dans les deux langues.
+        LogicielOuvert O(string titre) => new LogicielOuvert { Processus = "x", Nom = "x", Fenetres = { new FenetreVue { Titre = titre } } };
+        Assert.NotNull(Memoire.BoutonDe(O("Petit Planet"), new[] { e }));
+        Assert.NotNull(Memoire.BoutonDe(O("P'tite Planète"), new[] { e }));
+        Assert.Null(Memoire.BoutonDe(O("Petite planète Terre - Word"), new[] { e }));
+    }
+
+    [Fact]
+    public void Un_jeu_du_menu_demarrer_et_de_sa_boutique_ne_fait_qu_un_bouton()
+    {
+        var hoyo = A("Petit Planet", @"fichier:D:\HoYo\Planet.exe");
+        hoyo.Boutique = true;
+        hoyo.Programme = @"D:\HoYo\Planet.exe";
+        var e = Catalogue.Composer(new[] { hoyo, A("P'tite Planète") }).Single(x => x.EstJeu);
+        Assert.Equal("app:P'tite Planète", e.Cible);
+        Assert.Equal(hoyo.Programme, e.Programme);
     }
 
     [Fact]
@@ -253,12 +271,20 @@ public class CoeurTests
     }
 
     [Fact]
-    public void Un_jeu_ouvert_porte_le_nom_de_son_bouton_mais_pas_son_lanceur()
+    public void Un_jeu_ouvert_porte_le_nom_de_son_bouton_et_deux_lignes_jamais_le_meme()
     {
-        LogicielOuvert O(string p, string nom) => new LogicielOuvert { Processus = p, Nom = nom, Fenetres = { new FenetreVue() } };
+        LogicielOuvert O(string p, string nom, string titre = "") => new LogicielOuvert { Processus = p, Nom = nom, Fenetres = { new FenetreVue { Titre = titre } } };
         var boutons = Catalogue.Composer(new[] { A("Minecraft Launcher"), A("DOFUS"), A("League of Legends"), A("Google Chrome") });
-        var l = new[] { O("javaw", "OpenJDK Platform binary"), O("minecraftlauncher", "Minecraft Launcher"), O("ankama launcher", "Ankama Launcher"), O("leagueclient", "LeagueClientUx"), O("league of legends", "LoL Client"), O("chrome", "Google Chrome") }.ToList();
-        Assert.Equal(new[] { "Minecraft", "Minecraft Launcher", "Ankama Launcher", "LeagueClientUx", "League of Legends", "Google Chrome" }, Memoire.Nommer(l, boutons).Select(o => o.Nom));
+        boutons.Add(new Entree { Nom = "Hades II", EstJeu = true, Cible = "steam:1145350" });
+        var l = new[] { O("leagueclient", "League of Legends"), O("league of legends", "League of Legends (partie)"), O("hades2", "Bootstrap", "Hades II"), O("ankama launcher", "Ankama Launcher"), O("javaw", "Minecraft (Java)"), O("minecraftlauncher", "Minecraft Launcher"), O("chrome", "Chrome", "Hades II - Google") }.ToList();
+        Assert.Equal(new[] { "League of Legends", "League of Legends (partie)", "Hades II", "Ankama Launcher", "Minecraft", "Minecraft Launcher", "Chrome" }, Memoire.Nommer(l, boutons).Select(o => o.Nom));
+        // Fermer un jeu demande une confirmation : il faut le reconnaître, même sans connaître son programme.
+        Assert.Equal(new[] { true, true, true, true, true, true, false }, l.Select(o => Memoire.BoutonDe(o, boutons).EstJeu));
+        Assert.Null(Memoire.BoutonDe(O("notepad", "Bloc-notes", "Hades II.txt - Bloc-notes"), boutons));
+        Assert.Null(Memoire.BoutonDe(O("notepad", "Bloc-notes", "Hades II - Bloc-notes"), boutons));
+        Assert.Null(Memoire.BoutonDe(O("steam", "Steam", "Hades II"), boutons));
+        Assert.Null(Memoire.BoutonDe(O("explorer", "Dossiers", "Hades II"), boutons));
+        Assert.Equal("Hades II", Memoire.BoutonDe(O("x", "x", "Hades II: la suite"), boutons).Nom);
     }
 
     [Fact]
@@ -284,6 +310,7 @@ public class CoeurTests
     {
         var o = new[] { new LogicielOuvert { Processus = "celeste", Nom = "xyz", Fenetres = { new FenetreVue { Titre = "autre" } } } };
         Assert.NotNull(Memoire.Trouver(new Entree { Nom = "Mon jeu", Cible = @"fichier:C:\Jeux\Celeste.exe" }, o));
+        Assert.NotNull(Memoire.Trouver(new Entree { Nom = "Mon jeu", Cible = @"fichier:C:\Jeux\Celeste.exe", Processus = { "autre" } }, o));
         Assert.Null(Memoire.Trouver(new Entree { Nom = "Mon jeu", Cible = @"fichier:C:\Jeux\autre.lnk" }, o));
     }
 
@@ -295,6 +322,22 @@ public class CoeurTests
 
     const string FicheEpic = "{\"FormatVersion\":0,\"bIsIncompleteInstall\":false,\"LaunchExecutable\":\"Jeu.exe\",\"DisplayName\":\"Petit Jeu\",\"AppCategories\":[\"public\",\"games\",\"applications\"],\"CatalogNamespace\":\"9d2d\",\"CatalogItemId\":\"ab12\",\"AppName\":\"Sugar\",\"MainGameAppName\":\"Sugar\"}";
 
+    [Theory]
+    [InlineData(@"C:\HoYo\Petit Planet Game\", "PetitPlanet,UnityCrashHandler64", "", "Petit Planet", "PetitPlanet.exe")]
+    [InlineData(@"C:\HoYo\Petit Planet Game", "aide,Planet,launcher", "Planet_Data", "Petit Planet", "Planet.exe")] // programme au nom inattendu
+    [InlineData(@"D:/HoYo/Genshin Impact game", "GenshinImpact", "GenshinImpact_Data", "Genshin Impact", "GenshinImpact.exe")]
+    [InlineData(@"D:\HoYo\Honkai Impact 3rd Game", "BH3,unins000", "BH3_Data", "Honkai Impact 3rd", "BH3.exe")]
+    [InlineData(@"D:\HoYo\temp", "UnityCrashHandler64,launcher", "", null, null)]
+    public void HoYoPlay_trouve_le_jeu_dans_son_dossier(string dossier, string programmes, string sousDossiers, string nom, string exe)
+    {
+        var j = Hoyo.Jeu(dossier, programmes.Split(','), sousDossiers.Split(','));
+        Assert.Equal(nom, j?.Nom);
+        if (exe == null) return;
+        Assert.Equal(dossier.TrimEnd('\\') + "\\" + exe, j.Programme);
+        Assert.Equal("fichier:" + j.Programme, j.Cible);
+        Assert.True(j.Boutique);
+    }
+
     [Fact]
     public void Epic_lit_un_jeu_et_refuse_le_reste()
     {
@@ -304,7 +347,9 @@ public class CoeurTests
         Assert.Equal("", j.Programme);
         var place = Epic.Jeu(FicheEpic.Replace("\"FormatVersion\"", "\"InstallLocation\":\"D:\\\\Jeux/Petit Jeu\",\"FormatVersion\"").Replace("Jeu.exe", "Bin/Jeu.exe"));
         Assert.Equal(@"D:\Jeux\Petit Jeu\Bin\Jeu.exe", place.Programme);
-        Assert.Equal(new[] { "jeu" }, Catalogue.Depuis(place, true, 0).Processus);
+        // Le programme de la fiche en ouvre souvent un autre : les deux sont le même jeu.
+        foreach (var vu in new[] { "Jeu.exe", "Jeu-Win64-Shipping.exe" })
+            Assert.NotNull(Memoire.Trouver(Catalogue.Depuis(place, true, 0), new[] { new LogicielOuvert { Processus = Memoire.Famille(vu), Fenetres = { new FenetreVue() } } }));
         Assert.Null(Epic.Jeu(FicheEpic.Replace("\"bIsIncompleteInstall\":false", "\"bIsIncompleteInstall\":true")));
         Assert.Null(Epic.Jeu(FicheEpic.Replace("\"MainGameAppName\":\"Sugar\"", "\"MainGameAppName\":\"Autre\"")));
         Assert.Null(Epic.Jeu(FicheEpic.Replace("\"games\",", "")));
