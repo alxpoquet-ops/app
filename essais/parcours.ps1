@@ -165,6 +165,7 @@ Etape 'Fichiers et photos' {
 Etape 'Dossier partagé' {
   Cliquer 'Fichiers'
   Cliquer 'Ajouter un endroit'
+  Attendre 'la question de l''adresse' { Element 'Parcourir' 'Button' } | Out-Null
   Taper 'Le Grenier{TAB}'
   Taper 'localhost/grenier-essai'
   Photo 'ajouter-endroit'
@@ -174,6 +175,7 @@ Etape 'Dossier partagé' {
   Photo 'grenier'
   Cliquer 'Autres actions'
   Cliquer 'Nouveau dossier'
+  Attendre 'la question du nom' { Element 'Créer' 'Button' } | Out-Null
   Taper 'Noël 2026{ENTER}'
   Attendre 'le nouveau dossier' { Element 'Noël 2026' 'Button' } | Out-Null
   Exiger (Test-Path "$env:TANIERE_ESSAIS\partage\Noël 2026") 'dossier non créé'
