@@ -302,7 +302,7 @@ namespace Taniere.Interface
             var visible = new TaskCompletionSource<bool>();
             b.Loaded += (_, __) => visible.TrySetResult(true);
             await visible.Task;
-            var s = await Logiciels.Miniature(f.Chemin, 256, () => b.IsLoaded);
+            var s = await Logiciels.Miniature(f.Chemin, 256, f.Genre, () => b.IsLoaded);
             if (s == null || !b.IsLoaded) return;
             // Une photo remplit le cadre ; une page ou une icône reste entière.
             var plein = f.Genre == Genre.Photo || f.Genre == Genre.Video;
@@ -556,7 +556,7 @@ namespace Taniere.Interface
             legende.Text = f.NomCourt + (photos.Count > 1 ? "   " + (photos.IndexOf(f) + 1) + " sur " + photos.Count : "");
             var largeur = (int)Math.Max(1024, ActualWidth * (PresentationSource.FromVisual(this)?.CompositionTarget.TransformToDevice.M11 ?? 1));
             // Windows sait lire des formats que Tanière ne connaît pas : on prend son aperçu en secours.
-            var s = await Logiciels.Photo(f.Chemin, largeur) ?? await Logiciels.Miniature(f.Chemin, 1024, () => vue == f);
+            var s = await Logiciels.Photo(f.Chemin, largeur) ?? await Logiciels.Miniature(f.Chemin, 1024, Genre.Photo, () => vue == f);
             if (photo == null || vue != f) return;
             image.Source = s;
             if (s == null) legende.Text = f.NomCourt + " ne s’affiche pas";

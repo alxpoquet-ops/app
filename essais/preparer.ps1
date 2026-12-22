@@ -39,8 +39,8 @@ Copy-Item "$photos\Debout.jpg" "$d\debout.jpg"
 $steam = "$d\steam"
 New-Item -ItemType Directory -Force "$steam\steamapps", "$steam\appcache\librarycache\440", "$d\hoyo" | Out-Null
 New-Item -Force 'HKCU:\Software\Valve\Steam' | Set-ItemProperty -Name SteamPath -Value ($steam -replace '\\', '/')
-Set-Content "$steam\steamapps\libraryfolders.vdf" ('"libraryfolders" { "0" { "path" "' + ($steam -replace '\\', '\\') + '" } }')
-Set-Content "$steam\steamapps\appmanifest_440.acf" '"AppState" { "appid" "440" "name" "Essai Steam" "StateFlags" "4" "LastPlayed" "1760000000" }'
+Set-Content "$steam\steamapps\libraryfolders.vdf" @('"libraryfolders"', '{', '  "0"', '  {', ('    "path"  "' + $steam.Replace('\', '\\') + '"'), '  }', '}')
+Set-Content "$steam\steamapps\appmanifest_440.acf" @('"AppState"', '{', '  "appid"  "440"', '  "name"  "Essai Steam"', '  "StateFlags"  "4"', '  "LastPlayed"  "1760000000"', '}')
 Image "$steam\appcache\librarycache\440\library_600x900.jpg" 600 900 'DarkRed'
 Image "$steam\appcache\librarycache\440\library_hero.jpg" 1920 620 'DarkRed'
 $epic = "$env:ProgramData\Epic\EpicGamesLauncher\Data\Manifests"

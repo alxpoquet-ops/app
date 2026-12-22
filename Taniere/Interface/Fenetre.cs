@@ -323,7 +323,9 @@ namespace Taniere.Interface
                 Width = largeur, MaxHeight = 690, Background = Fond, BorderBrush = Gris, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(18),
                 Padding = new Thickness(36, 32, 36, 32), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = g
             });
-            Dispatcher.BeginInvoke(new Action(() => (premier ?? boutons.LastOrDefault())?.Focus()), DispatcherPriority.Input);
+            // Tout de suite, pour que la lettre tapée juste après arrive au bon endroit.
+            questions.UpdateLayout();
+            if (!((premier ?? boutons.LastOrDefault())?.Focus() ?? false)) Dispatcher.BeginInvoke(new Action(() => (premier ?? boutons.LastOrDefault())?.Focus()), DispatcherPriority.Input);
         }
 
         private void FermerQuestion()

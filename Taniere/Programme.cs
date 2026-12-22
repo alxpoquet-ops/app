@@ -64,6 +64,8 @@ namespace Taniere
                 e.Handled = true;
                 (app.MainWindow as Fenetre)?.Annoncer("Un petit souci est survenu. Il est noté dans le journal.");
             };
+            // Ce qui commence avant la première image doit aussi se finir dans la fenêtre, pas à côté.
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
             Interface.Style.ChargerPolice();
             var fichier = Path.Combine(Journal.Dossier, "reglages.json");
             var lus = LireReglages(fichier);

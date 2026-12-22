@@ -10,6 +10,7 @@ using System.Threading;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using Taniere.Core;
 using Taniere.Interface;
@@ -214,7 +215,10 @@ namespace Taniere.Essais
             {
                 if (!Bureau.Present) return "pas de bureau ici";
                 var libre = Ordinateur.LibreGo();
-                Exiger(Bureau.Couper().Result && !Bureau.Present, "toujours là");
+                var t = Stopwatch.StartNew();
+                var dossiers = string.Join(" | ", Ordinateur.Fenetres().Where(f => Ordinateur.Processus().Any(p => p.Id == f.Processus && p.Nom.Equals("explorer.exe", StringComparison.OrdinalIgnoreCase))).Select(f => f.Titre));
+                Exiger(Bureau.Couper().Result && !Bureau.Present, "toujours là après " + t.ElapsedMilliseconds + " ms, fenêtres de l’Explorateur : [" + dossiers + "]");
+                var duree = t.ElapsedMilliseconds;
                 Thread.Sleep(3000);
                 Exiger(!Bureau.Present, "Windows l’a relancé tout seul");
                 var gagne = Ordinateur.LibreGo() - libre;
@@ -222,7 +226,7 @@ namespace Taniere.Essais
                 Exiger(Attendre(() => Bureau.Present, 20), "pas revenu");
                 Thread.Sleep(3000);
                 Exiger(!Bureau.Coupe && Ouvert("explorer") == null, "un dossier s’est ouvert à la place du bureau");
-                return "environ " + (int)(gagne * 1024) + " Mo rendus";
+                return "parti en " + duree + " ms, environ " + (int)(gagne * 1024) + " Mo rendus";
             });
         }
 
@@ -292,8 +296,8 @@ namespace Taniere.Essais
                 Exiger(Stockage.Corbeille() > avant, "pas dans la corbeille");
                 var l = Dossiers.Lire(ici, false).Result;
                 Exiger(l.Count == 2 && l[0].EstDossier && l[1].Genre == Genre.Photo && l[1].Octets > 0, string.Join(", ", l.Select(e => e.Nom)));
-                Exiger(Logiciels.Miniature(l[1].Chemin, 256, () => true).Result != null, "pas de vignette");
-                Exiger(Logiciels.Photo(l[1].Chemin, 1920).Result.Width == 64, "photo agrandie pour rien");
+                Exiger(Logiciels.Miniature(l[1].Chemin, 256, Genre.Photo, () => true).Result != null, "pas de vignette");
+                Exiger(((BitmapSource)Logiciels.Photo(l[1].Chemin, 1920).Result).PixelWidth == 64, "photo agrandie pour rien");
                 var debout = Logiciels.Photo(Path.Combine(essais, "debout.jpg"), 1920).Result;
                 Exiger(debout.Height > debout.Width, "photo de téléphone couchée");
                 return "copié, renommé, supprimé, vignette lue";
@@ -305,7 +309,7 @@ namespace Taniere.Essais
                 Exiger(Dossiers.Copier(IntPtr.Zero, new[] { Path.Combine(la, "chat.png") }, partage).Result, "copie");
                 var l = Dossiers.Lire(partage, true).Result;
                 Exiger(l.Any(e => e.Nom == "chat.png") && l.Any(e => e.Nom == "bonjour.txt"), string.Join(", ", l.Select(e => e.Nom)));
-                Exiger(Logiciels.Miniature(Path.Combine(partage, "chat.png"), 256, () => true).Result != null, "pas de vignette");
+                Exiger(Logiciels.Miniature(Path.Combine(partage, "chat.png"), 256, Genre.Photo, () => true).Result != null, "pas de vignette");
                 Exiger(Dossiers.Renommer(IntPtr.Zero, Path.Combine(partage, "chat.png"), "chien.png").Result, "nom");
                 File.Delete(Path.Combine(partage, "chien.png"));
                 return partage + " : " + l.Count + " éléments";
@@ -444,6 +448,7 @@ namespace Taniere.Essais
         {
             Essai("Raccourci du volet", () =>
             {
+                SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
                 new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 var v = new Volet(new Fenetre(null, new Reglages()));
                 Exiger(v.Ecouter(), "refusé");

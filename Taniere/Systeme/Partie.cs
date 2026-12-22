@@ -83,7 +83,7 @@ namespace Taniere.Systeme
             if (Memoire.EstNavigateur(p.Famille))
             {
                 // Avec des onglets : on les retrouve. Avec seulement Claude ou Mails : on rouvre ces boutons-là.
-                if (lignes.Any(l => l.Cible.Length == 0)) { d.Options = "--restore-last-session"; return d; }
+                if (lignes.Any(l => l.Cible.Length == 0 && l.Fenetres.Count > 0)) { d.Options = "--restore-last-session"; return d; }
                 d.Programme = null;
                 d.Boutons = reglages.Entrees.Where(e => lignes.Any(l => l.Cible == e.Cible)).ToList();
                 return d.Boutons.Count > 0 ? d : null;

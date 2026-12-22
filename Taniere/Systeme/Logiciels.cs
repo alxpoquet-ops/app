@@ -214,11 +214,22 @@ namespace Taniere.Systeme
         private static readonly SemaphoreSlim troisALaFois = new SemaphoreSlim(3);
 
         /// <summary>L'aperçu d'un fichier, celui de l'Explorateur. « encore » dit s'il est toujours à l'écran : sinon, inutile de le calculer.</summary>
-        public static async Task<ImageSource> Miniature(string chemin, int taille, Func<bool> encore)
+        public static async Task<ImageSource> Miniature(string chemin, int taille, Genre genre, Func<bool> encore)
         {
             await troisALaFois.WaitAsync();
-            try { return encore() ? await Task.Run(() => ImageDeWindows(chemin, taille, 0)) : null; }
+            try { return encore() ? await Task.Run(() => Apercu(chemin, taille, genre)) : null; }
             finally { troisALaFois.Release(); }
+        }
+
+        private static ImageSource Apercu(string chemin, int taille, Genre genre)
+        {
+            const int SansIcone = 8;
+            if (genre != Genre.Photo && genre != Genre.Video) return ImageDeWindows(chemin, taille, 0);
+            var s = ImageDeWindows(chemin, taille, SansIcone);
+            if (s != null || genre == Genre.Video) return s;
+            // Un Windows réglé « pour les performances » ne prépare plus les vignettes : on lit la photo nous-mêmes.
+            try { return Decoder(chemin, taille); }
+            catch (Exception e) when (EstIllisible(e)) { return null; }
         }
 
         private static ImageSource ImageDeWindows(string nom, int taille, int options)

@@ -17,6 +17,8 @@ namespace Taniere.Systeme
         private static IntPtr Barre => Natif.FindWindow("Shell_TrayWnd", null);
         public static bool Present => Barre != IntPtr.Zero;
         public static bool Coupe { get; private set; }
+        /// <summary>On a demandé au bureau de partir. Sur un PC lent il peut mettre du temps : il faudra le remettre quand même.</summary>
+        private static bool demande;
         /// <summary>Le bureau vient d'être coupé ou remis.</summary>
         public static event Action Change;
 
@@ -31,19 +33,19 @@ namespace Taniere.Systeme
             if (Memoire.Regrouper(tous, Ordinateur.Fenetres()).Any(o => o.Processus == "explorer")) return false;
             var moi = Assembly.GetExecutingAssembly().Location;
             using (Process.Start(new ProcessStartInfo(moi, "--garde " + Process.GetCurrentProcess().Id) { UseShellExecute = false })) { }
-            Coupe = true;
+            Coupe = demande = true;
             // Le même message que « Quitter l'Explorateur » : il se ferme proprement et Windows ne le relance pas.
             Natif.PostMessage(barre, 0x5B4, IntPtr.Zero, IntPtr.Zero);
-            for (var i = 0; i < 20 && Present; i++) await Task.Delay(250);
-            Coupe = !Present;
+            for (var i = 0; i < 60 && Present; i++) await Task.Delay(250);
+            Coupe = demande && !Present; // la partie a pu finir entre-temps
             Change?.Invoke();
             return Coupe;
         }
 
         public static void Remettre()
         {
-            if (!Coupe) return;
-            Coupe = false;
+            if (!demande) return;
+            Coupe = demande = false;
             Relancer();
             Change?.Invoke();
         }
@@ -61,9 +63,9 @@ namespace Taniere.Systeme
             {
                 using (var p = Process.GetProcessById(pid))
                 {
-                    Thread.Sleep(15000);
-                    // Le bureau est revenu : la garde a fini.
-                    while (!p.WaitForExit(5000)) if (Present) return 0;
+                    // Une minute pour laisser partir le bureau. Ensuite, s'il est là, c'est qu'il est revenu : la garde a fini.
+                    if (!p.WaitForExit(60000))
+                        while (!p.WaitForExit(5000)) if (Present) return 0;
                 }
             }
             catch (ArgumentException) { } // Tanière a déjà disparu

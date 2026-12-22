@@ -23,7 +23,7 @@ static class ProgrammeEssai
         f.FormClosing += (s, e) =>
         {
             if (nom.StartsWith("refuse")) e.Cancel = true;
-            else if (nom.StartsWith("fond") && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; f.Hide(); }
+            else if (nom.StartsWith("fond") && e.CloseReason != CloseReason.WindowsShutDown) { e.Cancel = true; f.Hide(); }
             else File.AppendAllText(trace, "rangé" + Environment.NewLine);
         };
         if (Array.IndexOf(options, "--discret") >= 0) f.Shown += (s, e) => f.Hide();

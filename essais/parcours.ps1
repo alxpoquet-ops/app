@@ -83,7 +83,7 @@ Etape 'Chercher en tapant' {
   Exiger ((Taniere).Count -eq 1) 'deux Tanière à la fois'
 }
 Etape 'Ouvert et fermer' {
-  $b = Attendre 'l’onglet Ouvert' { (Fenetre).FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition $A::ControlTypeProperty, ([Windows.Automation.ControlType]::Button))) | Where-Object { $_.Current.Name -like 'Ouvert (*' } | Select-Object -First 1 }
+  $b = Attendre 'onglet Ouvert' { (Fenetre).FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition $A::ControlTypeProperty, ([Windows.Automation.ControlType]::Button))) | Where-Object { $_.Current.Name -like 'Ouvert (*' } | Select-Object -First 1 }
   Cliquer $b.Current.Name
   Photo 'ouvert'
   $x = Attendre 'la croix' { (Fenetre).FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition $A::ControlTypeProperty, ([Windows.Automation.ControlType]::Button))) | Where-Object { $_.Current.Name -match '^Fermer (Character Map|Table des)' } | Select-Object -First 1 }
