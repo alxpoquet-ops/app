@@ -217,6 +217,7 @@ namespace Taniere.Essais
                 var essai = Path.Combine(Path.GetTempPath(), "dossier-essai");
                 Directory.CreateDirectory(essai);
                 Logiciels.Demarrer("explorer.exe", "\"" + essai + "\"");
+                string DansLExplorateur() => string.Join(" | ", Ordinateur.Fenetres().Where(f => Ordinateur.Processus().Any(p => p.Id == f.Processus && p.Nom.Equals("explorer.exe", StringComparison.OrdinalIgnoreCase))).Select(f => f.Titre + " (" + Ordinateur.Classe(f.Poignee) + ")"));
                 FenetreVue Dossier() => Ordinateur.Fenetres().FirstOrDefault(f => Ordinateur.Classe(f.Poignee) == "CabinetWClass");
                 Exiger(Attendre(() => Dossier() != null, 30), "le dossier ne s’ouvre pas");
                 Exiger(!Bureau.Couper().Result && Bureau.Present, "coupé alors qu’un dossier était ouvert");
@@ -224,8 +225,8 @@ namespace Taniere.Essais
                 Exiger(Attendre(() => Dossier() == null, 15), "le dossier ne se ferme pas");
                 var libre = Ordinateur.LibreGo();
                 var t = Stopwatch.StartNew();
-                var dossiers = string.Join(" | ", Ordinateur.Fenetres().Where(f => Ordinateur.Processus().Any(p => p.Id == f.Processus && p.Nom.Equals("explorer.exe", StringComparison.OrdinalIgnoreCase))).Select(f => f.Titre + " (" + Ordinateur.Classe(f.Poignee) + ")"));
-                Exiger(Bureau.Couper().Result && !Bureau.Present, "toujours là après " + t.ElapsedMilliseconds + " ms, fenêtres de l’Explorateur : [" + dossiers + "]");
+                var avant = DansLExplorateur();
+                Exiger(Bureau.Couper().Result && !Bureau.Present, "toujours là après " + t.ElapsedMilliseconds + " ms, fenêtres de l’Explorateur : [" + avant + "]");
                 var duree = t.ElapsedMilliseconds;
                 Thread.Sleep(3000);
                 Exiger(!Bureau.Present, "Windows l’a relancé tout seul");
@@ -233,8 +234,8 @@ namespace Taniere.Essais
                 Bureau.Remettre();
                 Exiger(Attendre(() => Bureau.Present, 20), "pas revenu");
                 Thread.Sleep(3000);
-                Exiger(!Bureau.Coupe && Ouvert("explorer") == null, "un dossier s’est ouvert à la place du bureau");
-                return "parti en " + duree + " ms, fenêtres de l’Explorateur : [" + dossiers + "], environ " + (int)(gagne * 1024) + " Mo rendus";
+                Exiger(!Bureau.Coupe && Dossier() == null, "un dossier s’est ouvert en plus du bureau : [" + DansLExplorateur() + "]");
+                return "parti en " + duree + " ms, environ " + (int)(gagne * 1024) + " Mo rendus, fenêtres de l’Explorateur : [" + avant + "] puis [" + DansLExplorateur() + "]";
             });
         }
 

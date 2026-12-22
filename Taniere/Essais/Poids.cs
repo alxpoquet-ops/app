@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Windows;
+using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using Taniere.Core;
 using Taniere.Interface;
@@ -39,6 +40,7 @@ namespace Taniere.Essais
             Peser("Fenêtre vide plein écran");
             Interface.Style.ChargerPolice();
             var f = new Fenetre(Path.Combine(Path.GetTempPath(), "poids-essai.json"), new Reglages { Accueilli = true }) { WindowState = WindowState.Maximized };
+            void Toucher(string nom) => Fenetre.Retrouver((DependencyObject)f.Content, nom).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             f.Show();
             nue.Close();
             Passer(40);
@@ -53,6 +55,13 @@ namespace Taniere.Essais
                 f.Aller(p);
                 Passer(p == "Réglages" ? 200 : 100);
                 Peser(p);
+                if (p != "Fichiers") continue;
+                Toucher("Essai 1.jpg");
+                Passer(100);
+                Peser("Une photo en grand");
+                Toucher("Fermer la photo");
+                Balayer();
+                Peser("  refermée, après un balayage");
             }
             Balayer();
             Peser("  après un balayage");

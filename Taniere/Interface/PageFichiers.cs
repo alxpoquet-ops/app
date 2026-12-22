@@ -573,6 +573,7 @@ namespace Taniere.Interface
             racine.Children.Remove(photo);
             photo = null;
             image = null;
+            legende = null; // elle tenait encore toute la photo
             page.IsEnabled = haut.IsEnabled = true;
             if (vue == null || !(Retrouver(page, vue.Nom)?.Focus() ?? false)) Focus();
             vue = null;

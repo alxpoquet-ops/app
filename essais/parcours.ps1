@@ -65,11 +65,13 @@ function Ecarter {
   Get-Process WWAHost -ErrorAction SilentlyContinue | Stop-Process -Force
   if ((Devant) -in 'Search', 'Start') { [Essai.Win]::keybd_event(0x1B, 0, 0, 0); [Essai.Win]::keybd_event(0x1B, 0, 2, 0); Start-Sleep 1 }
 }
+# La machine d'essai ouvre parfois ses propres fenêtres : relancer Tanière la remet devant.
+function Revenir { Start-Process $Exe -Wait; Attendre 'Tanière devant' { (Devant) -like '*Tanière*' } | Out-Null }
 function Etape($nom, [scriptblock]$f) {
   try {
     Ecarter
     # Chaque étape part de Tanière devant, pour que la panne d'une étape n'en entraîne pas d'autres.
-    if (Taniere) { Start-Process $Exe -Wait; Attendre 'Tanière devant' { (Devant) -like '*Tanière*' } | Out-Null }
+    if (Taniere) { Revenir }
     & $f
     "OK    $nom ($(Poids) Mo)"
   }
@@ -82,7 +84,7 @@ Start-Process $Exe
 Etape 'Premier jour' {
   Attendre 'la fenêtre' { Fenetre } 40 | Out-Null
   Attendre 'la bienvenue' { Element 'Juste essayer' 'Button' } 40 | Out-Null
-  if ((Devant) -ne 'Tanière') { "      Devant au départ : $(Devant)"; Ecarter; Start-Process $Exe -Wait; Start-Sleep 1 }
+  if ((Devant) -ne 'Tanière') { "      Devant au départ : $(Devant)"; Ecarter; Revenir; Start-Sleep 1 }
   Photo 'bienvenue'
   Cliquer 'Juste essayer'
   Attendre 'le jeu Steam' { Element 'Essai Steam' 'Button' } | Out-Null
@@ -99,8 +101,7 @@ Etape 'Chercher en tapant' {
   Attendre 'la table des caractères' { Get-Process charmap -ErrorAction SilentlyContinue } | Out-Null
   Start-Sleep 2
   Photo 'charmap-devant'
-  Start-Process $Exe -Wait
-  Attendre 'Tanière devant' { (Devant) -eq 'Tanière' } | Out-Null
+  Revenir
   Exiger ((Taniere).Count -eq 1) 'deux Tanière à la fois'
 }
 Etape 'Ouvert et fermer' {
@@ -116,12 +117,10 @@ Etape 'Un outil web' {
   Attendre 'le plein écran' { [Essai.Win]::IsZoomed($h) } | Out-Null
   Start-Sleep 2
   Photo 'claude'
-  Start-Process $Exe -Wait
-  Attendre 'Tanière devant' { (Devant) -eq 'Tanière' } | Out-Null
+  Revenir
   Cliquer 'Claude'
   Attendre 'la même fenêtre' { [Essai.Win]::GetForegroundWindow() -eq $h } | Out-Null
-  Start-Process $Exe -Wait
-  Attendre 'Tanière devant' { (Devant) -eq 'Tanière' } | Out-Null
+  Revenir
   Cliquer (Attendre 'onglet Ouvert' { Bouton '^Ouvert \(' }).Current.Name
   Photo 'ouvert-claude'
   Cliquer 'Fermer Claude'
@@ -209,7 +208,7 @@ Etape 'Légèreté' {
   Start-Sleep 20; $p.Refresh()
   "      Devant : $(Poids) Mo, $([math]::Round($p.CPU - $avant, 2)) s de processeur en 20 s"
   # Le pire cas : des photos regardées juste avant de lancer un jeu.
-  Cliquer 'Fichiers'; Start-Sleep 3; Cliquer 'Essai 1.jpg'; Start-Sleep 1; Taper '{ESC}'; Cliquer 'Accueil'
+  Revenir; Cliquer 'Fichiers'; Start-Sleep 3; Cliquer 'Essai 1.jpg'; Start-Sleep 1; Taper '{ESC}'; Cliquer 'Accueil'
   $photos = Poids
   Start-Process notepad; Start-Sleep 8
   $p.Refresh(); $avant = $p.CPU; Start-Sleep 30; $p.Refresh()
