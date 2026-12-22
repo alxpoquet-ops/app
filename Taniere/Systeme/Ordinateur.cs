@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -15,7 +16,8 @@ namespace Taniere.Systeme
         /// <summary>Remplace les vraies données par un exemple, pour les captures d'écran.</summary>
         public static bool Exemple { get; set; }
 
-        private static readonly Dictionary<string, string> Noms = new Dictionary<string, string>
+        // Lu et complété aussi bien par l'écran que par les recherches faites derrière.
+        private static readonly ConcurrentDictionary<string, string> Noms = new ConcurrentDictionary<string, string>(new Dictionary<string, string>
         {
             { "chrome", "Chrome" }, { "msedge", "Edge" }, { "firefox", "Firefox" }, { "discord", "Discord" }, { "claude", "Claude" },
             { "dofus", "Dofus" }, { "ankama launcher", "Ankama Launcher" }, { "steam", "Steam" }, { "leagueclient", "League of Legends" },
@@ -23,7 +25,7 @@ namespace Taniere.Systeme
             { "minecraft.windows", "Minecraft" }, { "explorer", "Dossiers" }, { "spotify", "Spotify" }, { "systemsettings", "Paramètres Windows" },
             { "onedrive", "OneDrive" }, { "epicgameslauncher", "Epic Games" }, { "riot client", "Riot Client" }, { "petitplanet", "P’tite Planète" }, { "hyp", "HoYoPlay" },
             { "widgets", "Widgets de Windows" }, { "phoneexperiencehost", "Mobile connecté" }, { "ms-teams", "Teams" }
-        };
+        });
 
         /// <summary>Fenêtres de Claude, Mails… ouvertes depuis Tanière : la cible du bouton, puis sa fenêtre.</summary>
         public static readonly Dictionary<string, IntPtr> FenetresWeb = new Dictionary<string, IntPtr>();

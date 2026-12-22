@@ -227,8 +227,10 @@ namespace Taniere.Systeme
             if (genre != Genre.Photo && genre != Genre.Video) return ImageDeWindows(chemin, taille, 0);
             var s = ImageDeWindows(chemin, taille, SansIcone);
             if (s != null || genre == Genre.Video) return s;
-            // Un Windows réglé « pour les performances » ne prépare plus les vignettes : on lit la photo nous-mêmes.
-            try { return Decoder(chemin, taille); }
+            // Un Windows réglé « pour les performances » ne prépare plus les vignettes : on lit la photo nous-mêmes,
+            // sauf si elle est restée dans OneDrive, car il faudrait la télécharger en entier.
+            const FileAttributes DansLeNuage = (FileAttributes)0x400000;
+            try { return (File.GetAttributes(chemin) & DansLeNuage) != 0 ? null : Decoder(chemin, taille); }
             catch (Exception e) when (EstIllisible(e)) { return null; }
         }
 

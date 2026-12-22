@@ -121,10 +121,9 @@ namespace Taniere.Interface
         {
             const int MotDePasseFaux = 1326, AccesRefuse = 5, SessionRefusee = 1385, CompteInconnu = 1331, DejaAutreCompte = 1219, SansInvite = 1272;
             var numero = e.HResult & 0xFFFF;
-            var reseau = Fichiers.EstReseau(ici);
-            motDePasse = reseau && (e is UnauthorizedAccessException || new[] { MotDePasseFaux, AccesRefuse, SessionRefusee, CompteInconnu, DejaAutreCompte, SansInvite }.Contains(numero));
+            motDePasse = Fichiers.EstReseau(ici) && (e is UnauthorizedAccessException || new[] { MotDePasseFaux, AccesRefuse, SessionRefusee, CompteInconnu, DejaAutreCompte, SansInvite }.Contains(numero));
             souci = motDePasse ? "« " + endroit.Nom + " » demande un mot de passe."
-                : reseau ? "« " + endroit.Nom + " » ne répond pas. L’appareil est peut-être éteint, ou tu n’es pas à la maison."
+                : Dossiers.EstReseau(ici) ? "« " + endroit.Nom + " » ne répond pas. L’appareil est peut-être éteint, ou tu n’es pas à la maison."
                 : e is UnauthorizedAccessException ? "Windows garde ce dossier pour lui."
                 : "Ce dossier n’est plus là. La clé ou le disque a peut-être été débranché.";
             Journal.Noter("Dossier illisible : " + ici, e);
@@ -374,7 +373,7 @@ namespace Taniere.Interface
         {
             var quoi = choix.ToList();
             var liste = new StackPanel();
-            foreach (var e in Dossiers.Habituels(Reglages).Concat(disques).Where(e => !Fichiers.Contient(ici, e.Chemin)))
+            foreach (var e in Dossiers.Habituels(Reglages).Concat(disques).Where(e => !(Fichiers.Contient(ici, e.Chemin) && Fichiers.Contient(e.Chemin, ici))))
                 liste.Children.Add(Resultat(Icones.Creer(e.Icone, 28, Blanc), e.Nom, "", () => { FermerQuestion(); Copier(quoi, e.Chemin, e.Nom); }));
             void Ailleurs()
             {

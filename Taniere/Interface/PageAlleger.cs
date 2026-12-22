@@ -194,7 +194,7 @@ namespace Taniere.Interface
             return DeuxColonnes(gauche, Titree("Pendant le jeu",
                 Choix("Tout rouvrir après le jeu", "Ce qui a été fermé revient tout seul", Reglages.RouvrirApres, () => Reglages.RouvrirApres = !Reglages.RouvrirApres),
                 Choix("Vérifier la mémoire avant", "Propose de fermer, ne ferme rien seule", Reglages.VerifierAvantJeu, () => Reglages.VerifierAvantJeu = !Reglages.VerifierAvantJeu),
-                Choix("Couper le bureau Windows", "Rend environ 300 Mo, revient après", Reglages.CouperBureau, () => Reglages.CouperBureau = !Reglages.CouperBureau)));
+                Choix("Couper le bureau Windows", "Rend 100 à 300 Mo, revient après", Reglages.CouperBureau, () => Reglages.CouperBureau = !Reglages.CouperBureau)));
         }
 
         // ---- Ménage

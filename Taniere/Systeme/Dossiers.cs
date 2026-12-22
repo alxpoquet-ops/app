@@ -59,6 +59,10 @@ namespace Taniere.Systeme
             return lectures.Where(t => t.Status == TaskStatus.RanToCompletion && t.Result != null).Select(t => t.Result).ToList();
         }
 
+        /// <summary>Un dossier partagé, tapé en entier ou branché sur une lettre comme Z:.</summary>
+        public static bool EstReseau(string chemin) =>
+            Fichiers.EstReseau(chemin) || (chemin.Length > 1 && chemin[1] == ':' && new DriveInfo(chemin.Substring(0, 2)).DriveType == DriveType.Network);
+
         /// <summary>Lève TimeoutException si l'endroit ne répond pas en dix secondes.</summary>
         public static async Task<List<Element>> Lire(string chemin, bool parDate)
         {

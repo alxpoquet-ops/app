@@ -10,7 +10,7 @@ namespace Taniere.Systeme
 {
     /// <summary>
     /// Le seul endroit qui change un réglage de Windows, toujours pour cette personne et jamais pour tout le PC.
-    /// L'ancienne valeur est notée avant d'écrire, pour pouvoir tout remettre.
+    /// L'ancienne valeur est toujours gardée, pour pouvoir tout remettre.
     /// </summary>
     internal static class Registre
     {

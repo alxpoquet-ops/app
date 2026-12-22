@@ -73,7 +73,7 @@ namespace Taniere.Interface
         /// <summary>Repère la fenêtre que le navigateur vient d'ouvrir pour ce bouton : le prochain clic y ramènera, au lieu d'en ouvrir une autre.</summary>
         private static async void SuivreFenetre(string cible, HashSet<IntPtr> avant)
         {
-            for (var i = 0; i < 40; i++)
+            for (var i = 0; i < 75; i++) // trente secondes : un vieux PC est lent à ouvrir son navigateur
             {
                 await Task.Delay(400);
                 var f = Ordinateur.FenetresDesNavigateurs().FirstOrDefault(x => !avant.Contains(x.Poignee) && !Memoire.EstNavigation(x.Titre));
