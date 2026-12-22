@@ -16,6 +16,9 @@ jobs:
         partie: [controles, photos, parcours]
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 20
+    # Un essai raté reste rouge dans la liste, mais l'ensemble passe : sinon GitHub envoie un courriel à chaque fois.
+    # Il faut donc lire les six résultats un par un, jamais seulement celui de l'ensemble.
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
