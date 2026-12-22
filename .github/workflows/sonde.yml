@@ -10,24 +10,13 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - name: Etat
+      - name: Taches de demarrage des applis du Store
         shell: pwsh
         run: |
-          (Get-CimInstance Win32_OperatingSystem | Select Caption,Version,BuildNumber,OSArchitecture | Out-String).Trim()
-          "Session interactive : $([Environment]::UserInteractive) session $((Get-Process -Id $PID).SessionId) admin $(([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators'))"
-          (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full').Release
-          $s=(Get-Process -Id $PID).SessionId
-          Get-Process | ? SessionId -eq $s | Sort PrivateMemorySize64 -desc | Select -First 40 Name,Id,@{n='Mo';e={[int]($_.PrivateMemorySize64/1MB)}},Path | Format-Table -Auto | Out-String -Width 220
-      - run: dotnet build Taniere -c Release
-      - name: Controles 0.1 sur Windows 11
-        shell: pwsh
-        run: |
-          $p = Start-Process "Taniere/bin/Release/net48/Taniere.exe" -ArgumentList '--verifier','controle.txt' -PassThru
-          if (-not $p.WaitForExit(100000)) { $p.Kill(); 'TROP LONG' }
-          if (Test-Path controle.txt) { Get-Content controle.txt -Encoding utf8 }
-          "code $($p.ExitCode)"
-      - name: Bureau coupe
-        if: always()
+          $r='HKCU:\Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\SystemAppData'
+          Get-ChildItem $r -ea 0 | % { $p=$_; Get-ChildItem $p.PSPath -ea 0 | % { $v=Get-ItemProperty $_.PSPath; if ($v.PSObject.Properties.Name -contains 'State') { "$($p.PSChildName) | $($_.PSChildName) | State=$($v.State) | " + (($v.PSObject.Properties | ? { $_.Name -notlike 'PS*' } | % { "$($_.Name)=$($_.Value)" }) -join ' ') } } }
+          'fin'
+      - name: Lancer sans bureau
         shell: pwsh
         run: |
           Add-Type @'
@@ -35,23 +24,44 @@ jobs:
           public static class N {
             [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string c, string t);
             [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+            [DllImport("user32.dll", SetLastError=true)] public static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint vk);
+            [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int id);
           }
           '@
-          function Libre { [int]((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory/1024) }
-          function Tour($t) { "$t : libre $(Libre) Mo ; explorer $((Get-Process explorer -ea 0 | measure).Count) ; barre $([N]::FindWindow('Shell_TrayWnd',$null)) ; bureau : $((Get-Process StartMenuExperienceHost,ShellExperienceHost,SearchHost,Widgets,WidgetService,TextInputHost,msedgewebview2 -ea 0 | % { $_.Name + '=' + [int]($_.PrivateMemorySize64/1MB) }) -join ' ')" }
-          Tour 'avant'; Start-Sleep 5; Tour 'avant'
-          $h=[N]::FindWindow('Shell_TrayWnd',$null)
-          if ($h -ne 0) { [void][N]::PostMessage($h, 0x5B4, 0, 0) }
-          foreach ($i in 1..4) { Start-Sleep 3; Tour "coupe $i" }
-          Start-Process explorer.exe
-          foreach ($i in 1..3) { Start-Sleep 3; Tour "remis $i" }
-      - name: Divers
-        if: always()
+          function Barre { [N]::FindWindow('Shell_TrayWnd',$null) }
+          function Couper { [void][N]::PostMessage((Barre), 0x5B4, 0, 0); Start-Sleep 3; "bureau coupe : explorer=$((Get-Process explorer -ea 0|measure).Count) barre=$(Barre)" }
+          $a=(New-Object -ComObject Shell.Application).NameSpace('shell:AppsFolder').Items() | % { [pscustomobject]@{Nom=$_.Name;Id=$_.Path} }
+          $calc=$a | ? Id -like 'Microsoft.WindowsCalculator*' | select -First 1
+          $note=$a | ? Id -like 'Microsoft.WindowsNotepad*' | select -First 1
+          $clas=$a | ? Nom -like '7-Zip File Manager' | select -First 1
+          "avec bureau, volume : $([N]::RegisterHotKey(0,1,0,0xAF)) ; annule $([N]::UnregisterHotKey(0,1))"
+          Couper
+          "sans bureau, volume : $([N]::RegisterHotKey(0,1,0,0xAF)) $([N]::RegisterHotKey(0,2,0,0xAE)) $([N]::RegisterHotKey(0,3,0,0xAD))"; 1..3 | % { [void][N]::UnregisterHotKey(0,$_) }
+          foreach ($x in $clas,$note,$calc) {
+            try { Start-Process "shell:AppsFolder\$($x.Id)" -ea Stop; $e='ok' } catch { $e="$_" }
+            Start-Sleep 5
+            "$($x.Nom) [$($x.Id)] : $e ; processus : $((Get-Process 7zFM,Notepad,CalculatorApp,Calculator,ApplicationFrameHost -ea 0 | % { $_.Name + ':' + $_.MainWindowTitle }) -join ' , ') ; barre=$(Barre)"
+          }
+          Get-Process 7zFM,Notepad,CalculatorApp -ea 0 | Stop-Process -Force
+          'explorer.exe avec un argument :'
+          Start-Process explorer.exe "shell:AppsFolder\$($clas.Id)"; Start-Sleep 6
+          "7zFM=$((Get-Process 7zFM -ea 0|measure).Count) explorer=$((Get-Process explorer -ea 0|measure).Count) barre=$(Barre)"
+          if ((Barre) -eq 0) { Start-Process explorer.exe; Start-Sleep 5; "apres explorer seul : barre=$(Barre)" }
+      - name: Antivirus
         shell: pwsh
         run: |
-          try { Set-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' TaskbarDa 0 -Type DWord -ea Stop; 'TaskbarDa : ecrit' } catch { "TaskbarDa : $_" }
-          "ms-quick-assist : $(Test-Path 'Registry::HKEY_CLASSES_ROOT\ms-quick-assist')"
-          (Get-CimInstance Win32_VideoController | Select Name,AdapterRAM | Out-String).Trim()
-          (Get-CimInstance Win32_Processor | Select Name | Out-String).Trim()
-          Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run','HKLM:\Software\Microsoft\Windows\CurrentVersion\Run' -ea 0 | Out-String
-          Get-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' | Out-String -Width 200
+          dotnet build Taniere -c Release | Select-Object -Last 3
+          Get-MpComputerStatus -ea 0 | Select AMServiceEnabled,RealTimeProtectionEnabled,AntivirusSignatureLastUpdated | Out-String
+          $m=(Get-ChildItem 'C:\ProgramData\Microsoft\Windows Defender\Platform\*\MpCmdRun.exe','C:\Program Files\Windows Defender\MpCmdRun.exe' -ea 0 | select -Last 1).FullName; $m
+          & $m -Scan -ScanType 3 -File (Resolve-Path Taniere/bin/Release/net48/Taniere.exe) -DisableRemediation; "code $LASTEXITCODE"
+      - name: Reseau et materiel
+        shell: pwsh
+        run: |
+          $n=[Activator]::CreateInstance([Type]::GetTypeFromCLSID('DCB00C01-570F-4A9B-8D69-199FDBA5723B')); "internet : $($n.IsConnectedToInternet)"
+          Get-CimInstance Win32_PhysicalMemory | Select Capacity,Speed,FormFactor,DeviceLocator | Out-String
+          Get-CimInstance Win32_PhysicalMemoryArray | Select MemoryDevices,MaxCapacity | Out-String
+          Get-CimInstance Win32_ComputerSystem | Select Manufacturer,Model | Out-String
+          Get-PhysicalDisk -ea 0 | Select FriendlyName,MediaType,Size | Out-String
+          (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').DisplayVersion
+          Test-Path C:\Windows\System32\xinput1_4.dll
+          'protocoles : ' + (('ms-quick-assist','ms-availablenetworks','ms-settings','com.epicgames.launcher') | % { "$_=$(Test-Path "Registry::HKEY_CLASSES_ROOT\$_")" })
