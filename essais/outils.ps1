@@ -51,7 +51,10 @@ function Element($nom, $genre, $titre = 'Tanière') {
   $f.FindAll('Descendants', $c) | Sort-Object { -not $_.Current.IsEnabled } | Select-Object -First 1
 }
 # Un bouton dont on ne connaît que le début du nom, comme « Ouvert (2) ».
-function Bouton($modele, $titre = 'Tanière') { (Fenetre $titre).FindAll('Descendants', (Est ControlType ([Windows.Automation.ControlType]::Button))) | Where-Object { $_.Current.Name -match $modele } | Select-Object -First 1 }
+function Bouton($modele, $titre = 'Tanière') {
+  $f = Fenetre $titre
+  if ($f) { $f.FindAll('Descendants', (Est ControlType ([Windows.Automation.ControlType]::Button))) | Where-Object { $_.Current.Name -match $modele } | Select-Object -First 1 }
+}
 function Titre($h) { $t = New-Object Text.StringBuilder 300; [Essai.Win]::GetWindowText($h, $t, 300) | Out-Null; $t.ToString() }
 function Devant { Titre ([Essai.Win]::GetForegroundWindow()) }
 # La fenêtre qui recevrait le clic à cet endroit de l'écran.

@@ -69,20 +69,30 @@ Etape 'Modifier un bouton' {
   Taper '{ESC}'
   Exiger (-not (Element 'Enregistrer' 'Button')) 'Échap ne ferme pas'
 }
+# Le volet se cache dès qu'une autre fenêtre passe devant, même la fenêtre « wsl » de la machine : on le rappelle.
+function Cliquer-Croix([switch]$Double) {
+  foreach ($essai in 1..3) {
+    try {
+      $c = Attendre 'la croix du jeu' { if (-not (Fenetre 'Volet de Tanière')) { Reduire-Intrus; Volet }; Bouton '^Fermer Essai' 'Volet de Tanière' }
+      Cliquer $c.Current.Name 'Volet de Tanière' -Double:$Double
+      return
+    }
+    catch { if ($essai -eq 3) { throw }; "      Volet à rappeler : $($_.Exception.Message)" }
+  }
+}
 Etape 'Un jeu, d''un double-clic' {
   Cliquer 'Essai GOG' -Double
   Attendre 'le jeu' { Get-Process jeu-essai -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 } 40 | Out-Null
   Start-Sleep 1
   Exiger (@(Get-Process jeu-essai).Count -eq 1) 'le jeu est ouvert deux fois'
   # Une partie ne doit pas se perdre pour un clic de trop.
-  Volet
-  $croix = (Attendre 'sa croix' { Bouton '^Fermer Essai' 'Volet de Tanière' }).Current.Name
-  Cliquer $croix 'Volet de Tanière' -Double
+  Cliquer-Croix -Double
   Start-Sleep 1
   Photo 'jeu-et-volet'
   Exiger (Get-Process jeu-essai -ErrorAction SilentlyContinue) 'un double-clic a suffi pour fermer le jeu'
-  Cliquer $croix 'Volet de Tanière'
-  Attendre 'la fermeture du jeu' { -not (Get-Process jeu-essai -ErrorAction SilentlyContinue) } | Out-Null
+  # Un clic de plus suffit ; deux si le volet a été rappelé entre-temps, car il repose alors sa question.
+  foreach ($fois in 1, 2) { if (Get-Process jeu-essai -ErrorAction SilentlyContinue) { Cliquer-Croix; Start-Sleep 2 } }
+  Exiger (-not (Get-Process jeu-essai -ErrorAction SilentlyContinue)) 'le jeu ne se ferme pas'
 }
 Etape 'Fichiers et photos' {
   Cliquer 'Fichiers'
