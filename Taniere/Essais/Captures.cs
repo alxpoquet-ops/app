@@ -139,20 +139,21 @@ namespace Taniere.Essais
             f = new Fenetre(null, r) { Left = 0, Top = 0, ShowActivated = false };
             f.SourceInitialized += (_, __) => HwndSource.FromHwnd(new WindowInteropHelper(f).Handle).AddHook(PlusGrandQueLEcran);
             f.Show();
-            f.Width = taille.Width;
-            f.Height = taille.Height;
+            const uint SansBouger = 0x2, SansPasserDevant = 0x4 | 0x10;
+            SetWindowPos(new WindowInteropHelper(f).Handle, IntPtr.Zero, 0, 0, (int)taille.Width, (int)taille.Height, SansBouger | SansPasserDevant);
             f.UpdateLayout();
             if (f.ActualWidth != taille.Width || f.ActualHeight != taille.Height) throw new InvalidOperationException("Fenêtre de " + f.ActualWidth + " sur " + f.ActualHeight);
         }
 
-        /// <summary>Windows limite une fenêtre à la taille de l'écran, souvent petit sur une machine d'essai.</summary>
+        [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr h, IntPtr apres, int x, int y, int l, int c, uint options);
+
+        /// <summary>Windows limite une fenêtre à la taille de l'écran, souvent petit sur une machine d'essai. WPF lit ensuite cette limite et la garde.</summary>
         private static IntPtr PlusGrandQueLEcran(IntPtr h, int m, IntPtr w, IntPtr l, ref bool traite)
         {
             const int Limites = 0x24, LargeurMax = 32, HauteurMax = 36;
             if (m != Limites) return IntPtr.Zero;
             Marshal.WriteInt32(l, LargeurMax, 4000);
             Marshal.WriteInt32(l, HauteurMax, 3000);
-            traite = true;
             return IntPtr.Zero;
         }
 
