@@ -60,8 +60,11 @@ function Exiger($vrai, $quoi) { if (-not $vrai) { throw $quoi } }
 function Taniere { @(Get-Process Taniere -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0) }
 # La mémoire que montre le Gestionnaire des tâches, en Mo.
 function Poids { $p = Taniere | Select-Object -First 1; if ($p) { [int]((Get-CimInstance Win32_PerfRawData_PerfProc_Process -Filter "IDProcess=$($p.Id)" -ErrorAction SilentlyContinue).WorkingSetPrivate / 1MB) } }
-# La première fois, Windows 11 pose ses propres questions en plein écran, par-dessus tout.
-function Ecarter { Get-Process WWAHost -ErrorAction SilentlyContinue | Stop-Process -Force }
+# La première fois, Windows 11 pose ses propres questions en plein écran et ouvre son menu Démarrer, par-dessus tout.
+function Ecarter {
+  Get-Process WWAHost -ErrorAction SilentlyContinue | Stop-Process -Force
+  if ((Devant) -in 'Search', 'Start') { [Essai.Win]::keybd_event(0x1B, 0, 0, 0); [Essai.Win]::keybd_event(0x1B, 0, 2, 0); Start-Sleep 1 }
+}
 function Etape($nom, [scriptblock]$f) {
   try {
     Ecarter
@@ -79,6 +82,7 @@ Start-Process $Exe
 Etape 'Premier jour' {
   Attendre 'la fenêtre' { Fenetre } 40 | Out-Null
   Attendre 'la bienvenue' { Element 'Juste essayer' 'Button' } 40 | Out-Null
+  if ((Devant) -ne 'Tanière') { "      Devant au départ : $(Devant)"; Ecarter; Start-Process $Exe -Wait; Start-Sleep 1 }
   Photo 'bienvenue'
   Cliquer 'Juste essayer'
   Attendre 'le jeu Steam' { Element 'Essai Steam' 'Button' } | Out-Null
