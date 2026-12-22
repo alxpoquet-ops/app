@@ -45,14 +45,14 @@ namespace Taniere.Systeme
             return Memoire.EnGo(t - u);
         }
 
-        /// <summary>Les logiciels qui ont une fenêtre. Avec les boutons, les outils web ont leur propre ligne.</summary>
+        /// <summary>Les logiciels qui ont une fenêtre. Avec les boutons, les outils web ont leur propre ligne et les jeux leur nom.</summary>
         public static List<LogicielOuvert> Ouverts(IEnumerable<Entree> boutons = null)
         {
             if (Exemple) return OuvertsExemple();
             var r = Memoire.Regrouper(Processus(), Fenetres());
             foreach (var l in r) l.Nom = NomLisible(l.Processus, l.Fenetres[0].Processus, l.Fenetres[0].Titre);
             foreach (var vieille in FenetresWeb.Where(f => !Natif.IsWindow(f.Value)).ToList()) FenetresWeb.Remove(vieille.Key);
-            return boutons == null ? r : Memoire.SeparerWeb(r, boutons, FenetresWeb);
+            return boutons == null ? r : Memoire.Nommer(Memoire.SeparerWeb(r, boutons, FenetresWeb), boutons);
         }
 
         /// <summary>

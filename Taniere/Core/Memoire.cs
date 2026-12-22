@@ -183,6 +183,21 @@ namespace Taniere.Core
 
         private static readonly HashSet<string> Lanceurs = new HashSet<string> { "steam", "epicgameslauncher", "ankama launcher", "minecraftlauncher", "hyp", "riot client", "upc", "eadesktop", "battle.net", "galaxyclient" };
 
+        /// <summary>
+        /// Un jeu ouvert porte le nom de son bouton : Minecraft s'appelle « OpenJDK Platform binary » pour Windows.
+        /// Son lanceur garde le sien, car les deux sont souvent ouverts en même temps.
+        /// </summary>
+        public static List<LogicielOuvert> Nommer(List<LogicielOuvert> ouverts, IEnumerable<Entree> boutons)
+        {
+            var faits = new HashSet<LogicielOuvert>();
+            foreach (var e in boutons.Where(b => b.EstJeu))
+            {
+                var o = Trouver(e, ouverts);
+                if (o != null && !Lanceurs.Contains(o.Processus) && faits.Add(o)) o.Nom = e.Nom;
+            }
+            return ouverts;
+        }
+
         /// <summary>Vrai quand le jeu lui-même est ouvert, pas seulement son lanceur.</summary>
         public static bool EnJeu(Entree e, IEnumerable<LogicielOuvert> ouverts)
         {

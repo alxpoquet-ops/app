@@ -253,6 +253,15 @@ public class CoeurTests
     }
 
     [Fact]
+    public void Un_jeu_ouvert_porte_le_nom_de_son_bouton_mais_pas_son_lanceur()
+    {
+        LogicielOuvert O(string p, string nom) => new LogicielOuvert { Processus = p, Nom = nom, Fenetres = { new FenetreVue() } };
+        var boutons = Catalogue.Composer(new[] { A("Minecraft Launcher"), A("DOFUS"), A("League of Legends"), A("Google Chrome") });
+        var l = new[] { O("javaw", "OpenJDK Platform binary"), O("minecraftlauncher", "Minecraft Launcher"), O("ankama launcher", "Ankama Launcher"), O("leagueclient", "LeagueClientUx"), O("league of legends", "LoL Client"), O("chrome", "Google Chrome") }.ToList();
+        Assert.Equal(new[] { "Minecraft", "Minecraft Launcher", "Ankama Launcher", "LeagueClientUx", "League of Legends", "Google Chrome" }, Memoire.Nommer(l, boutons).Select(o => o.Nom));
+    }
+
+    [Fact]
     public void Un_jeu_inconnu_est_devine_et_un_lanceur_n_est_pas_un_jeu()
     {
         LogicielOuvert O(string p, long mo) => new LogicielOuvert { Processus = p, Octets = mo << 20, Fenetres = { new FenetreVue() } };

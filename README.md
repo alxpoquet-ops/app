@@ -22,7 +22,7 @@ Un accueil simple et léger posé sur Windows 11, pour redonner vie à un vieux 
   - `Core/` : la logique, sans Windows. `Systeme/` : ce qui parle à Windows. `Interface/` : les écrans.
   - `Essais/` : contrôles et photos d'écran automatiques, absents du programme livré.
 - `Taniere.Tests/` : les tests de `Core/`, lançables aussi sous Linux.
-- `essais/` : prépare une machine d'essai, puis se sert de Tanière comme une personne.
+- `essais/` : prépare une machine d'essai, se sert de Tanière comme une personne, puis passe d'une ancienne version à la nouvelle.
 
 ```
 dotnet test Taniere.Tests
