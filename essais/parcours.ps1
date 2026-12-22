@@ -11,6 +11,9 @@ Add-Type -Namespace Essai -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
 [DllImport("user32.dll")] public static extern bool SystemParametersInfo(int a, int b, IntPtr c, int d);
 [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
+[DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int c);
+[DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(long p);
+[DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, int g);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder t, int n);
 '@
 $A = [Windows.Automation.AutomationElement]
@@ -47,20 +50,35 @@ function Element($nom, $genre, $titre = 'Tanière') {
 function Bouton($modele) { (Fenetre).FindAll('Descendants', (Est ControlType ([Windows.Automation.ControlType]::Button))) | Where-Object { $_.Current.Name -match $modele } | Select-Object -First 1 }
 function Titre($h) { $t = New-Object Text.StringBuilder 300; [Essai.Win]::GetWindowText($h, $t, 300) | Out-Null; $t.ToString() }
 function Devant { Titre ([Essai.Win]::GetForegroundWindow()) }
+# La fenêtre qui recevrait le clic à cet endroit de l'écran.
+function Dessous([int]$x, [int]$y) { Titre ([Essai.Win]::GetAncestor([Essai.Win]::WindowFromPoint(([long]$y -shl 32) -bor [long]$x), 2)) }
 # Un vrai clic de souris au milieu du bouton : s'il est caché par autre chose, l'essai échoue.
 function Cliquer($nom, $titre = 'Tanière', $genre = 'Button', [switch]$Droit) {
-  Revenir
-  # Une page redessinée entre-temps rend un bouton sans taille : on cherche alors le nouveau.
-  $r = Attendre "bouton « $nom »" { $e = Element $nom $genre $titre; if ($e -and $e.Current.IsEnabled -and -not $e.Current.IsOffscreen) { $c = $e.Current.BoundingRectangle; if ($c.Width -gt 0) { $c } } }
-  [Essai.Win]::SetCursorPos($r.X + $r.Width / 2, $r.Y + $r.Height / 2) | Out-Null
-  Start-Sleep -Milliseconds 80
+  # Une fenêtre étrangère peut surgir juste à ce moment : une personne la verrait, et ne cliquerait pas dedans.
+  Attendre "« $nom » sous la souris" {
+    Revenir
+    # Une page redessinée entre-temps rend un bouton sans taille : on cherche alors le nouveau.
+    $r = Attendre "bouton « $nom »" { $e = Element $nom $genre $titre; if ($e -and $e.Current.IsEnabled -and -not $e.Current.IsOffscreen) { $c = $e.Current.BoundingRectangle; if ($c.Width -gt 0) { $c } } }
+    $x = [int]($r.X + $r.Width / 2); $y = [int]($r.Y + $r.Height / 2)
+    [Essai.Win]::SetCursorPos($x, $y) | Out-Null
+    Start-Sleep -Milliseconds 80
+    (Dessous $x $y) -like '*Tanière*'
+  } | Out-Null
   $bas, $haut = if ($Droit) { 8, 16 } else { 2, 4 }
   [Essai.Win]::mouse_event($bas, 0, 0, 0, 0); Start-Sleep -Milliseconds 40; [Essai.Win]::mouse_event($haut, 0, 0, 0, 0)
   Start-Sleep -Milliseconds 600
 }
 function Taper($t) { Revenir; [Windows.Forms.SendKeys]::SendWait($t); Start-Sleep -Milliseconds 500 }
 function Touche($t) { [Essai.Win]::keybd_event($t, 0, 0, 0); [Essai.Win]::keybd_event($t, 0, 2, 0) }
-function Attendre-Devant { Attendre 'Tanière devant' { (Devant) -like '*Tanière*' } | Out-Null }
+function Attendre-Devant { Attendre 'Tanière devant' { Reduire-Intrus; (Devant) -like '*Tanière*' } | Out-Null }
+# La machine Windows 11 ouvre d'elle-même une fenêtre « wsl » par-dessus tout, n'importe quand : on la réduit et on rend la place.
+function Reduire-Intrus {
+  $h = [Essai.Win]::GetForegroundWindow()
+  if ((Titre $h) -notlike '*wsl.exe*') { return }
+  '      Fenêtre « wsl » de la machine réduite' | Out-Host
+  [Essai.Win]::ShowWindowAsync($h, 6) | Out-Null; Start-Sleep -Milliseconds 300
+  $t = @(Taniere); if ($t.Count) { [Essai.Win]::SetForegroundWindow($t[0].MainWindowHandle) | Out-Null; Start-Sleep -Milliseconds 200 }
+}
 # Ouvrir Tanière une seconde fois ramène la première à son accueil.
 function Relancer { Start-Process $Exe -Wait; Attendre-Devant }
 function Revenir { if ((Devant) -notlike '*Tanière*') { $t = Attendre 'Tanière' { Taniere }; [Essai.Win]::SetForegroundWindow(@($t)[0].MainWindowHandle) | Out-Null; Attendre-Devant } }
