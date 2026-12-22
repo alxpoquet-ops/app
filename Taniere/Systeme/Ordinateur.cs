@@ -126,7 +126,7 @@ namespace Taniere.Systeme
             return Fenetres().Where(f => n.Contains(f.Processus)).ToList();
         }
 
-        private static string Classe(IntPtr h)
+        public static string Classe(IntPtr h)
         {
             var s = new StringBuilder(256);
             Natif.GetClassName(h, s, s.Capacity);

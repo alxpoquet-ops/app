@@ -56,7 +56,7 @@ namespace Taniere.Interface
             try
             {
                 if (!e.EstJeu && Partie.Reprendre(e)) { Annoncer("Ouverture de " + e.Nom); return; }
-                var avant = e.EstWeb ? new HashSet<IntPtr>(Ordinateur.FenetresDesNavigateurs().Select(f => f.Poignee)) : null;
+                var avant = e.EstWeb ? DejaLa() : null;
                 Logiciels.Lancer(e);
                 lances[e.Cible] = DateTime.Now;
                 Annoncer("Ouverture de " + e.Nom);
@@ -70,7 +70,12 @@ namespace Taniere.Interface
             }
         }
 
-        /// <summary>Repère la fenêtre que le navigateur vient d'ouvrir pour ce bouton : le prochain clic y ramènera, au lieu d'en ouvrir une autre.</summary>
+        private static HashSet<IntPtr> DejaLa() => new HashSet<IntPtr>(Ordinateur.FenetresDesNavigateurs().Select(f => f.Poignee));
+
+        /// <summary>
+        /// Attend la fenêtre que le navigateur vient d'ouvrir et la met en grand. Si elle vient d'un bouton,
+        /// elle est retenue : le prochain clic y ramènera, au lieu d'en ouvrir une autre.
+        /// </summary>
         private static async void SuivreFenetre(string cible, HashSet<IntPtr> avant)
         {
             for (var i = 0; i < 75; i++) // trente secondes : un vieux PC est lent à ouvrir son navigateur
@@ -78,7 +83,9 @@ namespace Taniere.Interface
                 await Task.Delay(400);
                 var f = Ordinateur.FenetresDesNavigateurs().FirstOrDefault(x => !avant.Contains(x.Poignee) && !Memoire.EstNavigation(x.Titre));
                 if (f == null) continue;
-                Ordinateur.FenetresWeb[cible] = f.Poignee;
+                const int EnGrand = 3;
+                Natif.ShowWindowAsync(f.Poignee, EnGrand);
+                if (cible != null) Ordinateur.FenetresWeb[cible] = f.Poignee;
                 return;
             }
         }

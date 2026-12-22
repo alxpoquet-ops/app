@@ -56,6 +56,7 @@ namespace Taniere.Essais
             r.Entrees[0].DernierJeu = Temps.Jour(DateTime.Now.AddDays(-1));
             r.ArreterAvantJeu.Add("onedrive");
             r.Endroits.Add(new Endroit { Nom = "Le Grenier", Chemin = Path.Combine(Dossiers.Exemple, "Le Grenier") });
+            r.Endroits.Add(new Endroit { Nom = "Chez Mamie", Chemin = @"\\localhost\absent" });
             r.Noter("Transparence : coupé", "a", "b", "d:1", "d:0", DateTime.Now);
             r.Noter("OneDrive ne démarre plus avec Windows", "a", "c", null, "b:03", DateTime.Now);
             return r;
@@ -94,7 +95,8 @@ namespace Taniere.Essais
             Cliquer("Ajouter un endroit"); Photo("fichiers-ajouter"); Cliquer("Annuler");
             Cliquer("Coucher de soleil.jpg"); Photo("photo"); Cliquer("Photo suivante"); Passer(20); Cliquer("Fermer la photo");
             Cliquer("Documents"); Photo("fichiers-documents");
-            Cliquer("Le Grenier"); Photo("fichiers-absent");
+            Cliquer("Le Grenier"); Photo("grenier");
+            Cliquer("Chez Mamie"); Passer(60); Photo("grenier-absent");
 
             f.Aller("Alléger"); Photo("alleger-allumage");
             f.MontrerAlleger("En ce moment"); Photo("alleger-moment");
@@ -203,6 +205,10 @@ namespace Taniere.Essais
             Fichier(@"Documents\setup-imprimante.exe", 5 << 20, 90);
             Fichier(@"Documents\Musique de fête.mp3", 4 << 20, 400);
             Fichier(@"Documents\Sauvegarde.zip", 60 << 20, 30);
+            foreach (var d in new[] { "Devoirs", "Films", "Musique", "Photos de famille" }) Directory.CreateDirectory(Path.Combine(Dossiers.Exemple, "Le Grenier", d));
+            Image(@"Le Grenier\Anniversaire.jpg", "#C2497A", "#FFD9A0", 1600, 1000, 12);
+            Image(@"Le Grenier\Le jardin.jpg", "#BFE3C0", "#1F6B3A", 1600, 1000, 40);
+            Fichier(@"Le Grenier\Assurance maison.pdf", 180000, 70);
         }
     }
 }

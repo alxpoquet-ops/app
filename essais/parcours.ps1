@@ -8,6 +8,7 @@ Add-Type -Namespace Essai -Name Win -MemberDefinition @'
 [DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, IntPtr e);
 [DllImport("user32.dll")] public static extern void keybd_event(byte t, byte s, int f, IntPtr e);
 [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder t, int n);
 '@
 $A = [Windows.Automation.AutomationElement]
@@ -30,15 +31,19 @@ function Attendre([string]$quoi, [scriptblock]$f, [int]$s = 20) {
   while ((Get-Date) -lt $fin) { $r = & $f; if ($r) { return $r }; Start-Sleep -Milliseconds 200 }
   throw "Rien vu : $quoi"
 }
-function Fenetre($titre = 'Tanière') { $A::RootElement.FindFirst('Children', (New-Object Windows.Automation.PropertyCondition $A::NameProperty, $titre)) }
+function Est($quoi, $valeur) { New-Object Windows.Automation.PropertyCondition ($A::"${quoi}Property"), $valeur }
+function Fenetre($titre = 'Tanière') { $A::RootElement.FindFirst('Children', (Est Name $titre)) }
 function Element($nom, $genre, $titre = 'Tanière') {
   $f = Fenetre $titre
   if (-not $f) { return $null }
-  $c = New-Object Windows.Automation.PropertyCondition $A::NameProperty, $nom
-  if ($genre) { $c = New-Object Windows.Automation.AndCondition $c, (New-Object Windows.Automation.PropertyCondition $A::ControlTypeProperty, ([Windows.Automation.ControlType]::$genre)) }
+  $c = Est Name $nom
+  if ($genre) { $c = New-Object Windows.Automation.AndCondition $c, (Est ControlType ([Windows.Automation.ControlType]::$genre)) }
   $f.FindFirst('Descendants', $c)
 }
-function Devant { $t = New-Object Text.StringBuilder 300; [Essai.Win]::GetWindowText([Essai.Win]::GetForegroundWindow(), $t, 300) | Out-Null; $t.ToString() }
+# Un bouton dont on ne connaît que le début du nom, comme « Ouvert (2) ».
+function Bouton($modele) { (Fenetre).FindAll('Descendants', (Est ControlType ([Windows.Automation.ControlType]::Button))) | Where-Object { $_.Current.Name -match $modele } | Select-Object -First 1 }
+function Titre($h) { $t = New-Object Text.StringBuilder 300; [Essai.Win]::GetWindowText($h, $t, 300) | Out-Null; $t.ToString() }
+function Devant { Titre ([Essai.Win]::GetForegroundWindow()) }
 # Un vrai clic de souris au milieu du bouton : s'il est caché par autre chose, l'essai échoue.
 function Cliquer($nom, $titre = 'Tanière', $genre = 'Button', [switch]$Droit) {
   $b = Attendre "bouton « $nom »" { $e = Element $nom $genre $titre; if ($e -and $e.Current.IsEnabled -and -not $e.Current.IsOffscreen) { $e } }
@@ -51,13 +56,24 @@ function Cliquer($nom, $titre = 'Tanière', $genre = 'Button', [switch]$Droit) {
 }
 function Taper($t) { [Windows.Forms.SendKeys]::SendWait($t); Start-Sleep -Milliseconds 500 }
 function Exiger($vrai, $quoi) { if (-not $vrai) { throw $quoi } }
+function Taniere { @(Get-Process Taniere -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0) }
+# La mémoire que montre le Gestionnaire des tâches, en Mo.
+function Poids { $p = (Taniere)[0]; if ($p) { [int]((Get-CimInstance Win32_PerfRawData_PerfProc_Process -Filter "IDProcess=$($p.Id)" -ErrorAction SilentlyContinue).WorkingSetPrivate / 1MB) } }
+# La première fois, Windows 11 pose ses propres questions en plein écran, par-dessus tout.
+function Ecarter { Get-Process WWAHost -ErrorAction SilentlyContinue | Stop-Process -Force }
 function Etape($nom, [scriptblock]$f) {
-  try { & $f; "OK    $nom" }
+  try {
+    Ecarter
+    # Chaque étape part de Tanière devant, pour que la panne d'une étape n'en entraîne pas d'autres.
+    if (Taniere) { Start-Process $Exe -Wait; Attendre 'Tanière devant' { (Devant) -like '*Tanière*' } | Out-Null }
+    & $f
+    "OK    $nom ($(Poids) Mo)"
+  }
   catch { $script:rates++; "RATÉ  $nom : $($_.Exception.Message) (ligne $($_.InvocationInfo.ScriptLineNumber)) ; devant : $(Devant)"; Photo "echec-$nom"; Taper '{ESC}' }
 }
-function Taniere { @(Get-Process Taniere -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0) }
 
 if (Test-Path $donnees) { Remove-Item $donnees -Recurse -Force }
+Ecarter
 Start-Process $Exe
 Etape 'Premier jour' {
   Attendre 'la fenêtre' { Fenetre } 40 | Out-Null
@@ -71,7 +87,7 @@ Etape 'Premier jour' {
 Etape 'Chercher en tapant' {
   Taper 'char'
   Attendre 'la recherche' { Element 'Chercher sur internet : char' 'Button' } | Out-Null
-  Taper 'map'
+  Taper 'act'
   Start-Sleep 1
   Photo 'recherche'
   Taper '{ENTER}'
@@ -83,15 +99,30 @@ Etape 'Chercher en tapant' {
   Exiger ((Taniere).Count -eq 1) 'deux Tanière à la fois'
 }
 Etape 'Ouvert et fermer' {
-  $b = Attendre 'onglet Ouvert' { (Fenetre).FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition $A::ControlTypeProperty, ([Windows.Automation.ControlType]::Button))) | Where-Object { $_.Current.Name -like 'Ouvert (*' } | Select-Object -First 1 }
-  Cliquer $b.Current.Name
+  Cliquer (Attendre 'onglet Ouvert' { Bouton '^Ouvert \(' }).Current.Name
   Photo 'ouvert'
-  $x = Attendre 'la croix' { (Fenetre).FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition $A::ControlTypeProperty, ([Windows.Automation.ControlType]::Button))) | Where-Object { $_.Current.Name -match '^Fermer (Character Map|Table des)' } | Select-Object -First 1 }
-  Cliquer $x.Current.Name
+  Cliquer (Attendre 'la croix' { Bouton '^Fermer (Character Map|Table des)' }).Current.Name
   Attendre 'la fermeture' { -not (Get-Process charmap -ErrorAction SilentlyContinue) } | Out-Null
 }
+Etape 'Un outil web' {
+  Cliquer 'Claude'
+  Attendre 'la fenêtre de Claude' { (Devant) -like '*Claude*' } 60 | Out-Null
+  $h = [Essai.Win]::GetForegroundWindow()
+  Attendre 'le plein écran' { [Essai.Win]::IsZoomed($h) } | Out-Null
+  Start-Sleep 2
+  Photo 'claude'
+  Start-Process $Exe -Wait
+  Attendre 'Tanière devant' { (Devant) -eq 'Tanière' } | Out-Null
+  Cliquer 'Claude'
+  Attendre 'la même fenêtre' { [Essai.Win]::GetForegroundWindow() -eq $h } | Out-Null
+  Start-Process $Exe -Wait
+  Attendre 'Tanière devant' { (Devant) -eq 'Tanière' } | Out-Null
+  Cliquer (Attendre 'onglet Ouvert' { Bouton '^Ouvert \(' }).Current.Name
+  Photo 'ouvert-claude'
+  Cliquer 'Fermer Claude'
+  Attendre 'la fermeture' { (Titre $h) -eq '' } | Out-Null
+}
 Etape 'Modifier un bouton' {
-  Cliquer 'Accueil'
   Cliquer 'Essai Steam' -Droit
   Attendre 'la question' { Element 'Enregistrer' 'Button' } | Out-Null
   Photo 'modifier'
@@ -116,6 +147,7 @@ Etape 'Fichiers et photos' {
   Attendre 'le retour' { Element 'Debout.jpg' 'Button' } | Out-Null
 }
 Etape 'Dossier partagé' {
+  Cliquer 'Fichiers'
   Cliquer 'Ajouter un endroit'
   Taper 'Le Grenier{TAB}'
   Taper 'localhost/grenier-essai'
@@ -167,19 +199,16 @@ Etape 'Installer' {
 }
 Etape 'Légèreté' {
   $p = (Taniere)[0]
-  Cliquer 'Accueil'
   Start-Sleep 5; $p.Refresh(); $avant = $p.CPU
   Start-Sleep 20; $p.Refresh()
-  "      Devant : $([int]($p.PrivateMemorySize64/1MB)) Mo privés, $([math]::Round($p.CPU - $avant, 2)) s de processeur en 20 s"
-  Start-Process notepad; Start-Sleep 3
+  "      Devant : $(Poids) Mo, $([math]::Round($p.CPU - $avant, 2)) s de processeur en 20 s"
+  $bloc = Start-Process notepad -PassThru; Start-Sleep 3
   $p.Refresh(); $avant = $p.CPU; Start-Sleep 30; $p.Refresh()
-  "      Derrière : $([int]($p.PrivateMemorySize64/1MB)) Mo privés, $([math]::Round($p.CPU - $avant, 2)) s de processeur en 30 s"
+  "      Derrière : $(Poids) Mo ($([int]($p.PrivateMemorySize64/1MB)) réservés, $($p.Threads.Count) fils), $([math]::Round($p.CPU - $avant, 2)) s de processeur en 30 s"
   Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process
   Exiger ($p.PrivateMemorySize64 -lt 200MB) 'trop lourde'
 }
 Etape 'Désinstaller' {
-  Start-Process $installee -Wait
-  Attendre 'Tanière devant' { (Devant) -eq 'Tanière' } | Out-Null
   Cliquer 'Réglages'
   Cliquer 'Tanière'
   Cliquer 'Désinstaller Tanière'

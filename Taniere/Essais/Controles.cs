@@ -214,9 +214,17 @@ namespace Taniere.Essais
             Essai("Couper et remettre le bureau", () =>
             {
                 if (!Bureau.Present) return "pas de bureau ici";
+                var essai = Path.Combine(Path.GetTempPath(), "dossier-essai");
+                Directory.CreateDirectory(essai);
+                Logiciels.Demarrer("explorer.exe", "\"" + essai + "\"");
+                FenetreVue Dossier() => Ordinateur.Fenetres().FirstOrDefault(f => Ordinateur.Classe(f.Poignee) == "CabinetWClass");
+                Exiger(Attendre(() => Dossier() != null, 30), "le dossier ne s’ouvre pas");
+                Exiger(!Bureau.Couper().Result && Bureau.Present, "coupé alors qu’un dossier était ouvert");
+                Natif.PostMessage(Dossier().Poignee, 0x0010, IntPtr.Zero, IntPtr.Zero);
+                Exiger(Attendre(() => Dossier() == null, 15), "le dossier ne se ferme pas");
                 var libre = Ordinateur.LibreGo();
                 var t = Stopwatch.StartNew();
-                var dossiers = string.Join(" | ", Ordinateur.Fenetres().Where(f => Ordinateur.Processus().Any(p => p.Id == f.Processus && p.Nom.Equals("explorer.exe", StringComparison.OrdinalIgnoreCase))).Select(f => f.Titre));
+                var dossiers = string.Join(" | ", Ordinateur.Fenetres().Where(f => Ordinateur.Processus().Any(p => p.Id == f.Processus && p.Nom.Equals("explorer.exe", StringComparison.OrdinalIgnoreCase))).Select(f => f.Titre + " (" + Ordinateur.Classe(f.Poignee) + ")"));
                 Exiger(Bureau.Couper().Result && !Bureau.Present, "toujours là après " + t.ElapsedMilliseconds + " ms, fenêtres de l’Explorateur : [" + dossiers + "]");
                 var duree = t.ElapsedMilliseconds;
                 Thread.Sleep(3000);
@@ -226,7 +234,7 @@ namespace Taniere.Essais
                 Exiger(Attendre(() => Bureau.Present, 20), "pas revenu");
                 Thread.Sleep(3000);
                 Exiger(!Bureau.Coupe && Ouvert("explorer") == null, "un dossier s’est ouvert à la place du bureau");
-                return "parti en " + duree + " ms, environ " + (int)(gagne * 1024) + " Mo rendus";
+                return "parti en " + duree + " ms, fenêtres de l’Explorateur : [" + dossiers + "], environ " + (int)(gagne * 1024) + " Mo rendus";
             });
         }
 

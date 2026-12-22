@@ -122,7 +122,7 @@ namespace Taniere.Systeme
             }
         }
 
-        private const string Contenus = @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager";
+        private const string Contenus = @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", Profil = @"Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement";
 
         public static readonly Extra[] Extras =
         {
@@ -131,8 +131,9 @@ namespace Taniere.Systeme
             new Extra { Nom = "Animations", Detail = "Les fenêtres qui glissent : sans elles, tout paraît plus vif", Valeurs = new[] { new[] { Registre.Animations, "" } } },
             new Extra { Nom = "Transparence", Detail = "Les effets de verre de Windows", Valeurs = new[]
                 { new[] { @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "EnableTransparency" } } },
-            new Extra { Nom = "Astuces et suggestions", Detail = "Les conseils et pubs de Windows", Valeurs = new[]
-                { new[] { Contenus, "SoftLandingEnabled" }, new[] { Contenus, "SubscribedContent-338389Enabled" }, new[] { Contenus, "SystemPaneSuggestionsEnabled" } } }
+            // Les cases « Me proposer des suggestions », « Terminer la configuration » et « Écran d'accueil » des réglages de Windows.
+            new Extra { Nom = "Astuces et suggestions", Detail = "Les conseils, les pubs et les écrans surprise de Windows", Valeurs = new[]
+                { new[] { Contenus, "SoftLandingEnabled" }, new[] { Contenus, "SubscribedContent-338389Enabled" }, new[] { Contenus, "SubscribedContent-310093Enabled" }, new[] { Contenus, "SystemPaneSuggestionsEnabled" }, new[] { Profil, "ScoobeSystemSettingEnabled" } } }
         };
     }
 }

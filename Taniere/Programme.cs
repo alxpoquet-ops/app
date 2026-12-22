@@ -19,6 +19,7 @@ namespace Taniere
 #if ESSAI
             if (args.Length == 2 && args[0] == "--captures") return Essais.Captures.Faire(args[1]);
             if (args.Length == 2 && args[0] == "--controler") return Essais.Controles.Faire(args[1]);
+            if (args.Length == 2 && args[0] == "--peser") return Essais.Poids.Faire(args[1]);
 #endif
             // Les logiciels lancés d'ici partent du dossier de la personne, pas de celui de Tanière.
             Environment.CurrentDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);

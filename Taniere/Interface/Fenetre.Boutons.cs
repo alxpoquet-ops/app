@@ -44,11 +44,19 @@ namespace Taniere.Interface
             return c;
         }
 
-        /// <summary>Entrée ouvre le premier résultat, la flèche du bas descend dans la liste.</summary>
-        private static void Enchainer(TextBox champ, StackPanel liste) => champ.PreviewKeyDown += (_, e) =>
+        /// <summary>Entrée ouvre le premier résultat, la flèche du bas descend dans la liste. « complete » : quand la liste aura tous ses résultats.</summary>
+        private static void Enchainer(TextBox champ, StackPanel liste, Task complete = null) => champ.PreviewKeyDown += async (_, e) =>
         {
-            var premier = liste.Children.OfType<Button>().FirstOrDefault();
-            if (premier == null || (e.Key != Key.Enter && e.Key != Key.Down)) return;
+            if (e.Key != Key.Enter && e.Key != Key.Down) return;
+            Button Premier() => liste.Children.OfType<Button>().FirstOrDefault();
+            // Un bouton de l'accueil est sûr. Sinon, le bon logiciel n'est peut-être pas encore dans la liste.
+            if (e.Key == Key.Enter && complete != null && !(Premier()?.Tag is Entree))
+            {
+                e.Handled = true;
+                await complete;
+            }
+            var premier = Premier();
+            if (premier == null || !champ.IsVisible) return;
             e.Handled = true;
             if (e.Key == Key.Down) premier.Focus();
             else premier.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, premier));
@@ -66,11 +74,18 @@ namespace Taniere.Interface
         {
             var cadre = Champ("Un jeu, un outil, un site ou une question", out var champ);
             var liste = new StackPanel();
-            Enchainer(champ, liste);
+            var lecture = LireInstallees();
+            Enchainer(champ, liste, lecture);
             var apps = new List<AppInstallee>();
 
             void Aller2(Action faire) { FermerQuestion(); faire(); }
-            void Internet(string adresse, bool aPart) => Aller2(() => Tenter("Ouverture d’un site", () => Logiciels.Site(adresse, aPart)));
+            void Internet(string adresse, bool aPart) => Aller2(() =>
+            {
+                var avant = DejaLa();
+                if (!Tenter("Ouverture d’un site", () => Logiciels.Site(adresse, aPart))) return;
+                Annoncer("Ouverture d’internet");
+                if (aPart) SuivreFenetre(null, avant);
+            });
             void Montrer()
             {
                 var t = champ.Text.Trim();
@@ -78,7 +93,11 @@ namespace Taniere.Interface
                 var deja = new HashSet<string>(Reglages.Entrees.Select(e => e.Cible));
                 if (t.Length > 0)
                     foreach (var e in Recherche.Classer(Reglages.Entrees, x => x.Nom, t).Take(6))
-                        liste.Children.Add(Resultat(Dessin(e, 30, 2), e.Nom, Memoire.Trouver(e, ouverts) != null ? "Déjà ouvert" : e.EstJeu ? "Jouer" : "Ouvrir", () => Aller2(() => Ouvrir(e))));
+                    {
+                        var b = Resultat(Dessin(e, 30, 2), e.Nom, Memoire.Trouver(e, ouverts) != null ? "Déjà ouvert" : e.EstJeu ? "Jouer" : "Ouvrir", () => Aller2(() => Ouvrir(e)));
+                        b.Tag = e;
+                        liste.Children.Add(b);
+                    }
                 if (t.Length > 0 && PageActuelle == "Fichiers")
                     foreach (var f in Recherche.Classer(elements, x => x.Nom, t).Take(8))
                         liste.Children.Add(Resultat(Icones.Creer(IconeDe(f.Genre), 28, Blanc), f.Nom, "Dans ce dossier", () => Aller2(() => OuvrirElement(f))));
@@ -93,15 +112,14 @@ namespace Taniere.Interface
                 if (apps.Count > 0)
                     foreach (var c in Catalogue.AInstaller(t, apps, null))
                         liste.Children.Add(Resultat(Icones.Creer(c.Icone, 28, Blanc), "Installer " + c.Nom, "Site officiel", () => Internet(c.Site, false)));
+                if (!lecture.IsCompleted) liste.Children.Add(Place(Paragraphe("Je regarde aussi dans tes logiciels…", 17), 8, 8));
             }
             champ.TextChanged += (_, __) => Montrer();
             champ.Text = debut;
             champ.CaretIndex = debut.Length;
             Montrer();
             Demander("Chercher", AvecChamp(cadre, liste, 440), 860, null, champ, new[] { BoutonTexte("Fermer", false, FermerQuestion) });
-            var lues = await LireInstallees();
-            if (lues == null) return;
-            apps = lues;
+            apps = await lecture ?? apps;
             Montrer();
         }
 

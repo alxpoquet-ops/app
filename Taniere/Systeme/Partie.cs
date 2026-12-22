@@ -131,7 +131,7 @@ namespace Taniere.Systeme
                 else if (installe && reglages.CouperBureau && !bureauEssaye && !jeu.EstDuStore && !Memoire.EstLanceur(jeu))
                 {
                     bureauEssaye = true;
-                    if (!await Bureau.Couper()) Journal.Noter("Le bureau est resté : un dossier était ouvert");
+                    if (!await Bureau.Couper()) Journal.Noter("Le bureau est resté : un dossier est ouvert, ou Windows a tardé");
                 }
             }
             if (aEcrire && maintenant - ecrit > TimeSpan.FromMinutes(5)) Ecrire();

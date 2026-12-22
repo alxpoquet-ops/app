@@ -4,7 +4,6 @@ using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
-using Taniere.Core;
 
 namespace Taniere.Systeme
 {
@@ -19,6 +18,8 @@ namespace Taniere.Systeme
         public static bool Coupe { get; private set; }
         /// <summary>On a demandé au bureau de partir. Sur un PC lent il peut mettre du temps : il faudra le remettre quand même.</summary>
         private static bool demande;
+        /// <summary>Un dossier, une copie en cours, une question de Windows. Ses autres fenêtres (publicités, conseils) peuvent partir avec le bureau.</summary>
+        private static readonly string[] Precieuses = { "CabinetWClass", "ExploreWClass", "OperationStatusWindow", "#32770" };
         /// <summary>Le bureau vient d'être coupé ou remis.</summary>
         public static event Action Change;
 
@@ -27,10 +28,9 @@ namespace Taniere.Systeme
         {
             var barre = Barre;
             if (Coupe || barre == IntPtr.Zero) return Coupe;
-            var tous = Ordinateur.Processus();
             Natif.GetWindowThreadProcessId(barre, out var pid);
-            if (tous.FirstOrDefault(p => p.Id == pid)?.Nom.Equals("explorer.exe", StringComparison.OrdinalIgnoreCase) != true) return false;
-            if (Memoire.Regrouper(tous, Ordinateur.Fenetres()).Any(o => o.Processus == "explorer")) return false;
+            if (Ordinateur.Processus().FirstOrDefault(p => p.Id == pid)?.Nom.Equals("explorer.exe", StringComparison.OrdinalIgnoreCase) != true) return false;
+            if (Ordinateur.Fenetres().Any(f => f.Processus == pid && Precieuses.Contains(Ordinateur.Classe(f.Poignee)))) return false;
             var moi = Assembly.GetExecutingAssembly().Location;
             using (Process.Start(new ProcessStartInfo(moi, "--garde " + Process.GetCurrentProcess().Id) { UseShellExecute = false })) { }
             Coupe = demande = true;

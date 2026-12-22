@@ -19,6 +19,7 @@ namespace Taniere.Interface
         private int? lumiere;
         private bool lumiereLue;
         private CePC fiche;
+        private bool ficheRatee;
 
         public void MontrerReglages(string segment)
         {
@@ -46,7 +47,7 @@ namespace Taniere.Interface
         private FrameworkElement SegmentCePc()
         {
             if (!lumiereLue) LireLumiere();
-            if (fiche == null) LireFiche();
+            if (fiche == null && !ficheRatee) LireFiche();
             int? son = null;
             Tenter("Lecture du son", () => son = Son.Lire());
             var tailles = new[] { "Normal", "Grand", "Très grand" };
@@ -101,7 +102,7 @@ namespace Taniere.Interface
         private async void LireFiche()
         {
             try { fiche = await CePC.Lire(); }
-            catch (Exception e) when (Registre.EstRefus(e)) { Journal.Noter("Fiche du PC", e); return; }
+            catch (Exception e) when (Registre.EstRefus(e)) { Journal.Noter("Fiche du PC", e); ficheRatee = true; }
             if (PageActuelle == "Réglages" && segmentReglages == CePc) DessinerPage();
         }
 
@@ -109,7 +110,7 @@ namespace Taniere.Interface
         {
             var contenu = new StackPanel();
             var cadre = new Border { Background = Panneau, CornerRadius = new CornerRadius(14), Padding = new Thickness(24, 18, 24, 20), Child = contenu };
-            if (fiche == null) { contenu.Children.Add(Paragraphe("Je regarde ce que ce PC a dans le ventre…", 18)); return cadre; }
+            if (fiche == null) { contenu.Children.Add(Paragraphe(ficheRatee ? "Windows n’a pas voulu dire ce que ce PC a dans le ventre." : "Je regarde ce que ce PC a dans le ventre…", 18)); return cadre; }
             var copier = BoutonTexte("Copier la fiche", false, () => { if (Tenter("Copie de la fiche", () => Clipboard.SetText(fiche.EnTexte()))) Annoncer("Fiche copiée"); }, 46);
             copier.Background = Interface.Style.Ligne;
             contenu.Children.Add(Colonnes("* a", Texte(fiche.Modele, 22, Gras), copier));

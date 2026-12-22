@@ -30,8 +30,10 @@ namespace Taniere.Interface
         private async Task Composer()
         {
             Annoncer("Je cherche tes jeux et tes outils…");
+            finAnnonce.Stop(); // reste affiché jusqu'au bout, même sur un PC lent
             Reglages.Entrees = Catalogue.Composer(await LireInstallees() ?? new System.Collections.Generic.List<AppInstallee>());
             Enregistrer();
+            Taire();
             Redessiner();
         }
 

@@ -61,7 +61,7 @@ namespace Taniere.Interface
             cadreAnnonce = new Border
             {
                 Background = Blanc, CornerRadius = new CornerRadius(12), Padding = new Thickness(24, 14, 24, 14), Child = annonce, IsHitTestVisible = false,
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 120), Visibility = Visibility.Collapsed
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 82, 0, 0), Visibility = Visibility.Collapsed
             };
             annonce.Foreground = Fond;
             racine.Children.Add(page);
@@ -75,7 +75,7 @@ namespace Taniere.Interface
             Activated += (_, __) => { Actualiser(); horloge.Start(); manette.Chercher(); if (PageActuelle == "Fichiers") Relire(); };
             Deactivated += (_, __) => { horloge.Stop(); manette.Reposer(); };
             horloge.Tick += (_, __) => { Actualiser(); manette.Chercher(); };
-            finAnnonce.Tick += (_, __) => { finAnnonce.Stop(); cadreAnnonce.Visibility = Visibility.Collapsed; };
+            finAnnonce.Tick += (_, __) => Taire();
             PreviewMouseDown += (_, __) => SetValue(AuxTouches, false);
             PreviewKeyDown += (_, e) =>
             {
@@ -238,6 +238,12 @@ namespace Taniere.Interface
             cadreAnnonce.Visibility = Visibility.Visible;
             finAnnonce.Stop();
             finAnnonce.Start();
+        }
+
+        private void Taire()
+        {
+            finAnnonce.Stop();
+            cadreAnnonce.Visibility = Visibility.Collapsed;
         }
 
         /// <summary>Ouvre une page des réglages de Windows.</summary>
