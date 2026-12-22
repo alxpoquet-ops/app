@@ -39,7 +39,7 @@ namespace Taniere.Interface
             Background = Fond;
             FontFamily = Police;
             UseLayoutRounding = true;
-            PreparerDefilement(Resources);
+            Habiller(Resources);
             SetValue(AuxTouches, true);
             Deactivated += (_, __) => Hide();
             KeyDown += (_, e) => { if (e.Key == Key.Escape) Rendre(); };

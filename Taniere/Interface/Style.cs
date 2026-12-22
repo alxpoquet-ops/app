@@ -222,8 +222,15 @@ namespace Taniere.Interface
             return new Border { Background = Panneau, CornerRadius = new CornerRadius(14), Padding = new Thickness(5), Child = r, HorizontalAlignment = HorizontalAlignment.Left };
         }
 
-        /// <summary>La barre de défilement, fine et sombre. Écrite en XAML car ses morceaux ne se posent pas autrement.</summary>
-        public static void PreparerDefilement(ResourceDictionary r) => r.Add(typeof(System.Windows.Controls.Primitives.ScrollBar), System.Windows.Markup.XamlReader.Parse(@"
+        /// <summary>Met aux couleurs de Tanière ce que Windows dessine d'habitude : les bulles d'aide et la barre de défilement.</summary>
+        public static void Habiller(ResourceDictionary r)
+        {
+            var bulle = new System.Windows.Style(typeof(ToolTip));
+            foreach (var s in new[] { new Setter(Control.BackgroundProperty, Panneau), new Setter(Control.ForegroundProperty, Blanc), new Setter(Control.BorderBrushProperty, Gris),
+                new Setter(Control.PaddingProperty, new Thickness(12, 7, 12, 8)), new Setter(Control.FontFamilyProperty, Police), new Setter(Control.FontSizeProperty, 16.0) }) bulle.Setters.Add(s);
+            r.Add(typeof(ToolTip), bulle);
+            // En XAML : les morceaux de cette barre ne se posent pas autrement.
+            r.Add(typeof(System.Windows.Controls.Primitives.ScrollBar), System.Windows.Markup.XamlReader.Parse(@"
 <Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='ScrollBar'>
   <Setter Property='Width' Value='16'/>
   <Setter Property='Template'><Setter.Value><ControlTemplate TargetType='ScrollBar'>
@@ -237,6 +244,7 @@ namespace Taniere.Interface
     </Track></Grid>
   </ControlTemplate></Setter.Value></Setter>
 </Style>"));
+        }
 
         /// <summary>Une zone qui défile de haut en bas et retrouve sa place quand la page est redessinée.</summary>
         public static ScrollViewer Defilante(UIElement e, double place = 0, Action<double> retenir = null)

@@ -48,12 +48,11 @@ jobs:
         if: matrix.partie == 'photos'
         shell: pwsh
         run: |
-          foreach ($sorte in 'x64', 'AnyCPU') {
-            dotnet build Taniere -c Release -p:Essai=true -p:PlatformTarget=$sorte -p:Prefer32Bit=false --no-incremental -o "poids-$sorte" | Select-String 'error|Warn'
-            $p = Start-Process "poids-$sorte/Taniere.exe" -ArgumentList '--peser',"$PWD\poids-$sorte.txt" -PassThru
-            if (-not $p.WaitForExit(90000)) { $p.Kill() }
-            "== $sorte"; Get-Content "poids-$sorte.txt" -Encoding utf8
-          }
+          $p = Start-Process essai/Taniere.exe -ArgumentList '--peser',"$PWD\poids.txt" -PassThru
+          $fini = $p.WaitForExit(90000)
+          Get-Content poids.txt -Encoding utf8
+          if (-not $fini) { $p.Kill(); throw 'Pesée trop longue' }
+          if ($p.ExitCode -ne 0) { exit 1 }
       - name: Photos des écrans
         if: matrix.partie == 'photos'
         shell: pwsh

@@ -70,12 +70,12 @@ namespace Taniere.Core
             }
         }
 
+        private static readonly HashSet<string> Aides = new HashSet<string> { "msedgewebview2", "crashpad_handler", "conhost", "qtwebengineprocess", "cefsharp.browsersubprocess" };
+
         /// <summary>
         /// Associe chaque processus à sa famille. Certains programmes ne font que travailler pour un autre
         /// (le moteur web de Windows, par exemple) : on compte leur mémoire chez celui qui les a lancés.
         /// </summary>
-        private static readonly HashSet<string> Aides = new HashSet<string> { "msedgewebview2", "crashpad_handler", "conhost", "qtwebengineprocess", "cefsharp.browsersubprocess" };
-
         public static Dictionary<int, string> Familles(IEnumerable<ProcessusVu> processus)
         {
             var parId = new Dictionary<int, ProcessusVu>();

@@ -33,12 +33,13 @@ function Attendre([string]$quoi, [scriptblock]$f, [int]$s = 20) {
 }
 function Est($quoi, $valeur) { New-Object Windows.Automation.PropertyCondition ($A::"${quoi}Property"), $valeur }
 function Fenetre($titre = 'Tanière') { $A::RootElement.FindFirst('Children', (Est Name $titre)) }
+# Derrière une question, la page garde ses boutons, éteints : celui qu'on peut toucher passe en premier.
 function Element($nom, $genre, $titre = 'Tanière') {
   $f = Fenetre $titre
   if (-not $f) { return $null }
   $c = Est Name $nom
   if ($genre) { $c = New-Object Windows.Automation.AndCondition $c, (Est ControlType ([Windows.Automation.ControlType]::$genre)) }
-  $f.FindFirst('Descendants', $c)
+  $f.FindAll('Descendants', $c) | Sort-Object { -not $_.Current.IsEnabled } | Select-Object -First 1
 }
 # Un bouton dont on ne connaît que le début du nom, comme « Ouvert (2) ».
 function Bouton($modele) { (Fenetre).FindAll('Descendants', (Est ControlType ([Windows.Automation.ControlType]::Button))) | Where-Object { $_.Current.Name -match $modele } | Select-Object -First 1 }
@@ -58,7 +59,7 @@ function Taper($t) { [Windows.Forms.SendKeys]::SendWait($t); Start-Sleep -Millis
 function Exiger($vrai, $quoi) { if (-not $vrai) { throw $quoi } }
 function Taniere { @(Get-Process Taniere -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0) }
 # La mémoire que montre le Gestionnaire des tâches, en Mo.
-function Poids { $p = (Taniere)[0]; if ($p) { [int]((Get-CimInstance Win32_PerfRawData_PerfProc_Process -Filter "IDProcess=$($p.Id)" -ErrorAction SilentlyContinue).WorkingSetPrivate / 1MB) } }
+function Poids { $p = Taniere | Select-Object -First 1; if ($p) { [int]((Get-CimInstance Win32_PerfRawData_PerfProc_Process -Filter "IDProcess=$($p.Id)" -ErrorAction SilentlyContinue).WorkingSetPrivate / 1MB) } }
 # La première fois, Windows 11 pose ses propres questions en plein écran, par-dessus tout.
 function Ecarter { Get-Process WWAHost -ErrorAction SilentlyContinue | Stop-Process -Force }
 function Etape($nom, [scriptblock]$f) {
@@ -164,6 +165,7 @@ Etape 'Dossier partagé' {
   Cliquer 'Choisir'
   Cliquer 'bonjour.txt'
   Cliquer 'Copier vers…'
+  Attendre 'la question' { Element 'Un autre dossier' 'Button' } | Out-Null
   Cliquer 'Documents'
   Attendre 'la copie' { Test-Path ([Environment]::GetFolderPath('MyDocuments') + '\bonjour.txt') } | Out-Null
   Photo 'copie'
@@ -202,8 +204,12 @@ Etape 'Légèreté' {
   Start-Sleep 5; $p.Refresh(); $avant = $p.CPU
   Start-Sleep 20; $p.Refresh()
   "      Devant : $(Poids) Mo, $([math]::Round($p.CPU - $avant, 2)) s de processeur en 20 s"
-  $bloc = Start-Process notepad -PassThru; Start-Sleep 3
+  # Le pire cas : des photos regardées juste avant de lancer un jeu.
+  Cliquer 'Fichiers'; Start-Sleep 3; Cliquer 'Essai 1.jpg'; Start-Sleep 1; Taper '{ESC}'; Cliquer 'Accueil'
+  $photos = Poids
+  Start-Process notepad; Start-Sleep 8
   $p.Refresh(); $avant = $p.CPU; Start-Sleep 30; $p.Refresh()
+  "      Après des photos : $photos Mo"
   "      Derrière : $(Poids) Mo ($([int]($p.PrivateMemorySize64/1MB)) réservés, $($p.Threads.Count) fils), $([math]::Round($p.CPU - $avant, 2)) s de processeur en 30 s"
   Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process
   Exiger ($p.PrivateMemorySize64 -lt 200MB) 'trop lourde'

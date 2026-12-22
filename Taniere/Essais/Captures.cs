@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls.Primitives;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -134,8 +136,24 @@ namespace Taniere.Essais
         private static void Ouvrir(Reglages r)
         {
             f?.Close();
-            f = new Fenetre(null, r) { Width = taille.Width, Height = taille.Height, Left = 0, Top = 0, ShowActivated = false };
+            f = new Fenetre(null, r) { Left = 0, Top = 0, ShowActivated = false };
+            f.SourceInitialized += (_, __) => HwndSource.FromHwnd(new WindowInteropHelper(f).Handle).AddHook(PlusGrandQueLEcran);
             f.Show();
+            f.Width = taille.Width;
+            f.Height = taille.Height;
+            f.UpdateLayout();
+            if (f.ActualWidth != taille.Width || f.ActualHeight != taille.Height) throw new InvalidOperationException("Fenêtre de " + f.ActualWidth + " sur " + f.ActualHeight);
+        }
+
+        /// <summary>Windows limite une fenêtre à la taille de l'écran, souvent petit sur une machine d'essai.</summary>
+        private static IntPtr PlusGrandQueLEcran(IntPtr h, int m, IntPtr w, IntPtr l, ref bool traite)
+        {
+            const int Limites = 0x24, LargeurMax = 32, HauteurMax = 36;
+            if (m != Limites) return IntPtr.Zero;
+            Marshal.WriteInt32(l, LargeurMax, 4000);
+            Marshal.WriteInt32(l, HauteurMax, 3000);
+            traite = true;
+            return IntPtr.Zero;
         }
 
         /// <summary>Laisse le temps aux lectures faites derrière d'arriver à l'écran.</summary>

@@ -19,10 +19,11 @@ namespace Taniere.Essais
         {
             var texte = new StringBuilder();
             var moi = Process.GetCurrentProcess();
+            long vrai = 0;
             void Peser(string quoi)
             {
                 moi.Refresh();
-                var vrai = Ordinateur.Processus().First(p => p.Id == moi.Id).Octets;
+                vrai = Ordinateur.Processus().First(p => p.Id == moi.Id).Octets;
                 texte.AppendLine(string.Format("{0,-34} {1,4} Mo en mémoire, {2,4} Mo réservés, {3,3} Mo d’objets, {4,3} fils", quoi, vrai >> 20, moi.PrivateMemorySize64 >> 20, GC.GetTotalMemory(false) >> 20, moi.Threads.Count));
                 File.WriteAllText(fichier, texte.ToString(), Encoding.UTF8);
             }
@@ -59,11 +60,7 @@ namespace Taniere.Essais
             Passer(50);
             Balayer();
             Peser("Réduite, après un balayage");
-            f.Close();
-            Passer(20);
-            Balayer();
-            Peser("Fermée");
-            return 0;
+            return vrai < 100L << 20 ? 0 : 1; // une machine ARM en compte deux fois plus qu'un PC ordinaire
         }
     }
 }

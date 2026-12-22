@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
@@ -29,8 +30,10 @@ namespace Taniere.Systeme
             var barre = Barre;
             if (Coupe || barre == IntPtr.Zero) return Coupe;
             Natif.GetWindowThreadProcessId(barre, out var pid);
-            if (Ordinateur.Processus().FirstOrDefault(p => p.Id == pid)?.Nom.Equals("explorer.exe", StringComparison.OrdinalIgnoreCase) != true) return false;
-            if (Ordinateur.Fenetres().Any(f => f.Processus == pid && Precieuses.Contains(Ordinateur.Classe(f.Poignee)))) return false;
+            // Windows range parfois un dossier dans un second explorateur, à côté de celui du bureau.
+            var explorateurs = new HashSet<int>(Ordinateur.Processus().Where(p => p.Nom.Equals("explorer.exe", StringComparison.OrdinalIgnoreCase)).Select(p => p.Id));
+            if (!explorateurs.Contains(pid)) return false;
+            if (Ordinateur.Fenetres().Any(f => explorateurs.Contains(f.Processus) && Precieuses.Contains(Ordinateur.Classe(f.Poignee)))) return false;
             var moi = Assembly.GetExecutingAssembly().Location;
             using (Process.Start(new ProcessStartInfo(moi, "--garde " + Process.GetCurrentProcess().Id) { UseShellExecute = false })) { }
             Coupe = demande = true;

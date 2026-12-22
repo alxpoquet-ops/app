@@ -30,6 +30,7 @@ namespace Taniere.Interface
         private readonly Border cadreAnnonce;
         private readonly DispatcherTimer horloge = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         private readonly DispatcherTimer finAnnonce = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+        private readonly DispatcherTimer repos = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         private readonly Manette manette;
 
         public Reglages Reglages { get; private set; }
@@ -56,7 +57,7 @@ namespace Taniere.Interface
             UseLayoutRounding = true;
             FocusVisualStyle = null;
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-            PreparerDefilement(Resources);
+            Habiller(Resources);
 
             cadreAnnonce = new Border
             {
@@ -72,8 +73,9 @@ namespace Taniere.Interface
 
             SizeChanged += (_, __) => Agrandir();
             // Tanière ne travaille que lorsqu'on la regarde.
-            Activated += (_, __) => { Actualiser(); horloge.Start(); manette.Chercher(); if (PageActuelle == "Fichiers") Relire(); };
-            Deactivated += (_, __) => { horloge.Stop(); manette.Reposer(); };
+            Activated += (_, __) => { repos.Stop(); Actualiser(); horloge.Start(); manette.Chercher(); if (PageActuelle == "Fichiers") Relire(); };
+            Deactivated += (_, __) => { horloge.Stop(); manette.Reposer(); repos.Start(); };
+            repos.Tick += (_, __) => { repos.Stop(); RendreLaMemoire(); };
             horloge.Tick += (_, __) => { Actualiser(); manette.Chercher(); };
             finAnnonce.Tick += (_, __) => Taire();
             PreviewMouseDown += (_, __) => SetValue(AuxTouches, false);
@@ -91,6 +93,14 @@ namespace Taniere.Interface
                 Rechercher(e.Text);
             };
             AppliquerTaille();
+        }
+
+        /// <summary>Une fois quittée, Tanière rend tout de suite la mémoire des photos et des pages déjà vues, au lieu d'attendre.</summary>
+        private static void RendreLaMemoire()
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers(); // les images ne sont vraiment lâchées qu'ici
+            GC.Collect();
         }
 
         private void Agrandir()
