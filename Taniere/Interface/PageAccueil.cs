@@ -85,9 +85,7 @@ namespace Taniere.Interface
 
         private UIElement Tuile(Entree e)
         {
-            var nom = Texte(e.Nom, 18, Demi);
-            nom.TextWrapping = TextWrapping.Wrap;
-            nom.MaxHeight = 62;
+            var nom = SurDeuxLignes(Texte(e.Nom, 18, Demi));
             nom.VerticalAlignment = VerticalAlignment.Bottom;
             nom.HorizontalAlignment = HorizontalAlignment.Left;
             var contenu = new Grid();

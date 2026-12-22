@@ -492,7 +492,8 @@ public class CoeurTests
     {
         Assert.Equal("facture.pdf.exe", F("facture.pdf.exe").NomCourt);
         Assert.Equal("facture", F("facture.pdf").NomCourt);
-        Assert.Equal("Programme · 1er mai", Fichiers.Detail(F("x.lnk"), new DateTime(2026, 6, 1)));
+        Assert.Equal("Programme", Fichiers.Detail(F("x.lnk"), new DateTime(2026, 6, 1)));
+        Assert.Equal("3 Mo · 1er mai", Fichiers.Detail(F("a.jpg", 1), new DateTime(2026, 6, 1)));
         Assert.Equal("3 Mo · hier", Fichiers.Detail(F("a.JPG", 9), new DateTime(2026, 5, 10)));
         Assert.Equal("240 Ko · hier", Fichiers.Detail(new Element { Nom = "a.pdf", Genre = Genre.Document, Octets = 239 * 1024 + 5, Date = new DateTime(2026, 5, 9) }, new DateTime(2026, 5, 10)));
         Assert.Equal("0 Ko · hier", Fichiers.Detail(new Element { Nom = "a.txt", Genre = Genre.Document, Date = new DateTime(2026, 5, 9) }, new DateTime(2026, 5, 10)));

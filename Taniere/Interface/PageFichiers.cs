@@ -21,7 +21,8 @@ namespace Taniere.Interface
     /// </summary>
     internal sealed partial class Fenetre
     {
-        private const double LargeurCarreau = 172, HauteurCarreau = 190, EcartCarreau = 12, LargeurLieux = 264;
+        private const double LargeurCarreau = 172, HauteurImage = 112, EcartCarreau = 12, LargeurLieux = 264;
+        private static double HauteurCarreau => HauteurImage + 21 + Math.Round(61 * Math.Max(1, Echelle));
 
         private Endroit endroit;
         private string ici;
@@ -255,7 +256,7 @@ namespace Taniere.Interface
         private Button Carreau(Element f)
         {
             var choisi = choix.Contains(f.Chemin);
-            var cadre = new Border { Height = 112, CornerRadius = new CornerRadius(12, 12, 0, 0), Background = f.EstDossier ? Rien : Interface.Style.Ligne };
+            var cadre = new Border { Height = HauteurImage, CornerRadius = new CornerRadius(12, 12, 0, 0), Background = f.EstDossier ? Rien : Interface.Style.Ligne };
             var icone = Icones.Creer(IconeDe(f.Genre), f.EstDossier ? 84 : 48, f.EstDossier ? Bleu : Doux, f.EstDossier ? 1.3 : 1.6);
             icone.HorizontalAlignment = HorizontalAlignment.Center;
             icone.VerticalAlignment = VerticalAlignment.Center;
@@ -274,14 +275,11 @@ namespace Taniere.Interface
                     Width = 34, Height = 34, CornerRadius = new CornerRadius(17), Margin = new Thickness(8), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
                     Background = choisi ? Bleu : Voile, BorderBrush = Blanc, BorderThickness = new Thickness(2), Child = choisi ? Icones.Creer("coche", 20, Blanc, 3) : null
                 });
-            var nom = Texte(f.NomCourt, 16, Demi);
-            nom.TextWrapping = TextWrapping.Wrap;
+            var nom = SurDeuxLignes(Texte(f.NomCourt, 16, Demi));
             nom.VerticalAlignment = VerticalAlignment.Top;
-            nom.LineHeight = nom.FontSize * 1.25;
-            nom.MaxHeight = nom.LineHeight * 2 + 1;
             var detail = Texte(Fichiers.Detail(f, DateTime.Now), 14, Normal, Doux);
             DockPanel.SetDock(detail, Dock.Bottom);
-            var textes = new DockPanel { Margin = new Thickness(12, 8, 10, 9), Height = HauteurCarreau - 112 - 17 };
+            var textes = new DockPanel { Margin = new Thickness(12, 12, 10, 9), Height = HauteurCarreau - HauteurImage - 21 };
             textes.Children.Add(detail);
             textes.Children.Add(nom);
             var b = Bouton(Colonne(0, haut, textes), choisi ? Gris : Panneau, 12, () => { if (enChoix) Cocher(f); else OuvrirElement(f); }, f.Nom);

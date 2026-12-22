@@ -68,6 +68,16 @@ namespace Taniere.Interface
             VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
         };
 
+        /// <summary>Un nom sur deux lignes au plus. Les hauteurs de ligne sont entières, sinon l'arrondi de l'écran coupe dès la première.</summary>
+        public static TextBlock SurDeuxLignes(TextBlock t)
+        {
+            t.TextWrapping = TextWrapping.Wrap;
+            t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            t.LineHeight = Math.Round(t.FontSize * 1.25);
+            t.MaxHeight = t.LineHeight * 2 + 1;
+            return t;
+        }
+
         public static TextBlock Paragraphe(string t, double taille, Brush couleur = null)
         {
             var x = Texte(t, taille, FontWeights.Normal, couleur ?? Doux);

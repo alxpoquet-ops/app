@@ -84,10 +84,10 @@ namespace Taniere.Core
         public static string Detail(Element e, DateTime maintenant)
         {
             if (e.EstDossier) return "Dossier";
+            if (e.Genre == Genre.Programme) return "Programme";
             var d = e.Date.Date == maintenant.Date ? "aujourd’hui" : e.Date.Date == maintenant.Date.AddDays(-1) ? "hier"
                 : (e.Date.Day == 1 ? "1er" : e.Date.Day.ToString()) + e.Date.ToString(e.Date.Year == maintenant.Year ? " MMM" : " MMM yyyy", Fr);
-            var quoi = e.Genre == Genre.Programme ? "Programme" : e.Octets < 1000 << 10 ? (e.Octets + 1023) / 1024 + " Ko" : Memoire.Taille(e.Octets);
-            return quoi + " · " + d;
+            return (e.Octets < 1000 << 10 ? (e.Octets + 1023) / 1024 + " Ko" : Memoire.Taille(e.Octets)) + " · " + d;
         }
 
         /// <summary>Rend ce qui ne va pas dans un nom choisi à la main, ou null s'il est bon.</summary>

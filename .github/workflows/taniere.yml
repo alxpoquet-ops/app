@@ -31,7 +31,6 @@ jobs:
         if: matrix.partie != 'parcours'
         run: dotnet build Taniere -c Release -p:Essai=true -o essai
       - name: Faux jeux et dossier partagé
-        if: matrix.partie != 'photos'
         shell: powershell
         run: essais/preparer.ps1
       - name: Contrôles sur Windows
@@ -51,6 +50,7 @@ jobs:
           $p = Start-Process essai/Taniere.exe -ArgumentList '--peser',"$PWD\poids.txt" -PassThru
           $fini = $p.WaitForExit(90000)
           Get-Content poids.txt -Encoding utf8
+          if (Test-Path $env:APPDATA/Taniere/journal.txt) { '--- journal'; Get-Content $env:APPDATA/Taniere/journal.txt -Encoding utf8 }
           if (-not $fini) { $p.Kill(); throw 'Pesée trop longue' }
           if ($p.ExitCode -ne 0) { exit 1 }
       - name: Photos des écrans

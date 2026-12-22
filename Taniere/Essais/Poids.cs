@@ -40,7 +40,7 @@ namespace Taniere.Essais
             Peser("Fenêtre vide plein écran");
             Interface.Style.ChargerPolice();
             var f = new Fenetre(Path.Combine(Path.GetTempPath(), "poids-essai.json"), new Reglages { Accueilli = true }) { WindowState = WindowState.Maximized };
-            void Toucher(string nom) => Fenetre.Retrouver((DependencyObject)f.Content, nom).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            void Toucher(string nom) => (Fenetre.Retrouver((DependencyObject)f.Content, nom) ?? throw new InvalidOperationException("Bouton introuvable : " + nom)).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             f.Show();
             nue.Close();
             Passer(40);
@@ -56,7 +56,7 @@ namespace Taniere.Essais
                 Passer(p == "Réglages" ? 200 : 100);
                 Peser(p);
                 if (p != "Fichiers") continue;
-                Toucher("Essai 1.jpg");
+                Toucher("Debout.jpg");
                 Passer(100);
                 Peser("Une photo en grand");
                 Toucher("Fermer la photo");
