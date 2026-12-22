@@ -171,9 +171,9 @@ namespace Taniere.Interface
         {
             bas = "Rien n’est fermé sans que tu l’aies choisi ici. Un programme qui a un travail à enregistrer pose sa question avant. Le jeu lui-même n’est jamais touché.";
             if (derriere == null) LireDerriere();
-            var jeux = new HashSet<string>(Reglages.Entrees.Where(e => e.EstJeu).SelectMany(e => e.Processus).Select(Memoire.Famille));
+            var jeux = new HashSet<string>(Reglages.Entrees.Where(e => e.EstJeu).SelectMany(Memoire.ProgrammesDe));
             var noms = new Dictionary<string, string>();
-            foreach (var o in ouverts.Where(o => o.Cible.Length == 0 && !Memoire.EstLanceur(o) && o.Processus != "explorer" && !jeux.Contains(o.Processus))) noms[o.Processus] = o.Nom;
+            foreach (var o in ouverts.Where(o => o.Cible.Length == 0 && !Memoire.EstLanceur(o) && o.Processus != "explorer" && Memoire.BoutonDe(o, Reglages.Entrees)?.EstJeu != true)) noms[o.Processus] = o.Nom;
             foreach (var p in (derriere ?? new List<ArrierePlan.Programme>()).Where(p => p.Sorte == Sorte.Libre && p.Octets > 20L << 20 && !jeux.Contains(p.Famille)))
                 if (!noms.ContainsKey(p.Famille)) noms[p.Famille] = p.Nom;
             foreach (var f in Reglages.ArreterAvantJeu.Where(f => !noms.ContainsKey(f))) noms[f] = Ordinateur.NomLisible(f, 0, char.ToUpper(f[0]) + f.Substring(1));

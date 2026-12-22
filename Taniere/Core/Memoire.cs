@@ -156,6 +156,14 @@ namespace Taniere.Core
             return site.Length > 2 && Catalogue.Simplifier(titre).Contains(site);
         }
 
+        /// <summary>Les programmes connus d'un bouton : ceux du catalogue ou déjà vus, et le fichier donné par la boutique.</summary>
+        public static IEnumerable<string> ProgrammesDe(Entree e)
+        {
+            var fichier = e.Cible.StartsWith("fichier:") ? e.Cible.Substring(8) : e.Programme;
+            var exe = fichier.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? new[] { fichier.Split('\\', '/').Last() } : new string[0];
+            return e.Processus.Concat(exe).Select(Famille);
+        }
+
         /// <summary>Le logiciel ouvert qui correspond à un bouton, ou null.</summary>
         public static LogicielOuvert Trouver(Entree e, IEnumerable<LogicielOuvert> ouverts)
         {
@@ -165,15 +173,9 @@ namespace Taniere.Core
             // « Internet » sans Chrome : c'est le navigateur habituel de la personne.
             if (e.EstWeb) return liste.FirstOrDefault(x => EstNavigateur(x.Processus));
             // Le jeu passe avant son lanceur, qui reste souvent ouvert derrière.
-            foreach (var f in e.Processus.Select(Famille).OrderBy(p => Lanceurs.Contains(p) ? 1 : 0))
+            foreach (var f in ProgrammesDe(e).OrderBy(p => Lanceurs.Contains(p) ? 1 : 0))
             {
                 var l = liste.FirstOrDefault(x => x.Processus == f);
-                if (l != null) return l;
-            }
-            var exe = (e.Cible.StartsWith("fichier:") ? e.Cible.Substring(8) : e.Programme).Split('\\', '/').Last();
-            if (exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
-            {
-                var l = liste.FirstOrDefault(x => x.Processus == Famille(exe));
                 if (l != null) return l;
             }
             if (e.Processus.Count > 0 || e.Cible.StartsWith("dossier:")) return null;
@@ -230,7 +232,7 @@ namespace Taniere.Core
         public static string Deviner(IEnumerable<LogicielOuvert> avant, IEnumerable<LogicielOuvert> maintenant, IEnumerable<Entree> entrees)
         {
             var exclus = new HashSet<string>(avant.Select(o => o.Processus));
-            exclus.UnionWith(entrees.SelectMany(e => e.Processus).Select(Famille));
+            exclus.UnionWith(entrees.SelectMany(ProgrammesDe));
             var c = maintenant.Where(o => o.Cible.Length == 0 && o.Fenetres.Count > 0 && !exclus.Contains(o.Processus) && !EstNavigateur(o.Processus) &&
                 !Lanceurs.Contains(o.Processus) && o.Processus != "explorer" && o.Octets > 300L << 20).OrderByDescending(o => o.Octets).FirstOrDefault();
             return c?.Processus;

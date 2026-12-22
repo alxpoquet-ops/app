@@ -47,7 +47,7 @@ namespace Taniere.Systeme
         /// </summary>
         public async Task<LogicielOuvert> Preparer(Entree jeu, List<LogicielOuvert> ouverts)
         {
-            var besoin = new HashSet<string>(jeu.Processus.Select(Memoire.Famille)) { Memoire.LanceurDe(jeu) ?? "" };
+            var besoin = new HashSet<string>(Memoire.ProgrammesDe(jeu)) { Memoire.LanceurDe(jeu) ?? "" };
             var attentes = await Task.WhenAll(reglages.ArreterAvantJeu.Where(f => !besoin.Contains(f)).Select(f => Ecarter(f, ouverts)));
             return attentes.FirstOrDefault(o => o != null);
         }

@@ -310,7 +310,9 @@ public class CoeurTests
     {
         var o = new[] { new LogicielOuvert { Processus = "celeste", Nom = "xyz", Fenetres = { new FenetreVue { Titre = "autre" } } } };
         Assert.NotNull(Memoire.Trouver(new Entree { Nom = "Mon jeu", Cible = @"fichier:C:\Jeux\Celeste.exe" }, o));
-        Assert.NotNull(Memoire.Trouver(new Entree { Nom = "Mon jeu", Cible = @"fichier:C:\Jeux\Celeste.exe", Processus = { "autre" } }, o));
+        var deux = new Entree { Nom = "Mon jeu", Cible = @"fichier:C:\Jeux\Celeste.exe", Processus = { "autre" } };
+        Assert.Equal(new[] { "autre", "celeste" }, Memoire.ProgrammesDe(deux));
+        Assert.NotNull(Memoire.Trouver(deux, o));
         Assert.Null(Memoire.Trouver(new Entree { Nom = "Mon jeu", Cible = @"fichier:C:\Jeux\autre.lnk" }, o));
     }
 
