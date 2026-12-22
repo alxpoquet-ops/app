@@ -49,9 +49,9 @@ function Titre($h) { $t = New-Object Text.StringBuilder 300; [Essai.Win]::GetWin
 function Devant { Titre ([Essai.Win]::GetForegroundWindow()) }
 # Un vrai clic de souris au milieu du bouton : s'il est caché par autre chose, l'essai échoue.
 function Cliquer($nom, $titre = 'Tanière', $genre = 'Button', [switch]$Droit) {
-  $b = Attendre "bouton « $nom »" { $e = Element $nom $genre $titre; if ($e -and $e.Current.IsEnabled -and -not $e.Current.IsOffscreen) { $e } }
   Revenir
-  $r = $b.Current.BoundingRectangle
+  # Une page redessinée entre-temps rend un bouton sans taille : on cherche alors le nouveau.
+  $r = Attendre "bouton « $nom »" { $e = Element $nom $genre $titre; if ($e -and $e.Current.IsEnabled -and -not $e.Current.IsOffscreen) { $c = $e.Current.BoundingRectangle; if ($c.Width -gt 0) { $c } } }
   [Essai.Win]::SetCursorPos($r.X + $r.Width / 2, $r.Y + $r.Height / 2) | Out-Null
   Start-Sleep -Milliseconds 80
   $bas, $haut = if ($Droit) { 8, 16 } else { 2, 4 }
@@ -63,7 +63,7 @@ function Touche($t) { [Essai.Win]::keybd_event($t, 0, 0, 0); [Essai.Win]::keybd_
 function Attendre-Devant { Attendre 'Tanière devant' { (Devant) -like '*Tanière*' } | Out-Null }
 # Ouvrir Tanière une seconde fois ramène la première à son accueil.
 function Relancer { Start-Process $Exe -Wait; Attendre-Devant }
-function Revenir { if ((Devant) -notlike '*Tanière*') { [Essai.Win]::SetForegroundWindow((Taniere)[0].MainWindowHandle) | Out-Null; Attendre-Devant } }
+function Revenir { if ((Devant) -notlike '*Tanière*') { $t = Attendre 'Tanière' { Taniere }; [Essai.Win]::SetForegroundWindow(@($t)[0].MainWindowHandle) | Out-Null; Attendre-Devant } }
 function Exiger($vrai, $quoi) { if (-not $vrai) { throw $quoi } }
 function Taniere { @(Get-Process Taniere -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0) }
 # La mémoire que montre le Gestionnaire des tâches, en Mo.
@@ -90,9 +90,11 @@ if (-not [Essai.Win]::SystemParametersInfo(0x2001, 0, [IntPtr]::Zero, 0)) { '   
 # Windows note chaque programme lancé, et par qui : la dernière étape vérifie que Tanière n'a rien lancé d'elle-même.
 Register-WmiEvent -Query 'SELECT * FROM Win32_ProcessStartTrace' -SourceIdentifier Departs
 Ecarter
+$lancee = Get-Date
 Start-Process $Exe
 Etape 'Premier jour' {
-  Attendre 'la fenêtre' { Fenetre } 40 | Out-Null
+  Attendre 'la fenêtre' { Taniere } 90 | Out-Null
+  "      Fenêtre vue après $([math]::Round(((Get-Date) - $lancee).TotalSeconds, 1)) s"
   Attendre 'la bienvenue' { Element 'Juste essayer' 'Button' } 40 | Out-Null
   if ((Devant) -ne 'Tanière') { "      Devant au départ : $(Devant)"; Ecarter; Revenir; Start-Sleep 1 }
   Photo 'bienvenue'

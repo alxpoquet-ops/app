@@ -77,8 +77,11 @@ namespace Taniere.Essais
                 Toucher("Téléphone");
                 Passer(50);
                 var zone = Tous(f).OfType<ScrollViewer>().OrderByDescending(z => z.ScrollableHeight).First();
-                for (double y = 0; y < zone.ScrollableHeight + zone.ViewportHeight; y += zone.ViewportHeight) { zone.ScrollToVerticalOffset(y); Passer(12); }
-                Peser("Un dossier de 300 photos parcouru");
+                foreach (var tour in new[] { "Un dossier de 300 photos parcouru", "  une seconde fois" })
+                {
+                    for (double y = 0; y < zone.ScrollableHeight + zone.ViewportHeight; y += zone.ViewportHeight) { zone.ScrollToVerticalOffset(y); Passer(8); }
+                    Peser(tour);
+                }
             }
             Balayer();
             Peser("  après un balayage");

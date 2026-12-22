@@ -95,7 +95,7 @@ namespace Taniere.Interface
             AppliquerTaille();
         }
 
-        /// <summary>Une fois quittée, Tanière rend tout de suite la mémoire des photos et des pages déjà vues, au lieu d'attendre.</summary>
+        /// <summary>Rend tout de suite la mémoire des photos et des pages déjà vues, au lieu d'attendre : quelques millièmes de seconde.</summary>
         private static void RendreLaMemoire()
         {
             GC.Collect();

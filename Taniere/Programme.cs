@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -12,9 +13,12 @@ namespace Taniere
 {
     internal static class Programme
     {
+        private static DateTime debut;
+
         [STAThread]
         private static int Main(string[] args)
         {
+            debut = DateTime.Now;
             AppDomain.CurrentDomain.UnhandledException += (_, e) => Journal.Noter("Arrêt imprévu", e.ExceptionObject as Exception);
 #if ESSAI
             if (args.Length == 2 && args[0] == "--captures") return Essais.Captures.Faire(args[1]);
@@ -77,6 +81,12 @@ namespace Taniere
             var volet = new Volet(f);
             if (!volet.Ecouter()) { Volet.Touches = "le raccourci (déjà pris par un autre logiciel)"; Journal.Noter("Raccourci du volet refusé"); }
             f.Loaded += (_, __) => f.Commencer(lus == null);
+            // De quoi savoir, sur un PC lent, si l'attente vient de Windows et de l'antivirus ou de Tanière.
+            f.ContentRendered += (_, __) =>
+            {
+                var clic = Process.GetCurrentProcess().StartTime;
+                Journal.Noter(string.Format("Tanière {0} à l’écran en {1:0.0} s, dont {2:0.0} s avant de commencer", Installation.Version, (DateTime.Now - clic).TotalSeconds, (debut - clic).TotalSeconds));
+            };
 
             var veille = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
             veille.Tick += async (_, __) =>

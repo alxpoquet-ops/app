@@ -295,6 +295,8 @@ namespace Taniere.Interface
             return b;
         }
 
+        private static int apercus;
+
         private static async void Vignette(Button b, Border cadre, FrameworkElement icone, Element f)
         {
             var visible = new TaskCompletionSource<bool>();
@@ -307,6 +309,8 @@ namespace Taniere.Interface
             if (plein) cadre.Background = new ImageBrush(s) { Stretch = Stretch.UniformToFill };
             else cadre.Child = new Image { Source = s, Margin = new Thickness(0, 12, 0, 12), Stretch = Stretch.Uniform };
             icone.Visibility = Visibility.Collapsed;
+            // Ceux qui sont sortis de l'écran attendraient longtemps qu'on les lâche : un dossier de 3000 photos prendrait 500 Mo.
+            if (++apercus % 64 == 0) _ = b.Dispatcher.InvokeAsync(RendreLaMemoire, DispatcherPriority.ContextIdle);
         }
 
         // ---- Ouvrir
@@ -566,7 +570,7 @@ namespace Taniere.Interface
             var largeur = (int)Math.Max(1024, ActualWidth * (PresentationSource.FromVisual(this)?.CompositionTarget.TransformToDevice.M11 ?? 1));
             // Windows sait lire des formats que Tanière ne connaît pas : on prend son aperçu en secours.
             var s = await Logiciels.Photo(f.Chemin, largeur) ?? await Logiciels.Miniature(f.Chemin, 1024, Genre.Photo, () => vue == f);
-            if (photo == null || vue != f) return;
+            if (photo == null || s == null && vue != f) return;
             image.Source = s;
             if (s == null) legende.Text = f.NomCourt + " ne s’affiche pas";
             // Une photo pèse 8 Mo ou plus : celle d'avant est lâchée dès que la nouvelle est à l'écran, au lieu de s'empiler.
@@ -589,6 +593,7 @@ namespace Taniere.Interface
             page.IsEnabled = haut.IsEnabled = true;
             if (vue == null || !(Retrouver(page, vue.Nom)?.Focus() ?? false)) Focus();
             vue = null;
+            _ = Dispatcher.InvokeAsync(RendreLaMemoire, DispatcherPriority.ContextIdle);
         }
     }
 }
