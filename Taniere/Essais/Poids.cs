@@ -59,6 +59,11 @@ namespace Taniere.Essais
                 Toucher("Debout.jpg");
                 Passer(100);
                 Peser("Une photo en grand");
+                foreach (var tour in new[] { "  et 26 autres photos", "  et encore 26" })
+                {
+                    for (var i = 0; i < 26; i++) { Toucher("Photo suivante"); Passer(8); }
+                    Peser(tour);
+                }
                 Toucher("Fermer la photo");
                 Balayer();
                 Peser("  refermée, après un balayage");
@@ -69,7 +74,9 @@ namespace Taniere.Essais
             Passer(50);
             Balayer();
             Peser("Réduite, après un balayage");
-            return vrai < 100L << 20 ? 0 : 1; // une machine ARM en compte deux fois plus qu'un PC ordinaire
+            // Une machine ARM traduit le programme au passage : il lui en faut deux fois plus qu'à un PC ordinaire.
+            var arm = (Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER") ?? "").StartsWith("ARM");
+            return vrai >> 20 < (arm ? 150 : 90) ? 0 : 1;
         }
     }
 }

@@ -170,7 +170,21 @@ namespace Taniere.Interface
             Actualiser();
         }
 
+        private bool enDessin, aRefaire;
+
         private void DessinerPage()
+        {
+            // Une lecture très rapide peut finir pendant le dessin : la page est alors refaite après, jamais deux pages l'une sur l'autre.
+            if (enDessin) { aRefaire = true; return; }
+            enDessin = true;
+            try
+            {
+                do { aRefaire = false; Dessiner(); } while (aRefaire);
+            }
+            finally { enDessin = false; }
+        }
+
+        private void Dessiner()
         {
             var repere = Keyboard.FocusedElement is FrameworkElement f ? AutomationProperties.GetName(f) : null;
             page.Children.Clear();
