@@ -1,110 +1,10 @@
 ﻿# Se sert de la vraie Tanière comme une personne : souris, clavier, et l'écran pris en photo à chaque étape.
 param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$Photos)
-$ErrorActionPreference = 'Stop'
-if (-not $env:GITHUB_ACTIONS) { throw 'Réservé aux machines d''essai de GitHub' }
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
-Add-Type -Namespace Essai -Name Win -MemberDefinition @'
-[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
-[DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, IntPtr e);
-[DllImport("user32.dll")] public static extern void keybd_event(byte t, byte s, int f, IntPtr e);
-[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
-[DllImport("user32.dll")] public static extern bool SystemParametersInfo(int a, int b, IntPtr c, int d);
-[DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
-[DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int c);
-[DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(long p);
-[DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr h, int g);
-[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder t, int n);
-'@
-$A = [Windows.Automation.AutomationElement]
-$donnees = "$env:APPDATA\Taniere"
-$installee = "$env:LOCALAPPDATA\Programs\Taniere\Taniere.exe"
-New-Item -ItemType Directory -Force $Photos | Out-Null
-$script:n = 0
-$script:rates = 0
-
-function Photo($nom) {
-  $script:n++
-  $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
-  $i = New-Object Drawing.Bitmap $b.Width, $b.Height
-  $g = [Drawing.Graphics]::FromImage($i)
-  $g.CopyFromScreen(0, 0, 0, 0, $i.Size)
-  $i.Save(('{0}\{1:00}-{2}.png' -f $Photos, $script:n, $nom)); $g.Dispose(); $i.Dispose()
-}
-function Attendre([string]$quoi, [scriptblock]$f, [int]$s = 20) {
-  $fin = (Get-Date).AddSeconds($s)
-  while ((Get-Date) -lt $fin) { $r = & $f; if ($r) { return $r }; Start-Sleep -Milliseconds 200 }
-  throw "Rien vu : $quoi"
-}
-function Est($quoi, $valeur) { New-Object Windows.Automation.PropertyCondition ($A::"${quoi}Property"), $valeur }
-function Fenetre($titre = 'Tanière') { $A::RootElement.FindFirst('Children', (Est Name $titre)) }
-# Derrière une question, la page garde ses boutons, éteints : celui qu'on peut toucher passe en premier.
-function Element($nom, $genre, $titre = 'Tanière') {
-  $f = Fenetre $titre
-  if (-not $f) { return $null }
-  $c = Est Name $nom
-  if ($genre) { $c = New-Object Windows.Automation.AndCondition $c, (Est ControlType ([Windows.Automation.ControlType]::$genre)) }
-  $f.FindAll('Descendants', $c) | Sort-Object { -not $_.Current.IsEnabled } | Select-Object -First 1
-}
-# Un bouton dont on ne connaît que le début du nom, comme « Ouvert (2) ».
-function Bouton($modele) { (Fenetre).FindAll('Descendants', (Est ControlType ([Windows.Automation.ControlType]::Button))) | Where-Object { $_.Current.Name -match $modele } | Select-Object -First 1 }
-function Titre($h) { $t = New-Object Text.StringBuilder 300; [Essai.Win]::GetWindowText($h, $t, 300) | Out-Null; $t.ToString() }
-function Devant { Titre ([Essai.Win]::GetForegroundWindow()) }
-# La fenêtre qui recevrait le clic à cet endroit de l'écran.
-function Dessous([int]$x, [int]$y) { Titre ([Essai.Win]::GetAncestor([Essai.Win]::WindowFromPoint(([long]$y -shl 32) -bor [long]$x), 2)) }
-# Un vrai clic de souris au milieu du bouton : s'il est caché par autre chose, l'essai échoue.
-function Cliquer($nom, $titre = 'Tanière', $genre = 'Button', [switch]$Droit) {
-  # Une fenêtre étrangère peut surgir juste à ce moment : une personne la verrait, et ne cliquerait pas dedans.
-  Attendre "« $nom » sous la souris" {
-    Revenir
-    # Une page redessinée entre-temps rend un bouton sans taille : on cherche alors le nouveau.
-    $r = Attendre "bouton « $nom »" { $e = Element $nom $genre $titre; if ($e -and $e.Current.IsEnabled -and -not $e.Current.IsOffscreen) { $c = $e.Current.BoundingRectangle; if ($c.Width -gt 0) { $c } } }
-    $x = [int]($r.X + $r.Width / 2); $y = [int]($r.Y + $r.Height / 2)
-    [Essai.Win]::SetCursorPos($x, $y) | Out-Null
-    Start-Sleep -Milliseconds 80
-    (Dessous $x $y) -like '*Tanière*'
-  } | Out-Null
-  $bas, $haut = if ($Droit) { 8, 16 } else { 2, 4 }
-  [Essai.Win]::mouse_event($bas, 0, 0, 0, 0); Start-Sleep -Milliseconds 40; [Essai.Win]::mouse_event($haut, 0, 0, 0, 0)
-  Start-Sleep -Milliseconds 600
-}
-function Taper($t) { Revenir; [Windows.Forms.SendKeys]::SendWait($t); Start-Sleep -Milliseconds 500 }
-function Touche($t) { [Essai.Win]::keybd_event($t, 0, 0, 0); [Essai.Win]::keybd_event($t, 0, 2, 0) }
-function Attendre-Devant { Attendre 'Tanière devant' { Reduire-Intrus; (Devant) -like '*Tanière*' } | Out-Null }
-# La machine Windows 11 ouvre d'elle-même une fenêtre « wsl » par-dessus tout, n'importe quand : on la réduit et on rend la place.
-function Reduire-Intrus {
-  $h = [Essai.Win]::GetForegroundWindow()
-  if ((Titre $h) -notlike '*wsl.exe*') { return }
-  '      Fenêtre « wsl » de la machine réduite' | Out-Host
-  [Essai.Win]::ShowWindowAsync($h, 6) | Out-Null; Start-Sleep -Milliseconds 300
-  $t = @(Taniere); if ($t.Count) { [Essai.Win]::SetForegroundWindow($t[0].MainWindowHandle) | Out-Null; Start-Sleep -Milliseconds 200 }
-}
-# Ouvrir Tanière une seconde fois ramène la première à son accueil.
-function Relancer { Start-Process $Exe -Wait; Attendre-Devant }
-function Revenir { if ((Devant) -notlike '*Tanière*') { $t = Attendre 'Tanière' { Taniere }; [Essai.Win]::SetForegroundWindow(@($t)[0].MainWindowHandle) | Out-Null; Attendre-Devant } }
-function Exiger($vrai, $quoi) { if (-not $vrai) { throw $quoi } }
-function Taniere { @(Get-Process Taniere -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0) }
-# La mémoire que montre le Gestionnaire des tâches, en Mo.
-function Poids { $p = Taniere | Select-Object -First 1; if ($p) { [int]((Get-CimInstance Win32_PerfRawData_PerfProc_Process -Filter "IDProcess=$($p.Id)" -ErrorAction SilentlyContinue).WorkingSetPrivate / 1MB) } }
-# La première fois, Windows 11 pose ses propres questions en plein écran et ouvre son menu Démarrer, par-dessus tout.
-function Ecarter {
-  Get-Process WWAHost -ErrorAction SilentlyContinue | Stop-Process -Force
-  if ((Devant) -in 'Search', 'Start') { Touche 0x1B; Start-Sleep 1 }
-}
-function Etape($nom, [scriptblock]$f) {
-  try {
-    Ecarter
-    # Chaque étape part de Tanière devant, pour que la panne d'une étape n'en entraîne pas d'autres.
-    if (Taniere) { Relancer }
-    & $f
-    "OK    $nom ($(Poids) Mo)"
-  }
-  catch { $script:rates++; "RATÉ  $nom : $($_.Exception.Message) (ligne $($_.InvocationInfo.ScriptLineNumber)) ; devant : $(Devant)"; Photo "echec-$nom"; try { if (Taniere) { Taper '{ESC}' } } catch { } }
-}
+. "$PSScriptRoot\outils.ps1"
+# Chaque étape part de Tanière devant, pour que la panne d'une étape n'en entraîne pas d'autres.
+function Partir { if (Taniere) { Relancer } }
 
 if (Test-Path $donnees) { Remove-Item $donnees -Recurse -Force }
-# Windows ne laisse passer devant qu'un programme ouvert d'un vrai clic. Ici c'est le script qui l'ouvre : on lève ce verrou.
-if (-not [Essai.Win]::SystemParametersInfo(0x2001, 0, [IntPtr]::Zero, 0)) { '      Le verrou de Windows est resté' }
 # Windows note chaque programme lancé, et par qui : la dernière étape vérifie que Tanière n'a rien lancé d'elle-même.
 $noms = @{}; Get-Process | ForEach-Object { $noms[$_.Id] = $_.ProcessName + '.exe' }
 Register-WmiEvent -Query 'SELECT * FROM Win32_ProcessStartTrace' -SourceIdentifier Departs
@@ -133,8 +33,9 @@ Etape 'Chercher en tapant' {
   Start-Sleep 1
   Photo 'recherche'
   Taper '{ENTER}'
-  Attendre 'la table des caractères' { Get-Process charmap -ErrorAction SilentlyContinue } | Out-Null
-  Start-Sleep 2
+  # Sa fenêtre peut venir bien après : si l'on revient avant elle, elle passe par-dessus Tanière.
+  Attendre 'la table des caractères' { (Get-Process charmap -ErrorAction SilentlyContinue).MainWindowHandle -gt 0 } 40 | Out-Null
+  Start-Sleep 1
   Photo 'charmap-devant'
   Relancer
   Exiger ((Taniere).Count -eq 1) 'deux Tanière à la fois'
@@ -168,6 +69,14 @@ Etape 'Modifier un bouton' {
   Taper '{ESC}'
   Exiger (-not (Element 'Enregistrer' 'Button')) 'Échap ne ferme pas'
 }
+Etape 'Un jeu, d''un double-clic' {
+  Cliquer 'Essai GOG' -Double
+  Attendre 'le jeu' { Get-Process jeu-essai -ErrorAction SilentlyContinue } 40 | Out-Null
+  Start-Sleep 2
+  Photo 'jeu'
+  Exiger (@(Get-Process jeu-essai).Count -eq 1) 'le jeu est ouvert deux fois'
+  Get-Process jeu-essai | Stop-Process
+}
 Etape 'Fichiers et photos' {
   Cliquer 'Fichiers'
   Attendre 'une photo' { Element 'Essai 1.jpg' 'Button' } | Out-Null
@@ -184,6 +93,12 @@ Etape 'Fichiers et photos' {
   Attendre 'la plage' { Element 'Plage.jpg' 'Button' } | Out-Null
   Taper '{ESC}'
   Attendre 'le retour' { Element 'Debout.jpg' 'Button' } | Out-Null
+  # Le deuxième clic tombe sur la première photo du dossier qui vient de s'ouvrir.
+  Cliquer 'Téléphone' -Double
+  Attendre 'les photos du téléphone' { Bouton '^IMG_' } | Out-Null
+  Start-Sleep 1
+  Photo 'double-clic'
+  Exiger (-not (Element 'Fermer la photo' 'Button')) 'le double-clic a ouvert le dossier, puis une photo'
 }
 Etape 'Dossier partagé' {
   Cliquer 'Fichiers'
@@ -203,7 +118,7 @@ Etape 'Dossier partagé' {
   Attendre 'le nouveau dossier' { Element 'Noël 2026' 'Button' } | Out-Null
   Exiger (Test-Path "$env:TANIERE_ESSAIS\partage\Noël 2026") 'dossier non créé'
   Cliquer 'Choisir'
-  Cliquer 'bonjour.txt'
+  Cliquer 'bonjour.txt' -Double # choisi une fois, pas choisi puis laissé
   Cliquer 'Copier vers…'
   Attendre 'la question' { Element 'Un autre dossier' 'Button' } | Out-Null
   Cliquer 'Documents'
@@ -285,7 +200,7 @@ Etape 'Rien lancé en cachette' {
   $repris = @($departs | Where-Object { $_.Parent -notlike 'Taniere*' -and $noms[$_.De] -like 'Taniere*' })
   foreach ($r in $repris) { "      $($r.Heure) $($r.Nom), lancé par $($r.Parent) dont le numéro $($r.De) a ensuite été donné à Tanière" }
   $departs | Where-Object Nom -eq 'wsl.exe' | Group-Object Parent | ForEach-Object { "      wsl.exe x$($_.Count) : lancé par $($_.Name)" }
-  $surprise = @($elle | Where-Object Nom -notin 'Taniere.exe', 'charmap.exe', 'chrome.exe', 'msedge.exe')
+  $surprise = @($elle | Where-Object Nom -notin 'Taniere.exe', 'charmap.exe', 'chrome.exe', 'msedge.exe', 'jeu-essai.exe')
   foreach ($x in $surprise) { "      $($x.Heure) $($x.Nom) n° $($x.Numero), lancé par $($x.Parent) n° $($x.De)" }
   Exiger ($surprise.Count -eq 0) "inattendu : $($surprise.Nom -join ', ')"
 }

@@ -12,12 +12,12 @@ jobs:
       matrix:
         # windows-latest est un Windows Server ; windows-11-arm est un vrai Windows 11.
         machine: [windows-latest, windows-11-arm]
-        # Trois essais indépendants, lancés en même temps sur des machines séparées.
-        partie: [controles, photos, parcours]
+        # Quatre essais indépendants, lancés en même temps sur des machines séparées.
+        partie: [controles, photos, parcours, maj]
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 20
     # Un essai raté reste rouge dans la liste, mais l'ensemble passe : sinon GitHub envoie un courriel à chaque fois.
-    # Il faut donc lire les six résultats un par un, jamais seulement celui de l'ensemble.
+    # Il faut donc lire les huit résultats un par un, jamais seulement celui de l'ensemble.
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
@@ -28,10 +28,19 @@ jobs:
         if: matrix.partie == 'controles'
         run: dotnet test Taniere.Tests
       - name: Le programme livré
-        if: matrix.partie == 'parcours'
+        if: matrix.partie == 'parcours' || matrix.partie == 'maj'
         run: dotnet build Taniere -c Release
+      - name: Les anciennes versions, telles qu’elles ont été données
+        if: matrix.partie == 'maj'
+        shell: pwsh
+        run: |
+          foreach ($v in @('v0.1.0', 'fe6e0b58f9507d07b6f8d783a9a8ae48f1928f88'), @('v0.2.0', '5449b806a5705c6b91705d20ef5779668df52ed8')) {
+            git fetch -q --depth 1 origin $v[1]
+            git worktree add -q --detach "../$($v[0])" $v[1]
+            dotnet build "../$($v[0])/Taniere" -c Release -v q
+          }
       - name: Le même, avec les contrôles automatiques
-        if: matrix.partie != 'parcours'
+        if: matrix.partie == 'controles' || matrix.partie == 'photos'
         run: dotnet build Taniere -c Release -p:Essai=true -o essai
       - name: Faux jeux et dossier partagé
         shell: powershell
@@ -68,6 +77,13 @@ jobs:
         if: matrix.partie == 'parcours'
         shell: powershell
         run: essais/parcours.ps1 -Exe "$PWD\Taniere\bin\Release\net48\Taniere.exe" -Photos "$PWD\parcours"
+      - name: D’une ancienne version à celle-ci
+        if: matrix.partie == 'maj'
+        shell: powershell
+        run: |
+          $v = "Taniere\bin\Release\net48\Taniere.exe"
+          $la = Split-Path $PWD
+          essais/mise-a-jour.ps1 -Exe "$PWD\$v" -Photos "$PWD\parcours" -Premiere "$la\v0.1.0\$v" -Precedente "$la\v0.2.0\$v"
       - name: Antivirus de Windows
         if: matrix.partie == 'parcours' && always()
         shell: pwsh
