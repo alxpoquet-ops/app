@@ -1,11 +1,15 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using System.Threading;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Taniere.Core;
 using Taniere.Interface;
@@ -59,14 +63,22 @@ namespace Taniere.Essais
                 Toucher("Debout.jpg");
                 Passer(100);
                 Peser("Une photo en grand");
+                var vues = new List<WeakReference>();
                 foreach (var tour in new[] { "  et 26 autres photos", "  et encore 26" })
                 {
-                    for (var i = 0; i < 26; i++) { Toucher("Photo suivante"); Passer(8); }
+                    for (var i = 0; i < 26; i++) { Toucher("Photo suivante"); Passer(8); Retenir(vues, f); }
                     Peser(tour);
+                    texte.AppendLine("      dont " + vues.Count(v => v.IsAlive) + " photos encore tenues sur " + vues.Count);
                 }
                 Toucher("Fermer la photo");
+                Passer(20);
                 Balayer();
                 Peser("  refermée, après un balayage");
+                Toucher("Téléphone");
+                Passer(50);
+                var zone = Tous(f).OfType<ScrollViewer>().OrderByDescending(z => z.ScrollableHeight).First();
+                for (double y = 0; y < zone.ScrollableHeight + zone.ViewportHeight; y += zone.ViewportHeight) { zone.ScrollToVerticalOffset(y); Passer(12); }
+                Peser("Un dossier de 300 photos parcouru");
             }
             Balayer();
             Peser("  après un balayage");
@@ -77,6 +89,16 @@ namespace Taniere.Essais
             // Une machine ARM traduit le programme au passage : il lui en faut deux fois plus qu'à un PC ordinaire.
             var arm = (Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER") ?? "").StartsWith("ARM");
             return vrai >> 20 < (arm ? 150 : 90) ? 0 : 1;
+        }
+
+        private static void Retenir(List<WeakReference> vues, Fenetre f) =>
+            vues.Add(new WeakReference(((Image)typeof(Fenetre).GetField("image", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(f)).Source));
+
+        private static IEnumerable<DependencyObject> Tous(DependencyObject o)
+        {
+            yield return o;
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++)
+                foreach (var x in Tous(VisualTreeHelper.GetChild(o, i))) yield return x;
         }
     }
 }

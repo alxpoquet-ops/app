@@ -33,6 +33,8 @@ New-Item -ItemType Directory -Force "$photos\Vacances" | Out-Null
 1..12 | ForEach-Object { Image "$photos\Essai $_.jpg" 1600 1000 ('SteelBlue', 'IndianRed', 'SeaGreen', 'SlateBlue')[$_ % 4] }
 Image "$photos\Debout.jpg" 900 1400 'DarkOrange' -Couchee
 Image "$photos\Vacances\Plage.jpg" 1600 1000 'DeepSkyBlue'
+New-Item -ItemType Directory -Force "$photos\Téléphone" | Out-Null
+1..300 | ForEach-Object { Copy-Item "$photos\Essai $(1 + $_ % 12).jpg" "$photos\Téléphone\IMG_$_.jpg" }
 Copy-Item "$photos\Debout.jpg" "$d\debout.jpg"
 
 # Faux jeux, rangés comme le font Steam, Epic, GOG, Ubisoft et HoYoPlay

@@ -311,6 +311,25 @@ namespace Taniere.Essais
                 Exiger(debout.Height > debout.Width, "photo de téléphone couchée");
                 return "copié, renommé, supprimé, vignette lue";
             });
+            Essai("Photos abîmées", () =>
+            {
+                var bonne = File.ReadAllBytes(Path.Combine(essais, "debout.jpg"));
+                var hasard = new byte[5000];
+                new Random(1).NextBytes(hasard);
+                var cas = new Dictionary<string, byte[]>
+                {
+                    { "coupée en deux", bonne.Take(bonne.Length / 2).ToArray() }, { "juste le début", bonne.Take(200).ToArray() },
+                    { "brouillée", bonne.Take(400).Concat(hasard).ToArray() }, { "du hasard", hasard }, { "vide", new byte[0] }, { "du texte", Encoding.UTF8.GetBytes("bonjour") }
+                };
+                return string.Join(" ; ", cas.Select(c =>
+                {
+                    var x = Path.Combine(ici, c.Key + ".jpg");
+                    File.WriteAllBytes(x, c.Value);
+                    var (grande, petite) = (Logiciels.Photo(x, 1920).Result, Logiciels.Miniature(x, 256, Genre.Photo, () => true).Result);
+                    File.Delete(x);
+                    return c.Key + " : " + (grande == null ? "refusée" : "lue") + (petite == null ? "" : ", vignette");
+                }));
+            });
             var partage = Environment.GetEnvironmentVariable("TANIERE_PARTAGE");
             Essai("Un dossier partagé, comme celui du NAS", () =>
             {

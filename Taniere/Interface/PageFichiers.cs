@@ -9,6 +9,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Taniere.Core;
 using Taniere.Systeme;
 using static Taniere.Interface.Style;
@@ -546,17 +547,30 @@ namespace Taniere.Interface
             Charger(f);
         }
 
+        private bool enLecture;
+
+        /// <summary>Une seule photo lue à la fois : une flèche gardée enfoncée saute celles qu'on n'a pas le temps de voir.</summary>
         private async void Charger(Element f)
         {
             vue = f;
             var photos = elements.Where(e => e.Genre == Genre.Photo).ToList();
             legende.Text = f.NomCourt + (photos.Count > 1 ? "   " + (photos.IndexOf(f) + 1) + " sur " + photos.Count : "");
+            if (enLecture) return;
+            enLecture = true;
+            try { for (Element lue = null; photo != null && lue != vue;) await Afficher(lue = vue); }
+            finally { enLecture = false; }
+        }
+
+        private async Task Afficher(Element f)
+        {
             var largeur = (int)Math.Max(1024, ActualWidth * (PresentationSource.FromVisual(this)?.CompositionTarget.TransformToDevice.M11 ?? 1));
             // Windows sait lire des formats que Tanière ne connaît pas : on prend son aperçu en secours.
             var s = await Logiciels.Photo(f.Chemin, largeur) ?? await Logiciels.Miniature(f.Chemin, 1024, Genre.Photo, () => vue == f);
             if (photo == null || vue != f) return;
             image.Source = s;
             if (s == null) legende.Text = f.NomCourt + " ne s’affiche pas";
+            // Une photo pèse 8 Mo ou plus : celle d'avant est lâchée dès que la nouvelle est à l'écran, au lieu de s'empiler.
+            await Dispatcher.InvokeAsync(RendreLaMemoire, DispatcherPriority.ContextIdle);
         }
 
         private void TournerPage(int pas)

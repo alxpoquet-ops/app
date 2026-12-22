@@ -308,7 +308,7 @@ namespace Taniere.Systeme
         }
 
         private static bool EstIllisible(Exception e) =>
-            e is IOException || e is NotSupportedException || e is ArgumentException || e is COMException || e is UnauthorizedAccessException || e is InvalidOperationException || e is OverflowException;
+            e is IOException || e is FormatException || e is NotSupportedException || e is ArgumentException || e is COMException || e is UnauthorizedAccessException || e is InvalidOperationException || e is OverflowException || e is OutOfMemoryException;
 
         private static readonly string DossierImages = Path.Combine(Journal.Dossier, "images");
 
