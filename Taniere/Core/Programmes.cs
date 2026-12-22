@@ -19,6 +19,8 @@ namespace Taniere.Core
 
     public static class Programmes
     {
+        public const string Taniere = "taniere";
+
         // Comparés au début d'un mot du nom de la société, sans accents ni majuscules.
         private static readonly string[] Materiel =
         {
@@ -32,7 +34,7 @@ namespace Taniere.Core
             "easyanticheat", "easy anti-cheat", "battleye"
         };
         // Anti-triche de Riot, sécurité de Windows, et lecteurs d'écran dont une personne aveugle dépend.
-        private static readonly string[] JamaisArreter = { "vgtray", "vgc", "vgm", "securityhealthsystray", "msmpeng", "nvda", "jfw", "taniere" };
+        private static readonly string[] JamaisArreter = { "vgtray", "vgc", "vgm", "securityhealthsystray", "msmpeng", "nvda", "jfw", Taniere };
         private static readonly string[] Morceaux = { "explorer", "ctfmon", "msedgewebview2" };
 
         public static Sorte Classer(string famille, string chemin, string societe, string dossierWindows)
@@ -48,6 +50,10 @@ namespace Taniere.Core
             if (Materiel.Any(m => MotEntier(s, m))) return Sorte.Materiel;
             return Sorte.Libre;
         }
+
+        /// <summary>Une fenêtre de commandes porte l'adresse entière de son programme : on n'en montre que le nom.</summary>
+        public static string SansAdresse(string titre) =>
+            titre.Length > 3 && titre[1] == ':' && titre[2] == '\\' && !titre.EndsWith("\\") ? titre.Substring(titre.LastIndexOf('\\') + 1) : titre;
 
         private static bool MotEntier(string s, string m)
         {

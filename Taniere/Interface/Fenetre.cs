@@ -162,6 +162,7 @@ namespace Taniere.Interface
 
         public void Aller(string nom)
         {
+            if (nom != PageActuelle && finAnnonce.IsEnabled) Taire(); // le petit message parlait de la page d'avant
             PageActuelle = nom;
             empreinte = "";
             pageAccueil = null;

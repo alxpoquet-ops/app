@@ -381,6 +381,10 @@ public class CoeurTests
     public void Arriere_plan_ne_touche_ni_au_materiel_ni_a_la_securite(string famille, string chemin, string societe, Sorte attendu) =>
         Assert.Equal(attendu, Programmes.Classer(famille, chemin, societe, @"C:\Windows"));
 
+    [Theory]
+    [InlineData(@"C:\Jeux\serveur\lance.exe", "lance.exe")] [InlineData("Dofus : le Temple", "Dofus : le Temple")] [InlineData(@"D:\", @"D:\")] [InlineData("", "")]
+    public void Un_programme_ne_se_montre_pas_avec_son_adresse(string titre, string attendu) => Assert.Equal(attendu, Programmes.SansAdresse(titre));
+
     // ---- Tout remettre comme avant
 
     [Fact]

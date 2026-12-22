@@ -194,7 +194,7 @@ namespace Taniere.Systeme
             if (Noms.TryGetValue(famille, out var n)) return n;
             var c = Chemin(pid);
             var d = c == null || !File.Exists(c) ? null : FileVersionInfo.GetVersionInfo(c).FileDescription;
-            return string.IsNullOrWhiteSpace(d) ? sinon : Noms[famille] = d.Trim();
+            return string.IsNullOrWhiteSpace(d) ? Programmes.SansAdresse(sinon) : Noms[famille] = d.Trim();
         }
 
         public static void Afficher(LogicielOuvert l)

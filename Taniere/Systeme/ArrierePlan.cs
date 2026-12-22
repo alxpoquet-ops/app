@@ -113,7 +113,7 @@ namespace Taniere.Systeme
             return new List<Programme>
             {
                 P("steam", "Steam", 412, Sorte.Libre), P("onedrive", "OneDrive", 185, Sorte.Libre), P("widgets", "Widgets de Windows", 131, Sorte.Libre), P("phoneexperiencehost", "Mobile connecté", 96, Sorte.Libre),
-                P("msedge", "Edge", 88, Sorte.Libre), P("nvcontainer", "NVIDIA Container", 60, Sorte.Materiel), P("antivirus", "Antivirus", 140, Sorte.Protection), P("searchhost", "Recherche", 210, Sorte.Windows)
+                P("msedge", "Edge", 88, Sorte.Libre), P("nvcontainer", "NVIDIA Container", 60, Sorte.Materiel), P("antivirus", "Antivirus", 140, Sorte.Protection), P(Programmes.Taniere, "Tanière", 38, Sorte.Protection), P("searchhost", "Recherche", 210, Sorte.Windows)
             };
         }
     }

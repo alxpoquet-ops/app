@@ -146,11 +146,12 @@ namespace Taniere.Interface
 
             FrameworkElement Groupe(string titre, Sorte s)
             {
-                var l = derriere.Where(p => p.Sorte == s && p.Octets > 0).ToList();
+                var l = derriere.Where(p => p.Sorte == s && p.Famille != Programmes.Taniere && p.Octets > 0).ToList();
                 var noms = string.Join(", ", l.Take(4).Select(p => p.Nom)) + (l.Count > 4 ? "…" : "");
                 return Fiche(titre, l.Count == 0 ? "Rien" : noms, Memoire.Taille(l.Sum(p => p.Octets)), null);
             }
-            return DeuxColonnes(gauche, Titree("Laissés tranquilles", Groupe("Matériel", Sorte.Materiel), Groupe("Protection", Sorte.Protection), Groupe("Windows", Sorte.Windows)));
+            return DeuxColonnes(gauche, Titree("Laissés tranquilles", Groupe("Matériel", Sorte.Materiel), Groupe("Protection", Sorte.Protection), Groupe("Windows", Sorte.Windows),
+                Fiche("Tanière", "Ce qu’elle prend elle-même", Memoire.Taille(derriere.Where(p => p.Famille == Programmes.Taniere).Sum(p => p.Octets)), null)));
         }
 
         /// <summary>Une ligne d'information, avec ou sans bouton à droite.</summary>
