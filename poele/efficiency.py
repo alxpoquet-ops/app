@@ -56,6 +56,10 @@ PI_KP = 1.2                    # crans de puissance par °C d'écart
 PI_KI = 0.8                    # crans par °C·h d'écart qui dure
 PI_I_MAX = 1.5                 # °C·h : mémoire de l'écart bornée
 SMOOTH_WINDOW = 2400           # moyenne des 40 dernières minutes : un cycle complet du thermostat du poêle
+SMOOTH_THERMOMETER = 900       # 15 min suffisent avec le thermomètre, loin de l'air chaud du poêle
+FORECAST_LEAD = 3600           # la maison réagit en ≈ 1 h : on vise le temps qu'il fera alors
+OFFSET_WINDOW = 3600           # écart sonde du poêle − thermomètre, moyenné sur 1 h
+OFFSET_MIN_N = 20
 
 GEO_URL = "https://geocoding-api.open-meteo.com/v1/search"
 METEO_URL = "https://api.open-meteo.com/v1/forecast"
@@ -125,6 +129,7 @@ class Efficiency:
         self.level_since = None
         self.gain_win = None
         self.recent = []            # [(t, pièce, puissance, phase)] des 40 dernières minutes
+        self.offsets = []           # [(t, sonde − thermomètre)] pendant la chauffe, dernière heure
         self.pi = {"i": 0.0, "t": None, "target": None}   # mémoire de la régulation PI
         self.limits = (1, 5, 0.6, 2.0)  # puissance mini/maxi, kg/h mini/maxi (mis à jour à chaque mesure)
         self.saved_at = 0.0
@@ -314,9 +319,11 @@ class Efficiency:
 
     # ---------------------------------------------- régulation PI (douce)
     def hold_level(self, target, now=None) -> float:
-        """Puissance (avec décimales) qui compense juste les pertes de la maison à `target`."""
+        """Puissance (avec décimales) qui compense juste les pertes de la maison à `target`, avec la
+        température extérieure prévue dans une heure (la maison met ce temps à réagir)."""
+        now = time.time() if now is None else now
         pmin, pmax = int(self.limits[0]), int(self.limits[1])
-        g, loss = self.gains(), self.loss_rate(target, now)
+        g, loss = self.gains(), self.loss_rate(target, now, self.outdoor_at(now + FORECAST_LEAD))
         if g[pmin] >= loss:
             return float(pmin)
         for p in range(pmin, pmax):
@@ -325,7 +332,7 @@ class Efficiency:
         return float(pmax)
 
     def smoothed(self, now=None, window=SMOOTH_WINDOW):
-        """Température moyenne des 10 dernières minutes (None si pas de mesure)."""
+        """Température moyenne sur `window` secondes (None si pas de mesure)."""
         now = time.time() if now is None else now
         pts = [p[1] for p in self.recent if now - p[0] <= window]
         return round(sum(pts) / len(pts), 2) if pts else None
@@ -405,6 +412,8 @@ class Efficiency:
         """Écart sonde du poêle − thermomètre, poêle en chauffe et poêle éteint."""
         if probe is None or ext is None or abs(probe - ext) > 8:
             return
+        if phase == "heating":
+            self.offsets = [o for o in self.offsets if now - o[0] <= OFFSET_WINDOW] + [(now, probe - ext)]
         if phase == "heating" and now - (self.heating_since or now) >= 1800:
             key = "heating"
         elif phase == "off" and now - (self.off_since or now) >= 3600:
@@ -414,6 +423,17 @@ class Efficiency:
         e = self.learn.setdefault("probe", {}).setdefault(key, {"b": None, "n": 0})
         e["b"] = _r(_ema(e["b"], probe - ext, 0.05))
         e["n"] = min(e["n"] + 1, 100000)
+
+    def heating_offset(self, now=None):
+        """Écart sonde − thermomètre en chauffe, sans les à-coups de la sonde : moyenne de la dernière heure,
+        sinon l'écart appris, sinon ce que l'on a."""
+        now = time.time() if now is None else now
+        pts = [o[1] for o in self.offsets if now - o[0] <= OFFSET_WINDOW]
+        if len(pts) < OFFSET_MIN_N:
+            learned = self.probe_bias("heating")
+            if learned is not None:
+                return learned
+        return round(sum(pts) / len(pts), 2) if pts else None
 
     def probe_bias(self, phase):
         key = "heating" if phase == "heating" else "off" if phase == "off" else None

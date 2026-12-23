@@ -32,7 +32,7 @@
       <span class="logo">🔥</span>
       <div>
         <h1 id="device-name">Mon Poêle</h1>
-        <div id="device-sub" class="muted small">Connexion…</div>
+        <div class="muted small"><i class="live-dot"></i><span id="device-sub">Connexion…</span></div>
       </div>
     </div>
     <button id="btn-refresh" class="icon-btn" aria-label="Actualiser"><svg class="ic"><use href="#i-refresh"/></svg></button>
@@ -84,7 +84,11 @@
           <button id="city-save" class="wide-btn primary">OK</button></div>
       </div>
 
-      <div class="card hero">
+      <div class="card hero" id="hero">
+        <div id="status" class="status off">
+          <span id="status-icon" class="status-icon">●</span>
+          <span id="status-text">…</span>
+        </div>
         <div class="hero-row">
           <button id="scene" class="scene" data-mode="off" aria-label="Régler le poêle">
             <svg viewBox="0 -60 160 300" class="stove" aria-hidden="true">
@@ -141,18 +145,19 @@
           <div class="hero-side">
             <div class="muted small">Dans la pièce</div>
             <div class="big-temp hero-temp"><span id="room-temp">--</span><span class="deg">°C</span></div>
-            <div id="room-source" class="muted small"></div>
-            <button id="target-chip" class="chip">🎯 Objectif <b><span id="target-chip-value">--</span> °C</b> <span class="chip-edit"><svg class="ic"><use href="#i-pencil"/></svg></span></button>
-            <div id="hero-facts" class="facts"></div>
+            <button id="room-source" class="room-source muted small"></button>
+            <div id="prediction" class="prediction hidden"></div>
           </div>
         </div>
-        <div id="status" class="status off">
-          <span id="status-icon" class="status-icon">●</span>
-          <span id="status-text">…</span>
+        <div class="goal">
+          <button class="round-btn" data-target="-1" aria-label="Moins chaud">−</button>
+          <button id="target-chip" class="goal-value" aria-label="Régler le poêle">
+            <span class="muted small">Température voulue</span>
+            <b><span id="target-chip-value">--</span><span class="deg">°C</span></b>
+          </button>
+          <button class="round-btn hot" data-target="1" aria-label="Plus chaud">+</button>
         </div>
-        <div id="prediction" class="prediction center hidden"></div>
-        <div class="live muted small center"><i class="live-dot"></i><span id="live-text">Connexion…</span>
-          · touchez le poêle pour le régler</div>
+        <div id="hero-facts" class="facts"></div>
       </div>
 
       <button id="btn-power" class="power-btn on" disabled>
@@ -188,11 +193,6 @@
         <p class="muted small">Touchez la courbe pour lire une heure précise.</p>
       </div>
 
-      <div class="card" id="sensors-card">
-        <div class="card-title">Informations</div>
-        <div id="sensors" class="sensors"></div>
-      </div>
-      <div id="footer-info" class="muted small center"></div>
     </section>
 
     <!-- ============================ PROGRAMME ============================ -->
@@ -265,12 +265,13 @@
       <div class="card" id="prec-card">
         <div class="card-title">🎯 Au degré près</div>
         <div id="prec-status" class="sensors"></div>
+        <details class="more"><summary>Comment ça marche ?</summary>
         <p class="muted small">Régulation douce (PI) : l'appli règle la puissance qui compense juste les pertes de la
           maison (d'après la météo et ce qu'elle a appris), puis la corrige selon l'écart et sa durée, un cran à la
           fois. Pas de « tout ou rien » : moins d'à-coups, moins de granulés. Elle apprend aussi l'écart entre la
           sonde du poêle et votre thermomètre. Limites : sonde du poêle au demi-degré,
           5 puissances seulement, et quand il fait doux même la puissance mini chauffe trop (le poêle s'arrête
-          alors et repart).</p>
+          alors et repart).</p></details>
       </div>
 
       <div class="card" id="comb-card">
@@ -285,9 +286,10 @@
         </div>
         <div id="comb-feedback" class="note eco hidden"></div>
         <button id="btn-purge" class="wide-btn secondary">🌪️ Décrasser maintenant</button>
+        <details class="more"><summary>À quoi sert le décrassage ?</summary>
         <p class="muted small">Après quelques heures au minimum, la flamme faible encrasse la vitre et le brasier :
           l'appli fait alors chauffer le poêle fort un moment, avec plus d'air, pour tout brûler. L'air et les
-          granulés sont ajustés seuls si votre poêle le permet, toujours dans les limites du fabricant.</p>
+          granulés sont ajustés seuls si votre poêle le permet, toujours dans les limites du fabricant.</p></details>
       </div>
 
       <details class="card">
@@ -369,13 +371,99 @@
 
     <!-- ============================= RÉGLAGES ============================ -->
     <section id="page-settings" class="page">
+      <h2 class="group">Thermomètre</h2>
       <div class="card">
-        <div class="card-title">📤 Analyse par Claude</div>
-        <button id="btn-export" class="wide-btn secondary">📤 Copier mes données pour analyse</button>
-        <p class="muted small">Copie les 24 dernières heures (températures, puissance, fumées, actions de l'appli),
-          ce que l'appli a appris et vos réglages, sans e-mail ni mot de passe. Collez le texte dans la
-          conversation avec Claude : il vous dira quoi améliorer.</p>
+        <label class="toggle-row">
+          <span><b>🌡️ Utiliser mon thermomètre</b><br>
+            <span class="muted small">Plus juste que la sonde du poêle, qui baigne dans l'air chaud</span></span>
+          <input type="checkbox" id="th-enabled" class="switch">
+        </label>
+        <div id="th-reading" class="reading"></div>
       </div>
+
+      <div id="th-options">
+        <div class="card">
+          <div class="card-title">Comment le relier ?</div>
+          <div class="choice vertical">
+            <button data-link="shelly" class="choice-btn">
+              <b>🏠 Par une passerelle Shelly</b> (conseillé)<br>
+              <span class="small">Un petit boîtier branché à la maison. Marche même quand votre téléphone est
+              dehors avec vous.</span>
+            </button>
+            <button data-link="ble" class="choice-btn">
+              <b>📶 Directement avec ce téléphone</b><br>
+              <span class="small">Sans rien acheter, mais seulement quand le téléphone est à la maison, près du
+              thermomètre.</span>
+            </button>
+          </div>
+
+          <div id="link-shelly" class="hidden">
+            <div id="shelly-ok" class="hidden">
+              <div class="note eco">✅ Compte Shelly connecté. La clé reste dans l'appli, elle n'est jamais affichée
+                ni copiée.</div>
+              <button id="btn-shelly-again" class="wide-btn secondary">🔄 Rechercher mes thermomètres</button>
+              <button id="btn-shelly-forget" class="wide-btn secondary">Déconnecter le compte Shelly</button>
+            </div>
+            <div id="shelly-setup">
+              <ol class="steps">
+                <li><b>Branchez la passerelle</b> près du thermomètre : une « Shelly BLU Gateway Gen3 » sur un
+                  chargeur USB, ou un appareil Shelly Plus, Pro, Gen3 ou Gen4 déjà branché chez vous (par exemple
+                  une prise connectée).</li>
+                <li><b>Dans l'appli Shelly</b> (Shelly Smart Control), ajoutez d'abord la passerelle, puis le
+                  thermomètre. Pour qu'il soit visible : appuyez <b>1 fois</b> sur son bouton (« SEt » s'affiche),
+                  puis <b>4 fois vite</b> (« BLe » s'affiche).</li>
+                <li><b>Toujours dans l'appli Shelly</b> : réglages de l'utilisateur → « Clé d'autorisation cloud »
+                  (Authorization cloud key). Copiez ici l'adresse du serveur et la clé.</li>
+              </ol>
+              <label class="field">Adresse du serveur<input type="text" id="shelly-server" autocapitalize="off"
+                autocomplete="off" spellcheck="false" placeholder="shelly-12-eu.shelly.cloud"></label>
+              <label class="field">Clé d'autorisation<input type="password" id="shelly-key" autocomplete="off"></label>
+              <button id="btn-shelly" class="wide-btn primary">Connecter</button>
+            </div>
+            <div id="shelly-results"></div>
+          </div>
+
+          <div id="link-ble" class="hidden">
+            <p class="muted small">Shelly BLU H&amp;T (avec ou sans écran), Govee, Xiaomi (firmware ATC/pvvx)… Restez à
+              quelques mètres du thermomètre pendant la recherche.</p>
+            <button id="btn-scan" class="wide-btn primary">🔍 Rechercher mon thermomètre</button>
+            <div id="scan-results"></div>
+          </div>
+        </div>
+
+        <details class="card">
+          <summary class="card-title">⚙️ Options du thermomètre</summary>
+          <div class="sub-title">Comment piloter le poêle ?</div>
+          <div class="choice vertical">
+            <button data-mode="offset" class="choice-btn">
+              <b>🎯 Chauffe continue</b> (conseillé)<br>
+              <span class="small">Le poêle reste allumé et règle sa puissance pour tenir la température au
+              thermomètre.</span>
+            </button>
+            <button data-mode="onoff" class="choice-btn">
+              <b>🔁 Marche / arrêt</b><br>
+              <span class="small">Le poêle s'allume quand il fait trop froid et s'éteint quand la température est
+              atteinte.</span>
+            </button>
+          </div>
+          <div id="onoff-options" class="form-grid hidden">
+            <label>Écart toléré (°C)<input type="number" id="th-hyst" step="0.1" min="0.1" max="3"></label>
+            <label>Marche minimale (min)<input type="number" id="th-minon" min="0" step="5"></label>
+            <label>Arrêt minimal (min)<input type="number" id="th-minoff" min="0" step="5"></label>
+          </div>
+          <div class="form-grid">
+            <label>Nom affiché<input type="text" id="th-name" maxlength="40"></label>
+            <label>Adresse Bluetooth<input type="text" id="th-mac" placeholder="A4:C1:38:12:34:56"></label>
+          </div>
+          <button id="btn-save-th" class="wide-btn primary"><svg class="ic"><use href="#i-check"/></svg> Enregistrer</button>
+          <div class="sub-title">🌐 Autre thermomètre</div>
+          <p class="muted small">Home Assistant, ESP32… : appelez cette adresse avec la température à la fin.</p>
+          <div class="copy-row"><code id="push-url">…</code><button id="btn-copy" class="small-btn">Copier</button></div>
+          <p class="muted small">Exemple : <code id="push-example"></code></p>
+        </details>
+      </div>
+
+      <h2 class="group">Connexion</h2>
       <div class="card">
         <div class="card-title">📡 Wi-Fi du poêle</div>
         <div id="wifi-status" class="big-line">…</div>
@@ -390,60 +478,20 @@
         <p id="battery-hint" class="muted small"></p>
       </div>
 
+      <h2 class="group">Aide</h2>
       <div class="card">
-        <label class="toggle-row">
-          <span><b>🌡️ Utiliser un thermomètre externe</b><br>
-            <span class="muted small">Plus juste que la sonde du poêle</span></span>
-          <input type="checkbox" id="th-enabled" class="switch">
-        </label>
-        <div id="th-reading" class="reading"></div>
+        <div class="card-title">📤 Analyse par Claude</div>
+        <button id="btn-export" class="wide-btn secondary">📤 Copier mes données pour analyse</button>
+        <p class="muted small">Copie les 24 dernières heures (températures, puissance, fumées, actions de l'appli),
+          ce que l'appli a appris et vos réglages, sans e-mail ni mot de passe. Collez le texte dans la
+          conversation avec Claude : il vous dira quoi améliorer.</p>
       </div>
-
-      <div id="th-options">
-        <div class="card">
-          <div class="card-title">Comment piloter le poêle ?</div>
-          <div class="choice vertical">
-            <button data-mode="offset" class="choice-btn">
-              <b>🎯 Corriger la consigne</b> (conseillé)<br>
-              <span class="small">Le poêle reste allumé et module sa puissance. L'appli ajuste sa consigne
-              pour que la pièce atteigne la bonne température au thermomètre.</span>
-            </button>
-            <button data-mode="onoff" class="choice-btn">
-              <b>🔁 Thermostat marche / arrêt</b><br>
-              <span class="small">L'appli allume le poêle quand il fait trop froid et l'éteint quand la
-              température est atteinte. Durées minimales pour ménager le poêle.</span>
-            </button>
-          </div>
-          <div id="onoff-options" class="form-grid hidden">
-            <label>Écart toléré (°C)<input type="number" id="th-hyst" step="0.1" min="0.1" max="3"></label>
-            <label>Marche minimale (min)<input type="number" id="th-minon" min="0" step="5"></label>
-            <label>Arrêt minimal (min)<input type="number" id="th-minoff" min="0" step="5"></label>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">📶 Thermomètre Bluetooth</div>
-          <p class="muted small">Shelly BLU H&amp;T (avec ou sans écran), Govee, Xiaomi (firmware ATC/pvvx)… L'appareil qui fait tourner
-            l'appli (ce téléphone, ou le Raspberry Pi) doit être à portée du thermomètre.</p>
-          <label class="field">Nom<input type="text" id="th-name" maxlength="40"></label>
-          <label class="field">Adresse MAC<input type="text" id="th-mac" placeholder="A4:C1:38:12:34:56"></label>
-          <button id="btn-scan" class="wide-btn secondary">🔍 Rechercher les thermomètres</button>
-          <div id="scan-results"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">🌐 Ou envoyer la température par Internet</div>
-          <p class="muted small">Pour tout autre thermomètre (Home Assistant, Shelly H&amp;T wifi, ESP32,
-            raccourci iPhone…) : appeler cette adresse avec la température à la fin.</p>
-          <div class="copy-row"><code id="push-url">…</code><button id="btn-copy" class="small-btn">Copier</button></div>
-          <p class="muted small">Exemple : <code id="push-example"></code></p>
-        </div>
-      </div>
-      <div class="sticky-save"><button id="btn-save-th" class="wide-btn primary"><svg class="ic"><use href="#i-check"/></svg> Enregistrer</button></div>
-
+      <h2 class="group">Le poêle</h2>
       <div class="card">
         <div class="card-title">ℹ️ Mon poêle</div>
         <div id="device-info" class="sensors"></div>
+        <div id="sensors" class="sensors"></div>
+        <div id="footer-info" class="muted small"></div>
       </div>
 
       <div class="card">
@@ -453,10 +501,10 @@
           poêle, après vérification. Les autres peuvent être réarmées à distance, au plus deux fois en 12 h.</p>
       </div>
 
-      <div class="card">
-        <div class="card-title">🎛️ Réglages du poêle modifiables à distance</div>
+      <details class="card">
+        <summary class="card-title">🎛️ Réglages modifiables à distance</summary>
         <div id="params"></div>
-      </div>
+      </details>
 
       <details class="card">
         <summary class="card-title">🛠️ Avancé : tous les registres</summary>
@@ -533,9 +581,9 @@
       <div class="sheet-handle"></div>
       <div class="card-title">🎯 Température voulue</div>
       <div class="stepper">
-        <button class="round-btn" id="target-minus" aria-label="Moins chaud">−</button>
+        <button class="round-btn" data-target="-1" aria-label="Moins chaud">−</button>
         <div class="stepper-value"><span id="target-value">--</span><span class="deg">°C</span></div>
-        <button class="round-btn hot" id="target-plus" aria-label="Plus chaud">+</button>
+        <button class="round-btn hot" data-target="1" aria-label="Plus chaud">+</button>
       </div>
       <div id="target-hint" class="muted small center"></div>
       <div id="power-card" class="sheet-section">

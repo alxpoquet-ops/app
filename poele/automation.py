@@ -7,12 +7,13 @@ import logging
 import time
 
 from .combustion import Combustion
-from .efficiency import Efficiency
+from .efficiency import SMOOTH_THERMOMETER, SMOOTH_WINDOW, Efficiency
 
 _LOGGER = logging.getLogger(__name__)
 
 DAYS = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"]
-CORRECTION_INTERVAL = 20 * 60  # secondes minimum entre deux corrections de consigne
+CORRECTION_INTERVAL = 60 * 60  # secondes minimum entre deux corrections de consigne…
+LOWER_INTERVAL = 20 * 60       # … sauf pour la baisser quand la pièce est trop chaude
 MAX_CORRECTION = 5.0           # °C
 HISTORY_STEP = 5 * 60
 HISTORY_POINTS = 7 * 24 * 12   # 7 jours, un point toutes les 5 min
@@ -123,6 +124,7 @@ class Automation:
         self.journal = store.load("journal", []) or []   # dernières actions de l'appli (pour l'analyse)
         self.last_goal = None
         self.last_correction = 0.0
+        self.corrected = False      # la consigne du poêle a été décalée d'après le thermomètre
         self.last_action: str | None = None
         self.last_error: str | None = None
         self.regulation: str | None = None
@@ -163,11 +165,16 @@ class Automation:
         })
 
     def update_settings(self, settings: dict):
+        before = self.program
         self.store.save_settings(settings)
         self.settings = self.store.settings()
-        self.override = None
-        self.last_goal = None  # réappliquer immédiatement
-        self.preheat_for = self.pause_for = None
+        if self.program != before:
+            # Seul un nouveau programme annule votre réglage manuel : changer la ville ou le thermomètre ne doit
+            # pas rallumer un poêle que vous avez éteint.
+            self.override = None
+            self.last_goal = None  # réappliquer immédiatement
+            self.preheat_for = self.pause_for = None
+        self.last_correction = 0.0
         self._next_cache = {}
         self._save_state()
         self.stove.request_refresh()
@@ -356,7 +363,9 @@ class Automation:
             return
         pmin, pmax = stove.power_limits()
         target = float(goal["temp"])
-        smooth = self.efficiency.smoothed()  # moyenne 40 min : la sonde du poêle bouge vite
+        # moyenne 40 min (la sonde du poêle bouge vite), 15 min avec le thermomètre
+        smooth = self.efficiency.smoothed(
+            window=SMOOTH_WINDOW if self.external_temp() is None else SMOOTH_THERMOMETER)
         if smooth is not None:
             room = smooth
         gap = target - room
@@ -836,31 +845,48 @@ class Automation:
             self.last_power_change = 0.0
         current = stove.target_temp()
         if ext is not None and mode == "offset":
-            room = stove.room_temp()
-            if room is None:
-                return
-            correction = max(-MAX_CORRECTION, min(MAX_CORRECTION, room - ext))
-            setpoint = stove.round_target(target + correction)
-            self.regulation = (
-                f"Sonde du poêle {_fmt(room)} °C, thermomètre {_fmt(ext)} °C → "
-                f"consigne poêle {_fmt(setpoint)} °C pour {_fmt(target)} °C dans la pièce"
-            )
-            due = transition or time.time() - self.last_correction >= CORRECTION_INTERVAL
-            if setpoint != current and due:
-                await stove.set_target(setpoint)
-                self.last_correction = time.time()
-                self._action(f"Consigne poêle corrigée à {_fmt(setpoint)} °C")
+            await self._offset_setpoint(target, ext, transition, current)
         elif ext is not None and mode == "onoff":
             # Le poêle chauffe franchement ; c'est le thermomètre qui décide de l'arrêt.
             setpoint = stove.round_target(target + 2)
+            self.corrected = True
             if setpoint != current:
                 await stove.set_target(setpoint)
                 self._action(f"Consigne poêle à {_fmt(setpoint)} °C (mode thermostat)")
-        elif transition:
+        elif transition or self.corrected:
+            # (thermomètre muet et écart inconnu : le poêle reprend la consigne exacte, il ne doit pas surchauffer)
             setpoint = stove.round_target(target)
             if setpoint != current:
                 await stove.set_target(setpoint)
                 self._action(f"Consigne à {_fmt(setpoint)} °C")
+            self.corrected = False
+
+    async def _offset_setpoint(self, target, ext, transition, current):
+        """Consigne du poêle = objectif + écart moyen entre sa sonde et le thermomètre. La sonde du poêle gagne et
+        perd plusieurs degrés à chaque cycle : l'écart est moyenné sur 1 h, sinon la consigne danserait avec elle
+        (et userait la limite de modifications du jour)."""
+        stove = self.stove
+        probe = stove.room_temp()
+        if probe is None:
+            return
+        offset = self.efficiency.heating_offset()
+        if offset is None:
+            offset = probe - ext
+        setpoint = stove.round_target(target + max(-MAX_CORRECTION, min(MAX_CORRECTION, offset)))
+        self.regulation = (f"Thermomètre {_fmt(round(ext, 1))} °C, sonde du poêle {_fmt(probe)} °C → poêle réglé à "
+                           f"{_fmt(setpoint)} °C pour {_fmt(target)} °C dans la pièce")
+        self.corrected = True
+        if current is not None and not transition:
+            lower = setpoint < current and ext >= target + 0.5
+            budget = stove.write_budget()
+            if (abs(setpoint - current) < 1 or not stove.is_on()
+                    or time.time() - self.last_correction < (LOWER_INTERVAL if lower else CORRECTION_INTERVAL)
+                    or (not lower and budget["used"] >= budget["limit"] - POWER_RESERVE)):
+                return
+        if setpoint != current:
+            await stove.set_target(setpoint)
+            self.last_correction = time.time()
+            self._action(f"Consigne poêle corrigée à {_fmt(setpoint)} °C (pièce à {_fmt(round(ext, 1))} °C)")
 
     async def _thermostat(self, target, ext):
         stove = self.stove
@@ -977,7 +1003,7 @@ class Automation:
         goal = self.goal(now)
         nxt = None
         if self.program.get("enabled"):
-            at, upcoming = next_change(self.program, now)
+            at, upcoming = self._next(now)
             override = self._override_active()
             if override:
                 at = dt.datetime.fromtimestamp(override["until"])

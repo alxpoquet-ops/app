@@ -143,4 +143,15 @@ public class ApiTest {
         assertEquals(5, e.getInt("purge_minutes"));
         assertTrue(e.getBoolean("combustion_auto"));
     }
+
+    @Test
+    public void shellyRoute() throws Exception {
+        Res r = call("PUT", "/api/shelly", "{\"server\":\"exemple.com\",\"key\":\"CLE\"}");
+        assertEquals(400, r.code);
+        assertTrue(r.body.contains("serveur"));
+        r = call("PUT", "/api/shelly", "{\"forget\":true}");
+        assertEquals(200, r.code);
+        assertFalse(r.json().getBoolean("configured"));
+        assertFalse(call("GET", "/api/state", null).json().getJSONObject("shelly").getBoolean("configured"));
+    }
 }

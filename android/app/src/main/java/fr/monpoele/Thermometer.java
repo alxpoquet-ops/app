@@ -7,17 +7,25 @@ import java.nio.ByteOrder;
 
 /** Dernière mesure du thermomètre externe + décodeurs des annonces Bluetooth. */
 final class Thermometer {
+    static final double SHELLY_MAX_AGE = 60; // minutes : la passerelle n'envoie une mesure que lorsqu'elle change
+    static final String ENCRYPTED_TEXT = "Ce thermomètre est protégé par un code (chiffré dans l'appli Shelly) : "
+        + "réinitialisez-le, ou passez par la passerelle Shelly";
     Double temperature, humidity, battery;
     String source;
     long at;
 
-    synchronized void update(double temp, Double hum, Double bat, String source) {
+    void update(double temp, Double hum, Double bat, String source) {
+        update(temp, hum, bat, source, System.currentTimeMillis());
+    }
+
+    synchronized void update(double temp, Double hum, Double bat, String source, long at) {
         if (temp < -40 || temp > 80) throw new IllegalArgumentException("Température invraisemblable");
+        if (at < this.at) return; // une autre source a déjà donné plus récent
         this.temperature = Math.round(temp * 100) / 100.0;
         this.humidity = hum == null ? null : Math.round(hum * 10) / 10.0;
         this.battery = bat == null ? null : (double) Math.round(bat);
         this.source = source;
-        this.at = System.currentTimeMillis();
+        this.at = at;
     }
 
     synchronized Double ageMinutes() {
@@ -26,6 +34,7 @@ final class Thermometer {
 
     synchronized Double freshTemperature(double maxAgeMinutes) {
         Double age = ageMinutes();
+        if ("shelly".equals(source)) maxAgeMinutes = Math.max(maxAgeMinutes, SHELLY_MAX_AGE);
         return age == null || age > maxAgeMinutes ? null : temperature;
     }
 
@@ -37,6 +46,11 @@ final class Thermometer {
     }
 
     // ------------------------------------------------------------ décodeurs
+    /** Le capteur a été protégé par un code dans l'appli Shelly : seule sa passerelle sait le lire. */
+    static boolean bthomeEncrypted(byte[] d) {
+        return d != null && d.length > 0 && (d[0] & 1) != 0;
+    }
+
     /** Résultat : {temperature, humidity, battery} ou null. */
     static double[] parseBthome(byte[] d) {
         if (d == null || d.length < 2 || (d[0] & 1) != 0) return null;

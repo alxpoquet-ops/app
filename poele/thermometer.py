@@ -3,6 +3,7 @@
 Sources possibles :
 * HTTP : n'importe quel appareil ou service envoie la température à
   ``/api/thermometre`` (Home Assistant, ESP32, Shelly H&T, raccourci iPhone…).
+* Shelly : lecture par Internet d'un thermomètre relayé par une passerelle Shelly (voir ``shelly.py``).
 * Bluetooth : si le serveur a une puce Bluetooth (Raspberry Pi, PC), il écoute
   les annonces des thermomètres BLE courants :
   - Xiaomi LYWSD03MMC / MHO-C401 avec firmware ATC ou pvvx (formats ATC, pvvx, BTHome),
@@ -22,6 +23,9 @@ _LOGGER = logging.getLogger(__name__)
 UUID_BTHOME = "0000fcd2-0000-1000-8000-00805f9b34fb"
 UUID_ENV = "0000181a-0000-1000-8000-00805f9b34fb"  # formats ATC1441 et pvvx
 GOVEE_COMPANY_ID = 0xEC88
+SCAN_SECONDS = 70.0       # le Shelly BLU H&T Display n'émet qu'une fois par minute
+SCAN_EXTRA = 4.0          # une fois un thermomètre trouvé, on laisse une chance aux autres
+SHELLY_MAX_AGE = 60       # minutes : la passerelle n'envoie une mesure que lorsqu'elle change
 
 
 class Thermometer:
@@ -32,21 +36,26 @@ class Thermometer:
         self.source: str | None = None
         self.at: float | None = None
 
-    def update(self, temperature, humidity=None, battery=None, source="http"):
+    def update(self, temperature, humidity=None, battery=None, source="http", at=None):
         temperature = float(temperature)
         if not -40 <= temperature <= 80:
             raise ValueError("Température invraisemblable")
+        at = time.time() if at is None else at
+        if self.at is not None and at < self.at:
+            return  # une autre source a déjà donné plus récent
         self.temperature = round(temperature, 2)
         self.humidity = None if humidity is None else round(float(humidity), 1)
         self.battery = None if battery is None else round(float(battery))
         self.source = source
-        self.at = time.time()
+        self.at = at
 
     def age_minutes(self) -> float | None:
         return None if self.at is None else (time.time() - self.at) / 60
 
     def fresh_temperature(self, max_age_minutes: float) -> float | None:
         age = self.age_minutes()
+        if self.source == "shelly":
+            max_age_minutes = max(max_age_minutes, SHELLY_MAX_AGE)
         if age is None or age > max_age_minutes:
             return None
         return self.temperature
@@ -76,6 +85,11 @@ _BTHOME_SIZES = {
     # Shelly BLU H&T Display : niveau de lumière, type d'appareil, versions du micrologiciel
     0x64: 1, 0xF0: 2, 0xF1: 4, 0xF2: 3,
 }
+
+
+def bthome_encrypted(data: bytes) -> bool:
+    """Le capteur a été protégé par un code dans l'appli Shelly : seule sa passerelle sait le lire."""
+    return bool(data) and bool(data[0] & 0x01)
 
 
 def parse_bthome(data: bytes) -> dict | None:
@@ -172,20 +186,38 @@ async def ble_listen(thermometer: Thermometer, get_mac):
             await asyncio.sleep(120)
 
 
-async def ble_discover(seconds: float = 8.0) -> list:
-    """Recherche les thermomètres Bluetooth à proximité."""
+def describe_advertisement(service_data: dict, manufacturer_data: dict) -> dict | None:
+    """Pour la recherche : mesure, capteur chiffré, ou capteur BTHome qui n'a pas encore envoyé sa température."""
+    reading = parse_advertisement(service_data, manufacturer_data)
+    if reading:
+        return {**reading, "encrypted": False}
+    data = {k.lower(): bytes(v) for k, v in (service_data or {}).items()}.get(UUID_BTHOME)
+    return {"temperature": None, "encrypted": bthome_encrypted(data)} if data else None
+
+
+async def ble_discover(seconds: float = SCAN_SECONDS) -> list:
+    """Recherche les thermomètres Bluetooth à proximité (s'arrête peu après avoir trouvé)."""
     try:
         from bleak import BleakScanner
     except ImportError as err:
         raise RuntimeError("Le paquet « bleak » n'est pas installé sur le serveur") from err
     found = {}
+    end = time.monotonic() + seconds
 
     def on_advertisement(device, adv):
-        reading = parse_advertisement(adv.service_data, adv.manufacturer_data)
-        if reading:
-            found[device.address] = {"mac": device.address, "name": device.name or adv.local_name or "",
-                                     "rssi": adv.rssi, **reading}
+        nonlocal end
+        seen = describe_advertisement(adv.service_data, adv.manufacturer_data)
+        if not seen:
+            return
+        old = found.get(device.address)
+        if old and old["temperature"] is not None and seen["temperature"] is None:
+            return
+        found[device.address] = {"mac": device.address, "name": device.name or adv.local_name or "",
+                                 "rssi": adv.rssi, **seen}
+        if seen["temperature"] is not None or seen["encrypted"]:
+            end = min(end, time.monotonic() + SCAN_EXTRA)
 
     async with BleakScanner(detection_callback=on_advertisement):
-        await asyncio.sleep(seconds)
+        while time.monotonic() < end:
+            await asyncio.sleep(0.5)
     return sorted(found.values(), key=lambda d: -(d.get("rssi") or -200))

@@ -15,7 +15,8 @@ import java.util.Objects;
 /** Programmation horaire et régulation par thermomètre externe (voir poele/automation.py). */
 final class Automation implements Stove.Listener {
     static final String[] DAYS = {"lun", "mar", "mer", "jeu", "ven", "sam", "dim"};
-    static final long CORRECTION_INTERVAL_MS = 20 * 60 * 1000;
+    static final long CORRECTION_INTERVAL_MS = 60 * 60 * 1000; // entre deux corrections de consigne…
+    static final long LOWER_INTERVAL_MS = 20 * 60 * 1000;      // … sauf pour la baisser quand la pièce est trop chaude
     static final double MAX_CORRECTION = 5.0;
     static final long HISTORY_STEP_MS = 5 * 60 * 1000;
     static final int HISTORY_POINTS = 7 * 24 * 12;   // 7 jours, un point toutes les 5 min
@@ -39,6 +40,7 @@ final class Automation implements Stove.Listener {
     JSONArray journal;               // dernières actions de l'appli (pour l'analyse)
     private String lastGoal;
     private long lastCorrection;
+    private boolean corrected; // la consigne du poêle a été décalée d'après le thermomètre
     String lastAction, lastError, regulation, powerNote;
     final Efficiency efficiency;
     Double preheatFor, pauseFor; // verrous (secondes) du changement de programme concerné
@@ -198,14 +200,29 @@ final class Automation implements Stove.Listener {
     }
 
     synchronized void updateSettings(JSONObject s) {
+        String before = programKey();
         store.saveSettings(s);
         settings = store.settings();
-        override = null;
-        lastGoal = null;
-        preheatFor = pauseFor = null;
+        if (!programKey().equals(before)) {
+            // Seul un nouveau programme annule votre réglage manuel : changer la ville ou le thermomètre ne doit
+            // pas rallumer un poêle que vous avez éteint.
+            override = null;
+            lastGoal = null;
+            preheatFor = pauseFor = null;
+        }
+        lastCorrection = 0;
         nextCache.clear();
         saveState();
         stove.refreshRequester.run();
+    }
+
+    /** Programme sous une forme comparable (mêmes réglages = même texte). */
+    private String programKey() {
+        try {
+            return validateProgram(program()).toString();
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     JSONObject eco() {
@@ -436,7 +453,8 @@ final class Automation implements Stove.Listener {
         if (room == null) return;
         int[] pl = stove.powerLimits();
         double nowS = System.currentTimeMillis() / 1000.0;
-        Double smooth = efficiency.smoothed(nowS);  // moyenne 40 min : la sonde du poêle bouge vite
+        // moyenne 40 min (la sonde du poêle bouge vite), 15 min avec le thermomètre
+        Double smooth = externalTemp() == null ? efficiency.smoothed(nowS) : efficiency.smoothed(nowS, Efficiency.SMOOTH_THERMOMETER);
         if (smooth != null) room = smooth;
         double gap = temp - room;
         JSONObject pi = efficiency.piPower(temp, room, nowS);
@@ -782,7 +800,7 @@ final class Automation implements Stove.Listener {
         }
     }
 
-    private void applySetpoint(double target, Double ext, String mode, boolean transition) throws Exception {
+    void applySetpoint(double target, Double ext, String mode, boolean transition) throws Exception {
         if (combustion.purge != null) {
             if (!transition) return;  // décrassage : la consigne est montée exprès, on n'y touche pas
             combustion.purge = null;  // le programme change : le décrassage s'arrête
@@ -790,30 +808,50 @@ final class Automation implements Stove.Listener {
         }
         Double current = stove.targetTemp();
         if (ext != null && "offset".equals(mode)) {
-            Double room = stove.roomTemp();
-            if (room == null) return;
-            double correction = Math.max(-MAX_CORRECTION, Math.min(MAX_CORRECTION, room - ext));
-            double sp = stove.roundTarget(target + correction);
-            regulation = "Sonde du poêle " + Num.fr(room) + " °C, thermomètre " + Num.fr(ext) + " °C → consigne poêle "
-                + Num.fr(sp) + " °C pour " + Num.fr(target) + " °C dans la pièce";
-            boolean due = transition || System.currentTimeMillis() - lastCorrection >= CORRECTION_INTERVAL_MS;
-            if (!Objects.equals(current, sp) && due) {
-                stove.setTarget(sp);
-                lastCorrection = System.currentTimeMillis();
-                action("Consigne poêle corrigée à " + Num.fr(sp) + " °C");
-            }
+            offsetSetpoint(target, ext, transition, current);
         } else if (ext != null && "onoff".equals(mode)) {
+            // Le poêle chauffe franchement ; c'est le thermomètre qui décide de l'arrêt.
             double sp = stove.roundTarget(target + 2);
+            corrected = true;
             if (!Objects.equals(current, sp)) {
                 stove.setTarget(sp);
                 action("Consigne poêle à " + Num.fr(sp) + " °C (mode thermostat)");
             }
-        } else if (transition) {
+        } else if (transition || corrected) {
+            // (thermomètre muet et écart inconnu : le poêle reprend la consigne exacte, il ne doit pas surchauffer)
             double sp = stove.roundTarget(target);
             if (!Objects.equals(current, sp)) {
                 stove.setTarget(sp);
                 action("Consigne à " + Num.fr(sp) + " °C");
             }
+            corrected = false;
+        }
+    }
+
+    /** Consigne du poêle = objectif + écart moyen entre sa sonde et le thermomètre. La sonde du poêle gagne et perd
+     *  plusieurs degrés à chaque cycle : l'écart est moyenné sur 1 h, sinon la consigne danserait avec elle (et
+     *  userait la limite de modifications du jour). */
+    private void offsetSetpoint(double target, double ext, boolean transition, Double current) throws Exception {
+        Double probe = stove.roomTemp();
+        if (probe == null) return;
+        Double offset = efficiency.heatingOffset(System.currentTimeMillis() / 1000.0);
+        if (offset == null) offset = probe - ext;
+        double sp = stove.roundTarget(target + Math.max(-MAX_CORRECTION, Math.min(MAX_CORRECTION, offset)));
+        String extText = Num.fr(Math.round(ext * 10) / 10.0);
+        regulation = "Thermomètre " + extText + " °C, sonde du poêle " + Num.fr(probe) + " °C → poêle réglé à "
+            + Num.fr(sp) + " °C pour " + Num.fr(target) + " °C dans la pièce";
+        corrected = true;
+        if (current != null && !transition) {
+            boolean lower = sp < current && ext >= target + 0.5;
+            JSONObject budget = stove.writeBudget();
+            if (Math.abs(sp - current) < 1 || !stove.isOn()
+                || System.currentTimeMillis() - lastCorrection < (lower ? LOWER_INTERVAL_MS : CORRECTION_INTERVAL_MS)
+                || (!lower && budget.getInt("used") >= budget.getInt("limit") - POWER_RESERVE)) return;
+        }
+        if (!Objects.equals(current, sp)) {
+            stove.setTarget(sp);
+            lastCorrection = System.currentTimeMillis();
+            action("Consigne poêle corrigée à " + Num.fr(sp) + " °C (pièce à " + extText + " °C)");
         }
     }
 
@@ -1190,7 +1228,7 @@ final class Automation implements Stove.Listener {
         JSONObject g = goal(now);
         Object next = JSONObject.NULL;
         if (program().optBoolean("enabled")) {
-            LocalDateTime at = nextChange(program(), now);
+            LocalDateTime at = (LocalDateTime) next(now, 8 * 24 * 60)[0];
             JSONObject o = overrideActive();
             if (o != null) at = LocalDateTime.ofInstant(Instant.ofEpochSecond((long) o.getDouble("until")), ZoneId.systemDefault());
             if (at != null) {

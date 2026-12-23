@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sauvegarde Google (Android 11 et avant) : jamais le mot de passe du poêle ni la clé Shelly. -->
+<full-backup-content>
+    <exclude domain="file" path="account.json" />
+    <exclude domain="file" path="shelly.json" />
+    <exclude domain="file" path="secrets.json" />
+</full-backup-content>

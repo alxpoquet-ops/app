@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sauvegarde Google : jamais le mot de passe du poêle ni la clé Shelly. Le transfert direct
+     d'un téléphone à l'autre garde tout. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="account.json" />
+        <exclude domain="file" path="shelly.json" />
+        <exclude domain="file" path="secrets.json" />
+    </cloud-backup>
+</data-extraction-rules>

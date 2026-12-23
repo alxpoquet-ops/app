@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import copy
 import hashlib
 import hmac
 import logging
@@ -20,6 +21,7 @@ from .agua import AguaCloud, AguaError
 from .demo import DemoStove
 from .automation import Automation
 from .stove import StoveService, WriteLimitError
+from .shelly import ShellyCloud, ShellyError, shelly_loop
 from .store import Store
 from .thermometer import Thermometer, ble_discover, ble_listen
 
@@ -81,6 +83,7 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
                          eeprom_daily_limit=config.eeprom_limit, device_name=config.device)
     thermometer = Thermometer()
     automation = Automation(stove, thermometer, store)
+    shelly = ShellyCloud(store, thermometer)
     thermo_token = store.secret("thermometer_token")
     session_key = store.secret("session_key")
     session_value = hmac.new(session_key.encode(), config.app_password.encode(), hashlib.sha256).hexdigest()
@@ -94,6 +97,7 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
         if config.demo:
             tasks.append(asyncio.create_task(_demo_thermometer(stove, thermometer)))
         tasks.append(asyncio.create_task(_outdoor_loop(automation)))
+        tasks.append(asyncio.create_task(shelly_loop(shelly)))
         yield
         for task in tasks:
             task.cancel()
@@ -143,7 +147,7 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
 
     def full_state():
         return {"stove": {**stove.state(), "dosage": stove.dosage_registers(), "air": stove.air_registers()}, "automation": automation.state(),
-                "efficiency": automation.efficiency_state(), "demo": config.demo}
+                "efficiency": automation.efficiency_state(), "shelly": shelly.state(), "demo": config.demo}
 
     @app.get("/api/state")
     async def state():
@@ -229,7 +233,7 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
 
     @app.put("/api/settings")
     async def put_settings(body: dict):
-        settings = automation.settings
+        settings = copy.deepcopy(automation.settings)  # rien n'est modifié si un réglage est refusé
         try:
             if "program" in body:
                 settings["program"] = A.validate_program(body["program"])
@@ -297,9 +301,34 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
         base = str(request.base_url).rstrip("/")
         return {
             **thermometer.state(),
+            "shelly": shelly.state(),
             "token": thermo_token,
             "push_url": f"{base}/api/thermometre/push?token={thermo_token}&temperature=",
         }
+
+    @app.put("/api/shelly")
+    async def shelly_setup(body: dict):
+        """Compte Shelly : {server, key} pour connecter, {device} pour choisir, {forget} pour oublier."""
+        sensors = []
+        try:
+            if body.get("forget"):
+                shelly.forget()
+            elif body.get("device"):
+                shelly.select(body["device"])
+                await shelly.poll()
+            else:
+                sensors = await shelly.connect(body.get("server", ""), body.get("key", ""))
+        except ValueError as err:
+            raise HTTPException(400, str(err)) from err
+        except ShellyError as err:
+            raise HTTPException(502, str(err)) from err
+        if shelly.active and not automation.therm.get("enabled"):
+            settings = copy.deepcopy(automation.settings)
+            settings["thermometer"]["enabled"] = True
+            automation.update_settings(settings)
+        stove.request_refresh()
+        return {**shelly.state(), "sensors": [{k: v for k, v in s.items() if k not in ("mark", "updated")} for s in sensors],
+                "settings": automation.settings}
 
     @app.get("/api/thermometre/scan")
     async def thermometer_scan():

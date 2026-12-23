@@ -79,7 +79,9 @@ final class Api extends NanoHTTPD {
 
     private Object state() throws Exception {
         return new JSONObject().put("stove", engine.stove.state()).put("automation", engine.automation.state())
-            .put("efficiency", engine.automation.efficiencyState()).put("demo", engine.demo);
+            .put("efficiency", engine.automation.efficiencyState()).put("demo", engine.demo)
+            .put("shelly", engine.shelly.state())
+            .put("bluetooth", engine.ble == null || engine.ble.status() == null ? JSONObject.NULL : engine.ble.status());
     }
 
     private Object route(IHTTPSession s, String path, JSONObject body) throws Exception {
@@ -167,16 +169,39 @@ final class Api extends NanoHTTPD {
                     .put("password_set", !acc.optString("password").isEmpty()).put("needs_setup", engine.needsSetup);
             case "/api/thermometre":
                 String token = engine.store.secret("thermometer_token", false);
-                return engine.thermometer.state().put("token", token)
+                return engine.thermometer.state().put("token", token).put("shelly", engine.shelly.state())
                     .put("push_url", "http://" + wifiIp() + ":" + PORT + "/api/thermometre/push?token=" + token + "&temperature=");
+            case "/api/shelly":
+                return shelly(auto, body);
             case "/api/thermometre/scan":
                 if (engine.ble == null) throw new HttpError(Response.Status.SERVICE_UNAVAILABLE, "Bluetooth indisponible");
-                return engine.ble.discover(8000);
+                return engine.ble.discover();
             case "/api/thermometre/push":
                 return push(s, body);
             default:
                 throw new HttpError(Response.Status.NOT_FOUND, "Introuvable");
         }
+    }
+
+    /** Compte Shelly : {server, key} pour connecter, {device} pour choisir, {forget} pour oublier. */
+    private JSONObject shelly(Automation auto, JSONObject body) throws Exception {
+        ShellyCloud cloud = engine.shelly;
+        org.json.JSONArray sensors = new org.json.JSONArray();
+        if (body.optBoolean("forget")) {
+            cloud.forget();
+        } else if (!body.optString("device").isEmpty()) {
+            cloud.select(body.getString("device"));
+            cloud.poll(System.currentTimeMillis());
+        } else {
+            sensors = cloud.connect(body.optString("server"), body.optString("key"));
+        }
+        if (cloud.active() && !auto.therm().optBoolean("enabled")) {
+            JSONObject settings = new JSONObject(auto.settings.toString());
+            settings.getJSONObject("thermometer").put("enabled", true);
+            auto.updateSettings(settings);
+        }
+        engine.requestRefresh();
+        return cloud.state().put("sensors", sensors).put("settings", auto.settings);
     }
 
     private void saveSettings(Automation auto, JSONObject body) throws Exception {

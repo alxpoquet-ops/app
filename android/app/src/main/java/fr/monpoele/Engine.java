@@ -17,6 +17,7 @@ final class Engine {
     final Store store;
     final Thermometer thermometer = new Thermometer();
     final Ble ble;
+    final ShellyCloud shelly;
     volatile Stove stove;
     volatile Automation automation;
     volatile boolean demo;
@@ -43,6 +44,7 @@ final class Engine {
         this.ctx = ctx;
         this.store = store;
         this.ble = ctx == null ? null : new Ble(ctx, thermometer);
+        this.shelly = new ShellyCloud(store, thermometer);
         configure();
     }
 
@@ -112,6 +114,7 @@ final class Engine {
                     thermometer.update(s.roomTemp() - 1.5, 48.0, 90.0, "démo");
                     lastDemoThermo = System.currentTimeMillis();
                 }
+                shelly.poll(System.currentTimeMillis());
                 if (System.currentTimeMillis() - lastOutdoor > 30 * 60_000) {
                     lastOutdoor = System.currentTimeMillis();
                     String city = automation.eco().optString("city", "");

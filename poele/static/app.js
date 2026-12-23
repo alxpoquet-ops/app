@@ -143,10 +143,12 @@ function render() {
   const th = a.thermometer;
   if (th.used) {
     $("#room-temp").textContent = fmt(th.temperature);
-    $("#room-source").textContent = `${th.name || "Thermomètre"}${th.humidity != null ? " · " + fmt(th.humidity, 0) + " %" : ""} · sonde du poêle : ${fmt(s.room_temp)} °C`;
+    $("#room-source").textContent = `${th.name || "Thermomètre"}${th.humidity != null ? " · " + fmt(th.humidity, 0) + "\u00a0%" : ""} (sonde\u00a0du\u00a0poêle : ${fmt(s.room_temp)}\u00a0°C)`;
   } else {
     $("#room-temp").textContent = fmt(s.room_temp);
-    $("#room-source").textContent = th.enabled ? "⚠️ Thermomètre sans nouvelles : sonde du poêle utilisée" : "Sonde du poêle";
+    if (th.enabled && a.estimated != null) $("#room-temp").textContent = fmt(a.estimated);
+    $("#room-source").textContent = th.enabled ? "⚠️ Thermomètre muet, " + (a.estimated != null ? "estimation d'après le poêle" : "sonde du poêle")
+      + " · voir pourquoi ›" : "Sonde du poêle";
   }
 
   $("#prediction").classList.toggle("hidden", !a.prediction);
@@ -156,7 +158,7 @@ function render() {
   const wantOn = wantsHeat();
   const btn = $("#btn-power");
   btn.disabled = !s.connected || busy || wifiDown;
-  ["#target-minus", "#target-plus"].forEach((id) => { $(id).disabled = wifiDown; });
+  document.querySelectorAll("[data-target]").forEach((b) => { b.disabled = wifiDown; });
   $("#power-levels").querySelectorAll("button").forEach((b) => { b.disabled = wifiDown; });
   btn.className = "power-btn " + (wantOn ? "off" : "on");
   $("#power-label").textContent = a.burnout ? "CONTINUER À CHAUFFER"
@@ -225,7 +227,6 @@ function render() {
   const rows = s.sensors.map((x) => `<div>${x.label}</div><div>${fmt(x.value)} ${x.unit}</div>`);
   if (th.enabled && th.battery != null) rows.push(`<div>Pile thermomètre</div><div>${th.battery} %</div>`);
   $("#sensors").innerHTML = rows.join("") || '<div class="muted">Aucune</div><div></div>';
-  $("#sensors-card").classList.toggle("hidden", rows.length === 0);
   $("#footer-info").textContent = `Modifications mémorisées aujourd'hui : ${s.writes.used} / ${s.writes.limit}`;
 
   if (state.efficiency) renderEco(state.efficiency);
@@ -340,6 +341,7 @@ function renderScene(s, a) {
   const mode = stoveMode(s, a);
   const scene = $("#scene");
   scene.dataset.mode = mode;
+  $("#hero").dataset.mode = mode;
   const p = s.power ? s.power : null;
   const real = (s.sensors.find((x) => x.key === "real_power_get") || {}).value;
   const level = typeof real === "number" && real > 0 ? real : (p ? p.value : 3);
@@ -357,11 +359,10 @@ function renderScene(s, a) {
   const flue = (s.sensors.find((x) => x.key === "temp_gas_flue_get") || {}).value;
   if (typeof flue === "number" && s.on) facts.push(["🔥", "Fumées", `${fmt(flue)} °C`]);
   if (p && s.on) {
-    const auto = settings && settings.economy && settings.economy.auto_power;
-    facts.push(["⚡", "Puissance", `${level}/${p.max}${auto ? " auto" : ""}`]);
+    facts.push(["⚡", "Puissance", `${level} / ${p.max}`]);
   }
   if (eff && eff.today) facts.push(["🌾", "Aujourd'hui", `${fmt(eff.today.kg)} kg`]);
-  $("#hero-facts").innerHTML = facts.map(([i, k, v]) => `<div><span>${i} ${k}</span><b>${v}</b></div>`).join("");
+  $("#hero-facts").innerHTML = facts.map(([i, k, v]) => `<div><b>${v}</b><span>${i} ${k}</span></div>`).join("");
   $("#sheet-info").innerHTML = s.sensors.map((x) => `<div>${x.label}</div><div>${fmt(x.value)} ${x.unit}</div>`).join("");
 }
 
@@ -385,7 +386,6 @@ function renderLive() {
   } else {
     text = s.error ? "Pas de connexion" : "Connexion au poêle…";
   }
-  $("#live-text").textContent = text;
   $("#device-sub").textContent = text + (state.demo ? " · mode démo" : "");
   const fresh = s.updated_at && Date.now() - new Date(s.updated_at).getTime() < 120000;
   document.querySelector(".live-dot").classList.toggle("ok", !!fresh);
@@ -475,8 +475,13 @@ function changeTarget(delta) {
     render();
   }, 1300);
 }
-$("#target-minus").addEventListener("click", () => changeTarget(-1));
-$("#target-plus").addEventListener("click", () => changeTarget(1));
+document.querySelectorAll("[data-target]").forEach((b) => b.addEventListener("click", () => {
+  if (state) changeTarget(Number(b.dataset.target));
+}));
+$("#room-source").addEventListener("click", () => {
+  const t = state && state.automation.thermometer;
+  if (t && t.enabled) document.querySelector('.tab[data-page="settings"]').click();
+});
 $("#btn-resume").addEventListener("click", () => action(api("/api/override/cancel", { method: "POST" }), "Programme repris"));
 
 $("#btn-refresh").addEventListener("click", async () => {
@@ -724,7 +729,10 @@ $("#btn-save-program").addEventListener("click", async () => {
 });
 
 // -------------------------------------------------------------- thermomètre
+let thermoLink = null;   // façon de le relier affichée : "shelly" ou "ble"
+
 function renderThermo() {
+  const cloud = (state && state.shelly) || {};
   $("#th-enabled").checked = thermo.enabled;
   $("#th-options").classList.toggle("hidden", !thermo.enabled);
   document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b.dataset.mode === thermo.mode));
@@ -734,53 +742,143 @@ function renderThermo() {
   $("#th-minoff").value = thermo.min_off_minutes;
   $("#th-name").value = thermo.name;
   $("#th-mac").value = thermo.ble_mac;
+  const link = thermoLink || (cloud.configured ? "shelly" : thermo.ble_mac ? "ble" : null);
+  document.querySelectorAll("[data-link]").forEach((b) => b.classList.toggle("active", b.dataset.link === link));
+  $("#link-shelly").classList.toggle("hidden", link !== "shelly");
+  $("#link-ble").classList.toggle("hidden", link !== "ble");
+  $("#shelly-ok").classList.toggle("hidden", !cloud.configured);
+  $("#shelly-setup").classList.toggle("hidden", !!cloud.configured);
 }
 
+const SOURCES = { shelly: "par la passerelle Shelly", bluetooth: "en Bluetooth", http: "par Internet" };
+
+/** Pourquoi le thermomètre ne donne rien, en clair. */
+function thermoProblem() {
+  const cloud = state.shelly || {};
+  if (cloud.device) return cloud.error || "En attente d'une nouvelle mesure de la passerelle (quelques minutes).";
+  if (cloud.configured) return cloud.error || "Choisissez votre thermomètre ci-dessous.";
+  if (settings && settings.thermometer.ble_mac) return (state.bluetooth || "Écoute en cours : il parle une fois par minute") + ".";
+  return "Pas encore relié : choisissez comment ci-dessous.";
+}
+
+let readingKey = "";
 function renderReading() {
-  if (!state) return;
+  if (!state || !thermo) return;
   const t = state.automation.thermometer;
-  $("#th-reading").innerHTML = t.temperature == null
-    ? '<span class="muted">Aucune mesure reçue pour l\'instant.</span>'
-    : `Dernière mesure : <b>${fmt(t.temperature)} °C</b>${t.humidity != null ? ` · ${fmt(t.humidity, 0)} %` : ""}
-       <span class="muted small">(${t.source}, il y a ${fmt(t.age_minutes, 0)} min)</span>`;
+  let html = "";
+  if (t.enabled && t.used) {
+    const more = [t.humidity != null ? `${fmt(t.humidity, 0)} % d'humidité` : "", t.battery != null ? `pile ${t.battery} %` : ""].filter(Boolean).join(" · ");
+    const age = Math.round(t.age_minutes);
+    html = `<div class="th-live ok"><b>${fmt(t.temperature)} °C</b><div>✅ Reçu ${esc(SOURCES[t.source] || t.source)}, ${age < 1 ? "à l'instant" : `il y a ${age} min`}
+      <div class="muted small">${more}</div></div></div>`;
+  } else if (t.enabled) {
+    html = `<div class="th-live"><b>-- °C</b><div>⏳ ${esc(thermoProblem())}</div></div>`;
+  }
+  $("#th-reading").innerHTML = html;
+  const cloud = state.shelly || {};
+  const key = `${cloud.configured}|${cloud.device}`;
+  if (key !== readingKey) { readingKey = key; renderThermo(); }
 }
 
-$("#th-enabled").addEventListener("change", (e) => { thermo.enabled = e.target.checked; renderThermo(); });
-document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => { thermo.mode = b.dataset.mode; renderThermo(); }));
-$("#btn-save-th").addEventListener("click", async () => {
+/** Enregistre tout de suite les réglages du thermomètre (sans bouton à chercher). */
+async function saveThermo(okText) {
+  const res = await action(api("/api/settings", { method: "PUT", body: { thermometer: thermo } }), okText);
+  applySettings(res || settings);
+  await refreshState();
+}
+
+$("#th-enabled").addEventListener("change", (e) => {
+  thermo.enabled = e.target.checked;
+  saveThermo(thermo.enabled ? "Thermomètre activé" : "Thermomètre désactivé : sonde du poêle utilisée");
+});
+document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => { thermo.mode = b.dataset.mode; saveThermo("Enregistré ✔"); }));
+document.querySelectorAll("[data-link]").forEach((b) => b.addEventListener("click", () => { thermoLink = b.dataset.link; renderThermo(); }));
+$("#btn-save-th").addEventListener("click", () => {
   thermo.hysteresis = Number($("#th-hyst").value) || 0.5;
   thermo.min_on_minutes = Number($("#th-minon").value) || 0;
   thermo.min_off_minutes = Number($("#th-minoff").value) || 0;
   thermo.name = $("#th-name").value.trim() || "Thermomètre";
   thermo.ble_mac = $("#th-mac").value.trim().toUpperCase();
-  const res = await action(api("/api/settings", { method: "PUT", body: { thermometer: thermo } }), "Réglages enregistrés ✔");
-  if (res) { applySettings(res); refreshState(); }
+  saveThermo("Réglages enregistrés ✔");
 });
 
-$("#btn-scan").addEventListener("click", async () => {
-  const box = $("#scan-results");
-  if (window.AndroidApp && AndroidApp.requestBluetooth() !== "ok") {
-    box.innerHTML = '<p class="muted">Autorisez « Appareils à proximité », puis appuyez à nouveau sur Rechercher.</p>';
-    return;
+/** Liste de thermomètres trouvés, avec un bouton « Choisir ». */
+function showFound(box, list, empty, choose) {
+  box.innerHTML = list.length ? "" : `<div class="note warn">${empty}</div>`;
+  for (const d of list) {
+    const row = document.createElement("div");
+    row.className = "scan-item";
+    const info = d.encrypted ? "protégé par un code : passez par la passerelle Shelly, ou réinitialisez-le"
+      : d.temperature == null ? "trouvé, température à venir" : `${fmt(d.temperature)} °C`;
+    row.innerHTML = `<div><b>${esc(d.name || d.code || "Thermomètre")}</b><br><span class="small muted">${info}</span></div>`;
+    if (!d.encrypted) {
+      const b = document.createElement("button");
+      b.className = "small-btn";
+      b.textContent = "Choisir";
+      b.addEventListener("click", () => choose(d));
+      row.appendChild(b);
+    }
+    box.appendChild(row);
   }
-  box.innerHTML = '<p class="muted">Recherche pendant 8 secondes…</p>';
+}
+
+// ---- par la passerelle Shelly (Internet)
+async function shellyCall(body, button) {
+  const box = $("#shelly-results");
+  if (button) button.disabled = true;
+  box.innerHTML = body.forget ? "" : '<p class="muted">Connexion à Shelly…</p>';
   try {
-    const found = await api("/api/thermometre/scan");
-    if (!found.length) { box.innerHTML = '<p class="muted">Aucun thermomètre compatible trouvé.</p>'; return; }
+    const res = await api("/api/shelly", { method: "PUT", body });
     box.innerHTML = "";
-    for (const d of found) {
-      const row = document.createElement("div");
-      row.className = "scan-item";
-      row.innerHTML = `<div><b>${d.name || "Thermomètre"}</b><br><span class="small muted">${d.mac} · ${fmt(d.temperature)} °C</span></div><button class="small-btn">Choisir</button>`;
-      row.querySelector("button").addEventListener("click", () => {
-        $("#th-mac").value = d.mac;
-        if (d.name) $("#th-name").value = d.name;
-        toast("Thermomètre choisi : pensez à Enregistrer");
-      });
-      box.appendChild(row);
+    $("#shelly-key").value = "";
+    applySettings(res.settings);
+    await refreshState();
+    renderThermo();
+    if (body.forget) return;
+    if (res.device) toast("Thermomètre relié ✔");
+    if (!body.device && (!res.device || res.sensors.length > 1)) {
+      showFound(box, res.sensors, "Compte connecté, mais aucun thermomètre n'y apparaît. Ajoutez-le dans l'appli Shelly "
+        + "(étape 2), attendez qu'elle affiche sa température, puis relancez la recherche.", (d) => shellyCall({ device: d.id }));
     }
   } catch (err) {
-    box.innerHTML = `<p class="error">${err.message}</p>`;
+    box.innerHTML = `<p class="error">${esc(err.message)}</p>`;
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+$("#btn-shelly").addEventListener("click", (e) =>
+  shellyCall({ server: $("#shelly-server").value.trim(), key: $("#shelly-key").value.trim() }, e.currentTarget));
+$("#btn-shelly-again").addEventListener("click", (e) => shellyCall({ server: state.shelly.server }, e.currentTarget));
+$("#btn-shelly-forget").addEventListener("click", async () => {
+  if (await ask("Déconnecter le compte Shelly ?", "La clé est effacée de l'appli.", "Oui, déconnecter", "Non")) shellyCall({ forget: true });
+});
+
+// ---- directement en Bluetooth
+$("#btn-scan").addEventListener("click", async () => {
+  const box = $("#scan-results"), button = $("#btn-scan");
+  if (window.AndroidApp && AndroidApp.requestBluetooth() !== "ok") {
+    box.innerHTML = '<div class="note">Autorisez « Appareils à proximité », puis appuyez à nouveau sur Rechercher.</div>';
+    return;
+  }
+  button.disabled = true;
+  box.innerHTML = `<div class="note">🔎 Recherche… <b id="scan-left">70</b> s au plus.<br>Votre thermomètre ne parle qu'une fois
+    par minute : laissez l'appli ouverte.</div>`;
+  let left = 70;
+  const timer = setInterval(() => { const el = $("#scan-left"); if (el && left > 0) el.textContent = --left; }, 1000);
+  try {
+    showFound(box, await api("/api/thermometre/scan"), "Rien trouvé. Vérifiez que l'écran du thermomètre est allumé, "
+      + "rapprochez le téléphone à moins de 3 mètres et recommencez. Si cela ne donne toujours rien, son Bluetooth est peut-être coupé : "
+      + "appuyez 1 fois sur son bouton (« SEt »), puis maintenez-le 5 secondes.", (d) => {
+      thermo.ble_mac = d.mac;
+      if (d.name) thermo.name = d.name.slice(0, 40);
+      box.innerHTML = "";
+      saveThermo("Thermomètre relié ✔");
+    });
+  } catch (err) {
+    box.innerHTML = `<p class="error">${esc(err.message)}</p>`;
+  } finally {
+    clearInterval(timer);
+    button.disabled = false;
   }
 });
 
@@ -1283,7 +1381,9 @@ async function buildReport() {
   out.push(`Date : ${new Date().toLocaleString("fr-FR")}`);
   out.push(`État : ${statusInfo(s, a).text} · pièce ${fmt(s.room_temp)} °C (sonde) · objectif ${fmt(a.goal.temp)} °C`
     + ` · consigne poêle ${fmt(s.target_temp)} °C · puissance ${s.power ? s.power.value : "?"}`);
-  if (a.thermometer && a.thermometer.used) out.push(`Thermomètre : ${fmt(a.thermometer.temperature)} °C`);
+  const t = a.thermometer || {};
+  if (t.used) out.push(`Thermomètre : ${fmt(t.temperature)} °C (${t.source}, il y a ${fmt(t.age_minutes, 0)} min)`);
+  else if (t.enabled) out.push(`Thermomètre muet : ${thermoProblem()}`);
   out.push(`Puissance : ${a.power_note || "-"}`);
   if (a.regulation) out.push(`Régulation : ${a.regulation}`);
   if (a.notice) out.push(`Message : ${a.notice}`);

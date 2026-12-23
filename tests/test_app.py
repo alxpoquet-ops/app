@@ -110,6 +110,154 @@ def test_offset_regulation(service):
     assert run(scenario()) == 22
 
 
+def _thermo_on(auto, store, **extra):
+    settings = store.settings()
+    settings["thermometer"].update(enabled=True, mode="offset", **extra)
+    auto.update_settings(settings)
+
+
+def test_offset_ignores_probe_noise(service):
+    """La sonde du poêle fait ±3 °C à chaque cycle : la consigne ne doit pas la suivre."""
+    stove, thermometer, auto, store = service
+    sent = []
+
+    async def scenario():
+        await stove.refresh()
+        _thermo_on(auto, store)
+        stove.values.update(status_get=4)
+        eff, now = auto.efficiency, time.time()
+        for i in range(60):
+            eff.learn_probe(now - (60 - i) * 60, "heating", 20 + (3 if i % 2 else -1), 19.0)   # écart moyen 2 °C
+        thermometer.update(19.0)
+        original = stove.set_target
+
+        async def spy(value):
+            sent.append(value)
+            await original(value)
+        stove.set_target = spy
+        await auto._apply_setpoint(20, 19.0, "offset", True)
+        for probe in (18.0, 24.0, 18.0, 24.0):
+            stove.values["temp_air_get"] = probe
+            await auto._apply_setpoint(20, 19.0, "offset", False)
+
+    run(scenario())
+    assert sent == [22]
+
+
+def test_silent_thermometer_restores_exact_setpoint(service):
+    """Mode thermostat : la consigne du poêle est montée exprès ; sans nouvelles, elle doit redescendre."""
+    stove, thermometer, auto, store = service
+
+    async def scenario():
+        await stove.refresh()
+        settings = store.settings()
+        settings["thermometer"].update(enabled=True, mode="onoff")
+        auto.update_settings(settings)
+        thermometer.update(19.0)
+        await auto._apply_setpoint(20, 19.0, "onoff", True)
+        high = stove.target_temp()
+        await auto._apply_setpoint(20, None, "onoff", False)
+        return high, stove.target_temp()
+
+    assert run(scenario()) == (22, 20)
+
+
+def test_settings_change_keeps_manual_off(service):
+    """Éteint à la main : changer la ville ne doit pas rallumer le poêle ; changer le programme, si."""
+    stove, thermometer, auto, store = service
+
+    async def scenario():
+        await stove.refresh()
+        settings = store.settings()
+        settings["program"] = {"enabled": True, "outside": {"mode": "off", "temp": 17}, "slots": [
+            {"id": "a", "enabled": True, "days": list(range(7)), "start": "00:00", "end": "00:00", "temp": 20},
+            {"id": "b", "enabled": True, "days": [0], "start": "03:00", "end": "03:10", "temp": 25}]}
+        auto.update_settings(settings)
+        await auto.user_power(False)
+        settings = store.settings()
+        settings["economy"]["city"] = "Lyon"
+        auto.update_settings(settings)
+        kept = auto.goal()["on"]
+        settings = store.settings()
+        settings["program"]["slots"][0]["temp"] = 21
+        auto.update_settings(settings)
+        return kept, auto.goal()["on"]
+
+    assert run(scenario()) == (False, True)
+
+
+def test_hold_power_anticipates_weather(service):
+    _, _, auto, _ = service
+    eff, now = auto.efficiency, time.time()
+    eff.learn.update(loss_k=0.1, loss_n=5, gain={"1": {"g": 1.0, "n": 5}, "5": {"g": 4.0, "n": 5}})
+    eff.outdoor = {"temp": 5.0, "t": now, "hourly": [[now, 5.0], [now + 3600, 5.0]]}
+    steady = eff.hold_level(20, now)
+    eff.outdoor["hourly"] = [[now, 5.0], [now + 3600, -5.0]]   # il va geler dans une heure
+    assert eff.hold_level(20, now) > steady
+
+
+# ------------------------------------------------------------ thermomètre Shelly (Internet)
+def _shelly_body(temp=20.5, updated="2026-01-10 10:00:00", online=True, rssi=-60):
+    return {"isok": True, "data": {"devices_status": {
+        "XB1": {"temperature:0": {"id": 0, "tC": temp}, "humidity:0": {"id": 0, "rh": 48.0},
+                "devicepower:0": {"id": 0, "battery": {"percent": 95, "V": None}}, "_updated": updated,
+                "reporter": {"id": "1", "rssi": rssi}, "_dev_info": {"id": "XB1", "gen": "GBLE", "code": "SBHT-103C", "online": online}},
+        "prise": {"switch:0": {"temperature": {"tC": 47.4}}, "_dev_info": {"id": "prise", "gen": "G3", "online": True}}}}}
+
+
+def test_shelly_parse_and_freshness():
+    from poele.shelly import measured_at, normalize_server, parse_sensors, parse_updated
+
+    sensors = parse_sensors(_shelly_body())
+    assert [(s["id"], s["temperature"], s["humidity"], s["battery"]) for s in sensors] == [("XB1", 20.5, 48.0, 95.0)]
+    at = parse_updated("2026-01-10 10:00:00")
+    assert at == 1768039200
+    first = sensors[0]
+    assert measured_at(first, None, at + 30) == at                       # datée : on prend sa date
+    assert measured_at(first, first["mark"], at + 7200) is None          # inchangée : pas une nouvelle mesure
+    again = parse_sensors(_shelly_body(rssi=-61))[0]
+    assert measured_at(again, first["mark"], at + 7200) == at + 7200     # la passerelle a de nouveau entendu le capteur
+    undated = parse_sensors(_shelly_body(updated=None))[0]
+    assert measured_at(undated, None, at) is None                        # rien ne prouve qu'elle est récente
+    assert normalize_server("https://Shelly-12-eu.shelly.cloud/") == "shelly-12-eu.shelly.cloud"
+    for bad in ("", "exemple.com", "https://shelly.cloud.exemple.com", "http://a@b.com/x.shelly.cloud"):
+        with pytest.raises(ValueError):
+            normalize_server(bad)
+
+
+def test_shelly_cloud(tmp_path):
+    from poele.shelly import ShellyCloud, ShellyError
+
+    seen, reply = [], {"code": 200, "body": _shelly_body(updated=time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime()))}
+
+    def handler(request):
+        seen.append((str(request.url), request.content.decode()))
+        return httpx.Response(reply["code"], json=reply["body"])
+
+    store, thermometer = Store(str(tmp_path)), Thermometer()
+    shelly = ShellyCloud(store, thermometer, lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    sensors = run(shelly.connect("shelly-12-eu.shelly.cloud", "CLE-SECRETE"))
+    assert len(sensors) == 1 and shelly.conf["device"] == "XB1"          # un seul thermomètre : choisi d'office
+    assert seen[0] == ("https://shelly-12-eu.shelly.cloud/device/all_status", "auth_key=CLE-SECRETE")
+    assert thermometer.source == "shelly" and thermometer.fresh_temperature(30) == 20.5
+    assert "CLE-SECRETE" not in json.dumps(shelly.state())               # la clé ne ressort jamais
+    reply["code"] = 401
+    run(shelly.poll())
+    assert "Clé Shelly refusée" in shelly.error and "CLE" not in shelly.error
+    with pytest.raises(ShellyError):
+        run(shelly.connect("shelly-12-eu.shelly.cloud", "fausse"))
+    assert shelly.conf["key"] == "CLE-SECRETE"                           # une mauvaise clé n'écrase pas la bonne
+
+
+def test_encrypted_sensor_is_explained():
+    from poele.thermometer import UUID_BTHOME, describe_advertisement
+
+    assert describe_advertisement({UUID_BTHOME: bytes([0x41, 1, 2, 3, 4])}, {}) == {"temperature": None, "encrypted": True}
+    button = bytes([0x44, 0x00, 1, 0x01, 100, 0x3A, 1])                   # appui sur le bouton : pas de température
+    assert describe_advertisement({UUID_BTHOME: button}, {}) == {"temperature": None, "encrypted": False}
+    assert describe_advertisement({}, {}) is None
+
+
 def test_thermostat_onoff(service):
     stove, thermometer, auto, store = service
 
@@ -935,3 +1083,22 @@ def test_purge_every_2h_migration(tmp_path):
     s["economy"]["purge_hours"] = 3
     store.save_settings(s)
     assert store.settings()["economy"]["purge_hours"] == 3
+
+
+def test_shelly_api(tmp_path, monkeypatch):
+    from poele.shelly import ShellyCloud, parse_sensors
+
+    async def fetch(self, server, key):
+        return parse_sensors(_shelly_body(updated=time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())))
+    monkeypatch.setattr(ShellyCloud, "_fetch", fetch)
+    config = Config()
+    config.demo, config.data_dir, config.bluetooth = True, str(tmp_path), False
+    with TestClient(create_app(config)) as client:
+        r = client.put("/api/shelly", json={"server": "exemple.com", "key": "CLE-SECRETE"})
+        assert r.status_code == 400 and "serveur" in r.json()["detail"]
+        r = client.put("/api/shelly", json={"server": "shelly-12-eu.shelly.cloud", "key": "CLE-SECRETE"})
+        assert r.json()["device"] == "XB1" and r.json()["settings"]["thermometer"]["enabled"]
+        state = client.get("/api/state")
+        assert state.json()["shelly"]["configured"]
+        assert not any("CLE-SECRETE" in client.get(u).text for u in ("/api/state", "/api/settings", "/api/thermometre"))
+        assert not client.put("/api/shelly", json={"forget": True}).json()["configured"]

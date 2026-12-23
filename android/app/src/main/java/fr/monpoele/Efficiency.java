@@ -46,6 +46,10 @@ final class Efficiency {
     static final double PI_KP = 1.2;             // crans de puissance par °C d'écart
     static final double PI_KI = 0.8;             // crans par °C·h d'écart qui dure
     static final double PI_I_MAX = 1.5;          // °C·h : mémoire de l'écart bornée
+    static final double SMOOTH_THERMOMETER = 900; // 15 min suffisent avec le thermomètre, loin de l'air chaud du poêle
+    static final double FORECAST_LEAD = 3600;     // la maison réagit en ≈ 1 h : on vise le temps qu'il fera alors
+    static final double OFFSET_WINDOW = 3600;     // écart sonde du poêle − thermomètre, moyenné sur 1 h
+    static final int OFFSET_MIN_N = 20;
     static final double SMOOTH_WINDOW = 2400;    // moyenne des 40 dernières minutes : un cycle complet du thermostat du poêle
 
     // ----------------------------------------------------------- calculs purs
@@ -114,6 +118,7 @@ final class Efficiency {
     Double heatingSince, offSince, levelSince;
     double piI;                                   // mémoire de la régulation PI
     Double piT, piTarget;
+    final java.util.ArrayList<double[]> offsets = new java.util.ArrayList<>(); // {t, sonde − thermomètre} en chauffe
     final java.util.ArrayList<double[]> recent = new java.util.ArrayList<>();  // {t, pièce, puissance, en chauffe ? 1 : 0}
     private double savedAt;
 
@@ -426,7 +431,7 @@ final class Efficiency {
     synchronized double holdLevel(double target, double now) {
         int pmin = (int) limits[0], pmax = (int) limits[1];
         java.util.TreeMap<Integer, Double> g = gains();
-        double loss = lossRate(target, now, null);
+        double loss = lossRate(target, now, outdoorAt(now + FORECAST_LEAD)); // la maison met ≈ 1 h à réagir
         if (g.getOrDefault(pmin, 0.0) >= loss) return pmin;
         for (int p = pmin; p < pmax; p++) {
             double a = g.getOrDefault(p, 0.0), b = g.getOrDefault(p + 1, 0.0);
@@ -437,10 +442,14 @@ final class Efficiency {
 
     /** Température moyenne des 10 dernières minutes (null si pas de mesure). */
     synchronized Double smoothed(double now) {
+        return smoothed(now, SMOOTH_WINDOW);
+    }
+
+    synchronized Double smoothed(double now, double window) {
         double sum = 0;
         int n = 0;
         for (double[] p : recent) {
-            if (now - p[0] <= SMOOTH_WINDOW) {
+            if (now - p[0] <= window) {
                 sum += p[1];
                 n++;
             }
@@ -547,6 +556,10 @@ final class Efficiency {
     /** Écart sonde du poêle − thermomètre, poêle en chauffe et poêle éteint. */
     synchronized void learnProbe(double now, String phase, Double probe, Double ext) throws Exception {
         if (probe == null || ext == null || Math.abs(probe - ext) > 8) return;
+        if ("heating".equals(phase)) {
+            offsets.removeIf(o -> now - o[0] > OFFSET_WINDOW);
+            offsets.add(new double[]{now, probe - ext});
+        }
         String key;
         if ("heating".equals(phase) && heatingSince != null && now - heatingSince >= 1800) key = "heating";
         else if ("off".equals(phase) && offSince != null && now - offSince >= 3600) key = "off";
@@ -564,6 +577,24 @@ final class Efficiency {
         Double b = e.has("b") && !e.isNull("b") ? e.getDouble("b") : null;
         e.put("b", r2(ema(b, probe - ext, 0.05)));
         e.put("n", Math.min(e.optInt("n") + 1, 100000));
+    }
+
+    /** Écart sonde − thermomètre en chauffe, sans les à-coups de la sonde : moyenne de la dernière heure, sinon
+     *  l'écart appris, sinon ce que l'on a. */
+    synchronized Double heatingOffset(double now) {
+        double sum = 0;
+        int n = 0;
+        for (double[] o : offsets) {
+            if (now - o[0] <= OFFSET_WINDOW) {
+                sum += o[1];
+                n++;
+            }
+        }
+        if (n < OFFSET_MIN_N) {
+            Double learned = probeBias("heating");
+            if (learned != null) return learned;
+        }
+        return n == 0 ? null : Math.round(sum / n * 100) / 100.0;
     }
 
     synchronized Double probeBias(String phase) {

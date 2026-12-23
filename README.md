@@ -41,8 +41,8 @@ Bon à savoir :
 - **Un seul téléphone doit avoir la programmation activée** (sinon deux téléphones donneraient des
   ordres différents). Les autres peuvent garder l'appli Easy Connect Plus ou Mon Poêle sans programme.
 - **Thermomètre Bluetooth** : le téléphone doit rester à portée (≈ 10 m). Si vous emportez le téléphone,
-  l'appli revient d'elle-même à la sonde du poêle. L'idéal : un **ancien téléphone Android** resté
-  branché à la maison, qui sert de « box » du poêle.
+  l'appli revient d'elle-même à la sonde du poêle. Pour ne plus y penser : la **passerelle Shelly**
+  (voir plus bas), ou un **ancien téléphone Android** resté branché à la maison.
 - Android 8 ou plus récent ; Android 12+ conseillé pour le Bluetooth.
 
 ---
@@ -330,33 +330,53 @@ La sonde du poêle est juste à côté du feu : elle chauffe vite, et le poêle 
 alors que le reste de la pièce est encore froid. Avec un thermomètre posé **au bon endroit**
 (salon, loin du poêle), l'application pilote le poêle d'après la **vraie** température.
 
-Onglet **Réglages** → « Utiliser un thermomètre externe », puis choisissez :
+Onglet **Réglages** → « Utiliser mon thermomètre », puis choisissez comment le relier.
+L'encadré en haut dit toujours si la mesure arrive et, sinon, **pourquoi**.
 
-- **🎯 Corriger la consigne (conseillé)** : le poêle reste allumé et module tout seul.
-  L'application compare sa sonde au thermomètre et ajuste la consigne envoyée au poêle.
-  Ex. : vous voulez 21 °C, le poêle mesure 23 °C mais le thermomètre 20 °C
-  → l'application règle le poêle à 24 °C. Correction au plus toutes les 20 minutes.
-- **🔁 Thermostat marche / arrêt** : l'application allume le poêle quand il fait trop froid
-  et l'éteint quand la température est atteinte, avec une **durée minimale de marche
-  (45 min)** et **d'arrêt (30 min)** pour ne pas user la bougie d'allumage.
+### 🏠 Par une passerelle Shelly (conseillé)
 
-Si le thermomètre ne donne plus de nouvelles pendant 30 minutes, l'application revient
-automatiquement à la sonde du poêle.
+Le thermomètre (Shelly BLU H&T, avec ou sans écran) parle en Bluetooth à une petite passerelle
+branchée à la maison ; l'appli lit la mesure sur votre compte Shelly. Le téléphone peut donc
+être n'importe où.
 
-### Option 1 : thermomètre Bluetooth (le plus simple avec un Raspberry Pi)
+1. **Une passerelle** près du thermomètre : *Shelly BLU Gateway Gen3* (≈ 15-18 €, prise USB), ou
+   un appareil Shelly Plus, Pro, Gen3 ou Gen4 branché en permanence (une prise connectée par exemple).
+2. **Dans l'appli Shelly**, ajoutez la passerelle, puis le thermomètre. Modèle à écran : 1 appui sur
+   son bouton (« SEt »), puis 4 appuis rapides (« BLe »).
+3. **Dans l'appli Shelly** : réglages de l'utilisateur → « Clé d'autorisation cloud »
+   (*Authorization cloud key*). Recopiez l'adresse du serveur et la clé dans Mon Poêle → **Connecter**.
 
-Thermomètres compatibles :
+La clé donne accès à vos appareils Shelly : elle reste dans l'appli, n'est envoyée qu'à
+`*.shelly.cloud`, n'est jamais réaffichée, ni copiée dans l'analyse, ni sauvegardée chez Google. Elle
+change si vous changez le mot de passe Shelly.
+
+### 📶 Directement en Bluetooth
+
+Sans rien acheter, mais le téléphone (ou le Raspberry Pi) doit rester à portée (≈ 10 m, moins à
+travers les murs). **La recherche dure jusqu'à 70 s** : le modèle à écran ne parle qu'une fois par minute.
+
+- **Shelly BLU H&T** et **Shelly BLU H&T Display** : rien à modifier. S'il reste introuvable, son
+  Bluetooth est peut-être coupé : 1 appui (« SEt »), puis appui de 5 s. S'il est « protégé par un code »
+  (chiffré par l'appli Shelly), utilisez la passerelle ou réinitialisez-le (1 appui, puis 30 s).
 - **Xiaomi LYWSD03MMC** (~5 €) ou MHO-C401, après installation du firmware gratuit
   **pvvx** depuis le téléphone : <https://pvvx.github.io/ATC_MiThermometer/TelinkMiFlasher.html>
   (format « BTHome » ou « pvvx »).
-- **Shelly BLU H&T** et **Shelly BLU H&T Display** (format BTHome, rien à modifier ;
-  si le modèle à écran n'apparaît pas, un appui de 5 s sur son bouton allume ou coupe son Bluetooth).
 - **Govee** H5075, H5072, H5101, H5102, H5174, H5177.
 
-Dans Réglages → « 🔍 Rechercher les thermomètres » → **Choisir** → **Enregistrer**.
-Le Raspberry Pi doit être à portée Bluetooth du thermomètre (≈ 10 m, moins à travers les murs).
+### Comment l'appli s'en sert
 
-### Option 2 : envoyer la température par le réseau
+- **🎯 Chauffe continue (conseillé)** : le poêle reste allumé. L'appli règle sa puissance d'après le
+  thermomètre, et sa consigne d'après l'**écart moyen sur 1 h** entre la sonde du poêle et le
+  thermomètre (la sonde fait des dents de scie à chaque cycle ; la suivre userait la mémoire du poêle).
+  Correction au plus une fois par heure, ou après 20 min s'il fait trop chaud.
+- **🔁 Marche / arrêt** : l'appli allume le poêle quand il fait trop froid et l'éteint quand la
+  température est atteinte, avec une **durée minimale de marche (45 min)** et **d'arrêt (30 min)**
+  pour ne pas user la bougie d'allumage.
+
+Sans nouvelles pendant 30 minutes (60 par la passerelle, qui n'envoie que les changements), l'appli
+revient automatiquement à la sonde du poêle, corrigée de l'écart appris.
+
+### 🌐 Autre thermomètre : envoyer la température par le réseau
 
 Tout appareil capable d'appeler une adresse web peut envoyer la température.
 L'adresse (avec sa clé secrète) est affichée dans Réglages, par exemple :
@@ -418,7 +438,7 @@ Les réglages faits dans l'application (programme, thermomètre) sont gardés da
   « Easy Connect Poêle », changez `STOVE_BRAND`.
 - **« Le poêle ne répond pas »** : le poêle doit apparaître « en ligne » dans Easy Connect Plus.
 - **Le Bluetooth ne trouve rien** : thermomètre Xiaomi non flashé (firmware d'origine chiffré),
-  trop loin, ou Docker lancé sans `network_mode: host` et `/var/run/dbus`.
+  thermomètre trop loin, son Bluetooth coupé, ou Docker lancé sans `network_mode: host` et `/var/run/dbus`.
 - Journal : `docker compose logs -f`.
 
 ## 📤 Faire analyser son poêle par Claude
@@ -435,6 +455,7 @@ Collez-le dans une conversation avec Claude pour savoir quoi améliorer.
 - `poele/stove.py` : état du poêle et commandes.
 - `poele/automation.py` : programmation horaire et régulation au thermomètre.
 - `poele/thermometer.py` : réception des mesures (réseau et Bluetooth).
+- `poele/shelly.py` : thermomètre lu sur le compte Shelly (passerelle).
 - `poele/static/` : l'interface (HTML/CSS/JS, installable sur le téléphone).
 - `android/` : l'appli Android (Java). Elle reprend la même interface (`poele/static`, copiée à la
   construction) et la même logique, avec un petit serveur local et un service en arrière-plan.
