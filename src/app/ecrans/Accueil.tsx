@@ -10,6 +10,7 @@ import { SERVEUR } from '../wordpress';
 import { activerNotifications, agir, api, dire, notificationsActives, notificationsPossibles, useMagasin } from '../magasin';
 import { partDuChemin, prochainBon } from './Frise';
 import { Barre, humeurDe, nomDe, quandFaire, useOccupe } from '../outils';
+import { SemaineEnTetes } from './Calendrier';
 import { DemandeAccord } from './Cartes';
 import { BanniereDemande } from './Demande';
 
@@ -121,6 +122,7 @@ export function Accueil({ vue }: { vue: Vue }) {
           <span class="grandit"><b>{phraseCourse(vue)}</b><small>Cette semaine, {resteSemaine(vue)}</small></span>
           <Ic n="droite" t={20} />
         </a>
+        <SemaineEnTetes vue={vue} />
         <div class="deux-portes">
           <a class="bloc" href="#/boutique"><b>La boutique</b><small>Petits prix du jour</small><span class="eventail">{vitrine(vue.id, dateDe(t)).map((h) => <Vignette key={h.id} id={h.id} t={42} />)}</span></a>
           <a class="bloc" href="#/chemin"><b>Ton chemin</b><small>{prochainBon(vue)}</small><Barre part={partDuChemin(vue)} /></a>

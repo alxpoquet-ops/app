@@ -55,7 +55,7 @@ export function lookValide(l: unknown): Look | null {
 export const RAYONS: { id: string; nom: string; places: Place[] }[] = [
   { id: 'haut', nom: 'Hauts', places: ['haut'] }, { id: 'bas', nom: 'Bas', places: ['bas'] }, { id: 'chaussures', nom: 'Chaussures', places: ['chaussures'] },
   { id: 'tete', nom: 'Chapeaux', places: ['tete'] }, { id: 'visage', nom: 'Lunettes', places: ['visage'] }, { id: 'dos', nom: 'Dos', places: ['dos'] },
-  { id: 'main', nom: 'Dans les mains', places: ['mainD', 'mainG'] }, { id: 'compagnon', nom: 'Compagnons', places: ['compagnon'] },
+  { id: 'compagnon', nom: 'Compagnons', places: ['compagnon'] },
 ];
 
 // ---- Catalogue
@@ -130,10 +130,6 @@ const BASIQUES: Ligne[] = [
   ['Lunettes noires', 'visage', 'face_glasses', 'c', { p: ANTHRACITE }],
   ['Sac à dos', 'dos', 'back_backpack', 'c'],
   ['Sac à dos menthe', 'dos', 'back_backpack', 'c', { p: MENTHE, s: SAPIN, a: BLANC }],
-  ['Parapluie', 'mainD', 'umbrella', 'r'],
-  ['Ours en peluche', 'mainG', 'teddy-bear', 'r'],
-  ['Manette de jeu', 'mainG', 'game-controller', 'r'],
-  ['Raquette', 'mainD', 'tennis-racket', 'r'],
 ];
 
 export interface Collection { id: string; nom: string; fond: string }
@@ -141,77 +137,78 @@ export interface Collection { id: string; nom: string; fond: string }
 const RANGEES: [Collection, Ligne[]][] = [
   [{ id: 'menage', nom: 'Grand ménage', fond: '#A9CCFF' }, [
     ['T-shirt du samedi', 'haut', 'top_tshirt', 'c', { p: CIEL, m: 'etoiles', k: BLANC }], ['Tablier à pois', 'haut', 'top_apron', 'r', { p: BLANC, s: '#5B9BFF', m: 'pois', k: BLANC, sur: 'secondary', a: SOLEIL }],
-    ['Bottes en caoutchouc', 'chaussures', 'shoes_boots', 'c', { p: SOLEIL, s: '#C98A14', a: '#FFE08A' }], ['Balai', 'mainD', 'broom', 'c'], ['Serpillière', 'mainD', 'mop', 'c'],
-    ['Pschitt magique', 'mainG', 'spray-bottle', 'c'], ['Ventouse', 'mainG', 'plunger', 'c'], ['Robot aspirateur', 'compagnon', 'robot-vacuum', 'e'],
-    ['Balai d’or', 'mainD', 'broom', 'l', { or: true }],
+    ['Bottes en caoutchouc', 'chaussures', 'shoes_boots', 'c', { p: SOLEIL, s: '#C98A14', a: '#FFE08A' }],
+    ['Robot aspirateur', 'compagnon', 'robot-vacuum', 'e'],
+    ['Bonnet à pois', 'tete', 'hat_beanie', 'c', { p: '#5B9BFF', m: 'pois', k: BLANC, s: BLANC, a: SOLEIL }], ['Jogging du dimanche', 'bas', 'bottom_puffy', 'c', { p: '#A9CCFF', s: BLANC }],
+    ['Tablier d’or', 'haut', 'top_apron', 'l', { p: BLANC, s: '#F2B92E', a: '#FFF0C2' }],
   ]],
   [{ id: 'cuisine', nom: 'Petits plats', fond: '#FFD98A' }, [
     ['Toque de chef', 'tete', 'hat_chef', 'c'], ['Veste de chef', 'haut', 'top_chef', 'r'], ['Tablier de boulanger', 'haut', 'top_apron', 'r'],
-    ['Pantalon de cuisine', 'bas', 'bottom_pants', 'c', { p: BLANC, s: ANTHRACITE, m: 'carreaux', k: '#8E95A8' }], ['Poêle et œuf', 'mainD', 'handR_pan', 'r'], ['Rouleau à pâtisserie', 'mainD', 'rolling-pin', 'c'],
-    ['Cupcake', 'mainG', 'handL_cupcake', 'c'], ['Gâteau cœur', 'mainG', 'heart-shaped-cake', 'l'],
+    ['Pantalon de cuisine', 'bas', 'bottom_pants', 'c', { p: BLANC, s: ANTHRACITE, m: 'carreaux', k: '#8E95A8' }],
+    ['Sabots de cuisine', 'chaussures', 'shoes_work', 'c', { p: BLANC, s: '#D9E4F2', a: '#D9E4F2' }],
+    ['Toque d’or', 'tete', 'hat_chef', 'l', { p: '#F2B92E', s: '#FFF0C2', a: '#FFF0C2' }],
   ]],
   [{ id: 'jardin', nom: 'Au jardin', fond: '#CFF5DA' }, [
     ['Capeline fleurie', 'tete', 'straw-hat', 'c', { vire: -25 }], ['Salopette de jardinier', 'haut', 'top_overalls', 'r', { p: '#C9563F', s: SAPIN }], ['Bottes vertes', 'chaussures', 'shoes_boots', 'c', { p: SAPIN, a: '#7FBF8A', s: '#2A4A38' }],
-    ['Arrosoir', 'mainD', 'handR_can', 'c'], ['Bouquet', 'mainG', 'handL_bouquet', 'r'], ['Panier du marché', 'mainG', 'handL_basket', 'c'], ['Escargot', 'compagnon', 'cute-snail', 'e'],
+    ['Escargot', 'compagnon', 'cute-snail', 'e'],
     ['Papillon en pot', 'compagnon', 'cute-butterfly', 'l'],
   ]],
   [{ id: 'chantier', nom: 'Chantier', fond: '#FFE08A' }, [
     ['Casque de chantier', 'tete', 'hard-hat', 'c'], ['Casque à lampe', 'tete', 'miner-helmet-lamp', 'r'], ['T-shirt fluo', 'haut', 'top_tshirt', 'c', { p: '#FF9B3D', s: '#E9F25A', m: 'larges', k: '#E9F25A' }], ['Pantalon à poches', 'bas', 'bottom_cargo', 'c', { p: '#8C8670', s: CHOCO }],
-    ['Chaussures de sécurité', 'chaussures', 'shoes_work', 'c'], ['Lunettes de protection', 'visage', 'safety-goggles', 'c'], ['Clé à molette', 'mainD', 'handR_wrench', 'c'], ['Marteau', 'mainG', 'handL_hammer', 'c'],
+    ['Chaussures de sécurité', 'chaussures', 'shoes_work', 'c'], ['Lunettes de protection', 'visage', 'safety-goggles', 'c'],
     ['Casque d’or', 'tete', 'hard-hat', 'l', { or: true }],
   ]],
   [{ id: 'metiers', nom: 'Héros du quotidien', fond: '#FFC2B8' }, [
-    ['Veste de pompier', 'haut', 'top_fireman', 'r'], ['Casque de pompier', 'tete', 'hat_fireman', 'r'], ['Blouse de docteur', 'haut', 'top_coat', 'r'], ['Mallette', 'mainG', 'handL_case', 'c'],
-    ['Uniforme de police', 'haut', 'top_police', 'r'], ['Képi de police', 'tete', 'hat_police', 'r'], ['Chemise de facteur', 'haut', 'top_strap', 'c'], ['Casquette de facteur', 'tete', 'hat_postman', 'c'], ['Colis', 'mainG', 'handL_parcel', 'c'],
+    ['Veste de pompier', 'haut', 'top_fireman', 'r'], ['Casque de pompier', 'tete', 'hat_fireman', 'r'], ['Blouse de docteur', 'haut', 'top_coat', 'r'],
+    ['Uniforme de police', 'haut', 'top_police', 'r'], ['Képi de police', 'tete', 'hat_police', 'r'], ['Chemise de facteur', 'haut', 'top_strap', 'c'], ['Casquette de facteur', 'tete', 'hat_postman', 'c'],
     ['Cape de super-héros', 'dos', 'back_cape', 'l', { p: '#2F6BE0', s: SOLEIL }],
   ]],
   [{ id: 'artiste', nom: 'Vie d’artiste', fond: '#E9E1F8' }, [
     ['Béret', 'tete', 'hat_beret', 'c'], ['Marinière', 'haut', 'top_sweater', 'c', { p: BLANC, m: 'raies', k: MARINE, s: BLANC }], ['Gilet de musicien', 'haut', 'top_vest', 'r'], ['Haut-de-forme', 'tete', 'top-hat', 'r'],
-    ['Palette', 'mainG', 'handL_palette', 'c'], ['Pinceau géant', 'mainD', 'handR_brush', 'c'], ['Trompette', 'mainD', 'trumpet', 'r'], ['Canne chic', 'mainG', 'handL_cane', 'c'],
-    ['Guitare', 'mainG', 'acoustic-guitar', 'l'],
+    ['Pantalon taché de peinture', 'bas', 'bottom_pants', 'c', { p: BLANC, s: CARAMEL, m: 'pois', k: CORAIL, g: 30 }],
+    ['Haut-de-forme d’or', 'tete', 'top-hat', 'l', { or: true }],
   ]],
   [{ id: 'gourmand', nom: 'Fête foraine', fond: '#FFE0EC' }, [
-    ['Sucette', 'mainD', 'lollipop', 'c'], ['Barbe à papa', 'mainG', 'cotton-candy', 'c'], ['Popcorn', 'mainG', 'popcorn', 'c'], ['Donut', 'mainG', 'donut', 'c'], ['Bubble tea', 'mainG', 'bubble-tea', 'c'], ['Cornet de glace', 'mainG', 'handL_icecream', 'c'],
+    ['Nœud bonbon', 'tete', 'hair-bow', 'c', { vire: 290 }], ['Jupe sucette', 'bas', 'bottom_skirt', 'c', { p: '#FFD9E6', s: BLANC, m: 'larges', k: ROUGE }], ['Short barbe à papa', 'bas', 'bottom_shorts', 'c', { p: '#A9DDF8', s: ROSE }], ['Baskets fraise', 'chaussures', 'shoes_sneakers', 'c', { p: '#EE5D7A', s: BLANC, a: '#4CC47A' }],
     ['Pull bonbon', 'haut', 'top_sweater', 'r', { p: '#FFD9E6', m: 'larges', k: '#EE86A8', s: MENTHE }], ['Souris gourmande', 'compagnon', 'cute-mouse', 'e'],
     ['Cœur qui flotte', 'compagnon', 'cute-love-heart', 'l'],
   ]],
   [{ id: 'aventure', nom: 'Grande aventure', fond: '#DDF3E4' }, [
     ['Chapeau d’explorateur', 'tete', 'hat_explorer', 'r'], ['Tunique', 'haut', 'top_tunic', 'r'], ['Pantalon d’aventure', 'bas', 'bottom_cargo', 'c'], ['Sac de randonnée', 'dos', 'back_pack', 'r'],
-    ['Lanterne', 'mainD', 'handR_lantern', 'c'], ['Bâton de marche', 'mainG', 'handL_stick', 'c'], ['Canne à pêche', 'mainD', 'handR_rod', 'c'], ['Carquois', 'dos', 'back_quiver', 'c'], ['Carte au trésor', 'mainG', 'handL_map', 'c'],
+    ['Carquois', 'dos', 'back_quiver', 'c'],
     ['Axolotl', 'compagnon', 'axolotl', 'l'],
   ]],
   [{ id: 'pirate', nom: 'Pirates', fond: '#BFD9FF' }, [
     ['Tricorne', 'tete', 'hat_pirate', 'r'], ['Manteau de pirate', 'haut', 'top_pirate', 'e'], ['Pantalon bouffant', 'bas', 'bottom_puffy', 'c', { p: CREME, s: CORAIL }], ['Bottes de pirate', 'chaussures', 'shoes_boots', 'c', { p: ANTHRACITE, s: '#26222A', a: CHOCO }],
-    ['Cache-œil', 'visage', 'face_eyepatch', 'c'], ['Longue-vue', 'mainD', 'handR_spyglass', 'c'], ['Casque de scaphandrier', 'tete', 'diving-helmet', 'e'],
+    ['Cache-œil', 'visage', 'face_eyepatch', 'c'], ['Casque de scaphandrier', 'tete', 'diving-helmet', 'e'],
     ['Perroquet', 'compagnon', 'cute-parrot', 'l'],
   ]],
   [{ id: 'chevalier', nom: 'Chevaliers', fond: '#D9E4F2' }, [
-    ['Heaume', 'tete', 'hat_knight', 'e'], ['Plastron', 'haut', 'top_armor', 'e'], ['Jambières', 'bas', 'bottom_armor', 'r'], ['Solerets', 'chaussures', 'shoes_sabatons', 'r'], ['Épée', 'mainD', 'handR_sword', 'r'],
-    ['Bouclier', 'mainG', 'handL_shield', 'r'], ['Casque viking', 'tete', 'viking-helmet', 'r'], ['Cape rouge', 'dos', 'back_cape', 'r', { p: '#C43D32', s: SOLEIL }],
+    ['Heaume', 'tete', 'hat_knight', 'e'], ['Plastron', 'haut', 'top_armor', 'e'], ['Jambières', 'bas', 'bottom_armor', 'r'], ['Solerets', 'chaussures', 'shoes_sabatons', 'r'],
+    ['Casque viking', 'tete', 'viking-helmet', 'r'], ['Cape rouge', 'dos', 'back_cape', 'r', { p: '#C43D32', s: SOLEIL }],
     ['Bébé dragon', 'compagnon', 'baby-dragon', 'l'],
   ]],
   [{ id: 'magie', nom: 'École de magie', fond: '#D9CCF8' }, [
-    ['Robe de sorcier', 'haut', 'top_robe', 'e'], ['Chapeau étoilé', 'tete', 'hat_wizard', 'r'], ['Chapeau de sorcière', 'tete', 'witch-hat', 'r'], ['Babouches', 'chaussures', 'shoes_curly', 'c'], ['Baguette magique', 'mainD', 'handR_wand', 'r'],
-    ['Grimoire', 'mainG', 'handL_book', 'c'], ['Potion', 'mainG', 'handL_potion', 'c'], ['Balai volant', 'mainD', 'witch-broom', 'r'],
+    ['Robe de sorcier', 'haut', 'top_robe', 'e'], ['Chapeau étoilé', 'tete', 'hat_wizard', 'r'], ['Chapeau de sorcière', 'tete', 'witch-hat', 'r'], ['Babouches', 'chaussures', 'shoes_curly', 'c'],
     ['Licorne', 'compagnon', 'unicorn', 'l'],
   ]],
   [{ id: 'espace', nom: 'Dans l’espace', fond: '#C9D3F5' }, [
     ['Combinaison spatiale', 'haut', 'top_spacesuit', 'e'], ['Pantalon spatial', 'bas', 'bottom_pants', 'c', { p: BLANC, s: CIEL }], ['Bottes lunaires', 'chaussures', 'shoes_space', 'r'], ['Casque spatial', 'tete', 'hat_space', 'e'],
-    ['Pistolet à bulles', 'mainD', 'handR_raygun', 'r'], ['Jetpack', 'dos', 'back_jetpack', 'e'],
+    ['Jetpack', 'dos', 'back_jetpack', 'e'],
     ['Combinaison d’or', 'haut', 'top_spacesuit', 'l', { p: '#F2B92E', s: '#FFF0C2', a: BLANC }],
   ]],
   [{ id: 'noel', nom: 'Hiver douillet', fond: '#DCEBFA' }, [
     ['Bonnet de Noël', 'tete', 'santa-hat', 'c'], ['Pull de Noël', 'haut', 'top_sweater', 'r', { p: ROUGE, m: 'etoiles', k: BLANC, s: BLANC, a: SOLEIL }], ['Jupe sapin', 'bas', 'bottom_skirt', 'c', { p: SAPIN, s: BLANC }], ['Pantalon chaud', 'bas', 'bottom_puffy', 'c', { p: '#C43D32', s: BLANC, m: 'carreaux', k: SAPIN }],
-    ['Bottes fourrées', 'chaussures', 'shoes_boots', 'c', { p: '#B5483E', a: BLANC, s: CHOCO }], ['Sucre d’orge', 'mainD', 'candy-cane', 'c'], ['Chocolat chaud', 'mainG', 'hot-cocoa-mug', 'c'], ['Paquet cadeau', 'mainG', 'gift-box', 'r'],
+    ['Bottes fourrées', 'chaussures', 'shoes_boots', 'c', { p: '#B5483E', a: BLANC, s: CHOCO }],
     ['Bonhomme de neige', 'compagnon', 'snowman', 'l'],
   ]],
   [{ id: 'fete', nom: 'Jour de fête', fond: '#FFEBB0' }, [
     ['Chapeau pointu', 'tete', 'party-hat', 'c'], ['Chapeau de diplômé', 'tete', 'graduation-cap', 'r'], ['T-shirt confettis', 'haut', 'top_tshirt', 'c', { p: LILAS, m: 'pois', k: SOLEIL, g: 30 }], ['Pantalon doré', 'bas', 'bottom_pants', 'r', { p: '#F2C14A', s: BLANC, m: 'etoiles', k: '#FFF3C4' }],
-    ['Baskets dorées', 'chaussures', 'shoes_sneakers', 'r', { p: '#F2B92E' }], ['Ballons', 'mainG', 'balloon', 'r'], ['Coupe des champions', 'mainD', 'trophy', 'e'],
-    ['Ballons cœur', 'mainG', 'heart-balloon-bunch', 'l'],
+    ['Baskets dorées', 'chaussures', 'shoes_sneakers', 'r', { p: '#F2B92E' }],
+    ['Veste à paillettes', 'haut', 'top_vest', 'l', { p: '#F2B92E', s: BLANC, a: '#FFF0C2', m: 'etoiles', k: '#FFF3C4' }],
   ]],
   [{ id: 'maison', nom: 'Copains de la maison', fond: '#FFE0DA' }, [
-    ['Chaton', 'compagnon', 'cute-kitten', 'e'], ['Chat gris', 'compagnon', 'cute-cat', 'e'], ['Chiot', 'compagnon', 'cute-puppy', 'e'], ['Lapin', 'compagnon', 'cute-rabbit', 'e'], ['Hamster', 'compagnon', 'cute-hamster', 'r'], ['Tortue', 'compagnon', 'cute-turtle', 'r'],
+    ['Chaton', 'compagnon', 'cute-kitten', 'e'], ['Chat gris', 'compagnon', 'cute-cat', 'e'], ['Chiot', 'compagnon', 'cute-puppy', 'e'], ['Lapin', 'compagnon', 'cute-rabbit', 'e'], ['Hamster', 'compagnon', 'cute-hamster', 'r'], ['Tortue', 'compagnon', 'cute-turtle', 'r'], ['Ours en peluche', 'compagnon', 'teddy-bear', 'r'],
     ['Ailes de fée', 'dos', 'back_wings', 'l'],
   ]],
   [{ id: 'foret', nom: 'Copains de la forêt', fond: '#CDEFD6' }, [

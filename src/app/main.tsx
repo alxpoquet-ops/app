@@ -12,6 +12,7 @@ import { Bienvenue } from './ecrans/Bienvenue';
 import { Boutique } from './ecrans/Boutique';
 import { Boite, Bons } from './ecrans/Cartes';
 import { FaireDemande } from './ecrans/Demande';
+import { Calendrier } from './ecrans/Calendrier';
 import { Duo } from './ecrans/Duo';
 import { Frise } from './ecrans/Frise';
 import { Gratter } from './ecrans/Gratter';
@@ -24,7 +25,7 @@ import { useRoute } from './outils';
 import { lancer, Logo } from './Lancement';
 
 const ONGLETS: [string, string, NomIcone, string[]][] = [
-  ['', 'Maison', 'maison', ['', 'moi', 'maison', 'boutique']], ['taches', 'Tâches', 'liste', ['taches']],
+  ['', 'Maison', 'maison', ['', 'moi', 'maison', 'boutique', 'calendrier']], ['taches', 'Tâches', 'liste', ['taches']],
   ['chemin', 'Chemin', 'chemin', ['chemin']], ['bons', 'Bons', 'ticket', ['bons', 'gratter', 'boite']], ['duo', 'Duel', 'duo', ['duo', 'demande']],
 ];
 
@@ -72,7 +73,7 @@ function App() {
   if (!vue) return <div class="attente"><Logo taille={64} /><p>{enLigne ? 'On ouvre la maison…' : 'Pas de réseau. On réessaie…'}</p></div>;
   const ecran = {
     taches: <Taches vue={vue} />, gratter: <Gratter vue={vue} />, demande: <FaireDemande vue={vue} />, bons: <Bons vue={vue} />,
-    boite: <Boite vue={vue} />, duo: <Duo vue={vue} />, chemin: <Frise vue={vue} />,
+    boite: <Boite vue={vue} />, duo: <Duo vue={vue} />, chemin: <Frise vue={vue} />, calendrier: <Calendrier vue={vue} />,
     moi: <Personnage vue={vue} />, boutique: <Boutique vue={vue} rayon={param} />, maison: <Maison vue={vue} />,
   }[page] ?? <Accueil vue={vue} />;
   const envoyeur = bulloji && vue.membres.find((m) => m.id === bulloji.de);

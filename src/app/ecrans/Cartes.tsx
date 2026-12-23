@@ -117,10 +117,10 @@ export function Boite({ vue }: { vue: Vue }) {
   return (
     <main class="page">
       <Entete titre="La boîte à bons" retour="#/gratter" />
-      <p>{total} bons par mois, {euros} € si vous les gagnez tous. {euros > vue.reglages.budget ? `Le budget est de ${vue.reglages.budget} € : les bons trop chers attendront.` : 'Ça tient dans le budget.'}</p>
+      <p>{total} bons par mois. {euros > vue.reglages.budget ? 'Si le budget du mois est atteint, les sorties attendent le mois suivant.' : 'Tout tient dans votre budget.'}</p>
       <button type="button" class="bouton" onClick={() => setNeuve(true)}><Ic n="plus" />Ajouter un bon</button>
       <section class="bloc reglages">
-        {vue.modele.map((l) => <Pas key={l.id} nom={l.titre} info={`${NOMS_RARETE[l.rarete]}${l.euros ? `, ${l.euros} €` : ''}`} valeur={l.nombre} pas={1} min={0} max={20} changer={(nombre) => void agir({ type: 'paquet.nombre', id: l.id, nombre })} />)}
+        {vue.modele.map((l) => <Pas key={l.id} nom={l.titre} info={NOMS_RARETE[l.rarete]} valeur={l.nombre} pas={1} min={0} max={20} changer={(nombre) => void agir({ type: 'paquet.nombre', id: l.id, nombre })} />)}
       </section>
       <p class="aide">À zéro, le bon disparaît de la boîte.</p>
       {neuve && <NouveauBon vue={vue} fermer={() => setNeuve(false)} />}

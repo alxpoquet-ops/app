@@ -5,6 +5,8 @@ import { mkdirSync, mkdtempSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+// Les deux prénoms de l'essai, au choix : NOMS=Un,Deux
+const [LUI, ELLE] = (process.env.NOMS ?? 'Glouton,Praline').split(',');
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const PORT = 8799, URL_APP = `http://localhost:${PORT}`;
@@ -44,16 +46,16 @@ try {
   const A = await telephone('A'), B = await telephone('B', 360);
   await A.goto(URL_APP); await photo(A, '01-bienvenue');
   await A.getByRole('button', { name: 'Créer notre maison' }).click();
-  await A.getByLabel('Comment s’appelle').fill('Glouton'); await photo(A, '02-creer');
+  await A.getByLabel('Comment s’appelle').fill(`${LUI}`); await photo(A, '02-creer');
   await A.getByRole('button', { name: 'Emménager' }).click();
   const invitation = (await A.locator('.code-grand').textContent()).trim(); await photo(A, '03-invite');
   etape('la maison est créée');
 
   await B.goto(`${URL_APP}/#/code/${invitation}`);
-  await B.getByLabel('Comment s’appelle').fill('Praline'); await photo(B, '04-rejoindre');
+  await B.getByLabel('Comment s’appelle').fill(`${ELLE}`); await photo(B, '04-rejoindre');
   await B.getByRole('button', { name: 'Rejoindre la maison' }).click();
   await B.getByText('À faire aujourd’hui').waitFor();
-  await A.locator('.habitant.d', { hasText: 'Praline' }).waitFor();
+  await A.locator('.habitant.d', { hasText: `${ELLE}` }).waitFor();
   await A.locator('.habitant.d .present').waitFor();
   etape('l’autre rejoint, visible en direct');
 
@@ -69,7 +71,7 @@ try {
   await photo(B, '06-accueil-360');
   await A.locator('.tache').first().click();
   await A.locator('.tache.faite').waitFor(); await photo(A, '07-accueil-fait');
-  await B.locator('.tache.faite', { hasText: 'Fait par Glouton' }).waitFor();
+  await B.locator('.tache.faite', { hasText: `Fait par ${LUI}` }).waitFor();
   etape('une tâche faite apparaît chez l’autre');
   await A.getByRole('button', { name: 'Annuler' }).click();
   await B.locator('.tache.faite').waitFor({ state: 'detached' });
@@ -81,7 +83,7 @@ try {
   await A.locator('.fete', { hasText: 'Niveau' }).waitFor(); await photo(A, '09-niveau'); await feter(A);
   await A.locator('.tache', { hasText: 'Comptabilité' }).click();
   await A.locator('.fete', { hasText: '100 points' }).waitFor(); await photo(A, '10-palier'); await feter(A);
-  await B.getByText('Glouton mène de 120 points').waitFor(); assert.equal(await B.locator('.fete').count(), 0, 'le cadeau de l’un ne va pas à l’autre');
+  await B.getByText(`${LUI} mène de 120 points`).waitFor(); assert.equal(await B.locator('.fete').count(), 0, 'le cadeau de l’un ne va pas à l’autre');
   await A.getByRole('button', { name: 'Autre chose' }).click(); await A.getByLabel('Quoi donc').fill('Réparer l’étagère'); await photo(A, '11-imprevu');
   await A.getByRole('button', { name: 'C’est fait' }).click(); await A.locator('dialog').waitFor({ state: 'detached' });
   await A.getByRole('button', { name: 'Modifier', exact: true }).click(); await A.getByText('Ajouter une tâche').click();
@@ -115,6 +117,11 @@ try {
   await B.locator('.message', { hasText: 'utilise' }).waitFor();
   etape('boîte modifiable et bon utilisé');
 
+  await aller(A, '#/calendrier'); await A.locator('.calendrier .cejour .portrait img').waitFor(); assert.equal(await A.locator('.calendrier .portrait').count(), 1);
+  await aller(B, '#/taches'); await B.locator('.tache', { hasText: 'Courrier' }).click(); await A.locator('.calendrier .cejour .portrait img').nth(1).waitFor(); await photo(A, '26b-calendrier');
+  await A.locator('.jour-choisi', { hasText: 'Comptabilité' }).getByText(`${LUI} : +`).waitFor(); await A.locator('.jour-choisi', { hasText: 'bon gagné' }).waitFor();
+  await aller(B, '#/calendrier'); await photo(B, '26c-calendrier-360');
+  etape('le calendrier montre qui a fait quoi, et la tête de l’autre arrive en direct');
   await aller(A, '#/demande'); await A.getByText('Elle est pour la personne').waitFor();
   await aller(B, '#/duo'); await B.locator('.recompense').waitFor(); await photo(B, '40-duel-360');
   etape('la demande personnelle reste fermée tant qu’on n’a pas gagné la semaine');
@@ -133,7 +140,7 @@ try {
   await B.locator('.message', { hasText: 'T-shirt à cœurs' }).waitFor();
   etape('on essaie, on achète, et l’autre le voit');
   await aller(A, '#/boutique/chaussures'); await A.locator('.article', { hasText: 'Baskets lilas' }).click();
-  await A.getByRole('button', { name: 'Offrir à Praline' }).click(); await photo(A, '34-offrir'); await A.getByRole('button', { name: 'Offrir pour' }).click();
+  await A.getByRole('button', { name: `Offrir à ${ELLE}` }).click(); await photo(A, '34-offrir'); await A.getByRole('button', { name: 'Offrir pour' }).click();
   await B.locator('.message', { hasText: 't’offre' }).waitFor(); await B.getByRole('button', { name: 'Voir' }).click();
   await B.locator('.article', { hasText: 'Baskets lilas' }).click(); await B.locator('.caisse').getByRole('button', { name: 'Mettre' }).click(); await B.locator('.caisse').getByRole('button', { name: 'Enlever' }).waitFor(); await photo(B, '35-armoire');
   etape('un habit offert arrive dans l’armoire de l’autre');
@@ -143,14 +150,14 @@ try {
   etape('les collections s’essaient, le trésor reste fermé');
   await aller(A, '#/'); await photo(A, '38-salon');
   await aller(A, '#/maison'); await photo(A, '31-maison');
-  await A.getByRole('button', { name: 'Code pour Praline' }).click();
+  await A.getByRole('button', { name: `Code pour ${ELLE}` }).click();
   const secours = (await A.locator('.code-grand').textContent()).trim(); await photo(A, '32-secours');
   const D = await telephone('D'); await D.goto(URL_APP); await D.getByRole('button', { name: 'J’ai un code' }).click();
   await D.getByLabel('Code reçu').fill(secours); await D.getByRole('button', { name: 'Continuer' }).click();
-  await D.locator('.habitant.g', { hasText: 'Praline' }).waitFor();
+  await D.locator('.habitant.g', { hasText: `${ELLE}` }).waitFor();
   etape('un nouveau téléphone retrouve son personnage');
 
-  await D.reload(); await D.locator('.habitant.g', { hasText: 'Praline' }).waitFor();
+  await D.reload(); await D.locator('.habitant.g', { hasText: `${ELLE}` }).waitFor();
   await D.evaluate(() => navigator.serviceWorker.ready); await D.reload(); await D.locator('.salon').waitFor();
   await D.context().setOffline(true); await D.reload(); await D.locator('.attente, .salon').waitFor();
   await D.context().setOffline(false); await D.locator('.salon').waitFor({ timeout: 25_000 });

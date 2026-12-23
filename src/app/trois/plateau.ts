@@ -196,7 +196,7 @@ export function portrait(look: Look, tenue: Tenue, cadre: 'buste' | 'pied', dort
   return p;
 }
 async function photographier(look: Look, tenue: Tenue, cadre: 'buste' | 'pied', dort: boolean) {
-  const { compagnon: _c, ...habits } = tenue; const porte = cadre === 'buste' ? { ...habits, mainD: undefined, mainG: undefined } : habits;
+  const { compagnon: _c, ...porte } = tenue;
   const b = await (modele ??= Bonhomme.creer(allureDe(look), {}));
   await b.habiller(allureDe(look), tenueDe(porte)); b.dort = dort;
   const T = cadre === 'buste' ? 176 : 256; const grand = T * 1.5;

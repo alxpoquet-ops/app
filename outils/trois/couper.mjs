@@ -6,8 +6,6 @@ const P = [
  ['top_raincoat','fisherman','top',(m,b)=>m==='hat_primary'&&b!=='head'],['top_pinafore','toddler','top'],['top_strap','mail-carrier','top'],['top_hoodie','kid','top',(m,b)=>m==='body_secondary'&&/chest|Arm|hand/.test(b)],
  ['bottom_jeans','teen','bottom'],['bottom_bloomer','toddler','bottom'],['shoes_work','firefighter','shoes'],
  ['hat_fireman','firefighter','hat'],['hat_souwester','fisherman','hat',null,(b)=>b==='head'],['hat_postman','mail-carrier','hat'],['hat_beret','painter','hat'],['hat_police','police-officer','hat'],
- ['handL_icecream','baker','handL'],['handL_hammer','blacksmith','handL'],['handL_case','doctor','handL'],['handL_fishing','fisherman','handL'],['handL_bouquet','grandma','handL'],['handL_cane','grandpa','handL'],['handL_stick','hiker','handL'],
- ['handL_parcel','mail-carrier','handL'],['handL_basket','market-vendor','handL'],['handL_palette','painter','handL'],['handL_scroll','teacher','handL'],['handR_can','gardener','handR'],['handR_brush','painter','handR'],
  ['back_satchel','kid','back'],['back_pack','hiker','back']
 ];
 for (const [nom, v, pre, plus, filtre] of P) {

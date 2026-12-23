@@ -2,8 +2,14 @@ import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import balai from './marque/balai.webp';
 import calecon from './marque/calecon.webp';
-import elle from './marque/elle.webp';
-import lui from './marque/lui.webp';
+import tenue1 from './marque/tenue-1.webp';
+import tenue2 from './marque/tenue-2.webp';
+import tenue3 from './marque/tenue-3.webp';
+import tenue4 from './marque/tenue-4.webp';
+import tenue5 from './marque/tenue-5.webp';
+import tenue6 from './marque/tenue-6.webp';
+import tenue7 from './marque/tenue-7.webp';
+import tenue8 from './marque/tenue-8.webp';
 
 // Largeur de chaque lettre de Lilita One, pour 100 de haut.
 const LARGEURS: Record<string, number> = { C: 56, A: 65, L: 43, E: 49, Ç: 55, O: 70, N: 65, B: 59, I: 43, '&': 67 };
@@ -39,6 +45,12 @@ export function Logo({ taille, anime }: { taille: number | string; anime?: boole
 }
 
 const PHRASES: [number, string][] = [[0, 'On cherche le balai…'], [22, 'On repasse le caleçon…'], [46, 'On secoue le tapis…'], [70, 'On fait mousser…'], [97, 'C’est tout propre !']];
+/** Quelques tenues de la boutique, qui défilent pendant que ça charge. */
+const TENUES = [tenue1, tenue2, tenue3, tenue4, tenue5, tenue6, tenue7, tenue8];
+/** Durée d'une tenue au centre, en secondes. */
+const POSE = .95;
+/** Le temps de voir passer quelques tenues, même quand tout est déjà prêt. */
+const DUREE_MINI = 5_000;
 /** Au-delà, on ouvre quand même : l'appli sait dire elle-même ce qui manque. */
 const PATIENCE = 8_000;
 
@@ -59,11 +71,11 @@ function Lancement({ fini }: { fini: () => void }) {
   const [n, setN] = useState(0); const [sort, setSort] = useState(false);
   const calme = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches).current;
   useEffect(() => {
-    let image = 0, d = 0, arret = false, avant = performance.now(); const debut = performance.now(); const mini = calme ? 500 : 2600;
+    let image = 0, d = 0, arret = false, avant = performance.now(); const debut = performance.now();
     void suivre().then((ou) => {
       const pas = () => {
         if (arret) return;
-        const ici = performance.now(); const dt = Math.min(250, ici - avant); avant = ici; const t = ici - debut; const vise = Math.min(t > PATIENCE ? 100 : ou(), 100 * t / mini);
+        const ici = performance.now(); const dt = Math.min(250, ici - avant); avant = ici; const t = ici - debut; const vise = Math.min(t > PATIENCE ? 100 : ou(), 100 * t / DUREE_MINI);
         if (vise > d) d = Math.min(vise, d + Math.max(dt * .03, (vise - d) * (1 - Math.exp(-dt / 110))));
         setN(Math.floor(d + .01));
         if (d >= 99.9) { setTimeout(() => setSort(true), calme ? 60 : 480); setTimeout(fini, calme ? 260 : 1250); return; }
@@ -77,9 +89,9 @@ function Lancement({ fini }: { fini: () => void }) {
     <div class={`lancement ${sort ? 'sort' : ''}`}>
       <span class="colline" />
       {Array.from({ length: 11 }, (_, i) => <i key={i} class="savon" style={{ left: `${(i * 41 + 6) % 98}%`, width: `${14 + (i * 13) % 30}px`, height: `${14 + (i * 13) % 30}px`, animationDelay: `${-(i * 1.7) % 8}s`, animationDuration: `${6 + (i % 4) * 1.3}s` }} />)}
-      <Logo taille="min(19.5vw, 90px, 11vh)" anime />
+      <Logo taille="min(17vw, 80px, 8.4vh)" anime />
+      <div class="defile" aria-hidden="true">{TENUES.map((src, i) => <span key={src} style={{ animationDuration: `${TENUES.length * POSE}s`, animationDelay: `${((i - 1.55 - TENUES.length) * POSE).toFixed(3)}s` }}><img src={src} alt="" /></span>)}</div>
       <div class="jauge-zone">
-        <div class="piste" style={{ transform: `translateX(${n}%)` }}><span class="coureur elle"><img src={elle} alt="" /></span><span class="coureur"><img src={lui} alt="" /></span></div>
         <div class="jauge" role="progressbar" aria-label="Ouverture de l’appli" aria-valuemin={0} aria-valuemax={100} aria-valuenow={n}><span class="mousse" style={{ transform: `translateX(${n - 100}%)` }}><i /></span></div>
         <p><span>{PHRASES.filter(([s]) => n >= s).at(-1)![1]}</span><b>{n} %</b></p>
       </div>

@@ -133,7 +133,7 @@ export function nouvelEtat(id: string, ctx: Omit<Contexte, 'moi'>): Etat {
     version: 1, id, membres: [], journal: [], cartes: [],
     taches: TACHES_DEPART.map(([nom, icone, points, rythme]) => ({ id: ctx.id(), nom, icone, points, rythme, dernier: null })),
     modele, paquet: { mois: moisDe(ctx.maintenant), lots: structuredClone(modele) },
-    frise: { points: {}, paliers: {} }, semaine: { debut: semaineDe(ctx.maintenant), points: {} }, palmares: [],
+    frise: { points: {}, paliers: {} }, semaine: { debut: semaineDe(ctx.maintenant), points: {} }, palmares: [], calendrier: {},
     jour: { date: dateDe(ctx.maintenant), points: {}, bulles: {}, gestes: {}, duel: null },
     reglages: { ...REGLAGES_DEPART },
   };
@@ -224,6 +224,8 @@ export function rafraichir(etat: Etat, t: number): boolean {
   });
   if (etat.jour.date !== dateDe(t)) {
     etat.jour = { date: dateDe(t), points: {}, bulles: {}, gestes: {}, duel: null };
+    const limite = dateDe(t - 366 * JOUR);
+    for (const d of Object.keys(etat.calendrier)) if (d < limite) delete etat.calendrier[d];
     change = true;
   }
   const mois = moisDe(t);
@@ -257,6 +259,7 @@ function donnerBons(etat: Etat, ctx: Contexte, m: Membre, evts: Evenement[]) {
     etat.frise.paliers[m.id] = n + 1;
     const bons = bonsDe(n);
     m.aGratter += bons;
+    etat.calendrier[dateDe(ctx.maintenant)][m.id].bons += bons;
     noter(etat, ctx, { membre: m.id, type: 'palier', texte: `${m.nom} atteint ${seuil.toLocaleString('fr-FR')} points et gagne ${bons > 1 ? `${bons} bons` : 'un bon'}` });
     evts.push({ type: 'palier', membre: m.id, seuil, bons });
   }
@@ -277,6 +280,9 @@ function cloreLaSemaine(etat: Etat, t: number) {
   etat.palmares.length = Math.min(etat.palmares.length, 26);
 }
 
+/** Au-delà, le calendrier compte les points sans noter le nom des tâches. */
+const FAITS_MAX = 40;
+
 function gagner(etat: Etat, ctx: Contexte, m: Membre, geste: { nom: string; points: number; tache?: Tache }, evts: Evenement[]) {
   const { points } = geste;
   // Le plafond limite les bulles et l'XP. La semaine et le total, eux, comptent tout le travail.
@@ -289,6 +295,9 @@ function gagner(etat: Etat, ctx: Contexte, m: Membre, geste: { nom: string; poin
   etat.jour.gestes[m.id] = (etat.jour.gestes[m.id] ?? 0) + 1;
   etat.semaine.points[m.id] = pointsDe(etat, m.id) + points;
   etat.frise.points[m.id] = totalDe(etat, m.id) + points;
+  const journee = (etat.calendrier[aujourdhui] ??= {})[m.id] ??= { points: 0, faits: [], bons: 0 };
+  journee.points += points;
+  if (journee.faits.length < FAITS_MAX) journee.faits.push(geste.nom);
   m.xp += bulles;
   donnerBulles(m, bulles);
   m.dernierGeste = ctx.maintenant;
@@ -406,6 +415,14 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
       etat.jour.gestes[moi.id] = gestes;
       etat.frise.points[moi.id] = moins(etat.frise.points, points);
       etat.semaine.points[moi.id] = moins(etat.semaine.points, points);
+      const date = dateDe(e.quand); const journee = etat.calendrier[date]?.[moi.id];
+      if (journee) {
+        journee.points = Math.max(0, journee.points - points);
+        const i = journee.faits.lastIndexOf(e.texte);
+        if (i >= 0) journee.faits.splice(i, 1);
+        if (!journee.faits.length) delete etat.calendrier[date][moi.id];
+        if (!Object.keys(etat.calendrier[date]).length) delete etat.calendrier[date];
+      }
       if (duelPerdu) {
         etat.jour.duel = null;
         etat.journal = etat.journal.filter((x) => x.type !== 'duel' || dateDe(x.quand) !== dateDe(ctx.maintenant));

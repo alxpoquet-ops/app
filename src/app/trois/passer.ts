@@ -3,7 +3,7 @@ import { BARBES, CHEVEUX, COIFFURES, COULEURS_DESSOUS, habitDe, PEAUX, SILHOUETT
 import type { Look, Place, Tenue as Porte } from '../../partage/types';
 import type { Allure, Case, Tenue } from './bonhomme';
 
-const CASES: Record<Place, Case> = { haut: 'top', bas: 'bottom', chaussures: 'shoes', tete: 'hat', visage: 'face', dos: 'back', mainD: 'handR', mainG: 'handL', compagnon: 'pet' };
+const CASES: Record<Place, Case> = { haut: 'top', bas: 'bottom', chaussures: 'shoes', tete: 'hat', visage: 'face', dos: 'back', compagnon: 'pet' };
 export const allureDe = (l: Look): Allure => ({
   corps: SILHOUETTES[l.silhouette].f, tete: TETES[l.tete].f, coiffure: COIFFURES[l.coiffure].f, barbe: BARBES[l.barbe].f, peau: PEAUX[l.peau], cheveux: CHEVEUX[l.cheveux], yeux: YEUX[l.yeux],
   dessous: l.dessous ? 2 : 1, couleurDessous: COULEURS_DESSOUS[l.couleurDessous],

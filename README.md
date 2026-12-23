@@ -2,10 +2,11 @@
 
 Le ménage en duel, sur une petite planète. Chaque tâche rapporte des points et des bulles : tous les 100 points, on gratte un bon tiré au hasard dans la boîte ; les bulles habillent un petit personnage en 3D. Les deux téléphones restent reliés en direct.
 
-- **La boutique** : 220 habits, accessoires et compagnons, à essayer avant d'acheter ou à offrir à l'autre.
+- **La boutique** : 184 habits, accessoires et compagnons, à essayer avant d'acheter ou à offrir à l'autre.
 - **17 collections** : quand elle est complète, le trésor est offert.
 - **La boîte à bons** : McDo, grasse mat', massage… Un bon à gratter à chaque palier, dans la limite d'un budget. On la remplit ensemble.
 - **La semaine** : le total ne redescend jamais, le compteur de la semaine repart de zéro le lundi. La personne en tête gagne une demande personnelle.
+- **Le calendrier** : la tête de chacun sur les jours où une tâche a été faite, et le détail en touchant le jour.
 - **Le duel du jour, les bullojis**, et des limites réglables.
 
 Il y a deux façons de la faire vivre : une vraie appli Android reliée à un site WordPress, ou un site installable chez Cloudflare.

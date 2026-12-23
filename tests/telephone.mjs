@@ -6,6 +6,8 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+// Les deux prénoms de l'essai, au choix : NOMS=Un,Deux
+const [LUI, ELLE] = (process.env.NOMS ?? 'Glouton,Praline').split(',');
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const WP = process.env.WP_DIR, PHOTOS = process.env.PHOTOS, SITE = 'http://localhost:8790', JEU = `${SITE}/wp-json/calecon/v1/jeu`;
@@ -45,12 +47,12 @@ try {
   assert.equal((await brut({ op: 'etat', jeton: 'x' })).s, 401);
   const A = await telephone('A'), B = await telephone('B', 360);
   await A.getByRole('button', { name: 'Créer notre maison' }).click();
-  await A.getByLabel('Comment s’appelle').fill('Glouton'); await A.getByRole('button', { name: 'Emménager' }).click();
+  await A.getByLabel('Comment s’appelle').fill(`${LUI}`); await A.getByRole('button', { name: 'Emménager' }).click();
   const inv = (await A.locator('.code-grand').textContent()).trim(); await photo(A, 't1-invite');
   await A.getByRole('button', { name: 'Envoyer l’invitation' }).click();
   assert.match(await A.evaluate(() => window.carnet.partage), new RegExp(inv));
   await B.getByRole('button', { name: 'J’ai un code' }).click(); await B.getByLabel('Code reçu').fill(inv.toLowerCase()); await B.getByRole('button', { name: 'Continuer' }).click();
-  await B.getByLabel('Comment s’appelle').fill('Praline'); await B.getByRole('button', { name: 'Rejoindre la maison' }).click();
+  await B.getByLabel('Comment s’appelle').fill(`${ELLE}`); await B.getByRole('button', { name: 'Rejoindre la maison' }).click();
   await A.locator('.habitant.d .present').waitFor(); await photo(A, 't2-accueil');
   assert.equal((await brut({ op: 'entrer', code: inv, sonde: true })).s, 400);
   assert.equal((await brut({ op: 'creer', cle, doc: JSON.stringify({ membres: [{ id: 'z' }], reglages: {} }) })).s, 400);
@@ -75,9 +77,9 @@ try {
   partie.semaine.debut = new Date(Date.parse(partie.semaine.debut) - 7 * 86_400_000).toISOString().slice(0, 10);
   assert.equal((await brut({ op: 'ecrire', jeton: jetonA, v: lu.v, doc: JSON.stringify(partie) })).j.v, lu.v + 1);
   await A.locator('.fete', { hasText: 'Tu gagnes la semaine' }).waitFor(); await photo(A, 't3-semaine'); await A.getByRole('button', { name: 'Continuer' }).click();
-  await B.locator('.fete', { hasText: 'Glouton gagne la semaine' }).waitFor(); await B.getByRole('button', { name: 'Continuer' }).click();
+  await B.locator('.fete', { hasText: `${LUI} gagne la semaine` }).waitFor(); await B.getByRole('button', { name: 'Continuer' }).click();
   await aller(A, '#/duo'); await A.getByRole('link', { name: /Ta demande personnelle/ }).click(); await A.getByRole('button', { name: 'Petit-déj au lit' }).click(); await photo(A, 't4-demande');
-  await A.getByRole('button', { name: 'Demander à Praline' }).click(); await aller(B, '#/bons'); await B.getByRole('button', { name: 'Avec plaisir' }).waitFor(); await photo(B, 't4-reponse'); await B.getByRole('button', { name: 'Avec plaisir' }).click();
+  await A.getByRole('button', { name: `Demander à ${ELLE}` }).click(); await aller(B, '#/bons'); await B.getByRole('button', { name: 'Avec plaisir' }).waitFor(); await photo(B, 't4-reponse'); await B.getByRole('button', { name: 'Avec plaisir' }).click();
   await A.locator('.album .carte', { hasText: 'Petit-déj' }).waitFor(); await A.waitForFunction(() => !document.querySelector('.album')?.textContent.includes('attente'));
   await aller(A, '#/demande'); await A.getByText('Elle est pour la personne').waitFor();
   etape('la semaine se termine : une seule demande personnelle, pour le meilleur, et l’autre accepte');
@@ -93,7 +95,7 @@ try {
   await B.context().close(); await new Promise((r) => setTimeout(r, 20_500));
   await aller(A, '#/maison'); if (/true/.test(await A.getByRole('switch', { name: /Nuit tranquille/ }).getAttribute('aria-checked'))) { await A.getByRole('switch', { name: /Nuit tranquille/ }).click(); await A.locator('[role=switch][aria-checked=false]', { hasText: 'Nuit' }).waitFor(); }
   await aller(A, '#/duo'); await A.locator('.bullojis button').first().click(); await A.getByText('Tu as envoyé').first().waitFor();
-  const n1 = await brut({ op: 'notif', jeton: jB }); assert.equal(n1.j.liste.find((x) => x.tag === 'bulloji').corps, 'Glouton t’envoie un câlin'); assert.equal((await brut({ op: 'notif', jeton: jB })).j.liste.length, 0);
+  const n1 = await brut({ op: 'notif', jeton: jB }); assert.equal(n1.j.liste.find((x) => x.tag === 'bulloji').corps, `${LUI} t’envoie un câlin`); assert.equal((await brut({ op: 'notif', jeton: jB })).j.liste.length, 0);
   assert.equal((await doc()).presents.length, 1);
   etape('l’absent reçoit sa notification, une seule fois');
 

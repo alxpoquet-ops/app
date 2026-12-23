@@ -8,8 +8,8 @@ import { Entete, useOccupe } from '../outils';
 import { Editeur } from './Personnage';
 
 const ACCUEIL = [
-  { cle: 'a', look: LOOK_DEPART, tenue: { haut: 't-shirt-du-samedi', bas: 'jean', chaussures: 'baskets-corail', mainD: 'balai', compagnon: 'chiot' }, x: -.36, ry: .2, cote: -1 as const },
-  { cle: 'b', look: LOOK_ELLE, tenue: { haut: 'robe-a-pois', chaussures: 'baskets-blanches', tete: 'chapeau-de-paille', mainG: 'arrosoir', compagnon: 'chaton' }, x: .36, ry: -.2 },
+  { cle: 'a', look: LOOK_DEPART, tenue: { haut: 't-shirt-du-samedi', bas: 'jean', chaussures: 'baskets-corail', compagnon: 'chiot' }, x: -.36, ry: .2, cote: -1 as const },
+  { cle: 'b', look: LOOK_ELLE, tenue: { haut: 'robe-a-pois', chaussures: 'baskets-blanches', tete: 'chapeau-de-paille', compagnon: 'chaton' }, x: .36, ry: -.2 },
 ];
 
 export function Bienvenue({ codeLien }: { codeLien: string }) {

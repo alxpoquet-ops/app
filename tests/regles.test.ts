@@ -196,6 +196,28 @@ describe('niveaux et frise', () => {
   });
 });
 
+describe('calendrier', () => {
+  it('note qui a fait quoi chaque jour, et s’efface avec une annulation', () => {
+    const j = dateDe(t); const { nom, points, id } = tache('Coup de balai');
+    etat.frise.points[a] = 95;
+    faire(a, { type: 'tache.faire', id });
+    faire(b, { type: 'tache.imprevu', nom: 'Vider le grenier', points: 40 });
+    expect(etat.calendrier).toEqual({ [j]: { [a]: { points, faits: [nom], bons: 1 }, [b]: { points: 40, faits: ['Vider le grenier'], bons: 0 } } });
+    faire(a, { type: 'geste.annuler', id: etat.journal.find((e) => e.type === 'tache' && e.membre === a)!.id });
+    expect(Object.keys(etat.calendrier[j])).toEqual([b]);
+    faire(b, { type: 'geste.annuler', id: etat.journal.find((e) => e.type === 'tache' && e.membre === b)!.id });
+    expect(etat.calendrier).toEqual({});
+  });
+  it('garde un an, pas plus', () => {
+    faire(a, { type: 'tache.faire', id: tache('Coup de balai').id });
+    const avant = dateDe(t);
+    t += 300 * 86_400_000; rafraichir(etat, t);
+    expect(etat.calendrier).toHaveProperty(avant);
+    t += 70 * 86_400_000; rafraichir(etat, t);
+    expect(etat.calendrier).toEqual({});
+  });
+});
+
 describe('boutique', () => {
   const prix = (id: string) => prixDuJour(habitDe(id)!, etat.id, dateDe(t));
   it('a un catalogue sans doublon, dont chaque modèle existe', () => {
@@ -205,22 +227,22 @@ describe('boutique', () => {
   });
   it('vend un habit, le met sur le dos et l’enlève', () => {
     m(a).bulles = 100;
-    faire(a, { type: 'habit.acheter', id: 'balai' });
-    expect(m(a).bulles).toBe(100 - prix('balai'));
-    expect(m(a).tenue.mainD).toBe('balai');
-    faire(a, { type: 'habit.porter', place: 'mainD', id: null });
-    expect(m(a).tenue.mainD).toBeUndefined();
-    faire(a, { type: 'habit.porter', place: 'mainD', id: 'balai' });
-    expect(m(a).tenue.mainD).toBe('balai');
-    expect(() => faire(a, { type: 'habit.acheter', id: 'balai' })).toThrow('déjà');
+    faire(a, { type: 'habit.acheter', id: 'beret' });
+    expect(m(a).bulles).toBe(100 - prix('beret'));
+    expect(m(a).tenue.tete).toBe('beret');
+    faire(a, { type: 'habit.porter', place: 'tete', id: null });
+    expect(m(a).tenue.tete).toBeUndefined();
+    faire(a, { type: 'habit.porter', place: 'tete', id: 'beret' });
+    expect(m(a).tenue.tete).toBe('beret');
+    expect(() => faire(a, { type: 'habit.acheter', id: 'beret' })).toThrow('déjà');
   });
   it('refuse sans bulles, les cadeaux de niveau, les trésors et l’armoire de l’autre', () => {
-    expect(() => faire(a, { type: 'habit.acheter', id: 'balai' })).toThrow('manque');
+    expect(() => faire(a, { type: 'habit.acheter', id: 'beret' })).toThrow('manque');
     m(a).bulles = 9999;
     expect(() => faire(a, { type: 'habit.acheter', id: 'couronne' })).toThrow('niveau 20');
-    expect(() => faire(a, { type: 'habit.acheter', id: 'balai-d-or' })).toThrow('trésor');
+    expect(() => faire(a, { type: 'habit.acheter', id: 'tablier-d-or' })).toThrow('trésor');
     expect(() => faire(a, { type: 'habit.acheter', id: 'rien' })).toThrow('existe pas');
-    expect(() => faire(a, { type: 'habit.porter', place: 'mainD', id: 'balai' })).toThrow('armoire');
+    expect(() => faire(a, { type: 'habit.porter', place: 'tete', id: 'beret' })).toThrow('armoire');
     expect(m(a).bulles).toBe(9999);
   });
   it('offre le trésor quand la collection est complète, même par cadeau', () => {

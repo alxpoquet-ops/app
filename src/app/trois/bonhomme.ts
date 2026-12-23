@@ -8,7 +8,7 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Piece } from '../../partage/garderobe';
 import { elanNeuf, matiere, ombreSouple, repeindre, type Elan } from './matiere';
 
-export type Case = 'top' | 'bottom' | 'shoes' | 'hat' | 'back' | 'handR' | 'handL' | 'face' | 'pet';
+export type Case = 'top' | 'bottom' | 'shoes' | 'hat' | 'back' | 'face' | 'pet';
 export interface Allure {
   corps: 'classic' | 'chubby' | 'slim'; tete: string; coiffure: string | null; barbe?: string | null;
   peau: string; cheveux: string; yeux: string; dessous: 1 | 2; couleurDessous: string;
@@ -28,9 +28,8 @@ let faits = 0;
 export const avancee = (): [number, number] => [faits, cache.size];
 
 type Point = [number, number, number];
-/** Objets entiers (pas découpés pour le squelette) : où les poser sur la tête ou dans la main. `g` est l'endroit de l'objet que la main serre. */
-interface Pose { os: string; p: Point; r?: Point; e: number; s?: Point; droit?: boolean; g?: Point }
-const main = (cote: 'L' | 'R', e: number, g: Point, r?: Point, p: Point = [0, 0, .025]): Pose => ({ os: `hand.${cote}`, p, r, e, droit: true, g });
+/** Objets entiers (pas découpés pour le squelette) : où les poser sur la tête ou le corps. */
+interface Pose { os: string; p: Point; r?: Point; e: number; s?: Point }
 export const POSES: Record<string, Pose> = {
   'baseball-cap': { os: 'head', p: [0, .205, .02], r: [-.06, 0, 0], e: 3.15 }, 'bucket-hat': { os: 'head', p: [0, .235, -.015], r: [-.16, 0, 0], e: 2.6 },
   'party-hat': { os: 'head', p: [.03, .385, .02], r: [.05, 0, -.14], e: 1.7 }, 'santa-hat': { os: 'head', p: [.022, .2, -.02], r: [-.16, 0, 0], e: 2.4 },
@@ -38,23 +37,16 @@ export const POSES: Record<string, Pose> = {
   'cowboy-hat': { os: 'head', p: [0, .25, -.02], r: [-.12, 0, 0], e: 2.4 }, 'graduation-cap': { os: 'head', p: [0, .27, -.01], r: [-.08, 0, 0], e: 2.5 },
   'hair-bow': { os: 'head', p: [.15, .37, .09], r: [.95, .1, -.45], e: 2.7 }, sunglasses: { os: 'head', p: [0, .115, .055], e: 2.55 },
   'hard-hat': { os: 'head', p: [0, .215, -.03], r: [-.08, 0, 0], e: 2.25 }, tiara: { os: 'head', p: [0, .36, .05], r: [-.1, 0, 0], e: 3.4 },
-  broom: { os: 'hand.R', p: [0, -.24, .03], e: .56, droit: true }, mop: { os: 'hand.R', p: [0, -.24, .03], e: .54, droit: true },
-  balloon: { os: 'hand.L', p: [0, 0, .02], e: .42, droit: true }, umbrella: { os: 'hand.R', p: [0, -.05, .02], e: .8, droit: true }, 'teddy-bear': { os: 'hand.L', p: [.03, -.2, .02], e: .75, droit: true },
 };
 Object.assign(POSES, {
   fedora: { os: 'head', p: [0, .245, -.015], r: [-.12, 0, 0], e: 2.3 }, headphones: { os: 'head', p: [0, -.02, .0], e: 2.35, s: [1.04, 1.08, 1] }, 'witch-hat': { os: 'head', p: [0, .25, -.02], r: [-.14, 0, 0], e: 1.6 },
   'viking-helmet': { os: 'head', p: [0, .19, -.02], r: [-.08, 0, 0], e: 1.9 }, 'miner-helmet-lamp': { os: 'head', p: [0, .22, .02], r: [-.1, 0, 0], e: 1.75 }, 'diving-helmet': { os: 'head', p: [0, -.245, .0], e: 1.52 },
   'safety-goggles': { os: 'head', p: [0, .105, .03], e: 2.25 },
-  plunger: main('L', .75, [0, .4, 0]), 'spray-bottle': main('L', .95, [0, .12, 0]), 'rolling-pin': main('R', .9, [-.15, .03, 0], [0, 0, 1.35]), 'heart-shaped-cake': main('L', .85, [0, .0, 0], [0, 0, 0], [.02, .02, .06]),
-  lollipop: main('R', 1.9, [.08, .01, .02], [Math.PI / 2, -1.45, 0]), 'candy-cane': main('R', 2.2, [-.03, .005, .0], [Math.PI / 2, 1.45, 0]), 'cotton-candy': main('L', 1.05, [0, .07, 0]), popcorn: main('L', .85, [0, .08, 0]),
-  donut: main('L', 2.4, [0, .0, .045], [Math.PI / 2 - .2, 0, 0]), 'bubble-tea': main('L', 1, [0, .08, 0]), 'hot-cocoa-mug': main('L', 1.3, [0, .05, 0]), trumpet: main('R', .95, [-.05, .06, 0], [0, -1.2, 0]),
-  'acoustic-guitar': main('L', .62, [0, .62, .02], [0, 0, .55], [0, .02, .06]), trophy: main('R', .9, [0, .1, 0]), 'gift-box': main('L', .85, [0, .02, 0], [0, .4, 0], [.02, .0, .07]), 'game-controller': main('L', 1.7, [.06, .02, 0], [1.1, 0, 0]),
-  'tennis-racket': main('R', .85, [-.25, .02, -.09], [Math.PI / 2, 1.5, 0]), 'witch-broom': main('R', .58, [-.1, .16, 0], [0, 0, 1.45]), 'heart-balloon-bunch': main('L', .5, [0, 0, 0]),
 } satisfies Record<string, Pose>);
 /** Compagnons : hauteur à l'écran, et ce qui flotte au lieu de marcher. */
 const COMPAGNONS: Record<string, { h: number; vol?: number; ry?: number }> = {
   'robot-vacuum': { h: .11 }, 'cute-snail': { h: .3, ry: -.6 }, 'cute-butterfly': { h: .4 }, 'cute-mouse': { h: .3 }, 'cute-love-heart': { h: .3, vol: .5 }, axolotl: { h: .26 }, 'cute-parrot': { h: .62 }, 'baby-dragon': { h: .5 }, unicorn: { h: .72, ry: .7 },
-  snowman: { h: .62 }, 'cute-hamster': { h: .27 }, 'cute-turtle': { h: .24, ry: .5 }, 'cute-hedgehog': { h: .28 }, 'cute-owl': { h: .42 }, 'cute-bee': { h: .24, vol: .55 }, 'cute-deer': { h: .55, ry: .6 }, 'cute-bear': { h: .55 }, 'cute-sheep': { h: .42, ry: .6 }, 'cute-pig': { h: .36, ry: .6 }, slime: { h: .3 },
+  snowman: { h: .62 }, 'cute-hamster': { h: .27 }, 'cute-turtle': { h: .24, ry: .5 }, 'cute-hedgehog': { h: .28 }, 'cute-owl': { h: .42 }, 'cute-bee': { h: .24, vol: .55 }, 'cute-deer': { h: .55, ry: .6 }, 'cute-bear': { h: .55 }, 'cute-sheep': { h: .42, ry: .6 }, 'cute-pig': { h: .36, ry: .6 }, slime: { h: .3 }, 'teddy-bear': { h: .42 },
 };
 const CHEVEUX_CACHES = new Set(['hat_knight', 'hat_space', 'diving-helmet']);
 const CASES_LIBRES = new Set(['hair-bow', 'tiara', 'party-hat', 'headphones']);
@@ -150,12 +142,8 @@ export class Bonhomme {
     if (pose) {
       const { scene } = await charger(`objets/${p.f}`);
       const o = objet(scene, p); const g = new Group();
-      g.add(o); if (pose.g) o.position.set(-pose.g[0], -pose.g[1], -pose.g[2]); g.userData.os = pose.os;
+      g.add(o); g.userData.os = pose.os;
       g.position.set(...pose.p); g.rotation.set(...(pose.r ?? [0, 0, 0])); g.scale.setScalar(pose.e); if (pose.s) o.scale.multiply(new Vector3(...pose.s));
-      if (pose.droit) { // redressé par rapport à la main au repos, puis tenu dans le creux de la paume
-        const q = this.repos.get(nomOs(pose.os))!.clone().invert();
-        g.quaternion.premultiply(q); g.position.applyQuaternion(q).add(new Vector3(0, .055, 0));
-      }
       return { groupe: g, mailles: [], elan: null, age: 0, taille: pose.e };
     }
     const { scene } = await charger(`pieces/${p.f}`);

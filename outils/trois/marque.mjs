@@ -26,19 +26,26 @@ const calecon = await objet({ f: 'bottom_shorts', c: { primary: '#F2604F', secon
 const balai = await objet({ f: 'broom' }, [.1, .5, 0], 200, 640);
 garder('calecon.webp', calecon); garder('balai.webp', balai);
 
-// Les deux coureurs de la jauge : douze poses d'un tour de course, côte à côte.
-const course = (look, tenue) => p.evaluate(async ([look, tenue]) => {
-  const N = 12, C = 168; const b = await Bonhomme.creer(allureDe({ ...G[look], couleurDessous: look === 'LOOK_DEPART' ? 2 : 1 }), tenue); s.scene.add(b.groupe); b.groupe.rotation.y = 1.12; b.jouer('run', 0);
-  const an = await charger('pieces/animations'); const tour = an.animations.find((a) => a.name === 'run').duration;
-  s.cle.shadow.normalBias = .012; s.rendu.setSize(C * 2, C * 2); s.camera.aspect = 1; s.camera.near = .1; s.camera.far = 30; s.camera.position.set(.02, .72, 3.3); s.camera.lookAt(.02, .53, 0); s.camera.updateProjectionMatrix();
-  for (let i = 0; i < 30; i++) b.avancer(tour / N / 2);
-  const t = document.createElement('canvas'); t.width = C * N; t.height = C; const x = t.getContext('2d'); x.imageSmoothingQuality = 'high';
-  for (let i = 0; i < N; i++) { s.rendu.render(s.scene, s.camera); x.drawImage(s.rendu.domElement, i * C, 0, C, C); b.avancer(tour / N / 2); b.avancer(tour / N / 2); }
-  b.groupe.removeFromParent(); return [t.toDataURL('image/webp', .88), tour];
-}, [look, tenue]);
-const [lui, duree] = await course('LOOK_DEPART', { handR: { f: 'broom' } });
-const [elle] = await course('LOOK_ELLE', { top: { f: 'top_robe', c: { primary: '#5B9BFF', secondary: '#FFFFFF', accent: '#FFC83D' }, motif: 'pois', couleur2: '#FFFFFF' }, shoes: { f: 'shoes_sneakers' }, handR: { f: 'mop' } });
-garder('lui.webp', lui); garder('elle.webp', elle); console.log('un tour de course :', duree);
+// Les tenues qui défilent à l'ouverture. L'ordre des noms de fichier est l'ordre du défilé.
+const TENUES = [
+  ['LOOK_DEPART', { couleurDessous: 2 }, ['veste-a-paillettes', 'pantalon-dore', 'haut-de-forme-d-or', 'baskets-dorees']],
+  ['LOOK_ELLE', {}, ['pull-bonbon', 'jupe-sucette', 'noeud-bonbon', 'baskets-fraise', 'ours-en-peluche']],
+  ['LOOK_DEPART', { coiffure: 1 }, ['tablier-d-or', 'jogging-du-dimanche', 'bonnet-a-pois', 'bottes-en-caoutchouc']],
+  ['LOOK_ELLE', { coiffure: 6 }, ['mariniere', 'pantalon-tache-de-peinture', 'beret', 'baskets-bleues']],
+  ['LOOK_DEPART', { barbe: 2 }, ['manteau-de-pirate', 'pantalon-bouffant', 'tricorne', 'bottes-de-pirate']],
+  ['LOOK_ELLE', {}, ['tablier-de-boulanger', 'pantalon-de-cuisine', 'toque-de-chef', 'sabots-de-cuisine']],
+  ['LOOK_DEPART', {}, ['veste-de-pompier', 'jean', 'casque-de-pompier', 'bottes-rouges']],
+  ['LOOK_ELLE', {}, ['robe-de-sorcier', 'chapeau-etoile', 'babouches']],
+];
+for (const [i, [look, plus, ids]] of TENUES.entries()) garder(`tenue-${i + 1}.webp`, await p.evaluate(async ([look, plus, ids]) => {
+  const L = 430, H = 520; const CASES = { haut: 'top', bas: 'bottom', chaussures: 'shoes', tete: 'hat', compagnon: 'pet' }; const t = {};
+  for (const id of ids) { const h = G.habitDe(id); if (!h) throw new Error(id); t[CASES[h.place]] = h.piece; }
+  const b = await Bonhomme.creer(allureDe({ ...G[look], ...plus }), t); s.scene.add(b.groupe);
+  s.rendu.setSize(L * 2, H * 2); s.camera.fov = 20; s.camera.aspect = L / H; s.camera.near = .1; s.camera.far = 30; s.camera.position.set(0, .82, 4.6); s.camera.lookAt(0, .745, 0); s.camera.updateProjectionMatrix(); s.cle.shadow.normalBias = .012;
+  for (let k = 0; k < 40; k++) b.avancer(.03);
+  s.rendu.render(s.scene, s.camera); const c = document.createElement('canvas'); c.width = L; c.height = H; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(s.rendu.domElement, 0, 0, L, H);
+  b.groupe.removeFromParent(); return c.toDataURL('image/webp', .9);
+}, [look, plus, ids]));
 
 // Icônes
 const faire = async (nom, t, fond, part, rayon, filtre = '') => {

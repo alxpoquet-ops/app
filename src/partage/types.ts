@@ -1,6 +1,6 @@
 export type Teinte = 'bleu' | 'corail' | 'jaune' | 'vert';
 export type Humeur = 'joie' | 'love' | 'clin' | 'wow' | 'dodo' | 'grr';
-export type Place = 'haut' | 'bas' | 'chaussures' | 'tete' | 'visage' | 'dos' | 'mainD' | 'mainG' | 'compagnon';
+export type Place = 'haut' | 'bas' | 'chaussures' | 'tete' | 'visage' | 'dos' | 'compagnon';
 /** Ce que la personne porte, par emplacement (identifiants de src/partage/garderobe.ts). */
 export type Tenue = Partial<Record<Place, string>>;
 /** L'allure, toujours gratuite. Chaque nombre est une position dans les listes de garderobe.ts. */
@@ -96,6 +96,9 @@ export interface Lot extends ModeleCarte {
 /** Une semaine terminée, désignée par son lundi. Deux gagnants en cas d'égalité. */
 export interface Semaine { debut: string; points: Record<string, number>; gagnants: string[] }
 
+/** La journée d'une personne dans le calendrier : tâches faites, points et bons gagnés. */
+export interface Journee { points: number; faits: string[]; bons: number }
+
 export interface Etat {
   version: 1;
   id: string;
@@ -113,6 +116,8 @@ export interface Etat {
   semaine: { debut: string; points: Record<string, number> };
   /** Les semaines terminées, la plus récente d'abord. */
   palmares: Semaine[];
+  /** Qui a fait quoi, jour par jour, pendant un an : date, puis membre. */
+  calendrier: Record<string, Record<string, Journee>>;
   /** Ce que chaque membre a fait aujourd'hui, et qui a gagné le duel. */
   jour: { date: string; points: Record<string, number>; bulles: Record<string, number>; gestes: Record<string, number>; duel: string | null };
   reglages: Reglages;
