@@ -1,4 +1,4 @@
-# Caleçon & Balai
+# Famille Dragon
 
 Le ménage à deux, sur une petite planète. Chaque tâche rapporte des points et des bulles : tous les 100 points, on gratte un bon tiré au hasard dans la boîte ; les bulles habillent un petit personnage en 3D. Les deux téléphones restent reliés en direct.
 
@@ -18,7 +18,7 @@ Il y a deux façons de la faire vivre : une vraie appli Android reliée à un si
 
 1. Créer `.env.telephone` avec `VITE_SERVEUR=https://votre-site/wp-json/calecon/v1/jeu`.
 2. `npm run telephone`, avec `ANDROID_OUTILS` (dossier des build-tools) et `ANDROID_JAR` (android.jar).
-3. Installer `sortie/calecon-balai-extension.zip` sur le site, et `sortie/Calecon-et-Balai.apk` sur les deux téléphones.
+3. Installer `sortie/calecon-balai-extension.zip` sur le site, et l'APK de `sortie/` sur les deux téléphones.
 
 `.env.telephone` et `sortie/calecon.keystore` ne vont jamais dans le dépôt. Sans la même clé de signature, une nouvelle version ne peut pas remplacer l'ancienne sur les téléphones.
 

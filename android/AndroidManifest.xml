@@ -5,7 +5,7 @@
   <uses-permission android:name="android.permission.VIBRATE" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-  <application android:label="Caleçon &amp; Balai" android:icon="@mipmap/icone" android:theme="@style/Theme"
+  <application android:label="@string/nom" android:icon="@mipmap/icone" android:theme="@style/Theme"
     android:allowBackup="false" android:usesCleartextTraffic="false">
     <activity android:name=".Accueil" android:exported="true" android:launchMode="singleTask" android:screenOrientation="portrait"
       android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|density">

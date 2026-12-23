@@ -2,7 +2,7 @@
 // Usage : WP_DIR=/chemin/wordpress node tests/telephone.mjs (après outils/telephone.mjs, avec VITE_SERVEUR=http://localhost:8790/...)
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,7 +17,7 @@ rmSync(plugin, { recursive: true, force: true });
 execFileSync('unzip', ['-q', 'sortie/calecon-balai-extension.zip', '-d', `${WP}/wp-content/plugins`]);
 execFileSync('php', [`${WP}/../poser.php`]);
 const ecrans = mkdtempSync(join(tmpdir(), 'apk-'));
-execFileSync('unzip', ['-q', 'sortie/Calecon-et-Balai.apk', 'assets/*', '-d', ecrans]);
+execFileSync('unzip', ['-q', `sortie/${readdirSync('sortie').filter((f) => f.endsWith('.apk')).sort((x, y) => statSync(`sortie/${y}`).mtimeMs - statSync(`sortie/${x}`).mtimeMs)[0]}`, 'assets/*', '-d', ecrans]);
 const cle = /^VITE_CLE=(\S+)/m.exec(readFileSync('.env.telephone', 'utf8'))[1];
 
 const php = spawn('php', ['-S', 'localhost:8790', '-t', WP], { env: { ...process.env, PHP_CLI_SERVER_WORKERS: '4' }, detached: true });

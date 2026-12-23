@@ -5,8 +5,8 @@ import { CarteVue, Ic, Tuile } from '../dessin';
 import { eclater, milieu, pluie, poudre } from '../effets';
 import { agir } from '../magasin';
 import { son } from '../sons';
-import balai from '../marque/balai.webp';
-import calecon from '../marque/calecon.webp';
+import bleu from '../marque/dragon-bleu.webp';
+import rose from '../marque/dragon-rose.webp';
 import { prochainBon } from './Objectif';
 import { Entete, useOccupe } from '../outils';
 
@@ -28,12 +28,12 @@ function AGratter({ fini, onFini }: { fini: boolean; onFini: () => void }) {
     fond.addColorStop(0, '#2F6BE0'); fond.addColorStop(1, '#5B9BFF');
     x.fillStyle = fond; x.fillRect(0, 0, l, h);
     let parti = false;
-    void Promise.all([image(calecon), image(balai)]).then((motifs) => {
+    void Promise.all([image(bleu), image(rose)]).then((motifs) => {
       if (parti || cases.current.size) return;
       x.globalAlpha = .9;
       const pas = l / 3;
       for (let j = 0; j * pas < h + pas; j++) for (let i = -1; i < 4; i++) {
-        const m = motifs[(i + j + 2) % 2]; const t = pas * .74; const e = t / Math.max(m.width, m.height);
+        const m = motifs[(i + j + 2) % 2]; const t = pas * .92; const e = t / Math.max(m.width, m.height);
         x.drawImage(m, i * pas + (j % 2 ? pas / 2 : 0) + (pas - m.width * e) / 2, j * pas * .86 + (pas - m.height * e) / 2 - 10, m.width * e, m.height * e);
       }
       x.globalAlpha = 1;
@@ -93,7 +93,7 @@ export function Gratter({ vue }: { vue: Vue }) {
           </div>
         ) : (
           <button type="button" class={`bon-neuf ${occupe ? 'secoue' : ''}`} disabled={occupe || !n} onClick={prendre}>
-            <span class="bon-images"><img src={calecon} alt="" /><img src={balai} alt="" /></span>
+            <span class="bon-images"><img src={bleu} alt="" /><img src={rose} alt="" /></span>
             <b>Bon mystère</b>
             <small>{n ? 'Touche pour gratter' : prochainBon(vue)}</small>
           </button>

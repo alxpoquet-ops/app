@@ -1,3 +1,4 @@
+import { NOM } from '../nom';
 import { useEffect, useState } from 'preact/hooks';
 import { vitrine } from '../../partage/garderobe';
 import { dateDe, defiDe, echeance, niveauDe, objectifDe, pointsDe } from '../../partage/regles';
@@ -22,14 +23,14 @@ export function Inviter({ vue }: { vue: Vue }) {
   const code = vue.codeInvitation;
   const partager = () => lancer(async () => {
     if (SERVEUR) {
-      const message = `Viens dans notre maison Caleçon & Balai ! Installe l’appli, touche « J’ai un code » et tape : ${code}`;
+      const message = `Rejoins-moi dans ${NOM} ! Installe l’appli, touche « J’ai un code » et tape : ${code}`;
       if (coque) coque.partager(message); else { await navigator.clipboard.writeText(message); dire('Invitation copiée'); }
       return;
     }
     const url = `${location.origin}/#/code/${code}`;
-    const texte = `Viens dans notre maison Caleçon & Balai ! Ton code : ${code}`;
+    const texte = `Rejoins-moi dans ${NOM} ! Ton code : ${code}`;
     try {
-      if (navigator.share) await navigator.share({ title: 'Caleçon & Balai', text: texte, url });
+      if (navigator.share) await navigator.share({ title: NOM, text: texte, url });
       else { await navigator.clipboard.writeText(`${texte}\n${url}`); dire('Invitation copiée'); }
     } catch { /* partage annulé */ }
   });
@@ -107,7 +108,7 @@ export function Accueil({ vue }: { vue: Vue }) {
         <Savons />
         <Humeurs vue={vue} />
         <div class="salon-haut">
-          <h1>Caleçon &amp; Balai</h1>
+          <h1>{NOM}</h1>
           {moi.serie.jours > 1 && <span class="pastille flamme" aria-label={`${moi.serie.jours} jours de suite`}><Ic n="flamme" t={20} />{moi.serie.jours} j</span>}
           <Bourse n={moi.bulles} />
           <a class="rond" href="#/maison" aria-label="La maison et les réglages"><Ic n="reglage" /></a>

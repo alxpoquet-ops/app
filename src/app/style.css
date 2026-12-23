@@ -216,16 +216,16 @@ label { font-weight: 900; margin-bottom: -6px; }
 
 /* Le logo : tout est en em, la taille des lettres commande le reste. */
 .logo { position: relative; display: inline-flex; flex-direction: column; align-items: center; line-height: 1; } .logo span { display: block; }
-.logo-embleme { position: relative; width: 2.5em; height: 2.42em; margin-bottom: -.06em; } .logo-embleme img { display: block; width: 100%; }
-.logo-balai { position: absolute; width: 1.04em; left: .74em; top: -.5em; transform: rotate(-135deg); } .logo-calecon { position: absolute; width: 2.4em; left: .05em; top: .3em; transform: rotate(-7deg); filter: drop-shadow(0 .05em 0 rgb(31 37 71 / .22)); }
+.logo-embleme { position: relative; width: 4.2em; height: 2.5em; margin-bottom: -.12em; } .logo-embleme img { display: block; width: 100%; }
+.logo-embleme > span { position: absolute; filter: drop-shadow(0 .05em 0 rgb(31 37 71 / .18)); } .logo-bleu { width: 2.5em; left: -.02em; bottom: -.1em; } .logo-rose { width: 2.5em; right: -.02em; bottom: -.1em; } .logo-coeur { width: .62em; left: 1.79em; top: -.22em; }
 .logo-texte { position: relative; } .logo-mot { position: relative; height: .98em; } .logo-mot.m1 { margin-top: .06em; }
-.logo-mot > span { display: flex; justify-content: center; white-space: nowrap; } .logo-mot > .plein { position: absolute; z-index: 1; inset: 0; } .logo-texte { isolation: isolate; } .logo-mot > span > span { flex-shrink: 0; height: 1em; } .logo-mot > span > .et { margin-right: .16em; }
+.logo-mot > span { display: flex; justify-content: center; white-space: nowrap; } .logo-mot > .plein { position: absolute; z-index: 1; inset: 0; } .logo-texte { isolation: isolate; } .logo-mot > span > span { flex-shrink: 0; height: 1em; }
 .logo svg { display: block; height: 1.5em; margin: -.2em 0 0 -.2em; overflow: visible; } .logo text { font: 400 100px 'Lilita One', sans-serif; }
 .logo .contour text { fill: #1F2547; stroke: #1F2547; stroke-width: 24; stroke-linejoin: round; } .logo .contour svg { filter: drop-shadow(0 .07em 0 #1F2547); }
-.logo .m0 .plein text { fill: #FFC83D; } .logo .m1 .plein text { fill: #fff; } .logo .m1 .plein .et text { fill: #FF8A7A; }
+.logo .m0 .plein text { fill: #FFC83D; } .logo .m1 .plein text { fill: #fff; }
 .logo.anime svg { animation: lettre .62s cubic-bezier(.3, 1.6, .5, 1) backwards; transform-origin: 50% 85%; } @keyframes lettre { from { transform: translateY(.5em) scale(0) rotate(-25deg); } }
-.logo.anime .logo-balai img { animation: balaye 1.15s cubic-bezier(.4, 0, .3, 1) backwards; transform-origin: 50% 0; } @keyframes balaye { 0% { transform: translate(0, 2.6em) rotate(75deg); opacity: 0; } 18% { opacity: 1; } 45% { transform: rotate(-48deg); } 72% { transform: rotate(20deg); } 100% { transform: none; } }
-.logo.anime .logo-calecon img { animation: tombe .95s .75s backwards, danse 2.4s 1.8s ease-in-out infinite; transform-origin: 50% 100%; } @keyframes tombe { 0% { transform: translateY(-6em) scale(.9, 1.12); animation-timing-function: cubic-bezier(.5, 0, .9, .6); } 48% { transform: translateY(0) scale(1.22, .7); } 66% { transform: translateY(-.42em) scale(.93, 1.1); } 82% { transform: scale(1.08, .92); } 100% { transform: none; } } @keyframes danse { 0%, 100% { transform: none; } 25% { transform: rotate(-3deg) scale(1.02, .98); } 75% { transform: rotate(3deg) scale(.99, 1.02); } }
+.logo.anime .logo-bleu img { --d: -2.6em; animation: saute .95s .1s backwards, danse 2.4s 1.6s ease-in-out infinite; transform-origin: 50% 100%; } .logo.anime .logo-rose img { --d: 2.6em; animation: saute .95s .38s backwards, danse 2.4s 2.1s ease-in-out infinite; transform-origin: 50% 100%; } .logo.anime .logo-coeur img { animation: lettre .6s 1.35s cubic-bezier(.3, 1.6, .5, 1) backwards, bat 1.2s 2s ease-in-out infinite; } @keyframes bat { 0%, 60%, 100% { transform: none; } 20% { transform: scale(1.16); } 40% { transform: scale(1.02); } }
+@keyframes saute { 0% { transform: translate(var(--d), -3em) scale(.9, 1.12); opacity: 0; animation-timing-function: cubic-bezier(.5, 0, .9, .6); } 15% { opacity: 1; } 48% { transform: translate(0, 0) scale(1.16, .78); } 66% { transform: translateY(-.32em) scale(.95, 1.07); } 82% { transform: scale(1.05, .95); } 100% { transform: none; } } @keyframes danse { 0%, 100% { transform: none; } 25% { transform: rotate(-3deg) scale(1.02, .98); } 75% { transform: rotate(3deg) scale(.99, 1.02); } }
 
 /* L'ouverture */
 #lancement:empty, .lancement { position: fixed; inset: 0; z-index: 50; background: #BFE4F7; }
@@ -246,3 +246,4 @@ label { font-weight: 900; margin-bottom: -6px; }
 .cabine .entete h1 { white-space: nowrap; }
 @media (max-width: 379px) { .cabine .direct + .pastille { display: none; } }
 @media (max-width: 349px) { .deux-coins b { display: none; } .deux-coins a { white-space: nowrap; } .case .bon-gagne { top: auto; bottom: -5px; } }
+h1:has(.logo) + p { margin-top: 14px; }

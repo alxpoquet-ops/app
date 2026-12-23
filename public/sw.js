@@ -20,7 +20,7 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let n = {};
   try { n = e.data.json(); } catch { /* message vide */ }
-  e.waitUntil(self.registration.showNotification(n.titre || 'Caleçon & Balai', {
+  e.waitUntil(self.registration.showNotification(n.titre || 'Famille Dragon', {
     body: n.corps || '', tag: n.tag, renotify: !!n.tag, icon: '/icone-192.png', badge: '/badge.png', data: { url: n.url || '/' },
   }));
 });

@@ -1,5 +1,5 @@
 {
-  "id": "/", "name": "Caleçon & Balai", "short_name": "Caleçon & Balai",
+  "id": "/", "name": "Famille Dragon", "short_name": "Famille Dragon",
   "description": "Le ménage à deux, avec deux petits bonshommes.",
   "lang": "fr", "start_url": "/", "scope": "/", "display": "standalone", "orientation": "portrait",
   "background_color": "#BFE4F7", "theme_color": "#BFE4F7",

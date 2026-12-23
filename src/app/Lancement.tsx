@@ -1,7 +1,9 @@
 import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import balai from './marque/balai.webp';
-import calecon from './marque/calecon.webp';
+import coeur from './marque/coeur.webp';
+import bleu from './marque/dragon-bleu.webp';
+import rose from './marque/dragon-rose.webp';
+import { NOM } from './nom';
 import tenue1 from './marque/tenue-1.webp';
 import tenue2 from './marque/tenue-2.webp';
 import tenue3 from './marque/tenue-3.webp';
@@ -12,8 +14,9 @@ import tenue7 from './marque/tenue-7.webp';
 import tenue8 from './marque/tenue-8.webp';
 
 // Largeur de chaque lettre de Lilita One, pour 100 de haut.
-const LARGEURS: Record<string, number> = { C: 56, A: 65, L: 43, E: 49, Ç: 55, O: 70, N: 65, B: 59, I: 43, '&': 67 };
-const MOTS = ['CALEÇON', '&BALAI'];
+const LARGEURS: Record<string, number> = { A: 65, B: 59, C: 56, D: 62, E: 49, F: 47, G: 62, H: 64, I: 43, J: 46, K: 62, L: 43, M: 91, N: 65, O: 70, P: 57, Q: 71, R: 59, S: 53, T: 50, U: 63, V: 66, W: 95, X: 68, Y: 61, Z: 56, É: 49, È: 49, Ê: 49, Ç: 55, À: 65, '&': 67, '-': 52, "'": 30, ' ': 19 };
+/** Le premier mot en haut, le reste dessous. */
+const MOTS = [NOM.split(' ')[0], NOM.split(' ').slice(1).join(' ')].filter(Boolean).map((m) => m.toLocaleUpperCase('fr'));
 
 /** Un mot en lettres séparées : le contour dessous, la couleur dessus, pour que les lettres puissent sauter une à une. */
 function Mot({ mot, rang }: { mot: string; rang: number }) {
@@ -22,9 +25,9 @@ function Mot({ mot, rang }: { mot: string; rang: number }) {
       {['contour', 'plein'].map((couche) => (
         <span key={couche} class={couche}>
           {[...mot].map((l, i) => {
-            const w = LARGEURS[l] + 6; const milieu = i - (mot.length - 1) / 2;
+            const w = (LARGEURS[l] ?? 60) + 6; const milieu = i - (mot.length - 1) / 2;
             return (
-              <span key={i} class={l === '&' ? 'et' : ''} style={{ width: `${w / 100}em`, transform: `translateY(${(milieu * milieu * (rang ? -.004 : .007)).toFixed(3)}em) rotate(${(milieu * (rang ? -.7 : 1.5)).toFixed(1)}deg)` }}>
+              <span key={i} style={{ width: `${w / 100}em`, transform: `translateY(${(milieu * milieu * (rang ? -.004 : .007)).toFixed(3)}em) rotate(${(milieu * (rang ? -.7 : 1.5)).toFixed(1)}deg)` }}>
                 <svg viewBox={`-20 -20 ${w + 40} 150`} style={{ width: `${(w + 40) / 100}em`, animationDelay: `${(.3 + rang * .25 + i * .055).toFixed(3)}s` }}><text x={w / 2} y="86" text-anchor="middle">{l}</text></svg>
               </span>
             );
@@ -34,17 +37,17 @@ function Mot({ mot, rang }: { mot: string; rang: number }) {
     </span>
   );
 }
-/** Le logo. `anime` : le balai passe, les lettres sautent, le caleçon tombe. */
+/** Le logo. `anime` : les dragons sautent en place, le cœur apparaît, les lettres suivent. */
 export function Logo({ taille, anime }: { taille: number | string; anime?: boolean }) {
   return (
-    <span class={`logo ${anime ? 'anime' : ''}`} style={{ fontSize: typeof taille === 'number' ? `${taille}px` : taille }} role="img" aria-label="Caleçon & Balai">
-      <span class="logo-embleme" aria-hidden="true"><span class="logo-balai"><img src={balai} alt="" /></span><span class="logo-calecon"><img src={calecon} alt="" /></span></span>
+    <span class={`logo ${anime ? 'anime' : ''}`} style={{ fontSize: typeof taille === 'number' ? `${taille}px` : taille }} role="img" aria-label={NOM}>
+      <span class="logo-embleme" aria-hidden="true"><span class="logo-rose"><img src={rose} alt="" /></span><span class="logo-bleu"><img src={bleu} alt="" /></span><span class="logo-coeur"><img src={coeur} alt="" /></span></span>
       <span class="logo-texte" aria-hidden="true">{MOTS.map((m, i) => <Mot key={m} mot={m} rang={i} />)}</span>
     </span>
   );
 }
 
-const PHRASES: [number, string][] = [[0, 'On cherche le balai…'], [22, 'On repasse le caleçon…'], [46, 'On secoue le tapis…'], [70, 'On fait mousser…'], [97, 'C’est tout propre !']];
+const PHRASES: [number, string][] = [[0, 'On réveille les dragons…'], [22, 'On brosse les écailles…'], [46, 'On secoue le tapis…'], [70, 'On fait mousser…'], [97, 'C’est tout propre !']];
 /** Quelques tenues de la boutique, qui défilent pendant que ça charge. */
 const TENUES = [tenue1, tenue2, tenue3, tenue4, tenue5, tenue6, tenue7, tenue8];
 /** Durée d'une tenue au centre, en secondes. */
