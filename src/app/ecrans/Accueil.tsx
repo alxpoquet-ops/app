@@ -2,16 +2,18 @@ import { useEffect, useState } from 'preact/hooks';
 import { vitrine } from '../../partage/garderobe';
 import { dateDe, echeance, niveauDe } from '../../partage/regles';
 import type { Tache, Vue } from '../../partage/types';
-import { acteurDe, Scene, Vignette } from '../Bonhommes';
+import { acteurDe, Portrait, Scene, Vignette } from '../Bonhommes';
 import { Couronne, enTete, phraseCourse, resteSemaine } from '../Course';
-import { Bulle, Ic, Bouille, Tuile } from '../dessin';
+import { Ic, Bouille, Tuile } from '../dessin';
+import { eclater } from '../effets';
+import { son } from '../sons';
 import { coque } from '../telephone';
 import { SERVEUR } from '../wordpress';
 import { activerNotifications, agir, api, dire, notificationsActives, notificationsPossibles, useMagasin } from '../magasin';
 import { partDuChemin, prochainBon } from './Frise';
-import { Barre, humeurDe, nomDe, quandFaire, useOccupe } from '../outils';
+import { Barre, Bourse, humeurDe, nomDe, quandFaire, useOccupe } from '../outils';
 import { SemaineEnTetes } from './Calendrier';
-import { DemandeAccord } from './Cartes';
+import { AValider, DemandeAccord } from './Cartes';
 import { BanniereDemande } from './Demande';
 
 export function Inviter({ vue }: { vue: Vue }) {
@@ -68,6 +70,15 @@ export function LigneTache({ vue, tache }: { vue: Vue; tache: Tache }) {
   );
 }
 
+/** Des bulles de savon passent dans le salon. On peut les éclater. */
+function Savons() {
+  const [tours, setTours] = useState([0, 0, 0, 0, 0, 0]);
+  return <div class="savons" aria-hidden="true">{tours.map((n, i) => (
+    <i key={`${i}-${n}`} style={{ left: `${6 + i * 16.5}%`, width: `${22 + ((i * 11) % 19)}px`, height: `${22 + ((i * 11) % 19)}px`, animationDuration: `${8 + ((i * 5) % 6)}s`, animationDelay: `${n ? 1.5 : -((i * 3.7) % 8)}s` }}
+      onPointerDown={(e) => { eclater({ x: e.clientX, y: e.clientY }, 12, ['bulle', 'poudre'], .6); son('pop'); navigator.vibrate?.(10); setTours(tours.map((x, j) => (j === i ? x + 1 : x))); }} />
+  ))}</div>;
+}
+
 export function Accueil({ vue }: { vue: Vue }) {
   const { installer } = useMagasin();
   const [notif, setNotif] = useState(true);
@@ -90,11 +101,12 @@ export function Accueil({ vue }: { vue: Vue }) {
       <section class="salon" aria-label="Le salon">
         <Scene decor="salon" nom="Vos personnages au salon" humeur={dernier ? { n: dernier.id, cle: dernier.membre ?? undefined, geste: 'jump' } : undefined}
           acteurs={autre ? [acteurDe(moi, { x: -.42, ry: .16, cote: -1, dort: humeurDe(vue, moi) === 'dodo' }), acteurDe(autre, { x: .42, ry: -.16, dort: humeurDe(vue, autre) === 'dodo' })] : [acteurDe(moi, { dort: humeurDe(vue, moi) === 'dodo' })]} />
+        <Savons />
         <Humeurs vue={vue} />
         <div class="salon-haut">
           <h1>Caleçon &amp; Balai</h1>
           {moi.serie.jours > 1 && <span class="pastille flamme" aria-label={`${moi.serie.jours} jours de suite`}><Ic n="flamme" t={20} />{moi.serie.jours} j</span>}
-          <span class="pastille" aria-label={`${moi.bulles} bulles`}><Bulle />{moi.bulles}</span>
+          <Bourse n={moi.bulles} />
           <a class="rond" href="#/maison" aria-label="La maison et les réglages"><Ic n="reglage" /></a>
         </div>
         <div class="plaques">
@@ -107,11 +119,16 @@ export function Accueil({ vue }: { vue: Vue }) {
           <div class="deux-bouts petit"><span>{moi.nom}, niveau {niveau}</span><span>{acquis} / {requis} XP</span></div>
           <Barre part={acquis / requis} />
         </div>
+        <div class="deux-portes">
+          <a class="porte boutique-porte" href="#/boutique"><b><Ic n="sac" />Boutique</b><small>Petits prix du jour</small><span class="eventail">{vitrine(vue.id, dateDe(t)).map((h) => <Vignette key={h.id} id={h.id} t={54} />)}</span></a>
+          <a class="porte robe-porte" href="#/garde-robe"><b><Ic n="cintre" />Garde-robe</b><small>{moi.habits.length ? `${moi.habits.length} habit${moi.habits.length > 1 ? 's' : ''} à\u00a0toi` : 'Habille ton personnage'}</small><Portrait m={moi} cadre="pied" taille={108} /></a>
+        </div>
         {!autre && <Inviter vue={vue} />}
+        <AValider vue={vue} />
         <DemandeAccord vue={vue} />
         <BanniereDemande vue={vue} />
         {moi.aGratter > 0 && (
-          <a class="bloc jaune rangee" href="#/gratter">
+          <a class="bloc jaune rangee cadeau-attend" href="#/gratter">
             <Tuile n="ticket" fond="#fff" />
             <span class="grandit"><b>{moi.aGratter > 1 ? `${moi.aGratter} bons à gratter` : 'Un bon à gratter'}</b><small>Découvre ce que tu as gagné</small></span>
             <Ic n="droite" t={20} />
@@ -123,10 +140,7 @@ export function Accueil({ vue }: { vue: Vue }) {
           <Ic n="droite" t={20} />
         </a>
         <SemaineEnTetes vue={vue} />
-        <div class="deux-portes">
-          <a class="bloc" href="#/boutique"><b>La boutique</b><small>Petits prix du jour</small><span class="eventail">{vitrine(vue.id, dateDe(t)).map((h) => <Vignette key={h.id} id={h.id} t={42} />)}</span></a>
-          <a class="bloc" href="#/chemin"><b>Ton chemin</b><small>{prochainBon(vue)}</small><Barre part={partDuChemin(vue)} /></a>
-        </div>
+        <a class="bloc rangee" href="#/chemin"><Tuile n="chemin" fond="#BDF2CC" /><span class="grandit"><b>{prochainBon(vue)}</b><Barre part={partDuChemin(vue)} /></span><Ic n="droite" t={20} /></a>
         {installer && <button type="button" class="bloc jaune rangee" onClick={installer}><Tuile n="telecharger" fond="#fff" /><span class="grandit"><b>Installer l’appli</b><small>Sur l’écran d’accueil du téléphone</small></span></button>}
         {!notif && notificationsPossibles() && <button type="button" class="bloc jaune rangee" onClick={async () => setNotif(await activerNotifications())}><Tuile n="cloche" fond="#fff" /><span class="grandit"><b>Activer les notifications</b><small>Pour les bullojis et les demandes</small></span></button>}
         <h2>À faire aujourd’hui</h2>

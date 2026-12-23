@@ -1,7 +1,7 @@
 import { collectionDe, habitDe, LOOK_DEPART, LOOK_ELLE, lookValide, HABITS, piecesDe, prixDuJour } from './garderobe';
 import type {
   Action, Carte, Entree, Etat, Evenement, Humeur, Icone, Look, Lot, Membre, ModeleCarte,
-  Rarete, Reglages, Scene, Tache, Teinte,
+  Rarete, Reglages, Scene, Tache, Teinte, Tenue,
 } from './types';
 
 export const JOUR = 86_400_000;
@@ -23,9 +23,9 @@ export const NOMS_RARETE: Record<Rarete, string> = {
   commune: 'Commune', rare: 'Rare', epique: 'Épique', legendaire: 'Légendaire',
 };
 export const BONUS_NIVEAU = 20;
-export const BONUS_DUEL = 15;
-/** Le premier à ce nombre de tâches dans la journée gagne le duel. */
-export const GESTES_DUEL = 3;
+export const BONUS_DEFI = 15;
+/** Le premier à ce nombre de tâches dans la journée gagne le défi du jour. */
+export const GESTES_DEFI = 3;
 
 /** Erreur à montrer telle quelle à la personne. */
 export class Refus extends Error {}
@@ -88,7 +88,7 @@ const PAQUET_DEPART: [ModeleCarte, number][] = [
   [{ titre: 'Petit-déj au lit', detail: 'Servi avec le sourire', rarete: 'rare', scene: 'lit', euros: 0 }, 2],
   [{ titre: 'Grasse mat’', detail: 'Personne ne te réveille', rarete: 'rare', scene: 'lit', euros: 0 }, 2],
   [{ titre: 'Bain tranquille', detail: 'Une heure rien qu’à toi', rarete: 'rare', scene: 'bain', euros: 0 }, 1],
-  [{ titre: 'Joker corvée', detail: 'L’autre fait une tâche à ta place', rarete: 'rare', scene: 'joker', euros: 0 }, 2],
+  [{ titre: 'Joker coup de main', detail: 'L’autre fait une tâche à ta place', rarete: 'rare', scene: 'joker', euros: 0 }, 2],
   [{ titre: 'Un bouquet de fleurs', detail: 'Sans attendre la Saint-Valentin', rarete: 'rare', scene: 'foret', euros: 10 }, 1],
   [{ titre: 'Croissants du matin', detail: 'L’autre va à la boulangerie', rarete: 'rare', scene: 'cadeau', euros: 5 }, 1],
   [{ titre: 'Massage des pieds', detail: 'Dix minutes sur le canapé', rarete: 'rare', scene: 'bain', euros: 0 }, 1],
@@ -222,6 +222,12 @@ export function rafraichir(etat: Etat, t: number): boolean {
     delete (m as { chapeau?: unknown }).chapeau;
     change = true;
   });
+  // Les premières parties parlaient de « corvée » et de « duel » : on garde la partie, on change les mots.
+  for (const l of [etat.modele, etat.paquet.lots, etat.cartes]) for (const c of l) if (c.titre === 'Joker corvée') { c.titre = 'Joker coup de main'; change = true; }
+  for (const e of etat.journal) {
+    const neuf = e.texte.replace('Joker corvée', 'Joker coup de main').replace(/ le duel du jour$/, ' le défi du jour');
+    if (neuf !== e.texte) { e.texte = neuf; change = true; }
+  }
   if (etat.jour.date !== dateDe(t)) {
     etat.jour = { date: dateDe(t), points: {}, bulles: {}, gestes: {}, duel: null };
     const limite = dateDe(t - 366 * JOUR);
@@ -233,7 +239,7 @@ export function rafraichir(etat: Etat, t: number): boolean {
   if (etat.semaine.debut !== debut) { cloreLaSemaine(etat, t); etat.semaine = { debut, points: {} }; change = true; }
   if (etat.paquet.mois !== mois) { etat.paquet = { mois, lots: structuredClone(etat.modele) }; change = true; }
   // On garde les cartes actives, et les anciennes pendant deux mois (le budget du mois en dépend).
-  const garde = etat.cartes.filter((c) => (c.statut === 'active' || c.statut === 'attente' ? c.expire : c.cree) > t - 62 * JOUR);
+  const garde = etat.cartes.filter((c) => (['active', 'attente', 'demandee'].includes(c.statut) ? c.expire : c.cree) > t - 62 * JOUR);
   if (garde.length !== etat.cartes.length) { etat.cartes = garde; change = true; }
   return change;
 }
@@ -319,10 +325,10 @@ function gagner(etat: Etat, ctx: Contexte, m: Membre, geste: { nom: string; poin
 
   donnerBons(etat, ctx, m, evts);
 
-  if (!etat.jour.duel && etat.membres.length === 2 && etat.jour.gestes[m.id] >= GESTES_DUEL) {
+  if (!etat.jour.duel && etat.membres.length === 2 && etat.jour.gestes[m.id] >= GESTES_DEFI) {
     etat.jour.duel = m.id;
-    donnerBulles(m, BONUS_DUEL);
-    noter(etat, ctx, { membre: m.id, type: 'duel', texte: `${m.nom} gagne le duel du jour` });
+    donnerBulles(m, BONUS_DEFI);
+    noter(etat, ctx, { membre: m.id, type: 'duel', texte: `${m.nom} gagne le défi du jour` });
     evts.push({ type: 'duel', membre: m.id });
   }
   const { niveau } = niveauDe(m.xp);
@@ -336,7 +342,7 @@ function gagner(etat: Etat, ctx: Contexte, m: Membre, geste: { nom: string; poin
   }
 }
 
-/** Range un habit dans l'armoire et ouvre le trésor si la collection est complète. */
+/** Range un habit dans la garde-robe et ouvre le trésor si la collection est complète. */
 function ranger(etat: Etat, ctx: Contexte, m: Membre, id: string, evts: Evenement[]) {
   m.habits.push(id);
   const c = collectionDe(habitDe(id)!.collection);
@@ -352,6 +358,9 @@ function payer(m: Membre, prix: number) {
   if (m.bulles < prix) throw new Refus(`Il te manque ${prix - m.bulles} bulles.`);
   m.bulles -= prix;
 }
+
+/** Un bon non validé revient à son propriétaire, avec au moins une semaine pour le reproposer. */
+function rendreBon(c: Carte, t: number) { c.statut = 'active'; c.expire = Math.max(c.expire, t + 7 * JOUR); }
 
 // ---- Actions
 /** Applique une action sur l'état. Lève Refus, sans rien modifier, si elle n'est pas permise. */
@@ -404,9 +413,9 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
       const { points = 0, bulles = 0 } = e;
       const moins = (compte: Record<string, number>, n: number) => Math.max(0, (compte[moi.id] ?? 0) - n);
       const gestes = moins(etat.jour.gestes, 1);
-      // Un duel gagné avec une tâche annulée ne l'est plus.
-      const duelPerdu = etat.jour.duel === moi.id && gestes < GESTES_DUEL;
-      const rendre = bulles + (duelPerdu ? BONUS_DUEL : 0);
+      // Un défi gagné avec une tâche annulée ne l'est plus.
+      const defiPerdu = etat.jour.duel === moi.id && gestes < GESTES_DEFI;
+      const rendre = bulles + (defiPerdu ? BONUS_DEFI : 0);
       if (moi.bulles < rendre) throw new Refus('Tu as déjà dépensé ces bulles.');
       moi.bulles -= rendre;
       moi.xp = Math.max(0, moi.xp - bulles);
@@ -423,7 +432,7 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
         if (!journee.faits.length) delete etat.calendrier[date][moi.id];
         if (!Object.keys(etat.calendrier[date]).length) delete etat.calendrier[date];
       }
-      if (duelPerdu) {
+      if (defiPerdu) {
         etat.jour.duel = null;
         etat.journal = etat.journal.filter((x) => x.type !== 'duel' || dateDe(x.quand) !== dateDe(ctx.maintenant));
       }
@@ -501,6 +510,22 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
       evts.push({ type: 'reponse', membre: moi.id, carte: c, oui: !!action.oui });
       break;
     }
+    case 'carte.reprendre': {
+      const c = trouver(etat.cartes, action.id, 'Ce bon');
+      if (c.proprietaire !== moi.id) throw new Refus('Ce bon n’est pas à toi.');
+      if (c.statut !== 'demandee') throw new Refus('La réponse est déjà donnée.');
+      rendreBon(c, ctx.maintenant);
+      break;
+    }
+    case 'carte.valider': {
+      const c = trouver(etat.cartes, action.id, 'Ce bon');
+      if (c.proprietaire === moi.id) throw new Refus('C’est à l’autre de valider.');
+      if (c.statut !== 'demandee') throw new Refus('Ce bon n’attend plus ta réponse.');
+      if (action.oui) c.statut = 'utilisee'; else rendreBon(c, ctx.maintenant);
+      noter(etat, ctx, { membre: moi.id, type: 'carte', texte: action.oui ? `${moi.nom} valide « ${c.titre} »` : `${moi.nom} dit « pas maintenant » pour « ${c.titre} »` });
+      evts.push({ type: 'validee', membre: moi.id, carte: c, oui: !!action.oui });
+      break;
+    }
     case 'carte.utiliser':
     case 'carte.offrir': {
       const c = trouver(etat.cartes, action.id, 'Ce bon');
@@ -508,9 +533,10 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
       if (c.statut !== 'active') throw new Refus('Ce bon n’est pas utilisable.');
       if (expiree(c, ctx.maintenant)) throw new Refus('Ce bon a expiré.');
       if (action.type === 'carte.utiliser') {
-        c.statut = 'utilisee';
-        noter(etat, ctx, { membre: moi.id, type: 'carte', texte: `${moi.nom} utilise « ${c.titre} »` });
-        evts.push({ type: 'utilisee', membre: moi.id, carte: c });
+        // Seul à la maison, personne ne peut valider : le bon sert tout de suite.
+        c.statut = autre ? 'demandee' : 'utilisee';
+        noter(etat, ctx, { membre: moi.id, type: 'carte', texte: `${moi.nom} ${autre ? 'veut utiliser' : 'utilise'} « ${c.titre} »` });
+        if (autre) evts.push({ type: 'aValider', membre: moi.id, carte: c });
       } else {
         if (!autre) throw new Refus('Il n’y a encore personne à qui l’offrir.');
         c.proprietaire = autre.id;
@@ -559,8 +585,18 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
     case 'habit.porter': {
       if (action.id === null) { delete moi.tenue[action.place]; break; }
       const h = habitDe(action.id);
-      if (!h || !moi.habits.includes(h.id)) throw new Refus('Cet habit n’est pas dans ton armoire.');
+      if (!h || !moi.habits.includes(h.id)) throw new Refus('Cet habit n’est pas dans ta garde-robe.');
       moi.tenue[h.place] = h.id;
+      break;
+    }
+    case 'tenue.mettre': {
+      const tenue: Tenue = {};
+      for (const id of Object.values(action.tenue ?? {})) {
+        const h = habitDe(id);
+        if (!h || !moi.habits.includes(h.id)) throw new Refus('Cet habit n’est pas dans ta garde-robe.');
+        tenue[h.place] = h.id;
+      }
+      moi.tenue = tenue;
       break;
     }
     case 'reglages.modifier': {

@@ -5,6 +5,7 @@ import {
   ajouterMembre, appliquer, budgetRestant, dateDe, echeance, joursRestantsDeLaSemaine,
   niveauDe, nouvelEtat, rafraichir, Refus, seuilDe, semaineDe,
 } from '../src/partage/regles';
+import { annonces } from '../src/partage/annonces';
 import type { Action, Etat, Tache } from '../src/partage/types';
 
 let n = 0;
@@ -31,6 +32,15 @@ describe('maison', () => {
     expect(etat.modele.reduce((s, l) => s + l.nombre, 0)).toBe(28);
     for (const l of etat.modele) { expect(l.titre.length).toBeLessThanOrEqual(28); expect(l.detail.length).toBeLessThanOrEqual(60); }
     expect(etat.membres.map((x) => x.aGratter)).toEqual([1, 1]);
+  });
+  it('met une tenue entière, avec ses propres habits seulement', () => {
+    const [haut, bas] = ['haut', 'bas'].map((p) => HABITS.find((h) => h.place === p)!);
+    m(a).habits = [haut.id, bas.id];
+    faire(a, { type: 'tenue.mettre', tenue: { haut: haut.id, bas: bas.id } });
+    expect(m(a).tenue).toEqual({ haut: haut.id, bas: bas.id });
+    expect(() => faire(b, { type: 'tenue.mettre', tenue: { haut: haut.id } })).toThrow('garde-robe');
+    faire(a, { type: 'tenue.mettre', tenue: {} });
+    expect(m(a).tenue).toEqual({});
   });
   it('refuse une troisième personne', () => expect(() => ajouterMembre(etat, 'Zed', 'vert', base())).toThrow(Refus));
 });
@@ -75,7 +85,7 @@ describe('tâches', () => {
     expect(m(a).xp).toBe(130);
     expect(m(a).serie.jours).toBe(2);
   });
-  it('donne le duel du jour au premier à trois tâches, une seule fois', () => {
+  it('donne le défi du jour au premier à trois tâches, une seule fois', () => {
     for (const nom of ['Faire le lit', 'Coup de balai']) { faire(a, { type: 'tache.faire', id: tache(nom).id }); }
     for (const nom of ['Courrier', 'Papiers']) faire(b, { type: 'tache.faire', id: tache(nom).id });
     expect(etat.jour.duel).toBeNull();
@@ -87,7 +97,7 @@ describe('tâches', () => {
     expect(m(a).bulles).toBe(sesBulles + 10);
     expect(etat.jour.duel).toBe(b);
   });
-  it('reprend le duel si la tâche décisive est annulée', () => {
+  it('reprend le défi si la tâche décisive est annulée', () => {
     for (const nom of ['Faire le lit', 'Coup de balai', 'Courrier']) faire(a, { type: 'tache.faire', id: tache(nom).id });
     expect(etat.jour.duel).toBe(a);
     faire(a, { type: 'geste.annuler', id: etat.journal.find((e) => e.type === 'tache')!.id });
@@ -236,13 +246,13 @@ describe('boutique', () => {
     expect(m(a).tenue.tete).toBe('beret');
     expect(() => faire(a, { type: 'habit.acheter', id: 'beret' })).toThrow('déjà');
   });
-  it('refuse sans bulles, les cadeaux de niveau, les trésors et l’armoire de l’autre', () => {
+  it('refuse sans bulles, les cadeaux de niveau, les trésors et l’garde-robe de l’autre', () => {
     expect(() => faire(a, { type: 'habit.acheter', id: 'beret' })).toThrow('manque');
     m(a).bulles = 9999;
     expect(() => faire(a, { type: 'habit.acheter', id: 'couronne' })).toThrow('niveau 20');
     expect(() => faire(a, { type: 'habit.acheter', id: 'tablier-d-or' })).toThrow('trésor');
     expect(() => faire(a, { type: 'habit.acheter', id: 'rien' })).toThrow('existe pas');
-    expect(() => faire(a, { type: 'habit.porter', place: 'tete', id: 'beret' })).toThrow('armoire');
+    expect(() => faire(a, { type: 'habit.porter', place: 'tete', id: 'beret' })).toThrow('garde-robe');
     expect(m(a).bulles).toBe(9999);
   });
   it('offre le trésor quand la collection est complète, même par cadeau', () => {
@@ -308,6 +318,54 @@ describe('cartes, réglages, dates', () => {
     expect(() => faire(a, { type: 'carte.utiliser', id })).toThrow(Refus);
     t += 31 * 86_400_000;
     expect(() => faire(b, { type: 'carte.utiliser', id })).toThrow('expiré');
+  });
+  it('un bon s’utilise quand l’autre valide', () => {
+    faire(a, { type: 'bon.gratter' });
+    const { id } = etat.cartes[0];
+    expect(faire(a, { type: 'carte.utiliser', id })).toMatchObject([{ type: 'aValider', membre: a }]);
+    expect(etat.cartes[0].statut).toBe('demandee');
+    expect(() => faire(a, { type: 'carte.valider', id, oui: true })).toThrow('autre de valider');
+    expect(() => faire(a, { type: 'carte.offrir', id })).toThrow(Refus);
+    expect(() => faire(b, { type: 'carte.reprendre', id })).toThrow(Refus);
+    expect(faire(b, { type: 'carte.valider', id, oui: true })).toMatchObject([{ type: 'validee', membre: b, oui: true }]);
+    expect(etat.cartes[0].statut).toBe('utilisee');
+    expect(() => faire(b, { type: 'carte.valider', id, oui: true })).toThrow(Refus);
+  });
+  it('« pas maintenant » ou annuler : le bon n’est jamais perdu', () => {
+    faire(a, { type: 'bon.gratter' });
+    const c = etat.cartes[0];
+    t += 29 * 86_400_000;
+    faire(a, { type: 'carte.utiliser', id: c.id });
+    t += 5 * 86_400_000;
+    faire(b, { type: 'carte.valider', id: c.id, oui: false });
+    expect(c.statut).toBe('active');
+    expect(c.expire).toBe(t + 7 * 86_400_000);
+    faire(a, { type: 'carte.utiliser', id: c.id });
+    faire(a, { type: 'carte.reprendre', id: c.id });
+    expect(c.statut).toBe('active');
+  });
+  it('seul à la maison, un bon sert tout de suite', () => {
+    faire(a, { type: 'bon.gratter' });
+    etat.membres.pop();
+    expect(faire(a, { type: 'carte.utiliser', id: etat.cartes[0].id })).toEqual([]);
+    expect(etat.cartes[0].statut).toBe('utilisee');
+  });
+  it('prévient l’autre qu’un bon attend, puis la réponse', () => {
+    faire(a, { type: 'bon.gratter' });
+    const { id } = etat.cartes[0];
+    const demande = annonces(etat, faire(a, { type: 'carte.utiliser', id }));
+    expect(demande).toMatchObject([{ a: b, n: { titre: 'Glouton veut utiliser un bon', url: '/#/bons' } }]);
+    expect(demande[0].n.tag.length).toBeLessThanOrEqual(20);
+    expect(annonces(etat, faire(b, { type: 'carte.valider', id, oui: true }))).toMatchObject([{ a, n: { titre: 'Bon validé !' } }]);
+  });
+  it('change les mots d’une partie déjà commencée, sans rien perdre', () => {
+    const lot = etat.modele.find((l) => l.scene === 'joker')!;
+    lot.titre = 'Joker corvée'; etat.paquet.lots.find((l) => l.id === lot.id)!.titre = 'Joker corvée';
+    etat.journal[0].texte = 'Glouton gagne le duel du jour'; etat.journal[1].texte = 'Glouton gagne « Joker corvée »';
+    expect(rafraichir(etat, t)).toBe(true);
+    expect(JSON.stringify(etat)).not.toMatch(/corvée|le duel/);
+    expect(etat.modele).toHaveLength(20);
+    expect(rafraichir(etat, t)).toBe(false);
   });
   it('refuse les réglages invalides', () => {
     for (const r of [{ budget: -1 }, { budget: 1.5 }, { plafond: '9' }, { nuitTranquille: 'oui' }, { __proto__x: 1 }])

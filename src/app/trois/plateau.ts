@@ -10,7 +10,7 @@ import { studio } from './scene';
 
 export interface Acteur { cle: string; look: Look; tenue: Tenue; x?: number; ry?: number; cote?: 1 | -1; dort?: boolean }
 export type Decor = 'salon' | 'planete' | 'podium' | null;
-export type Geste = 'wave' | 'jump' | 'run' | 'walk' | 'idle';
+export type Geste = 'wave' | 'jump' | 'run' | 'walk' | 'idle' | 'tour';
 export interface Scene3D { acteurs: Acteur[]; decor: Decor; zoom?: number }
 interface Joueur { a: Acteur; b: Bonhomme; signature: string }
 export interface Vue3D {
@@ -91,7 +91,7 @@ function cadrer(s: Scene3D, aspect: number) {
 class Vue implements Vue3D {
   racine = new Group(); joueurs = new Map<string, Joueur>(); visible = true; sale = 3;
   private s: Scene3D = { acteurs: [], decor: null }; private decor: Group | null = null; private demande = 0; private prochain = 3 + Math.random() * 4;
-  private tour = 0; private vitesse = 0; private tenu = false; private repos = 0; private monde = 0; private marche = false; private oeil: IntersectionObserver;
+  private tour = 0; private vitesse = 0; private tenu = false; private repos = 0; private pirouette = 0; private monde = 0; private marche = false; private oeil: IntersectionObserver;
   constructor(private ecran: HTMLCanvasElement) {
     this.racine.visible = false; scene.add(this.racine);
     this.oeil = new IntersectionObserver(([e]) => { this.visible = e.isIntersecting; if (this.visible) { this.sale = 3; demarrer(); } }); this.oeil.observe(ecran);
@@ -111,7 +111,10 @@ class Vue implements Vue3D {
     for (const [c, j] of this.joueurs) if (!s.acteurs.some((a) => a.cle === c)) { j.b.fermer(); this.joueurs.delete(c); }
     this.decor = decor; this.sale = 3; vif = performance.now() + 2500; demarrer();
   }
-  jouer(c: string, g: Geste) { if (!calme.matches) this.joueurs.get(c)?.b.jouer(g); vif = performance.now() + 2500; this.sale = 3; demarrer(); }
+  jouer(c: string, g: Geste) {
+    // Un tour complet, vite fait, qui finit toujours de face.
+    if (g === 'tour' && !calme.matches) { this.vitesse = 0; this.tour = 0; this.pirouette = 1; g = 'jump'; }
+    if (!calme.matches) this.joueurs.get(c)?.b.jouer(g as Exclude<Geste, 'tour'>); vif = performance.now() + 2500; this.sale = 3; demarrer(); }
   sous(x: number) {
     let mieux: string | null = null, d = .24; cadrer(this.s, this.ecran.width / this.ecran.height); camera.updateMatrixWorld();
     for (const [c, j] of this.joueurs) { const e = Math.abs((new Vector3(j.b.groupe.position.x, .6, j.b.groupe.position.z).project(camera).x + 1) / 2 - x); if (e < d) { d = e; mieux = c; } }
@@ -126,11 +129,13 @@ class Vue implements Vue3D {
       this.vitesse *= Math.exp(-3.2 * dt);
       if (planete) this.monde -= this.vitesse * .35 * dt; else { this.tour += this.vitesse * 5 * dt; if ((this.repos += dt) > 2.5) { const cible = Math.round(this.tour / (Math.PI * 2)) * Math.PI * 2; this.tour += (cible - this.tour) * Math.min(1, dt * 3); } }
     }
+    if (this.pirouette > 0) this.pirouette = Math.max(0, this.pirouette - dt / .75);
+    const elan = this.pirouette ** 3 * Math.PI * -2;
     const court = planete && Math.abs(this.vitesse) > .12;
     if (court !== this.marche) { this.marche = court; for (const j of this.joueurs.values()) j.b.jouer(court ? 'run' : 'idle'); }
     if ((this.prochain -= dt) < 0 && !court) { this.prochain = 6 + Math.random() * 7; const l = [...this.joueurs.values()].filter((j) => !j.a.dort); l[Math.floor(Math.random() * l.length)]?.b.jouer('wave'); }
     for (const j of this.joueurs.values()) {
-      const vise = court ? -Math.sign(this.vitesse) * 1.25 : (j.a.ry ?? 0) + (planete ? 0 : this.tour);
+      const vise = court ? -Math.sign(this.vitesse) * 1.25 : (j.a.ry ?? 0) + (planete ? 0 : this.tour + elan);
       const g = j.b.groupe; g.position.x = j.a.x ?? 0; g.position.z = this.s.decor === 'salon' ? .3 : planete ? .12 : 0;
       if (planete) g.position.y = Math.sqrt(R * R - g.position.x ** 2) - R; else g.position.y = 0;
       g.rotation.y += (vise - g.rotation.y) * (court || planete ? Math.min(1, dt * 9) : 1);

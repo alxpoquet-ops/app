@@ -84,8 +84,21 @@ try {
   await aller(A, '#/demande'); await A.getByText('Elle est pour la personne').waitFor();
   etape('la semaine se termine : une seule demande personnelle, pour le meilleur, et l’autre accepte');
   await aller(B, '#/gratter'); await B.locator('.bon-neuf').click(); await B.getByRole('button', { name: 'Tout découvrir' }).click(); await B.getByText('Gagné :').waitFor();
-  etape('le bon offert se gratte');
+  await aller(B, '#/bons'); await B.locator('.album button').first().click(); await B.getByRole('button', { name: 'Utiliser maintenant' }).click();
+  await A.locator('.bon-attend').getByRole('button', { name: 'Je valide' }).click(); await B.locator('.fete', { hasText: 'Bon validé' }).waitFor(); await B.getByRole('button', { name: 'Continuer' }).click();
+  etape('le bon offert se gratte, et l’autre valide avant qu’il serve');
   const tout = (await A.content()) + (await B.content()) + readFileSync(`${ecrans}/assets/app/index.html`, 'utf8') + execFileSync('sh', ['-c', `cat ${ecrans}/assets/app/assets/*.js`], { encoding: 'utf8' });
+  // Les mots trop durs ne s'affichent nulle part, même dans une partie commencée avec l'ancienne version.
+  const vieux = (await brut({ op: 'etat', jeton: jetonA, v: -1 })).j; const ancienne = JSON.parse(vieux.doc);
+  ancienne.modele.find((l) => l.scene === 'joker').titre = 'Joker corvée'; ancienne.journal[0].texte = `${LUI} gagne le duel du jour`;
+  assert.equal((await brut({ op: 'ecrire', jeton: jetonA, v: vieux.v, doc: JSON.stringify(ancienne) })).j.v, vieux.v + 1);
+  await A.waitForTimeout(3500);
+  for (const h of ['', 'taches', 'chemin', 'bons', 'gratter', 'boite', 'boutique', 'garde-robe', 'duo', 'calendrier', 'maison', 'moi']) {
+    await aller(A, `#/${h}`); const texte = await A.locator('#app').innerText();
+    assert.ok(texte.length > 60 && !/corvée|duel|revanche|perdant/i.test(texte), `mot trop dur dans ${h || 'accueil'}`);
+  }
+  await aller(A, '#/boite'); await A.getByText('Joker coup de main').first().waitFor();
+  etape('aucun mot trop dur à l’écran, même avec une ancienne partie');
   // INTERDITS : d'autres mots que l'appli ne doit jamais contenir, séparés par des |
   assert.ok(!new RegExp(['anthropic', process.env.INTERDITS].filter(Boolean).join('|'), 'i').test(tout));
   etape('aucun mot interdit dans l’appli');

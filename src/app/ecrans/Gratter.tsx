@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { PAS, RARETES } from '../../partage/regles';
 import type { Carte, Vue } from '../../partage/types';
 import { CarteVue, Ic, Tuile } from '../dessin';
+import { eclater, milieu, pluie, poudre } from '../effets';
 import { agir } from '../magasin';
+import { son } from '../sons';
 import balai from '../marque/balai.webp';
 import calecon from '../marque/calecon.webp';
 import { prochainBon } from './Frise';
@@ -53,6 +55,7 @@ function AGratter({ fini, onFini }: { fini: boolean; onFini: () => void }) {
       const i = Math.floor(((a.x + ((p.x - a.x) * k) / n + ox) / r.width) * 8), j = Math.floor(((a.y + ((p.y - a.y) * k) / n + oy) / r.height) * 10);
       if (i >= 0 && i < 8 && j >= 0 && j < 10) cases.current.add(j * 8 + i);
     }
+    if (n > 1 || e.type === 'pointerdown') { poudre(e.clientX, e.clientY); son('gratte'); }
     avant.current = p;
     if (cases.current.size >= 36) { avant.current = null; navigator.vibrate?.([20, 40, 60]); onFini(); }
   };
@@ -71,15 +74,22 @@ export function Gratter({ vue }: { vue: Vue }) {
     const e = (await agir({ type: 'bon.gratter' }))?.find((x) => x.type === 'carte');
     if (e?.type === 'carte') { setFini(false); setTiree(e.carte); }
   });
+  const zone = useRef<HTMLDivElement>(null);
+  // Plus le bon est rare, plus la fête est grande.
+  const decouvrir = () => {
+    setFini(true); const rang = RARETES.indexOf(tiree!.rarete);
+    son(rang > 1 ? 'fete' : 'achat'); if (zone.current) eclater(milieu(zone.current), 24 + rang * 14, undefined, 1.2 + rang * .15);
+    if (rang > 1) pluie(rang * 45);
+  };
   return (
     <main class="page">
       <Entete titre="La boîte à bons" retour="#/bons" />
       <p aria-live="polite">{tiree ? (fini ? `Gagné : ${tiree.titre} ! Il est rangé dans tes bons.` : 'Gratte avec ton doigt.') : n ? 'Un bon tiré au hasard dans la boîte. Qu’est-ce que ce sera ?' : `Tous les ${PAS} points, tu gagnes un bon au hasard.`}</p>
-      <div class="bon-zone">
+      <div class={`bon-zone ${tiree && fini ? `brille ${tiree.rarete}` : ''}`} ref={zone}>
         {tiree ? (
           <div class={`bon ${fini ? 'gagne' : ''}`} key={tiree.id}>
             <CarteVue carte={tiree} m={moi} />
-            <AGratter fini={fini} onFini={() => setFini(true)} />
+            <AGratter fini={fini} onFini={decouvrir} />
           </div>
         ) : (
           <button type="button" class={`bon-neuf ${occupe ? 'secoue' : ''}`} disabled={occupe || !n} onClick={prendre}>
@@ -89,7 +99,7 @@ export function Gratter({ vue }: { vue: Vue }) {
           </button>
         )}
       </div>
-      {tiree && !fini ? <button type="button" class="bouton clair" onClick={() => setFini(true)}>Tout découvrir</button>
+      {tiree && !fini ? <button type="button" class="bouton clair" onClick={decouvrir}>Tout découvrir</button>
         : n > 0 ? <button type="button" class="bouton" disabled={occupe} onClick={prendre}>{tiree ? `Encore un (${n})` : n > 1 ? `Gratter un bon (${n})` : 'Gratter mon bon'}</button>
           : <a class="bouton clair" href="#/chemin">{prochainBon(vue)}</a>}
       {tiree && fini && <a class="lien" href="#/bons">Voir mes bons</a>}

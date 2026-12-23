@@ -71,7 +71,7 @@ export function Frise({ vue }: { vue: Vue }) {
           const ok = points >= seuils[i]; const droite = n.x > 195;
           return (
             <div key={i}>
-              <span class={`noeud ${ok ? 'ok' : ''}`} style={{ left: px(n.x - 29), top: px(n.y - 29) }}>{ok ? <Ic n="ok" t={26} e={3} /> : <Ic n="ticket" t={26} />}</span>
+              <span class={`noeud ${ok ? 'ok' : i === atteint ? 'suivant' : ''}`} style={{ left: px(n.x - 29), top: px(n.y - 29) }}>{ok ? <Ic n="ok" t={26} e={3} /> : <Ic n="ticket" t={26} />}</span>
               <div class="legende" style={droite ? { left: px(n.x + 38), top: px(n.y - 22), width: '106px' } : { right: px(428 - n.x), top: px(n.y - 22), width: '104px', textAlign: 'right' }}><b>{milliers(seuils[i])}</b>1 bon</div>
             </div>
           );

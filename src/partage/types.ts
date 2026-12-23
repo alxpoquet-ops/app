@@ -74,7 +74,8 @@ export interface Carte extends ModeleCarte {
   id: string;
   proprietaire: string;
   origine: 'palier' | 'demande';
-  statut: 'attente' | 'active' | 'utilisee' | 'refusee';
+  /** attente : demande personnelle sans réponse. demandee : la personne veut l'utiliser, l'autre doit valider. */
+  statut: 'attente' | 'active' | 'demandee' | 'utilisee' | 'refusee';
   cree: number;
   expire: number;
 }
@@ -118,7 +119,7 @@ export interface Etat {
   palmares: Semaine[];
   /** Qui a fait quoi, jour par jour, pendant un an : date, puis membre. */
   calendrier: Record<string, Record<string, Journee>>;
-  /** Ce que chaque membre a fait aujourd'hui, et qui a gagné le duel. */
+  /** Ce que chaque membre a fait aujourd'hui, et qui a gagné le défi (« duel », son premier nom, reste dans les parties gardées). */
   jour: { date: string; points: Record<string, number>; bulles: Record<string, number>; gestes: Record<string, number>; duel: string | null };
   reglages: Reglages;
 }
@@ -145,11 +146,14 @@ export type Action =
   | { type: 'demande.faire'; titre: string; detail: string; scene: Scene; euros: number }
   | { type: 'carte.repondre'; id: string; oui: boolean }
   | { type: 'carte.utiliser'; id: string }
+  | { type: 'carte.reprendre'; id: string }
+  | { type: 'carte.valider'; id: string; oui: boolean }
   | { type: 'carte.offrir'; id: string }
   | { type: 'bulloji'; humeur: Humeur }
   | { type: 'membre.modifier'; nom?: string; teinte?: Teinte; look?: Look }
   | { type: 'habit.acheter'; id: string; cadeau?: boolean }
   | { type: 'habit.porter'; place: Place; id: string | null }
+  | { type: 'tenue.mettre'; tenue: Tenue }
   | { type: 'reglages.modifier'; reglages: Partial<Reglages> };
 
 /** Ce qui vient de se passer, pour les animations et les notifications. */
@@ -164,7 +168,8 @@ export type Evenement =
   | { type: 'carte'; membre: string; carte: Carte }
   | { type: 'accord'; membre: string; carte: Carte }
   | { type: 'reponse'; membre: string; carte: Carte; oui: boolean }
-  | { type: 'utilisee'; membre: string; carte: Carte }
+  | { type: 'aValider'; membre: string; carte: Carte }
+  | { type: 'validee'; membre: string; carte: Carte; oui: boolean }
   | { type: 'offerte'; de: string; a: string; carte: Carte }
   | { type: 'bulloji'; de: string; humeur: Humeur }
   | { type: 'arrivee'; membre: string };

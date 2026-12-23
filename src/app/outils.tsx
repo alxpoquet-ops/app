@@ -15,7 +15,25 @@ export function useRoute() {
   return r;
 }
 
-export const Bourse = ({ n }: { n: number }) => <span class="pastille" aria-label={`${n} bulles`}><Bulle />{n}</span>;
+const calme = matchMedia('(prefers-reduced-motion: reduce)');
+/** Un nombre qui défile jusqu'à sa nouvelle valeur. */
+function useCompte(n: number) {
+  const [montre, setMontre] = useState(n);
+  const de = useRef(n);
+  useEffect(() => {
+    const debut = de.current; if (debut === n) return;
+    if (calme.matches || document.hidden) { de.current = n; setMontre(n); return; }
+    const t0 = performance.now() + (n > debut ? 550 : 0); let i = 0;
+    const pas = (t: number) => { const k = Math.min(1, Math.max(0, (t - t0) / 600)); de.current = Math.round(debut + (n - debut) * k); setMontre(de.current); if (k < 1) i = requestAnimationFrame(pas); };
+    i = requestAnimationFrame(pas);
+    return () => cancelAnimationFrame(i);
+  }, [n]);
+  return montre;
+}
+export function Bourse({ n }: { n: number }) {
+  const montre = useCompte(n);
+  return <span class="pastille" data-bourse aria-label={`${n} bulles`}><Bulle />{montre}</span>;
+}
 
 export function Entete({ titre, retour, children }: { titre: string; retour?: string; children?: ComponentChildren }) {
   return (

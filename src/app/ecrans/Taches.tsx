@@ -10,7 +10,7 @@ const RYTHMES: [number, string][] = [
   [7, 'Chaque semaine'], [14, 'Toutes les 2 semaines'], [30, 'Chaque mois'], [90, 'Chaque trimestre'],
 ];
 const EFFORTS: [number, string, string][] = [
-  [10, 'Petit geste', '10 minutes ou moins'], [25, 'Vraie corvée', 'Une demi-heure'], [50, 'Gros morceau', 'Une heure'], [80, 'Chantier', 'La demi-journée'],
+  [10, 'Petit geste', '10 minutes ou moins'], [25, 'Bon coup de main', 'Une demi-heure'], [50, 'Gros morceau', 'Une heure'], [80, 'Chantier', 'La demi-journée'],
 ];
 
 function Editeur({ tache, fermer }: { tache: Tache | null; fermer: () => void }) {
@@ -72,7 +72,7 @@ export function Taches({ vue }: { vue: Vue }) {
   const tri = (a: Tache, b: Tache) => (echeance(a, vue.maintenant) ?? 99) - (echeance(b, vue.maintenant) ?? 99) || a.points - b.points;
   const groupes = [
     ['Petit coup vite fait', 'jusqu’à 15 min', vue.taches.filter((t) => t.points <= 15)],
-    ['Vraie corvée', '15 à 45 min', vue.taches.filter((t) => t.points > 15 && t.points < 50)],
+    ['Bon coup de main', '15 à 45 min', vue.taches.filter((t) => t.points > 15 && t.points < 50)],
     ['Mission du week-end', '1 h et plus', vue.taches.filter((t) => t.points >= 50)],
   ] as const;
   const duJour = vue.jour.bulles[vue.moi] ?? 0;

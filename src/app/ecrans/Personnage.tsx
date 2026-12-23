@@ -59,7 +59,7 @@ export function Personnage({ vue }: { vue: Vue }) {
   const garder = () => lancer(async () => { if (await agir({ type: 'membre.modifier', look: brouillon! })) { setBrouillon(null); dire('Nouvelle allure enregistrée'); } });
   return (
     <>
-      <section class={`cabine ${brouillon ? '' : 'haute'}`} style={{ background: FONDS[moi.teinte] }}>
+      <section class={`cabine rayonne ${brouillon ? '' : 'haute'}`} style={{ background: FONDS[moi.teinte] }}>
         <Scene acteurs={[acteurDe(moi, { ry: .2, dort: dort && !brouillon, ...(brouillon ? { look: brouillon, tenue: {} } : {}) })]} decor="podium" nom={moi.nom} zoom={brouillon ? 1.12 : 1} />
         <Entete titre={moi.nom} retour="#/">{!brouillon && <button type="button" class="rond" aria-label="Changer son nom" onClick={() => { setNom(moi.nom); setRenomme(true); }}><Ic n="crayon" /></button>}<span class="pastille">Niveau {niveau}</span></Entete>
       </section>
@@ -69,7 +69,7 @@ export function Personnage({ vue }: { vue: Vue }) {
           <div class="deux-boutons"><button type="button" class="bouton blanc" onClick={() => setBrouillon(null)}>Annuler</button><button type="button" class="bouton" disabled={occupe} onClick={garder}>Garder</button></div>
         </> : <>
           <div><div class="deux-bouts petit"><span>Prochain niveau</span><span>{acquis} / {requis} XP</span></div><Barre part={acquis / requis} /></div>
-          <div class="deux-boutons"><a class="bouton" href="#/boutique/armoire"><Ic n="linge" />S’habiller</a><button type="button" class="bouton blanc" onClick={() => setBrouillon(moi.look)}><Ic n="crayon" />Son allure</button></div>
+          <div class="deux-boutons"><a class="bouton" href="#/garde-robe"><Ic n="linge" />S’habiller</a><button type="button" class="bouton blanc" onClick={() => setBrouillon(moi.look)}><Ic n="crayon" />Son allure</button></div>
           <h2>Ses exploits</h2>
           <div class="exploits">
             <div><Tuile n="ok" fond="#A9CCFF" t={40} /><span><b>{total}</b><small>tâche{total > 1 ? 's' : ''} faite{total > 1 ? 's' : ''}</small></span></div>

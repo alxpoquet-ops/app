@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'preact/hooks';
 import { habitDe } from '../partage/garderobe';
+import { eclater, gagner } from './effets';
+import { son } from './sons';
 import { coque } from './telephone';
 import { apiWordpress, ouvrir, SERVEUR } from './wordpress';
 import type { Action, Evenement, Humeur, Look, Semaine, Teinte, Vue } from '../partage/types';
 
 /** Tout ce que l'écran a besoin de savoir, et la liaison avec la maison. */
-export interface Fete { type: 'niveau' | 'palier' | 'collection' | 'champion'; evt: Evenement | ({ type: 'champion' } & Semaine) }
+export interface Fete { type: 'niveau' | 'palier' | 'collection' | 'champion' | 'validee'; evt: Evenement | ({ type: 'champion' } & Semaine) }
 interface Magasin {
   jeton: string | null;
   vue: Vue | null;
@@ -81,24 +83,27 @@ function recevoir(vue: Vue, evts: Evenement[]) {
     if (e.type === 'palier') { if (e.membre === vue.moi) changer({ fetes: [...m.fetes, { type: 'palier', evt: e }] }); else dire(`${nom(e.membre)} arrive à ${e.seuil} points et gagne ${e.bons > 1 ? `${e.bons} bons` : 'un bon'}`); }
     if (e.type === 'collection') { if (e.membre === vue.moi) changer({ fetes: [...m.fetes, { type: 'collection', evt: e }] }); else dire(`${nom(e.membre)} complète une collection !`); }
     if (e.type === 'habit' && e.membre !== vue.moi) dire(`${nom(e.membre)} s’offre « ${habitDe(e.id)?.nom} »`);
-    if (e.type === 'habitOffert' && e.a === vue.moi) dire(`${nom(e.de)} t’offre « ${habitDe(e.id)?.nom} »`, { action: { nom: 'Voir', faire: () => { location.hash = '#/boutique/armoire'; } } });
+    if (e.type === 'habitOffert' && e.a === vue.moi) dire(`${nom(e.de)} t’offre « ${habitDe(e.id)?.nom} »`, { action: { nom: 'Voir', faire: () => { location.hash = '#/garde-robe'; } } });
     if (e.type === 'gain' && e.membre === vue.moi) {
       const geste = vue.journal.find((x) => x.type === 'tache' && x.membre === vue.moi);
       dire(`+${e.points} pour ${e.texte.toLowerCase()}${e.bulles < e.points ? '. Plafond de bulles atteint' : ''}`, {
         action: geste && { nom: 'Annuler', faire: () => void agir({ type: 'geste.annuler', id: geste.id }) },
       });
       navigator.vibrate?.(30);
+      gagner(e.points, e.bulles);
     }
     if (e.type === 'gain' && e.membre !== vue.moi) dire(`${nom(e.membre)} : ${e.texte.toLowerCase()}, +${e.points}`);
-    if (e.type === 'duel') dire(e.membre === vue.moi ? 'Duel du jour gagné : +15 bulles !' : `${nom(e.membre)} gagne le duel du jour`);
+    if (e.type === 'duel') dire(e.membre === vue.moi ? 'Défi du jour gagné : +15 bulles !' : `${nom(e.membre)} gagne le défi du jour`);
     if (e.type === 'bulloji' && e.de !== vue.moi) {
       changer({ bulloji: { humeur: e.humeur, de: e.de } });
       navigator.vibrate?.([40, 60, 40]);
+      son('coucou'); eclater({ x: innerWidth / 2, y: innerHeight * .4 }, 26, ['bulle', 'etoile'], 1.3);
       setTimeout(() => changer({ bulloji: null }), 2600);
     }
     if (e.type === 'accord' && e.membre !== vue.moi) dire(`${nom(e.membre)} te demande : ${e.carte.titre}`);
     if (e.type === 'reponse' && e.membre !== vue.moi) dire(e.oui ? `C’est oui pour ${e.carte.titre} !` : `${nom(e.membre)} ne veut pas. Propose autre chose !`);
-    if (e.type === 'utilisee' && e.membre !== vue.moi) dire(`${nom(e.membre)} utilise « ${e.carte.titre} »`);
+    if (e.type === 'aValider') { if (e.membre === vue.moi) dire(`C’est parti ! ${vue.membres.find((x) => x.id !== vue.moi)?.nom ?? 'L’autre'} doit valider`); else { son('coucou'); navigator.vibrate?.([40, 60, 40]); } }
+    if (e.type === 'validee' && e.membre !== vue.moi) { if (e.oui) changer({ fetes: [...m.fetes, { type: 'validee', evt: e }] }); else dire(`${nom(e.membre)} dit « pas maintenant ». Ton bon reste à toi.`); }
     if (e.type === 'offerte' && e.a === vue.moi) dire(`${nom(e.de)} t’offre « ${e.carte.titre} »`);
     if (e.type === 'arrivee') dire(`${nom(e.membre)} a rejoint la maison`);
   }

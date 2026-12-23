@@ -4,10 +4,12 @@ import { dateDe, NOMS_RARETE } from '../../partage/regles';
 import type { Membre, Tenue, Vue } from '../../partage/types';
 import { Scene, Vignette } from '../Bonhommes';
 import { Bulle, Ic } from '../dessin';
+import { eclater, envoler, milieu, pluie } from '../effets';
 import { agir, dire } from '../magasin';
+import { son } from '../sons';
 import { Bourse, Entete, Panneau, useOccupe } from '../outils';
 
-const BOUTONS = [{ id: 'vitrine', nom: 'Vitrine' }, { id: 'armoire', nom: 'Mon armoire' }, { id: 'collections', nom: 'Collections' }, ...RAYONS];
+const BOUTONS = [{ id: 'vitrine', nom: 'Vitrine' }, { id: 'collections', nom: 'Collections' }, ...RAYONS];
 
 function Article({ h, vue, moi, choisi, toucher }: { h: Habit; vue: Vue; moi: Membre; choisi: boolean; toucher: () => void }) {
   const a = moi.habits.includes(h.id); const prix = prixDuJour(h, vue.id, dateDe(vue.maintenant));
@@ -31,7 +33,8 @@ function CarteCollection({ c, moi }: { c: Collection; moi: Membre }) {
   );
 }
 
-export function Boutique({ vue, rayon }: { vue: Vue; rayon: string }) {
+/** La boutique et la garde-robe partagent la cabine : dans l'une on essaie et on achète, dans l'autre on s'habille d'un doigt. */
+export function Boutique({ vue, rayon, robe = false }: { vue: Vue; rayon: string; robe?: boolean }) {
   const moi = vue.membres.find((m) => m.id === vue.moi)!;
   const autre = vue.membres.find((m) => m.id !== vue.moi);
   const [essai, setEssai] = useState<Tenue>({});
@@ -39,13 +42,18 @@ export function Boutique({ vue, rayon }: { vue: Vue; rayon: string }) {
   const [cadeau, setCadeau] = useState(false);
   const [saut, setSaut] = useState(0);
   const [occupe, lancer] = useOccupe();
-  const collection = COLLECTIONS.find((c) => c.id === rayon);
-  const actif = collection ? 'collections' : BOUTONS.some((b) => b.id === rayon) ? rayon : 'vitrine';
+  const collection = robe ? undefined : COLLECTIONS.find((c) => c.id === rayon);
+  const mienne = HABITS.filter((x) => moi.habits.includes(x.id));
+  const boutons = robe ? [{ id: '', nom: 'Tout' }, ...RAYONS.filter((r) => mienne.some((x) => r.places.includes(x.place)))] : BOUTONS;
+  const actif = collection ? 'collections' : boutons.some((b) => b.id === rayon) ? rayon : boutons[0].id;
   const jour = dateDe(vue.maintenant);
   const h = habitDe(choisi);
   const puces = useRef<HTMLDivElement>(null);
   useEffect(() => { puces.current?.querySelector('[aria-current]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, [actif]);
-  useEffect(() => { setChoisi(null); }, [rayon]);
+  useEffect(() => { setChoisi(null); }, [rayon, robe]);
+  useEffect(() => { setEssai({}); }, [robe]);
+  const scene = useRef<HTMLDivElement>(null);
+  const briller = (n = 14) => { if (scene.current) eclater(milieu(scene.current), n, ['etoile', 'bulle'], .7, 105); };
 
   const cabine: Tenue = { ...moi.tenue, ...essai };
   for (const [p, id] of Object.entries(cabine)) if (!id) delete cabine[p as keyof Tenue];
@@ -54,6 +62,8 @@ export function Boutique({ vue, rayon }: { vue: Vue; rayon: string }) {
   const enEssai = Object.entries(essai).some(([p, id]) => id !== moi.tenue[p as keyof Tenue]);
 
   const toucher = (x: Habit) => {
+    if (robe && moi.habits.includes(x.id)) return void porter(x, moi.tenue[x.place] !== x.id);
+    son('essai'); briller(); setSaut(saut + 1);
     setChoisi(x.id);
     setEssai({ ...essai, [x.place]: x.id });
   };
@@ -61,24 +71,34 @@ export function Boutique({ vue, rayon }: { vue: Vue; rayon: string }) {
     const evts = await agir({ type: 'habit.acheter', id: x.id, ...(pourAutre ? { cadeau: true } : {}) });
     if (!evts) return;
     setCadeau(false);
-    if (pourAutre) { dire(`${autre!.nom} a reçu « ${x.nom} »`); return; }
+    if (pourAutre) { son('achat'); pluie(60); dire(`${autre!.nom} a reçu « ${x.nom} »`); return; }
     const { [x.place]: _, ...reste } = essai; setEssai(reste);
-    navigator.vibrate?.([20, 40, 30]); setSaut(saut + 1);
+    navigator.vibrate?.([20, 40, 30]); setSaut(saut + 1); son('achat'); briller(34); envoler(document.querySelector('.caisse'), document.querySelector('.deux-coins a:last-child')); if (x.rarete === 'epique' || x.rarete === 'legendaire') pluie(80);
   });
   const porter = (x: Habit, oui: boolean) => lancer(async () => {
     if (!await agir({ type: 'habit.porter', place: x.place, id: oui ? x.id : null })) return;
+    son(oui ? 'essai' : 'pop'); if (oui) { briller(); setSaut(saut + 1); }
     const { [x.place]: _, ...reste } = essai; setEssai(reste);
   });
+  /** Une tenue entière d'un coup : au hasard dans la garde-robe, ou plus rien. */
+  const changer = (tenue: Tenue) => lancer(async () => { if (await agir({ type: 'tenue.mettre', tenue })) { son('essai'); briller(24); setSaut(saut + 1); } });
+  const surprise = () => {
+    const t: Tenue = {};
+    for (const p of new Set(mienne.map((x) => x.place))) { const l = mienne.filter((x) => x.place === p); t[p] = l[Math.floor(Math.random() * l.length)].id; }
+    return changer(t);
+  };
   const toutEssayer = (c: Collection) => {
+    son('achat'); briller(30);
     const { pieces, tresor } = piecesDe(c.id); const t: Tenue = {};
     for (const x of [...pieces, tresor!]) t[x.place] ??= x.id;
     setEssai({ ...Object.fromEntries(Object.keys(moi.tenue).map((p) => [p, undefined])), ...t }); setChoisi(null); setSaut(saut + 1);
   };
 
   const liste = collection ? [...piecesDe(collection.id).pieces, piecesDe(collection.id).tresor!]
-    : actif === 'vitrine' ? vitrine(vue.id, jour) : actif === 'armoire' ? HABITS.filter((x) => moi.habits.includes(x.id))
+    : !robe && actif === 'vitrine' ? vitrine(vue.id, jour) : robe ? mienne.filter((x) => !actif || RAYONS.find((r) => r.id === actif)!.places.includes(x.place))
       : RAYONS.find((r) => r.id === actif) ? HABITS.filter((x) => RAYONS.find((r) => r.id === actif)!.places.includes(x.place)).sort((a, b) => +!!(a.niveau || a.tresor) - +!!(b.niveau || b.tresor) || a.prix - b.prix) : [];
   const grille = (l: Habit[]) => <div class="articles">{l.map((x) => <Article key={x.id} h={x} vue={vue} moi={moi} choisi={x.id === choisi} toucher={() => toucher(x)} />)}</div>;
+  const aVenir = HABITS.filter((x) => x.niveau && !moi.habits.includes(x.id)).sort((x, y) => x.niveau! - y.niveau!).slice(0, 3);
   const aMoi = !!h && moi.habits.includes(h.id); const porte = !!h && moi.tenue[h.place] === h.id;
   const prix = h ? prixDuJour(h, vue.id, jour) : 0; const manque = prix - moi.bulles;
   const verrou = h && !aMoi && (h.niveau ? `Offert au niveau ${h.niveau}` : h.tresor ? `Complète « ${COLLECTIONS.find((c) => c.id === h.collection)!.nom} »` : '');
@@ -86,13 +106,18 @@ export function Boutique({ vue, rayon }: { vue: Vue; rayon: string }) {
 
   return (
     <div class="boutique">
-      <div class="cabine" style={collection ? { background: collection.fond } : undefined}>
-        <Scene acteurs={[{ cle: moi.id, look: moi.look, tenue: cabine, ry: .22 }]} decor="podium" nom={`${moi.nom} dans la cabine d’essayage`} humeur={{ n: saut, geste: 'jump' }} />
-        <Entete titre={collection ? collection.nom : 'Boutique'} retour={collection ? '#/boutique/collections' : '#/'}><Bourse n={moi.bulles} /></Entete>
+      <div class={`cabine rayonne ${h?.rarete ?? ''}`} ref={scene} style={collection ? { background: collection.fond } : robe ? { background: '#FFD9E3' } : undefined}>
+        <Scene acteurs={[{ cle: moi.id, look: moi.look, tenue: cabine, ry: .22 }]} decor="podium" nom={`${moi.nom} dans la cabine d’essayage`} humeur={{ n: saut, geste: 'tour' }} />
+        <Entete titre={collection ? collection.nom : robe ? 'Garde-robe' : 'Boutique'} retour={collection ? '#/boutique/collections' : undefined}><Bourse n={moi.bulles} /></Entete>
         {enEssai && <button type="button" class="puce retirer" onClick={() => { setEssai({}); setChoisi(null); }}><Ic n="croix" t={16} />Fin de l’essayage</button>}
       </div>
-      {!collection && <div class="rayons" ref={puces}>{BOUTONS.map((b) => <a key={b.id} class="puce" aria-current={b.id === actif ? 'true' : undefined} href={`#/boutique/${b.id}`}>{b.nom}</a>)}</div>}
+      {!collection && <div class="haut-boutique">
+        <div class="deux-coins"><a href="#/boutique" aria-current={robe ? undefined : 'page'}><Ic n="sac" />Boutique</a><a href="#/garde-robe" aria-current={robe ? 'page' : undefined}><Ic n="cintre" />Garde-robe{mienne.length > 0 && <b>{mienne.length}</b>}</a></div>
+        {boutons.length > 1 && <div class="rayons" ref={puces}>{boutons.map((b) => <a key={b.id} class="puce" aria-current={b.id === actif ? 'true' : undefined} href={`#/${robe ? 'garde-robe' : 'boutique'}/${b.id}`}>{b.nom}</a>)}</div>}
+      </div>}
       <main class="page collee">
+        {robe && mienne.length > 0 && <div class="deux-boutons"><button type="button" class="bouton" disabled={occupe} onClick={surprise}><Ic n="etoile" />Tenue surprise</button><button type="button" class="bouton blanc" disabled={occupe || !Object.keys(moi.tenue).length} onClick={() => void changer({})}>Tout enlever</button></div>}
+        {robe && mienne.length > 0 && <p class="aide">Touche un habit pour le mettre, touche encore pour l’enlever.</p>}
         {actif === 'vitrine' && <div class="deux-bouts base"><h2>Petits prix du jour</h2><small>Demain, ça change</small></div>}
         {collection && <button type="button" class="bouton clair" onClick={() => toutEssayer(collection)}>Essayer toute la collection</button>}
         {actif === 'collections' && !collection ? <div class="liste">{COLLECTIONS.map((c) => <CarteCollection key={c.id} c={c} moi={moi} />)}</div> : grille(liste)}
@@ -100,11 +125,12 @@ export function Boutique({ vue, rayon }: { vue: Vue; rayon: string }) {
           <h2>Offerts en montant de niveau</h2>{grille(HABITS.filter((x) => x.niveau))}
           <h2>À compléter</h2><div class="liste">{[...COLLECTIONS].sort((a, b) => avancee(b, moi) - avancee(a, moi)).slice(0, 3).map((c) => <CarteCollection key={c.id} c={c} moi={moi} />)}</div>
         </>}
-        {actif === 'armoire' && !liste.length && <p class="vide">Ton armoire est vide. Fais une tâche, gagne des bulles, et reviens !</p>}
+        {robe && !mienne.length && <section class="bloc jaune pile"><h2>Ta garde-robe est vide</h2><p>Fais des tâches, gagne des bulles et choisis ton premier habit.</p><a class="bouton" href="#/boutique"><Ic n="sac" />Voir la boutique</a></section>}
+        {robe && !actif && aVenir.length > 0 && <><div class="deux-bouts base"><h2>Bientôt à toi</h2><small>En montant de niveau</small></div>{grille(aVenir)}</>}
         {collection && <p class="aide">Réunis tous les habits de la collection : le trésor est offert.</p>}
       </main>
       {h && (
-        <div class="caisse">
+        <div class={`caisse ${h.rarete}`}>
           <Vignette id={h.id} t={58} />
           <span class="grandit"><b>{h.nom}</b><small>{NOMS_RARETE[h.rarete]}</small></span>
           {offrable && <button type="button" class="rond gris" aria-label={`Offrir à ${autre!.nom}`} disabled={occupe} onClick={() => setCadeau(true)}><Ic n="cadeau" /></button>}
@@ -115,7 +141,7 @@ export function Boutique({ vue, rayon }: { vue: Vue; rayon: string }) {
       )}
       {cadeau && h && autre && (
         <Panneau titre={`Offrir à ${autre.nom} ?`} fermer={() => setCadeau(false)}>
-          <div class="rangee"><Vignette id={h.id} t={96} /><p><b>{h.nom}</b><br />Le cadeau arrive tout de suite dans son armoire.</p></div>
+          <div class="rangee"><Vignette id={h.id} t={96} /><p><b>{h.nom}</b><br />Le cadeau arrive tout de suite dans sa garde-robe.</p></div>
           <button type="button" class="bouton" disabled={occupe || manque > 0} onClick={() => acheter(h, true)}>{manque > 0 ? <>Encore {manque}<Bulle t={20} /></> : <>Offrir pour {prix}<Bulle t={20} /></>}</button>
         </Panneau>
       )}

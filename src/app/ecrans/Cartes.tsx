@@ -1,8 +1,10 @@
 import { useState } from 'preact/hooks';
-import { expiree, JOUR, NOMS_RARETE, RARETES, SCENES } from '../../partage/regles';
+import { autreDe, expiree, JOUR, NOMS_RARETE, RARETES, SCENES } from '../../partage/regles';
 import type { Carte, ModeleCarte, Rarete, Scene, Vue } from '../../partage/types';
 import { CarteVue, Ic, Tuile } from '../dessin';
-import { agir } from '../magasin';
+import { eclater } from '../effets';
+import { agir, dire } from '../magasin';
+import { son } from '../sons';
 import { prochainBon } from './Frise';
 import { Bourse, Entete, nomDe, Panneau, Pas, useOccupe } from '../outils';
 
@@ -11,6 +13,7 @@ export const NOMS_SCENE: Record<Scene, string> = {
 };
 function noteDe(vue: Vue, c: Carte) {
   if (c.statut === 'attente') return 'En attente de réponse';
+  if (c.statut === 'demandee') return c.proprietaire === vue.moi ? `${autreDe(vue, vue.moi)?.nom ?? 'L’autre'} doit valider` : 'À toi de valider';
   if (c.statut === 'utilisee') return 'Utilisé';
   if (c.statut === 'refusee') return 'Pas cette fois';
   if (expiree(c, vue.maintenant)) return 'Expiré';
@@ -34,23 +37,61 @@ export function DemandeAccord({ vue }: { vue: Vue }) {
   ))}</>;
 }
 
+/** L'autre veut utiliser un bon : à moi de dire oui. */
+export function AValider({ vue }: { vue: Vue }) {
+  const [occupe, lancer] = useOccupe();
+  return <>{vue.cartes.filter((c) => c.statut === 'demandee' && c.proprietaire !== vue.moi).map((c) => (
+    <section class="bloc valider pile" key={c.id}>
+      <div class="rangee"><Tuile n="ticket" fond="#fff" /><span class="grandit"><b>{nomDe(vue, c.proprietaire)} veut utiliser « {c.titre} »</b><small>{c.detail}</small></span></div>
+      <ReponseBon c={c} occupe={occupe} lancer={lancer} />
+    </section>
+  ))}</>;
+}
+function ReponseBon({ c, occupe, lancer, apres }: { c: Carte; occupe: boolean; lancer: (f: () => Promise<unknown>) => void; apres?: () => void }) {
+  const repondre = (oui: boolean) => lancer(async () => { if (!await agir({ type: 'carte.valider', id: c.id, oui })) return; if (oui) { son('achat'); eclater(undefined, 30); dire('Bon validé !'); } apres?.(); });
+  return (
+    <div class="deux-boutons">
+      <button type="button" class="bouton" disabled={occupe} onClick={() => repondre(true)}><Ic n="ok" e={3} />Je valide</button>
+      <button type="button" class="bouton blanc" disabled={occupe} onClick={() => repondre(false)}>Pas maintenant</button>
+    </div>
+  );
+}
+/** En grand, dès que la demande arrive. « Plus tard » la laisse dans les bons. */
+const reportes = new Set<string>();
+export function BonAValider({ vue }: { vue: Vue }) {
+  const [occupe, lancer] = useOccupe();
+  const [, refaire] = useState(0);
+  const c = vue.cartes.find((x) => x.statut === 'demandee' && x.proprietaire !== vue.moi && !reportes.has(x.id));
+  if (!c) return null;
+  const plusTard = () => { reportes.add(c.id); refaire((n) => n + 1); };
+  return (
+    <div class="fete bon-attend" role="dialog" aria-modal="true" aria-labelledby="valider-titre" key={c.id}>
+      <h1 id="valider-titre">{nomDe(vue, c.proprietaire)} veut utiliser un bon</h1>
+      <div class="bon-present"><CarteVue carte={c} m={porteur(vue, c)} grande /></div>
+      <ReponseBon c={c} occupe={occupe} lancer={lancer} />
+      <button type="button" class="lien" onClick={plusTard}>Plus tard</button>
+    </div>
+  );
+}
+
 export function Bons({ vue }: { vue: Vue }) {
   const [onglet, setOnglet] = useState<'moi' | 'autre' | 'passees'>('moi');
   const [ouverte, setOuverte] = useState<string | null>(null);
   const [occupe, lancer] = useOccupe();
   const moi = vue.membres.find((m) => m.id === vue.moi)!;
   const autre = vue.membres.find((m) => m.id !== vue.moi);
-  const vivante = (c: Carte) => (c.statut === 'active' || c.statut === 'attente') && !expiree(c, vue.maintenant);
+  const vivante = (c: Carte) => (c.statut === 'active' || c.statut === 'attente' || c.statut === 'demandee') && !expiree(c, vue.maintenant);
   const listes = {
     moi: vue.cartes.filter((c) => vivante(c) && c.proprietaire === vue.moi),
     autre: vue.cartes.filter((c) => vivante(c) && c.proprietaire !== vue.moi),
     passees: vue.cartes.filter((c) => !vivante(c)),
   };
   const c = vue.cartes.find((x) => x.id === ouverte);
-  const jouer = (type: 'carte.utiliser' | 'carte.offrir') => lancer(async () => { if (await agir({ type, id: c!.id })) setOuverte(null); });
+  const jouer = (type: 'carte.utiliser' | 'carte.offrir' | 'carte.reprendre') => lancer(async () => { if (!await agir({ type, id: c!.id })) return; setOuverte(null); if (type === 'carte.utiliser') { son('achat'); eclater(undefined, 30); } });
   return (
     <main class="page">
       <Entete titre="Nos bons"><Bourse n={moi.bulles} /></Entete>
+      <AValider vue={vue} />
       <DemandeAccord vue={vue} />
       <a class="bloc bleu rangee" href="#/gratter">
         <Tuile n="ticket" fond="#FFC83D" />
@@ -75,9 +116,11 @@ export function Bons({ vue }: { vue: Vue }) {
           {vivante(c) && c.statut === 'active' && c.proprietaire === vue.moi && (
             <div class="pile">
               <button type="button" class="bouton" disabled={occupe} onClick={() => jouer('carte.utiliser')}>Utiliser maintenant</button>
+              {autre && <p class="aide centre">{autre.nom} reçoit une notification et valide ton bon.</p>}
               {autre && <button type="button" class="bouton clair" disabled={occupe} onClick={() => jouer('carte.offrir')}>Offrir à {autre.nom}</button>}
             </div>
           )}
+          {c.statut === 'demandee' && c.proprietaire === vue.moi && <button type="button" class="bouton clair" disabled={occupe} onClick={() => jouer('carte.reprendre')}>Finalement, je le garde</button>}
         </Panneau>
       )}
     </main>
@@ -97,7 +140,7 @@ function NouveauBon({ vue, fermer }: { vue: Vue; fermer: () => void }) {
         <label for="ctitre">Titre</label>
         <input id="ctitre" class="champ" maxLength={28} value={c.titre} placeholder="Bowling" onInput={(e) => maj({ titre: e.currentTarget.value })} />
         <label for="cdetail">Détail</label>
-        <input id="cdetail" class="champ" maxLength={60} value={c.detail} placeholder="Le perdant fait la vaisselle" onInput={(e) => maj({ detail: e.currentTarget.value })} />
+        <input id="cdetail" class="champ" maxLength={60} value={c.detail} placeholder="Samedi, tous les deux" onInput={(e) => maj({ detail: e.currentTarget.value })} />
         <div class="deux-champs">
           <div class="pile"><label for="crar">Rareté</label><select id="crar" class="champ" value={c.rarete} onChange={(e) => maj({ rarete: e.currentTarget.value as Rarete })}>{RARETES.map((r) => <option key={r} value={r}>{NOMS_RARETE[r]}</option>)}</select></div>
           <div class="pile"><label for="csce">Image</label><select id="csce" class="champ" value={c.scene} onChange={(e) => maj({ scene: e.currentTarget.value as Scene })}>{SCENES.map((s) => <option key={s} value={s}>{NOMS_SCENE[s]}</option>)}</select></div>

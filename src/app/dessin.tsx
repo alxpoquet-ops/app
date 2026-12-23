@@ -41,6 +41,8 @@ const TRACES = {
   cloche: '<path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/>',
   telecharger: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
   partager: '<circle cx="6" cy="12" r="2.5"/><circle cx="17" cy="6" r="2.5"/><circle cx="17" cy="18" r="2.5"/><path d="M8.2 10.8l6.6-3.6M8.2 13.2l6.6 3.6"/>',
+  sac: '<path d="M5 8h14l1 12.5H4zM8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"/>',
+  cintre: '<path d="M12 9.5V8a2.2 2.2 0 1 0-2.2-2.2M12 9.5l9 6.2c1 .8.5 2.3-.8 2.3H3.800c-1.300 0-1.800-1.500-.8-2.300z"/>',
   croix: '<path d="M6 6l12 12M18 6L6 18"/>',
 };
 export type NomIcone = keyof typeof TRACES;

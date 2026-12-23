@@ -3,11 +3,13 @@ import type { Reglages, Vue } from '../../partage/types';
 import { Portrait } from '../Bonhommes';
 import { Ic, Tuile } from '../dessin';
 import { activerNotifications, agir, api, couperNotifications, dire, notificationsActives, notificationsPossibles, useMagasin } from '../magasin';
+import { reglerSons, sonsActifs } from '../sons';
 import { Bascule, Entete, Panneau, Pas, useOccupe } from '../outils';
 import { Inviter } from './Accueil';
 
 export function Maison({ vue }: { vue: Vue }) {
   const { installer } = useMagasin();
+  const [sons, setSons] = useState(sonsActifs());
   const [notif, setNotif] = useState(false);
   const [code, setCode] = useState<{ nom: string; code: string } | null>(null);
   const [occupe, lancer] = useOccupe();
@@ -32,6 +34,7 @@ export function Maison({ vue }: { vue: Vue }) {
       <section class="bloc reglages">
         <Bascule nom="Rappel du soir" info="À 18 h 30, si tu n’as rien fait" actif={r.rappelSoir} changer={(rappelSoir) => regler({ rappelSoir })} />
         <Bascule nom="Nuit tranquille" info="Aucune notification de 21 h à 7 h" actif={r.nuitTranquille} changer={(nuitTranquille) => regler({ nuitTranquille })} />
+        <Bascule nom="Sons" info="Sur ce téléphone" actif={sons} changer={(v) => { reglerSons(v); setSons(v); }} />
         {notificationsPossibles() && <Bascule nom="Notifications" info="Sur ce téléphone" actif={notif} changer={(v) => void lancer(async () => { if (v) setNotif(await activerNotifications()); else { await couperNotifications(); setNotif(false); } })} />}
       </section>
       <a class="bloc rangee" href="#/boite"><Tuile n="ticket" fond="#FFC83D" /><span class="grandit"><b>La boîte à bons</b><small>Choisissez ce qu’on peut gagner</small></span><Ic n="droite" t={20} /></a>

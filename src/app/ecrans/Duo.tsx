@@ -1,4 +1,4 @@
-import { BONUS_DUEL, BULLOJIS, dateDe, GESTES_DUEL, heureDe } from '../../partage/regles';
+import { BONUS_DEFI, BULLOJIS, dateDe, GESTES_DEFI, heureDe } from '../../partage/regles';
 import type { Entree, Vue } from '../../partage/types';
 import { acteurDe, Portrait, Scene } from '../Bonhommes';
 import { Ic, Bouille, type NomIcone } from '../dessin';
@@ -30,9 +30,9 @@ export function Duo({ vue }: { vue: Vue }) {
   const [occupe, lancer] = useOccupe();
   const moi = vue.membres.find((m) => m.id === vue.moi)!;
   const autre = vue.membres.find((m) => m.id !== vue.moi);
-  if (!autre) return <main class="page"><Entete titre="Duel" /><Inviter vue={vue} /></main>;
+  if (!autre) return <main class="page"><Entete titre="Nous deux" /><Inviter vue={vue} /></main>;
   const la = vue.presents.includes(autre.id);
-  const gestes = (id: string) => Math.min(GESTES_DUEL, vue.jour.gestes[id] ?? 0);
+  const gestes = (id: string) => Math.min(GESTES_DEFI, vue.jour.gestes[id] ?? 0);
   const { duel } = vue.jour;
   const dernier = vue.journal.find((e) => e.type === 'bulloji');
   return (
@@ -51,9 +51,9 @@ export function Duo({ vue }: { vue: Vue }) {
           <div class="recompense"><Couronne t={44} /><span class="grandit"><b>En tête dimanche soir ?</b><small>Tu gagnes une demande personnelle</small></span></div>
         </section>
         <section class="bloc nuit">
-          <div class="deux-bouts base"><h2>Duel du jour</h2><b class="titre or">+{BONUS_DUEL}</b></div>
-          <p>{duel ? (duel === moi.id ? 'Gagné ! Les bulles sont à toi.' : `${autre.nom} a été plus rapide. Revanche demain.`) : `Le premier à ${GESTES_DUEL} tâches gagne.`}</p>
-          {[moi, autre].map((m) => <div key={m.id} class="duelliste"><span>{m.nom}</span><Barre part={gestes(m.id) / GESTES_DUEL} sombre /><b>{gestes(m.id)}/{GESTES_DUEL}</b></div>)}
+          <div class="deux-bouts base"><h2>Défi du jour</h2><b class="titre or">+{BONUS_DEFI}</b></div>
+          <p>{duel ? (duel === moi.id ? 'Bravo ! Les bulles sont à toi.' : `${autre.nom} a fini en premier. On remet ça demain !`) : `Le premier à ${GESTES_DEFI} tâches gagne.`}</p>
+          {[moi, autre].map((m) => <div key={m.id} class="defi-ligne"><span>{m.nom}</span><Barre part={gestes(m.id) / GESTES_DEFI} sombre /><b>{gestes(m.id)}/{GESTES_DEFI}</b></div>)}
         </section>
         <div class="deux-bouts base"><h2>Envoyer un bulloji</h2></div>
         <div class="bullojis">

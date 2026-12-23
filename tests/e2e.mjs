@@ -110,12 +110,17 @@ try {
   etape('le bon offert et celui du palier se grattent au doigt');
   await A.getByRole('button', { name: 'Encore un' }).click(); await A.getByRole('button', { name: 'Tout découvrir' }).click(); await A.getByText('Gagné :').waitFor(); await A.getByText('Encore 70 points').waitFor();
   await A.getByText('Remplir la boîte').click(); await photo(A, '22-boite');
-  await A.getByRole('button', { name: 'Ajouter un bon' }).click(); await A.getByLabel('Titre').fill('Bowling'); await A.getByLabel('Détail').fill('Le perdant fait la vaisselle'); await photo(A, '23-bon-neuf');
+  await A.getByRole('button', { name: 'Ajouter un bon' }).click(); await A.getByLabel('Titre').fill('Bowling'); await A.getByLabel('Détail').fill('Samedi, tous les deux'); await photo(A, '23-bon-neuf');
   await A.getByRole('button', { name: 'Mettre dans la boîte' }).click(); await A.locator('.ligne-reglage', { hasText: 'Bowling' }).waitFor();
   await aller(A, '#/bons'); await photo(A, '24-bons'); await aller(B, '#/bons'); await photo(B, '25-bons-360');
   await A.locator('.album button').first().click(); await photo(A, '26-bon'); await A.getByRole('button', { name: 'Utiliser maintenant' }).click();
-  await B.locator('.message', { hasText: 'utilise' }).waitFor();
-  etape('boîte modifiable et bon utilisé');
+  // L'autre peut dire non, puis oui : le bon ne se perd jamais.
+  await B.locator('.bon-attend', { hasText: `${LUI} veut utiliser un bon` }).waitFor(); await photo(B, '26a-valider-360'); await A.locator('.album .carte', { hasText: `${ELLE} doit valider` }).waitFor();
+  await B.locator('.bon-attend').getByRole('button', { name: 'Pas maintenant' }).click(); await A.locator('.message', { hasText: 'Ton bon reste à toi' }).waitFor();
+  await A.locator('.album button').first().click(); await A.getByRole('button', { name: 'Utiliser maintenant' }).click();
+  await B.locator('.bon-attend').getByRole('button', { name: 'Plus tard' }).click(); await B.locator('.valider').getByRole('button', { name: 'Je valide' }).click();
+  await A.locator('.fete', { hasText: 'Bon validé' }).waitFor(); await photo(A, '26a-valide'); await A.getByRole('button', { name: 'Continuer' }).click();
+  etape('boîte modifiable, et un bon ne sert que si l’autre le valide');
 
   await aller(A, '#/calendrier'); await A.locator('.calendrier .cejour .portrait img').waitFor(); assert.equal(await A.locator('.calendrier .portrait').count(), 1);
   await aller(B, '#/taches'); await B.locator('.tache', { hasText: 'Courrier' }).click(); await A.locator('.calendrier .cejour .portrait img').nth(1).waitFor(); await photo(A, '26b-calendrier');
@@ -123,7 +128,7 @@ try {
   await aller(B, '#/calendrier'); await photo(B, '26c-calendrier-360');
   etape('le calendrier montre qui a fait quoi, et la tête de l’autre arrive en direct');
   await aller(A, '#/demande'); await A.getByText('Elle est pour la personne').waitFor();
-  await aller(B, '#/duo'); await B.locator('.recompense').waitFor(); await photo(B, '40-duel-360');
+  await aller(B, '#/duo'); await B.locator('.recompense').waitFor(); await photo(B, '40-nous-360');
   etape('la demande personnelle reste fermée tant qu’on n’a pas gagné la semaine');
   await aller(A, '#/chemin'); await photo(A, '27-chemin'); await aller(B, '#/chemin'); await photo(B, '28-chemin-360');
   await aller(A, '#/moi'); await photo(A, '29-moi');
@@ -142,8 +147,10 @@ try {
   await aller(A, '#/boutique/chaussures'); await A.locator('.article', { hasText: 'Baskets lilas' }).click();
   await A.getByRole('button', { name: `Offrir à ${ELLE}` }).click(); await photo(A, '34-offrir'); await A.getByRole('button', { name: 'Offrir pour' }).click();
   await B.locator('.message', { hasText: 't’offre' }).waitFor(); await B.getByRole('button', { name: 'Voir' }).click();
-  await B.locator('.article', { hasText: 'Baskets lilas' }).click(); await B.locator('.caisse').getByRole('button', { name: 'Mettre' }).click(); await B.locator('.caisse').getByRole('button', { name: 'Enlever' }).waitFor(); await photo(B, '35-armoire');
-  etape('un habit offert arrive dans l’armoire de l’autre');
+  await B.locator('.article', { hasText: 'Baskets lilas' }).click(); await B.locator('.article', { hasText: 'Baskets lilas' }).getByText('Porté').waitFor(); await photo(B, '35-garde-robe-360');
+  await B.getByRole('button', { name: 'Tout enlever' }).click(); await B.getByText('Porté').waitFor({ state: 'detached' }); await B.getByRole('button', { name: 'Tenue surprise' }).click(); await B.getByText('Porté').first().waitFor();
+  await aller(A, '#/'); await A.locator('.robe-porte').click(); await A.locator('.article', { hasText: 'T-shirt à cœurs' }).getByText('Porté').waitFor(); await A.getByRole('link', { name: 'Boutique' }).first().click(); await A.getByText('Petits prix du jour').waitFor();
+  etape('un habit offert arrive dans la garde-robe de l’autre, qui s’habille d’un doigt');
   await aller(A, '#/boutique/collections'); await photo(A, '36-collections'); await A.locator('.collection', { hasText: 'Pirates' }).click();
   await A.getByRole('button', { name: 'Essayer toute la collection' }).click(); await photo(A, '37-pirates');
   await A.locator('.article', { hasText: 'Perroquet' }).click(); await A.locator('.verrou', { hasText: 'Complète' }).waitFor();
