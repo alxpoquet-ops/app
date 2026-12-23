@@ -15,6 +15,7 @@ import { Maison } from './ecrans/Maison';
 import { MonSlime } from './ecrans/Slime';
 import { Taches } from './ecrans/Taches';
 import { Verdict, Voeux } from './ecrans/Voeux';
+import { SERVEUR } from './wordpress';
 import { brancher, fermerMessage, finFete, useMagasin } from './magasin';
 import { useRoute } from './outils';
 
@@ -75,4 +76,4 @@ function App() {
 
 render(<App />, document.getElementById('app')!);
 brancher();
-if ('serviceWorker' in navigator && import.meta.env.PROD) void navigator.serviceWorker.register('/sw.js');
+if ('serviceWorker' in navigator && import.meta.env.PROD && !SERVEUR) void navigator.serviceWorker.register('/sw.js');

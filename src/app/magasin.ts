@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
+import { coque } from './telephone';
+import { apiWordpress, ouvrir, SERVEUR } from './wordpress';
 import type { Action, Evenement, Humeur, Teinte, Vue } from '../partage/types';
 
 /** Tout ce que l'écran a besoin de savoir, et la liaison avec la maison. */
@@ -43,6 +45,12 @@ export const finFete = () => changer({ fetes: m.fetes.slice(1) });
 // ---- Échanges
 type Reponse<T> = ({ ok: true } & T) | { ok: false; refus: string };
 export async function api<T = {}>(methode: string, chemin: string, corps?: unknown): Promise<Reponse<T>> {
+  if (SERVEUR) {
+    if (m.jeton) ouvrir(m.jeton, onglet);
+    const r = await apiWordpress(chemin, corps ?? {});
+    if (!r.ok && r.statut === 401 && m.jeton) oublier();
+    return r;
+  }
   try {
     const r = await fetch(`/api/${chemin}`, {
       method: methode,
@@ -103,9 +111,24 @@ export async function faireVoeu(texte: string): Promise<string | null> {
 let prise: WebSocket | null = null;
 let essais = 0;
 let relance = 0;
+let enCours = false;
+let dernierAppui = Date.now();
+addEventListener('pointerdown', () => { dernierAppui = Date.now(); });
+/** Sans liaison permanente : l'appli demande les nouvelles toutes les 3 s, moins souvent si personne n'y touche. */
+async function relever() {
+  if (enCours) return;
+  enCours = true;
+  const r = await api<{ vue: Vue; evts: Evenement[] }>('GET', 'etat');
+  enCours = false;
+  if (!m.jeton || document.hidden) return;
+  if (r.ok) { essais = 0; if (!m.enLigne) changer({ enLigne: true }); recevoir(r.vue, r.evts); } else if (++essais > 1) changer({ enLigne: false });
+  clearTimeout(relance);
+  relance = window.setTimeout(brancher, essais ? Math.min(20_000, 1500 * 2 ** essais) : Date.now() - dernierAppui > 90_000 ? 10_000 : 3000);
+}
 export function brancher() {
   clearTimeout(relance);
   if (!m.jeton || document.hidden || prise) return;
+  if (SERVEUR) { coque?.relier(SERVEUR, m.jeton); void relever(); return; }
   const url = new URL('/api/direct', location.href);
   url.protocol = url.protocol.replace('http', 'ws');
   const ws = new WebSocket(url, ['slimenage', m.jeton, onglet]);
@@ -142,6 +165,7 @@ export function entrer(jeton: string) {
 }
 function oublier() {
   localStorage.removeItem(CLE);
+  coque?.relier('', '');
   const p = prise; prise = null; p?.close();
   changer({ jeton: null, vue: null });
 }
@@ -153,8 +177,16 @@ window.addEventListener('beforeinstallprompt', (e) => {
   const invite = e as Event & { prompt: () => Promise<unknown> };
   changer({ installer: () => { void invite.prompt(); changer({ installer: null }); } });
 });
-export const notificationsPossibles = () => 'Notification' in window && 'PushManager' in window && 'serviceWorker' in navigator;
+export const notificationsPossibles = () => !!coque || !SERVEUR && 'Notification' in window && 'PushManager' in window && 'serviceWorker' in navigator;
 export async function activerNotifications(): Promise<boolean> {
+  if (coque) {
+    coque.activer();
+    // Android pose sa question par-dessus l'appli : on attend la réponse.
+    for (let i = 0; i < 120 && !coque.notifications(); i++) await new Promise((f) => setTimeout(f, 250));
+    const ok = coque.notifications();
+    dire(ok ? 'Notifications activées' : 'Notifications refusées. Tu peux changer d’avis dans les réglages du téléphone.', { erreur: !ok });
+    return ok;
+  }
   if ((await Notification.requestPermission()) !== 'granted') {
     dire('Les notifications sont bloquées dans les réglages d’Android.', { erreur: true });
     return false;
@@ -174,11 +206,13 @@ export async function activerNotifications(): Promise<boolean> {
   }
 }
 export async function couperNotifications() {
+  if (coque) { coque.couper(); return dire('Notifications coupées'); }
   const abo = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
   if (abo) { await api('POST', 'push', { abonnement: abo.toJSON(), actif: false }); await abo.unsubscribe(); }
   dire('Notifications coupées');
 }
 export async function notificationsActives() {
+  if (coque) return coque.notifications();
   if (!notificationsPossibles() || Notification.permission !== 'granted') return false;
   return !!(await (await navigator.serviceWorker.ready).pushManager.getSubscription());
 }

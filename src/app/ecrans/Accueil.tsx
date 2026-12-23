@@ -2,6 +2,8 @@ import { useEffect, useState } from 'preact/hooks';
 import { dateDe, echeance, niveauDe } from '../../partage/regles';
 import type { Membre, Tache, Vue } from '../../partage/types';
 import { Bulle, Ic, Slime, Tuile } from '../dessin';
+import { coque } from '../telephone';
+import { SERVEUR } from '../wordpress';
 import { activerNotifications, agir, api, dire, notificationsActives, notificationsPossibles, useMagasin } from '../magasin';
 import { Barre, humeurDe, nomDe, quandFaire, useOccupe } from '../outils';
 import { DemandeAccord } from './Cartes';
@@ -10,6 +12,11 @@ export function Inviter({ vue }: { vue: Vue }) {
   const [occupe, lancer] = useOccupe();
   const code = vue.codeInvitation;
   const partager = () => lancer(async () => {
+    if (SERVEUR) {
+      const message = `Viens dans notre maison Sliménage ! Installe l’appli, touche « J’ai un code » et tape : ${code}`;
+      if (coque) coque.partager(message); else { await navigator.clipboard.writeText(message); dire('Invitation copiée'); }
+      return;
+    }
     const url = `${location.origin}/#/code/${code}`;
     const texte = `Viens dans notre maison Sliménage ! Ton code : ${code}`;
     try {
@@ -24,7 +31,7 @@ export function Inviter({ vue }: { vue: Vue }) {
   return (
     <section class="bloc jaune pile">
       <h2>Invite l’autre slime</h2>
-      <p>Envoie-lui ce lien. Il est valable 7 jours et ne sert qu’une fois.</p>
+      <p>{SERVEUR ? 'Envoie-lui l’appli et ce code. Il est' : 'Envoie-lui ce lien. Il est'} valable 7 jours et ne sert qu’une fois.</p>
       {code
         ? <><div class="code-grand">{code}</div><button type="button" class="bouton bleu" disabled={occupe} onClick={partager}><Ic n="partager" />Envoyer l’invitation</button></>
         : <button type="button" class="bouton bleu" disabled={occupe} onClick={nouveau}>Créer un nouveau code</button>}

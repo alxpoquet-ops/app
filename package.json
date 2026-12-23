@@ -9,6 +9,7 @@
     "types": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "node tests/e2e.mjs",
+    "telephone": "node outils/telephone.mjs",
     "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
