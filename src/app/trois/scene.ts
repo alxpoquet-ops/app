@@ -19,5 +19,5 @@ export function studio(toile: HTMLCanvasElement, fond?: string) {
   const sol = new Mesh(new PlaneGeometry(12, 12), new ShadowMaterial({ color: '#5b4a6b', opacity: .22 }));
   sol.rotation.x = -Math.PI / 2; sol.receiveShadow = true; scene.add(sol);
   const camera = new PerspectiveCamera(26, 1, .1, 30);
-  return { rendu, scene, camera, cle };
+  return { rendu, scene, camera, cle, sol };
 }

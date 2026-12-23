@@ -1,6 +1,8 @@
+import { existsSync } from 'node:fs';
+import { COLLECTIONS, HABITS, habitDe, piecesDe, prixDuJour, vitrine } from '../src/partage/garderobe';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  ajouterMembre, appliquer, budgetRestant, chapeauDispo, demanderVoeu, echeance, joursRestantsDuMois, moisDe,
+  ajouterMembre, appliquer, budgetRestant, dateDe, demanderVoeu, echeance, joursRestantsDuMois, moisDe,
   niveauDe, nouvelEtat, rafraichir, Refus, rendreVerdict, semaineDe, voeuxRestants, type ReponseGenie,
 } from '../src/partage/regles';
 import type { Action, Etat, Tache } from '../src/partage/types';
@@ -37,7 +39,7 @@ describe('maison', () => {
     expect(etat.modele.reduce((s, l) => s + l.nombre, 0)).toBe(20);
     expect(etat.modele.reduce((s, l) => s + l.nombre * l.euros, 0)).toBeLessThanOrEqual(etat.reglages.budget);
   });
-  it('refuse un troisième slime', () => expect(() => ajouterMembre(etat, 'Zed', 'vert', base())).toThrow(Refus));
+  it('refuse une troisième personne', () => expect(() => ajouterMembre(etat, 'Zed', 'vert', base())).toThrow(Refus));
 });
 
 describe('tâches', () => {
@@ -87,15 +89,19 @@ describe('tâches', () => {
 });
 
 describe('niveaux et frise', () => {
-  it('monte de niveau et débloque la pousse au niveau 5', () => {
+  it('monte de niveau et reçoit les habits de ces niveaux', () => {
     expect(niveauDe(39).niveau).toBe(1);
     expect(niveauDe(40).niveau).toBe(2);
     expect(niveauDe(208).niveau).toBe(5);
-    expect(chapeauDispo('pousse', 207)).toBe(false);
     m(a).xp = 200;
     const evts = faire(a, { type: 'tache.faire', id: tache('Coup de balai').id });
-    expect(evts).toContainEqual(expect.objectContaining({ type: 'niveau', niveau: 5, chapeau: 'pousse' }));
-    expect(m(a).chapeau).toBe('pousse');
+    expect(evts).toContainEqual(expect.objectContaining({ type: 'niveau', niveau: 5, habits: ['t-shirt-slimenage', 'petit-slime', 'short-etoile'] }));
+    expect(m(a).tenue).toMatchObject({ haut: 't-shirt-slimenage', compagnon: 'petit-slime' });
+    const bulles = m(a).bulles;
+    faire(a, { type: 'geste.annuler', id: etat.journal.find((e) => e.type === 'tache')!.id });
+    expect(faire(a, { type: 'tache.faire', id: tache('Coup de balai').id }).some((e) => e.type === 'niveau')).toBe(false);
+    expect(m(a).bulles).toBe(bulles);
+    expect(m(a).habits).toHaveLength(3);
   });
   it('donne chaque palier une seule fois, même après une annulation', () => {
     etat.frise.points = 95;
@@ -119,6 +125,63 @@ describe('niveaux et frise', () => {
     expect(rafraichir(etat, t)).toBe(true);
     expect(etat.frise.points).toBe(0);
     expect(etat.paquet.lots.reduce((s, l) => s + l.nombre, 0)).toBe(20);
+  });
+});
+
+describe('boutique', () => {
+  const prix = (id: string) => prixDuJour(habitDe(id)!, etat.id, dateDe(t));
+  it('a un catalogue sans doublon, dont chaque modèle existe', () => {
+    expect(new Set(HABITS.map((h) => h.id)).size).toBe(HABITS.length);
+    for (const h of HABITS) expect([`pieces/${h.piece.f}`, `objets/${h.piece.f}`].some((f) => existsSync(`public/modeles/${f}.glb`)), h.nom).toBe(true);
+    for (const c of COLLECTIONS) expect(piecesDe(c.id).tresor, c.nom).not.toBeNull();
+  });
+  it('vend un habit, le met sur le dos et l’enlève', () => {
+    m(a).bulles = 100;
+    faire(a, { type: 'habit.acheter', id: 'balai' });
+    expect(m(a).bulles).toBe(100 - prix('balai'));
+    expect(m(a).tenue.mainD).toBe('balai');
+    faire(a, { type: 'habit.porter', place: 'mainD', id: null });
+    expect(m(a).tenue.mainD).toBeUndefined();
+    faire(a, { type: 'habit.porter', place: 'mainD', id: 'balai' });
+    expect(m(a).tenue.mainD).toBe('balai');
+    expect(() => faire(a, { type: 'habit.acheter', id: 'balai' })).toThrow('déjà');
+  });
+  it('refuse sans bulles, les cadeaux de niveau, les trésors et l’armoire de l’autre', () => {
+    expect(() => faire(a, { type: 'habit.acheter', id: 'balai' })).toThrow('manque');
+    m(a).bulles = 9999;
+    expect(() => faire(a, { type: 'habit.acheter', id: 'couronne' })).toThrow('niveau 20');
+    expect(() => faire(a, { type: 'habit.acheter', id: 'balai-d-or' })).toThrow('trésor');
+    expect(() => faire(a, { type: 'habit.acheter', id: 'rien' })).toThrow('existe pas');
+    expect(() => faire(a, { type: 'habit.porter', place: 'mainD', id: 'balai' })).toThrow('armoire');
+    expect(m(a).bulles).toBe(9999);
+  });
+  it('offre le trésor quand la collection est complète, même par cadeau', () => {
+    m(a).bulles = 9999;
+    const { pieces, tresor } = piecesDe('menage');
+    pieces.slice(1).forEach((h) => faire(a, { type: 'habit.acheter', id: h.id }));
+    expect(m(a).habits).not.toContain(tresor!.id);
+    m(b).bulles = 100;
+    const evts = faire(b, { type: 'habit.acheter', id: pieces[0].id, cadeau: true });
+    expect(evts.map((e) => e.type)).toEqual(['habitOffert', 'collection']);
+    expect(m(a).habits).toContain(tresor!.id);
+    expect(m(b).habits).toHaveLength(0);
+  });
+  it('fait trois petits prix, les mêmes toute la journée', () => {
+    const v = vitrine(etat.id, dateDe(t));
+    expect(new Set(v.map((h) => h.id)).size).toBe(3);
+    expect(vitrine(etat.id, dateDe(t))).toEqual(v);
+    v.forEach((h) => expect(prix(h.id)).toBeLessThan(h.prix));
+  });
+  it('change d’allure, mais pas n’importe comment', () => {
+    faire(a, { type: 'membre.modifier', look: { ...m(a).look, coiffure: 4 } });
+    expect(m(a).look.coiffure).toBe(4);
+    expect(() => faire(a, { type: 'membre.modifier', look: { ...m(a).look, coiffure: 99 } })).toThrow('allure');
+  });
+  it('reprend une partie d’avant la boutique', () => {
+    Object.assign(m(b), { xp: 210, look: undefined, tenue: undefined, habits: undefined, niveauVu: undefined, chapeau: 'pousse' });
+    expect(rafraichir(etat, t)).toBe(true);
+    expect(m(b)).toMatchObject({ niveauVu: 5, tenue: {}, habits: ['t-shirt-slimenage', 'petit-slime', 'short-etoile'] });
+    expect(m(b)).not.toHaveProperty('chapeau');
   });
 });
 

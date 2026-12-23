@@ -1,7 +1,7 @@
 // Chargé dans la page : prépare les plans, puis image(i) dessine l'image i.
 window.monter=async(W,H,FPS)=>{
 const s=studio(document.querySelector('#c'),'#BFE4F7');s.rendu.setPixelRatio(1);s.rendu.setSize(W,H);s.camera.aspect=W/H;
-const P={charger:async(n,x,y,z,e=1,ry=0)=>{const {GLTFLoader}=await import('/node_modules/three/examples/jsm/loaders/GLTFLoader.js');const g=(await new GLTFLoader().loadAsync('/modeles/objets/'+n+'.glb')).scene;const o=new T.Group();o.add(g);o.position.set(x,y,z);o.rotation.y=ry;o.scale.setScalar(e);g.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=true});return o}};
+const P={charger:async(n,x,y,z,e=1,ry=0)=>{const {GLTFLoader}=await import('/node_modules/three/examples/jsm/loaders/GLTFLoader.js');const g=(await new GLTFLoader().loadAsync('/modeles/decor/'+n+'.glb')).scene;const o=new T.Group();o.add(g);o.position.set(x,y,z);o.rotation.y=ry;o.scale.setScalar(e);g.traverse(m=>{if(m.isMesh)m.castShadow=m.receiveShadow=true});return o}};
 const H1={corps:'classic',tete:'head_sunny',coiffure:'hair_tousled',peau:'#F8CFB2',cheveux:'#6B4431',yeux:'#3B2A24',dessous:1,couleurDessous:'#5B9BFF'};
 const F1={corps:'slim',tete:'head_dreamy',coiffure:'hair_long',peau:'#FFE3D0',cheveux:'#A8683F',yeux:'#3F6B3A',dessous:2,couleurDessous:'#F4A6C1'};
 // salon

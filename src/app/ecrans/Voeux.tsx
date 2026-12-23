@@ -64,7 +64,7 @@ export function Verdict({ vue, id }: { vue: Vue; id: string }) {
     <main class="page fond-ciel">
       <Entete titre={titre} retour="#/voeux"><Bourse n={moi.bulles} /></Entete>
       <div class="rangee"><Genie taille={84} humeur={v.statut === 'refuse' ? 'grr' : v.statut === 'contre' ? 'clin' : 'joie'} /><p class="parole">{v.message}</p></div>
-      {v.carte && <div class="centre penche"><CarteVue carte={v.carte} teinte={moi.teinte} chapeau={moi.chapeau} note="Valable 30 jours." grande /></div>}
+      {v.carte && <div class="centre penche"><CarteVue carte={v.carte} m={moi} note="Valable 30 jours." grande /></div>}
       {v.carte && (
         <dl class="bloc details">
           <div><dt>Prix</dt><dd><Bulle t={18} />{v.prix} bulles</dd></div>

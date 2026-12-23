@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
+import { habitDe } from '../partage/garderobe';
 import { coque } from './telephone';
 import { apiWordpress, ouvrir, SERVEUR } from './wordpress';
-import type { Action, Evenement, Humeur, Teinte, Vue } from '../partage/types';
+import type { Action, Evenement, Humeur, Look, Teinte, Vue } from '../partage/types';
 
 /** Tout ce que l'écran a besoin de savoir, et la liaison avec la maison. */
-export interface Fete { type: 'niveau' | 'palier'; evt: Evenement }
+export interface Fete { type: 'niveau' | 'palier' | 'collection'; evt: Evenement }
 interface Magasin {
   jeton: string | null;
   vue: Vue | null;
@@ -72,6 +73,9 @@ function recevoir(vue: Vue, evts: Evenement[]) {
   for (const e of evts) {
     if (e.type === 'niveau' && e.membre === vue.moi) changer({ fetes: [...m.fetes, { type: 'niveau', evt: e }] });
     if (e.type === 'palier') changer({ fetes: [...m.fetes, { type: 'palier', evt: e }] });
+    if (e.type === 'collection') { if (e.membre === vue.moi) changer({ fetes: [...m.fetes, { type: 'collection', evt: e }] }); else dire(`${nom(e.membre)} complète une collection !`); }
+    if (e.type === 'habit' && e.membre !== vue.moi) dire(`${nom(e.membre)} s’offre « ${habitDe(e.id)?.nom} »`);
+    if (e.type === 'habitOffert' && e.a === vue.moi) dire(`${nom(e.de)} t’offre « ${habitDe(e.id)?.nom} »`, { action: { nom: 'Voir', faire: () => { location.hash = '#/boutique/armoire'; } } });
     if (e.type === 'gain' && e.membre === vue.moi) {
       const geste = vue.journal.find((x) => x.type === 'tache' && x.membre === vue.moi);
       dire(e.points ? `+${e.points} pour ${e.texte.toLowerCase()}` : 'Plafond du jour atteint, bravo quand même', {
@@ -169,7 +173,7 @@ function oublier() {
   const p = prise; prise = null; p?.close();
   changer({ jeton: null, vue: null });
 }
-export const creerMaison = (nom: string, teinte: Teinte) => api<{ jeton: string }>('POST', 'maison', { nom, teinte });
+export const creerMaison = (nom: string, teinte: Teinte, look: Look) => api<{ jeton: string }>('POST', 'maison', { nom, teinte, look });
 
 // ---- Installation et notifications
 window.addEventListener('beforeinstallprompt', (e) => {

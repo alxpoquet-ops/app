@@ -38,7 +38,7 @@ for (const f of ['sw.js', '_headers', 'manifest.webmanifest']) rmSync(`${T}/asse
 const page = `${T}/assets/app/index.html`;
 const serveur = new URL(/^VITE_SERVEUR=(\S+)/m.exec(readFileSync(env, 'utf8'))[1]).origin;
 writeFileSync(page, readFileSync(page, 'utf8').replace(/\s*<link rel="manifest"[^>]*>/, '').replace('<meta charset="utf-8" />',
-  `<meta charset="utf-8" />\n    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src ${serveur}; base-uri 'none'; form-action 'none'" />`));
+  `<meta charset="utf-8" />\n    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: ${serveur}; base-uri 'none'; form-action 'none'" />`));
 
 // 3. L'APK
 const O = process.env.ANDROID_OUTILS, JAR = process.env.ANDROID_JAR;

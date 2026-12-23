@@ -1,4 +1,4 @@
-import type { Action, Teinte } from '../partage/types';
+import type { Action, Look, Teinte } from '../partage/types';
 import type { Env, Resultat } from './env';
 import { idNeuf, Maison } from './maison';
 import { abonnementValide } from './push';
@@ -48,7 +48,7 @@ export default {
       const id = idNeuf(16);
       const place = await registre.reserver(id);
       if (!place.ok) return rendre(place);
-      const r = await env.MAISON.getByName(id).creer(id, texte(corps.nom), corps.teinte as Teinte, url.origin);
+      const r = await env.MAISON.getByName(id).creer(id, texte(corps.nom), corps.teinte as Teinte, corps.look as Look, url.origin);
       if (!r.ok) await registre.liberer(id);
       return rendre(r);
     }
@@ -59,7 +59,7 @@ export default {
     if (route === 'POST rejoindre') {
       const lu = await registre.lireCode(texte(corps.code));
       if (!lu.ok) return rendre(lu);
-      const r = await env.MAISON.getByName(lu.invitation.maison).rejoindre(lu.invitation.membre, texte(corps.nom), corps.teinte as Teinte);
+      const r = await env.MAISON.getByName(lu.invitation.maison).rejoindre(lu.invitation.membre, texte(corps.nom), corps.teinte as Teinte, corps.look as Look);
       if (r.ok) await registre.consommer(texte(corps.code));
       return rendre(r);
     }

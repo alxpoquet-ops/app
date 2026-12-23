@@ -1,6 +1,6 @@
 {
   "id": "/", "name": "Sliménage", "short_name": "Sliménage",
-  "description": "Le ménage à deux, avec des slimes.",
+  "description": "Le ménage à deux, avec deux petits bonshommes.",
   "lang": "fr", "start_url": "/", "scope": "/", "display": "standalone", "orientation": "portrait",
   "background_color": "#BFE4F7", "theme_color": "#BFE4F7",
   "icons": [

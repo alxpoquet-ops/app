@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { joursRestantsDuMois, PALIERS, seuilDe } from '../../partage/regles';
 import type { Vue } from '../../partage/types';
-import { Bulle, Ic, px, Slime, type NomIcone } from '../dessin';
+import { Portrait } from '../Bonhommes';
+import { Bulle, Ic, px, type NomIcone } from '../dessin';
 import { Entete, humeurDe } from '../outils';
 
 const PX = [150, 240];
@@ -15,8 +16,8 @@ function chemin(p: { x: number; y: number }[]) {
 }
 
 export function Frise({ vue }: { vue: Vue }) {
-  const slimes = useRef<HTMLDivElement>(null);
-  useEffect(() => { slimes.current?.scrollIntoView({ block: 'center' }); }, []);
+  const marcheurs = useRef<HTMLDivElement>(null);
+  useEffect(() => { marcheurs.current?.scrollIntoView({ block: 'center' }); }, []);
   const { points } = vue.frise;
   const { objectif } = vue.reglages;
   const seuils = PALIERS.map((p) => seuilDe(p, objectif));
@@ -24,7 +25,7 @@ export function Frise({ vue }: { vue: Vue }) {
   const prochain = PALIERS[atteint];
   const jours = joursRestantsDuMois(vue.maintenant);
   const mois = new Intl.DateTimeFormat('fr-FR', { month: 'long', timeZone: 'Europe/Paris' }).format(vue.maintenant);
-  // Les slimes se tiennent du côté libre du dernier palier atteint.
+  // Les personnages se tiennent du côté libre du dernier palier atteint.
   const ici = atteint === 0 ? DEPART : atteint >= PALIERS.length ? { x: 150, y: 320 } : NOEUDS[atteint - 1];
   const aGauche = ici.x > 195;
   const depart = atteint === 0;
@@ -45,7 +46,7 @@ export function Frise({ vue }: { vue: Vue }) {
           <g class="couvercle"><path d="M8 40A26 26 0 0 1 34 12H70A26 26 0 0 1 96 40Z" fill="#E5484D" /><rect x="22" y="12" width="9" height="28" fill="#FFC83D" /><rect x="73" y="12" width="9" height="28" fill="#FFC83D" /><rect x="4" y="36" width="96" height="11" rx="5" fill="#FFC83D" /></g>
           <rect x="42" y="32" width="20" height="24" rx="6" fill="#FFF3CC" stroke="#D6960A" stroke-width="3" /><circle cx="52" cy="43" r="4" fill="#1F2547" />
         </svg>
-        <div class="legende" style={{ left: '12px', top: '136px', width: '116px' }}><b>Coffre</b>Se gagne à deux</div>
+        <div class="legende" style={{ left: '42px', top: '136px', width: '86px' }}><b>Coffre</b>Se gagne à deux</div>
         <div class="legende" style={{ left: '270px', top: '128px', width: '114px' }}><b>{objectif.toLocaleString('fr-FR')}</b>Journée zéro corvée et 1 pioche</div>
         {NOEUDS.map((n, i) => {
           const p = PALIERS[i]; const ok = points >= seuils[i]; const droite = n.x > 195;
@@ -56,8 +57,8 @@ export function Frise({ vue }: { vue: Vue }) {
             </div>
           );
         })}
-        <div ref={slimes} class="marcheurs" style={{ left: depart ? '236px' : aGauche ? '24px' : '222px', top: px(depart ? 712 : ici.y - 56) }}>
-          {vue.membres.map((m) => <Slime key={m.id} teinte={m.teinte} chapeau={m.chapeau} humeur={fini ? 'love' : humeurDe(vue, m)} taille={70} vivant />)}
+        <div ref={marcheurs} class="marcheurs" style={{ left: depart ? '212px' : aGauche ? '0px' : '200px', top: px(depart ? 700 : ici.y - 62) }}>
+          {vue.membres.map((m) => <Portrait key={m.id} m={m} cadre="pied" taille={96} dort={humeurDe(vue, m) === 'dodo'} />)}
         </div>
       </div>
       <div class="bloc nuit frise-bas">

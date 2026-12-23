@@ -1,6 +1,13 @@
 export type Teinte = 'bleu' | 'corail' | 'jaune' | 'vert';
 export type Humeur = 'joie' | 'love' | 'clin' | 'wow' | 'dodo' | 'grr';
-export type Chapeau = 'rien' | 'pousse' | 'toque' | 'cape' | 'couronne';
+export type Place = 'haut' | 'bas' | 'chaussures' | 'tete' | 'visage' | 'dos' | 'mainD' | 'mainG' | 'compagnon';
+/** Ce que la personne porte, par emplacement (identifiants de src/partage/garderobe.ts). */
+export type Tenue = Partial<Record<Place, string>>;
+/** L'allure, toujours gratuite. Chaque nombre est une position dans les listes de garderobe.ts. */
+export interface Look {
+  silhouette: number; tete: number; peau: number; coiffure: number; cheveux: number; yeux: number; barbe: number;
+  dessous: number; couleurDessous: number;
+}
 export type Rarete = 'commune' | 'rare' | 'epique' | 'legendaire';
 export type Scene = 'foret' | 'burger' | 'resto' | 'bain' | 'film' | 'lit' | 'cadeau' | 'joker';
 export type Icone =
@@ -21,7 +28,12 @@ export interface Membre {
   id: string;
   nom: string;
   teinte: Teinte;
-  chapeau: Chapeau;
+  look: Look;
+  tenue: Tenue;
+  /** Les habits possédés. */
+  habits: string[];
+  /** Plus haut niveau déjà récompensé : annuler puis refaire une tâche ne donne pas deux fois le cadeau. */
+  niveauVu: number;
   xp: number;
   bulles: number;
   piochesGratuites: number;
@@ -35,7 +47,7 @@ export interface Entree {
   id: string;
   quand: number;
   membre: string | null;
-  type: 'tache' | 'carte' | 'palier' | 'niveau' | 'defi' | 'arrivee' | 'slimoji';
+  type: 'tache' | 'carte' | 'palier' | 'niveau' | 'defi' | 'arrivee' | 'slimoji' | 'habit';
   texte: string;
   points?: number;
   tacheId?: string;
@@ -136,14 +148,19 @@ export type Action =
   | { type: 'carte.utiliser'; id: string }
   | { type: 'carte.offrir'; id: string }
   | { type: 'slimoji'; humeur: Humeur }
-  | { type: 'membre.modifier'; nom?: string; teinte?: Teinte; chapeau?: Chapeau }
+  | { type: 'membre.modifier'; nom?: string; teinte?: Teinte; look?: Look }
+  | { type: 'habit.acheter'; id: string; cadeau?: boolean }
+  | { type: 'habit.porter'; place: Place; id: string | null }
   | { type: 'reglages.modifier'; reglages: Partial<Reglages> };
 
 /** Ce qui vient de se passer, pour les animations et les notifications. */
 export type Evenement =
   | { type: 'gain'; membre: string; points: number; texte: string }
   | { type: 'plafond'; membre: string }
-  | { type: 'niveau'; membre: string; niveau: number; chapeau: Chapeau | null }
+  | { type: 'niveau'; membre: string; niveau: number; habits: string[] }
+  | { type: 'habit'; membre: string; id: string }
+  | { type: 'habitOffert'; de: string; a: string; id: string }
+  | { type: 'collection'; membre: string; id: string; tresor: string }
   | { type: 'palier'; seuil: number; texte: string; final: boolean }
   | { type: 'defi' }
   | { type: 'carte'; membre: string; carte: Carte }

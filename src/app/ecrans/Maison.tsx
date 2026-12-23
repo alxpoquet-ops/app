@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Reglages, Vue } from '../../partage/types';
-import { Ic, Slime, Tuile } from '../dessin';
+import { Portrait } from '../Bonhommes';
+import { Ic, Tuile } from '../dessin';
 import { activerNotifications, agir, api, couperNotifications, dire, notificationsActives, notificationsPossibles, useMagasin } from '../magasin';
 import { Bascule, Entete, Panneau, Pas, useOccupe } from '../outils';
 import { Inviter } from './Accueil';
@@ -20,7 +21,7 @@ export function Maison({ vue }: { vue: Vue }) {
   return (
     <main class="page">
       <Entete titre="La maison" retour="#/" />
-      <div class="membres">{vue.membres.map((m) => <div key={m.id}><Slime teinte={m.teinte} chapeau={m.chapeau} taille={70} /><b>{m.nom}</b><small>{m.id === vue.moi ? 'Toi' : vue.presents.includes(m.id) ? 'En ligne' : 'Absent'}</small></div>)}</div>
+      <div class="membres">{vue.membres.map((m) => <div key={m.id}><Portrait m={m} taille={92} /><b>{m.nom}</b><small>{m.id === vue.moi ? 'Toi' : vue.presents.includes(m.id) ? 'En ligne' : 'Absent'}</small></div>)}</div>
       {vue.membres.length < 2 && <Inviter vue={vue} />}
       {installer && <button type="button" class="bloc jaune rangee" onClick={installer}><Tuile n="telecharger" fond="#fff" /><b>Installer l’appli sur le téléphone</b></button>}
       <h2>Nos limites</h2>
@@ -39,7 +40,7 @@ export function Maison({ vue }: { vue: Vue }) {
       </section>
       <a class="bloc rangee" href="#/paquet"><Tuile n="cartes" fond="#FFC83D" /><span class="grandit"><b>Composer le paquet</b><small>Les cartes de la Pioche</small></span><Ic n="droite" t={20} /></a>
       <h2>Nouveau téléphone ?</h2>
-      <p class="aide">Crée un code pour reconnecter un slime ailleurs. Il est valable 24 heures. Pense à le faire avant de désinstaller l’appli.</p>
+      <p class="aide">Crée un code pour se reconnecter ailleurs, avec le même personnage. Il est valable 24 heures. Pense à le faire avant de désinstaller l’appli.</p>
       <div class="puces">{vue.membres.map((m) => <button type="button" class="puce" key={m.id} disabled={occupe} onClick={() => reconnecter(m.id, m.nom)}>Code pour {m.nom}</button>)}</div>
       {code && <Panneau titre={`Code pour ${code.nom}`} fermer={() => setCode(null)}><div class="code-grand">{code.code}</div><p>Sur le nouveau téléphone, ouvre l’appli, touche « J’ai un code » et tape ces lettres.</p></Panneau>}
     </main>

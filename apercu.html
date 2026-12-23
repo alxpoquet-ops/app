@@ -1,5 +1,5 @@
 <!doctype html><meta charset=utf-8><style>body{margin:0;background:#BFE4F7}canvas{display:block}</style><canvas id=c></canvas>
 <script type=module>
-import * as T from 'three'; import {studio} from '/src/app/trois/scene.ts'; import {Bonhomme} from '/src/app/trois/bonhomme.ts';
-Object.assign(window,{T,studio,Bonhomme,pret:true});
+import * as T from 'three'; import {studio} from '/src/app/trois/scene.ts'; import * as B from '/src/app/trois/bonhomme.ts'; import * as G from '/src/partage/garderobe.ts'; import * as P from '/src/app/trois/passer.ts';
+Object.assign(window,{T,studio,...B,G,...P,pret:true});
 </script>

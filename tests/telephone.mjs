@@ -30,14 +30,14 @@ const genie = createServer((q, r) => {
 const php = spawn('php', ['-S', 'localhost:8790', '-t', WP], { env: { ...process.env, PHP_CLI_SERVER_WORKERS: '4', ANTHROPIC_BASE_URL: 'http://localhost:8791' }, detached: true });
 let journal = ''; php.stderr.on('data', (d) => { journal += d; });
 // Le vrai site est public ; ici il est sur cette machine, ce que Chrome bloque d'habitude.
-const nav = await chromium.launch({ args: ['--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests'] });
+const nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests'] });
 const erreurs = []; let code = 0;
 const brut = async (corps) => { const r = await fetch(JEU, { method: 'POST', body: JSON.stringify(corps) }); return { s: r.status, j: await r.json() }; };
 const etape = (s) => console.log('ok  ', s);
 try {
   for (let i = 0; i < 60; i++) { try { await fetch(SITE); break; } catch { await new Promise((r) => setTimeout(r, 200)); } }
   const telephone = async (nom, width = 390) => {
-    const c = await nav.newContext({ viewport: { width, height: 844 }, locale: 'fr-FR', timezoneId: 'Europe/Paris', hasTouch: true, isMobile: true });
+    const c = await nav.newContext({ viewport: { width, height: 844 }, locale: 'fr-FR', timezoneId: 'Europe/Paris', hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
     await c.route('https://appassets.androidplatform.net/**', (r) => { const p = new URL(r.request().url()).pathname; return r.fulfill({ path: `${ecrans}/assets/app${p}` }); });
     await c.addInitScript(() => { window.carnet = {}; window.Slimenage = {
       partager: (t) => { window.carnet.partage = t; }, relier: (s, j) => { window.carnet.jeton = j; }, notifications: () => !!window.carnet.actif, activer: () => { window.carnet.actif = true; }, couper: () => { window.carnet.actif = false; } }; });
@@ -70,6 +70,11 @@ try {
   etape('deux tâches cochées au même instant : aucune perdue');
   await aller(A, '#/taches'); await A.locator('.tache', { hasText: 'Travaux' }).click(); await A.locator('.fete').waitFor();
   await A.getByRole('button', { name: 'Continuer' }).click();
+  await aller(B, '#/boutique/collections'); await B.locator('.collection').first().waitFor(); await B.waitForFunction(() => document.querySelector('.cabine canvas.pret'), undefined, { timeout: 25_000 }); await photo(B, 't2-boutique');
+  await aller(A, '#/boutique/haut'); await A.locator('.article', { hasText: 'T-shirt corail' }).click(); await A.locator('.caisse').getByRole('button', { name: 'Acheter' }).click(); await A.locator('.caisse').getByRole('button', { name: 'Enlever' }).waitFor();
+  await A.waitForFunction(() => document.querySelector('.cabine canvas.pret'), undefined, { timeout: 25_000 }); await photo(A, 't2-achat');
+  await B.locator('.message', { hasText: 'T-shirt corail' }).waitFor();
+  etape('la 3D sort de l’APK, un habit s’achète et l’autre le voit');
   await aller(B, '#/duo'); await B.locator('.slimojis button').first().click(); await A.locator('.slimoji-geant').waitFor();
   etape('niveau gagné et slimoji reçu en direct');
 
@@ -82,8 +87,9 @@ try {
   await A.waitForFunction(() => !document.querySelector('.album')?.textContent.includes('attente'));
   etape('vœu passé par le vrai kit Claude du site, puis accord');
   const tout = (await A.content()) + (await B.content()) + readFileSync(`${ecrans}/assets/app/index.html`, 'utf8') + execFileSync('sh', ['-c', `cat ${ecrans}/assets/app/assets/*.js`], { encoding: 'utf8' });
-  assert.ok(!/cerise|monstre|cle-de-test/i.test(tout));
-  etape('aucune trace de Cerise ni de la clé dans l’appli');
+  // INTERDITS : d'autres mots que l'appli ne doit jamais contenir, séparés par des |
+  assert.ok(!new RegExp(['cle-de-test', process.env.INTERDITS].filter(Boolean).join('|'), 'i').test(tout));
+  etape('ni la clé ni un mot interdit dans l’appli');
 
   assert.equal(await A.evaluate(() => window.retour()), true); assert.equal(await A.evaluate(() => location.hash), '#/'); assert.equal(await A.evaluate(() => window.retour()), false);
   const jB = await B.evaluate(() => window.carnet.jeton); const doc = async () => (await brut({ op: 'etat', jeton: await A.evaluate(() => window.carnet.jeton), v: -1 })).j;

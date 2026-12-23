@@ -1,5 +1,5 @@
 // Garde l'appli ouvrable sans réseau et affiche les notifications.
-const CACHE = 'slimenage-1';
+const CACHE = 'slimenage-2';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icone-192.png'])).then(() => self.skipWaiting()));
@@ -13,7 +13,7 @@ self.addEventListener('fetch', (e) => {
   const garder = (r, cle) => { if (r.ok) { const copie = r.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put(cle, copie))); } return r; };
   if (e.request.mode === 'navigate') {
     e.respondWith(fetch(e.request).then((r) => garder(r, '/')).catch(() => caches.match('/')));
-  } else if (url.pathname.startsWith('/assets/')) {
+  } else if (/^\/(assets|modeles)\//.test(url.pathname)) {
     e.respondWith(caches.match(e.request).then((r) => r || fetch(e.request).then((x) => garder(x, e.request))));
   }
 });

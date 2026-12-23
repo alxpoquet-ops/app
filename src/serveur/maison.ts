@@ -4,7 +4,7 @@ import {
   rafraichir, Refus, rendreVerdict, voeuxRestants, type Contexte,
 } from '../partage/regles';
 import { annonces } from '../partage/annonces';
-import type { Action, Etat, Evenement, Teinte, Vue } from '../partage/types';
+import type { Action, Etat, Evenement, Look, Teinte, Vue } from '../partage/types';
 import type { Env, Resultat } from './env';
 import { consulterGenie, GenieAbsent } from './genie';
 import { envoyerPush, type Abonnement, type Notification } from './push';
@@ -79,12 +79,12 @@ export class Maison extends DurableObject<Env> {
   }
 
   // ---- Entrée dans la maison
-  async creer(id: string, nom: string, teinte: Teinte, origine: string): Promise<Resultat<{ jeton: string }>> {
+  async creer(id: string, nom: string, teinte: Teinte, look: Look, origine: string): Promise<Resultat<{ jeton: string }>> {
     if (this.etat) return { ok: false, refus: 'Cette maison existe déjà.' };
     try {
       const ctx = this.contexte('');
       const etat = nouvelEtat(id, ctx);
-      const membre = ajouterMembre(etat, nom, teinte, ctx);
+      const membre = ajouterMembre(etat, nom, teinte, ctx, look);
       this.etat = etat;
       this.acces.origine = origine;
       this.acces.invitation = await this.env.REGISTRE.getByName('registre').inviter(id, null, 7);
@@ -95,15 +95,15 @@ export class Maison extends DurableObject<Env> {
     } catch (e) { return this.refus(e); }
   }
 
-  async rejoindre(membre: string | null, nom: string, teinte: Teinte): Promise<Resultat<{ jeton: string }>> {
+  async rejoindre(membre: string | null, nom: string, teinte: Teinte, look: Look): Promise<Resultat<{ jeton: string }>> {
     if (!this.etat) return { ok: false, refus: 'Cette maison n’existe plus.' };
     try {
       let qui = membre;
       if (qui) {
-        if (!this.etat.membres.some((m) => m.id === qui)) throw new Refus('Ce slime n’existe plus.');
+        if (!this.etat.membres.some((m) => m.id === qui)) throw new Refus('Ce personnage n’existe plus.');
       } else {
         const etat = structuredClone(this.etat);
-        qui = ajouterMembre(etat, nom, teinte, this.contexte('')).id;
+        qui = ajouterMembre(etat, nom, teinte, this.contexte(''), look).id;
         this.etat = etat;
         this.acces.invitation = null;
       }

@@ -1,7 +1,8 @@
 /** Matières des habits : couleur, motif dessiné à même le tissu, et souplesse (le tissu traîne un peu derrière le mouvement). */
-import { Color, DoubleSide, MeshDepthMaterial, MeshPhysicalMaterial, RGBADepthPacking, Vector3, type Material, type WebGLProgramParametersWithUniforms } from 'three';
+import { Color, DoubleSide, MeshDepthMaterial, MeshPhysicalMaterial, type MeshStandardMaterial, RGBADepthPacking, Vector3, type Material, type WebGLProgramParametersWithUniforms } from 'three';
 
-export type Motif = 'uni' | 'raies' | 'larges' | 'pois' | 'carreaux' | 'coeurs' | 'etoiles' | 'fleurs';
+import type { Motif } from '../../partage/garderobe';
+
 const MOTIFS: Motif[] = ['uni', 'raies', 'larges', 'pois', 'carreaux', 'coeurs', 'etoiles', 'fleurs'];
 /** Le retard du tissu, partagé par toute une pièce : décalage, torsion, et temps pour l'ondulation. */
 export interface Elan { traine: { value: Vector3 }; torsion: { value: number }; temps: { value: number }; remous: { value: number }; pop: { value: number } }
@@ -47,7 +48,7 @@ const PEINDRE = `
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), bord * .75);
   } }`;
 
-export interface Teinture { couleur: string; motif?: Motif; couleur2?: string; grain?: number }
+export interface Teinture { couleur: string; motif?: Motif; couleur2?: string; grain?: number; sur?: string }
 type Uniformes = Record<string, { value: unknown }>;
 
 export function matiere(source: Material, t: Teinture, elan: Elan): MeshPhysicalMaterial {
@@ -62,7 +63,7 @@ export function matiere(source: Material, t: Teinture, elan: Elan): MeshPhysical
   if (nom === 'hair') { m.roughness = 0.42; m.clearcoat = 0.25; m.clearcoatRoughness = 0.45; }
   if (nom === 'eyes' || nom === 'fix_dark') { m.clearcoat = 1; m.clearcoatRoughness = 0.05; }
   const u: Uniformes = {
-    uMotif: { value: nom === 'primary' ? MOTIFS.indexOf(t.motif ?? 'uni') : 0 }, uCouleur2: { value: new Color(t.couleur2 ?? '#ffffff') }, uGrain: { value: t.grain ?? 22 },
+    uMotif: { value: nom === (t.sur ?? 'primary') ? MOTIFS.indexOf(t.motif ?? 'uni') : 0 }, uCouleur2: { value: new Color(t.couleur2 ?? '#ffffff') }, uGrain: { value: t.grain ?? 22 },
     uDessous: { value: 0 }, uCouleurDessous: { value: new Color('#ffffff') }, uCligne: { value: 0 }, uOeil: { value: 0 }, uRentre: { value: 0 },
   };
   m.userData.u = u;
@@ -83,6 +84,21 @@ function assouplir(s: WebGLProgramParametersWithUniforms, e: Elan, u: Uniformes)
       transformed.y = mix(transformed.y, uOeil, uCligne);
       transformed -= normal * uRentre * smoothstep(.33, .38, position.y) * (1.0 - smoothstep(.54, .6, position.y)) * step(abs(position.x), .17);`)
     .replace('#include <skinning_vertex>', SOUPLE);
+}
+/** Objet peint : on tourne toute la palette, ou on le coule dans l'or. */
+export function repeindre(source: Material, vire = 0, or = false) {
+  const m = (source as MeshStandardMaterial).clone();
+  if (or) { m.color.set('#FFC23A'); m.metalness = 1; m.roughness = .28; m.metalnessMap = m.roughnessMap = null; m.map = null; m.envMapIntensity = 2.6; return m; }
+  const a = (vire * Math.PI) / 180;
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uVire = { value: a };
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uVire;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        { vec3 k = vec3(.57735); vec3 v = pow(max(diffuseColor.rgb, vec3(0.)), vec3(1./2.2)); float l = dot(v, vec3(.299,.587,.114));
+          v = v*cos(uVire) + cross(k, v)*sin(uVire) + k*dot(k, v)*(1.-cos(uVire)); v += l - dot(v, vec3(.299,.587,.114)); diffuseColor.rgb = pow(clamp(v, 0., 1.), vec3(2.2)); }`);
+  };
+  m.customProgramCacheKey = () => 'slimenage-vire';
+  return m;
 }
 /** L'ombre suit le tissu. */
 export function ombreSouple(elan: Elan) {

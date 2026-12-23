@@ -1,5 +1,6 @@
+import { collectionDe, habitDe, LOOK_DEPART, LOOK_ELLE, lookValide, HABITS, piecesDe, prixDuJour } from './garderobe';
 import type {
-  Action, Carte, Chapeau, Entree, Etat, Evenement, Humeur, Icone, Lot, Membre, ModeleCarte,
+  Action, Carte, Entree, Etat, Evenement, Humeur, Icone, Look, Lot, Membre, ModeleCarte,
   Rarete, Reglages, Scene, Tache, Teinte, Voeu,
 } from './types';
 
@@ -17,13 +18,6 @@ export const SLIMOJIS: { humeur: Humeur; nom: string; texte: string }[] = [
   { humeur: 'wow', nom: 'Waouh', texte: 'n’en revient pas' },
   { humeur: 'dodo', nom: 'Dodo', texte: 'est à plat' },
   { humeur: 'grr', nom: 'Ton tour', texte: 'te rappelle que c’est ton tour' },
-];
-export const CHAPEAUX: { id: Chapeau; nom: string; niveau: number }[] = [
-  { id: 'rien', nom: 'Goutte', niveau: 1 },
-  { id: 'pousse', nom: 'Pousse', niveau: 5 },
-  { id: 'toque', nom: 'Chef', niveau: 13 },
-  { id: 'cape', nom: 'Héros', niveau: 25 },
-  { id: 'couronne', nom: 'Roi', niveau: 40 },
 ];
 export const NOMS_RARETE: Record<Rarete, string> = {
   commune: 'Commune', rare: 'Rare', epique: 'Épique', legendaire: 'Légendaire',
@@ -76,8 +70,6 @@ export function niveauDe(xp: number) {
   while (reste >= xpPourMonter(niveau)) reste -= xpPourMonter(niveau++);
   return { niveau, acquis: reste, requis: xpPourMonter(niveau) };
 }
-export const chapeauDispo = (c: Chapeau, xp: number) =>
-  niveauDe(xp).niveau >= (CHAPEAUX.find((x) => x.id === c)?.niveau ?? Infinity);
 
 // ---- Frise du mois
 export interface Palier {
@@ -159,12 +151,13 @@ export function nouvelEtat(id: string, ctx: Omit<Contexte, 'moi'>): Etat {
   };
 }
 
-export function ajouterMembre(etat: Etat, nom: string, teinte: Teinte, ctx: Omit<Contexte, 'moi'>): Membre {
+export function ajouterMembre(etat: Etat, nom: string, teinte: Teinte, ctx: Omit<Contexte, 'moi'>, look: Look = LOOK_DEPART): Membre {
   if (etat.membres.length >= 2) throw new Refus('Vous êtes déjà deux dans cette maison.');
   if (etat.membres.some((m) => m.nom.toLowerCase() === texte(nom, 14, 'Le nom').toLowerCase()))
-    throw new Refus('Ce nom de slime est déjà pris.');
+    throw new Refus('Ce nom est déjà pris.');
   const membre: Membre = {
-    id: ctx.id(), nom: texte(nom, 14, 'Le nom'), teinte: parmi(teinte, TEINTES), chapeau: 'rien',
+    id: ctx.id(), nom: texte(nom, 14, 'Le nom'), teinte: parmi(teinte, TEINTES),
+    look: unLook(look), tenue: {}, habits: [], niveauVu: 1,
     xp: 0, bulles: 0, piochesGratuites: 1,
     serie: { jours: 0, record: 0, dernierJour: '' }, faites: {}, dernierGeste: ctx.maintenant,
   };
@@ -188,6 +181,11 @@ function entier(v: unknown, min: number, max: number, quoi: string) {
 function parmi<T>(v: T, liste: readonly T[]): T {
   if (!liste.includes(v)) throw new Refus('Choix inconnu.');
   return v;
+}
+function unLook(l: unknown): Look {
+  const look = lookValide(l);
+  if (!look) throw new Refus('Cette allure n’existe pas.');
+  return look;
 }
 function modeleValide(c: ModeleCarte): ModeleCarte {
   return {
@@ -229,6 +227,15 @@ export const enDort = (m: Membre, t: number) => joursEntre(m.dernierGeste, t) >=
 /** Remet à zéro ce qui dépend du jour et du mois. Renvoie true si quelque chose a changé. */
 export function rafraichir(etat: Etat, t: number): boolean {
   let change = false;
+  // Les parties commencées avant la boutique reçoivent une allure et les cadeaux des niveaux déjà passés.
+  etat.membres.forEach((m, i) => {
+    if (m.look) return;
+    const { niveau } = niveauDe(m.xp);
+    const habits = HABITS.filter((h) => h.niveau && h.niveau <= niveau).map((h) => h.id);
+    Object.assign(m, { look: { ...(i ? LOOK_ELLE : LOOK_DEPART) }, tenue: {}, habits, niveauVu: niveau });
+    delete (m as { chapeau?: unknown }).chapeau;
+    change = true;
+  });
   if (etat.jour.date !== dateDe(t)) {
     etat.jour = { date: dateDe(t), points: {}, gestes: {}, defi: false };
     change = true;
@@ -293,7 +300,6 @@ function verifierPaliers(etat: Etat, ctx: Contexte, evts: Evenement[]) {
 function gagner(etat: Etat, ctx: Contexte, m: Membre, geste: { nom: string; points: number; tache?: Tache }, evts: Evenement[]) {
   const deja = etat.jour.points[m.id] ?? 0;
   const points = Math.max(0, Math.min(geste.points, etat.reglages.plafond - deja));
-  const avantNiveau = niveauDe(m.xp).niveau;
   const aujourdhui = dateDe(ctx.maintenant);
 
   etat.jour.points[m.id] = deja + points;
@@ -328,13 +334,26 @@ function gagner(etat: Etat, ctx: Contexte, m: Membre, geste: { nom: string; poin
     evts.push({ type: 'defi' });
   }
   const { niveau } = niveauDe(m.xp);
-  if (niveau > avantNiveau) {
-    donnerBulles(m, BONUS_NIVEAU * (niveau - avantNiveau));
-    const gagne = CHAPEAUX.filter((c) => c.niveau > avantNiveau && c.niveau <= niveau).at(-1)?.id ?? null;
-    if (gagne) m.chapeau = gagne;
+  if (niveau > m.niveauVu) {
+    donnerBulles(m, BONUS_NIVEAU * (niveau - m.niveauVu));
+    const gagnes = HABITS.filter((h) => h.niveau && h.niveau > m.niveauVu && h.niveau <= niveau && !m.habits.includes(h.id));
+    m.niveauVu = niveau;
+    for (const h of gagnes) { m.habits.push(h.id); m.tenue[h.place] = h.id; }
     noter(etat, ctx, { membre: m.id, type: 'niveau', texte: `${m.nom} passe niveau ${niveau}` });
-    evts.push({ type: 'niveau', membre: m.id, niveau, chapeau: gagne });
+    evts.push({ type: 'niveau', membre: m.id, niveau, habits: gagnes.map((h) => h.id) });
   }
+}
+
+/** Range un habit dans l'armoire et ouvre le trésor si la collection est complète. */
+function ranger(etat: Etat, ctx: Contexte, m: Membre, id: string, evts: Evenement[]) {
+  m.habits.push(id);
+  const c = collectionDe(habitDe(id)!.collection);
+  if (!c) return;
+  const { pieces, tresor } = piecesDe(c.id);
+  if (!tresor || m.habits.includes(tresor.id) || !pieces.every((p) => m.habits.includes(p.id))) return;
+  m.habits.push(tresor.id);
+  noter(etat, ctx, { membre: m.id, type: 'habit', texte: `${m.nom} complète la collection « ${c.nom} »` });
+  evts.push({ type: 'collection', membre: m.id, id: c.id, tresor: tresor.id });
 }
 
 function payer(m: Membre, prix: number) {
@@ -394,7 +413,6 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
       if (moi.bulles < points) throw new Refus('Tu as déjà dépensé ces bulles.');
       moi.bulles -= points;
       moi.xp = Math.max(0, moi.xp - points);
-      if (!chapeauDispo(moi.chapeau, moi.xp)) moi.chapeau = CHAPEAUX.filter((c) => chapeauDispo(c.id, moi.xp)).at(-1)!.id;
       etat.jour.points[moi.id] = Math.max(0, (etat.jour.points[moi.id] ?? 0) - points);
       etat.jour.gestes[moi.id] = Math.max(0, (etat.jour.gestes[moi.id] ?? 0) - 1);
       etat.frise.points = Math.max(0, etat.frise.points - points);
@@ -499,7 +517,7 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
     case 'slimoji': {
       const s = SLIMOJIS.find((x) => x.humeur === action.humeur);
       if (!s) throw new Refus('Slimoji inconnu.');
-      if (!autre) throw new Refus('Invite d’abord l’autre slime.');
+      if (!autre) throw new Refus('Invite d’abord l’autre.');
       const dernier = etat.journal.find((e) => e.type === 'slimoji' && e.membre === moi.id);
       if (dernier && ctx.maintenant - dernier.quand < 3000) throw new Refus('Doucement, il est déjà parti.');
       noter(etat, ctx, { membre: moi.id, type: 'slimoji', texte: `${moi.nom} ${s.texte}`, humeur: s.humeur });
@@ -509,10 +527,35 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
     case 'membre.modifier': {
       const nom = action.nom === undefined ? moi.nom : texte(action.nom, 14, 'Le nom');
       const teinte = action.teinte === undefined ? moi.teinte : parmi(action.teinte, TEINTES);
-      const chapeau = action.chapeau === undefined ? moi.chapeau : action.chapeau;
-      if (autre && autre.nom.toLowerCase() === nom.toLowerCase()) throw new Refus('Ce nom de slime est déjà pris.');
-      if (!chapeauDispo(chapeau, moi.xp)) throw new Refus('Pas encore débloqué.');
-      Object.assign(moi, { nom, teinte, chapeau });
+      const look = action.look === undefined ? moi.look : unLook(action.look);
+      if (autre && autre.nom.toLowerCase() === nom.toLowerCase()) throw new Refus('Ce nom est déjà pris.');
+      Object.assign(moi, { nom, teinte, look });
+      break;
+    }
+    case 'habit.acheter': {
+      const h = habitDe(action.id);
+      if (!h) throw new Refus('Cet habit n’existe pas.');
+      if (h.niveau) throw new Refus(`Cet habit s’offre au niveau ${h.niveau}.`);
+      if (h.tresor) throw new Refus('C’est un trésor : complète la collection pour le gagner.');
+      if (action.cadeau && !autre) throw new Refus('Il n’y a encore personne à qui l’offrir.');
+      const pour = action.cadeau ? autre! : moi;
+      if (pour.habits.includes(h.id)) throw new Refus(action.cadeau ? `${pour.nom} l’a déjà.` : 'Tu l’as déjà.');
+      payer(moi, prixDuJour(h, etat.id, dateDe(ctx.maintenant)));
+      if (action.cadeau) {
+        noter(etat, ctx, { membre: moi.id, type: 'habit', texte: `${moi.nom} offre « ${h.nom} » à ${pour.nom}` });
+        evts.push({ type: 'habitOffert', de: moi.id, a: pour.id, id: h.id });
+      } else {
+        moi.tenue[h.place] = h.id;
+        evts.push({ type: 'habit', membre: moi.id, id: h.id });
+      }
+      ranger(etat, ctx, pour, h.id, evts);
+      break;
+    }
+    case 'habit.porter': {
+      if (action.id === null) { delete moi.tenue[action.place]; break; }
+      const h = habitDe(action.id);
+      if (!h || !moi.habits.includes(h.id)) throw new Refus('Cet habit n’est pas dans ton armoire.');
+      moi.tenue[h.place] = h.id;
       break;
     }
     case 'reglages.modifier': {

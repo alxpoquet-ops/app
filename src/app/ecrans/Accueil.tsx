@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
+import { vitrine } from '../../partage/garderobe';
 import { dateDe, echeance, niveauDe } from '../../partage/regles';
-import type { Membre, Tache, Vue } from '../../partage/types';
+import type { Tache, Vue } from '../../partage/types';
+import { acteurDe, Scene, Vignette } from '../Bonhommes';
 import { Bulle, Ic, Slime, Tuile } from '../dessin';
 import { coque } from '../telephone';
 import { SERVEUR } from '../wordpress';
@@ -30,7 +32,7 @@ export function Inviter({ vue }: { vue: Vue }) {
   });
   return (
     <section class="bloc jaune pile">
-      <h2>Invite l’autre slime</h2>
+      <h2>Invite ta moitié</h2>
       <p>{SERVEUR ? 'Envoie-lui l’appli et ce code. Il est' : 'Envoie-lui ce lien. Il est'} valable 7 jours et ne sert qu’une fois.</p>
       {code
         ? <><div class="code-grand">{code}</div><button type="button" class="bouton bleu" disabled={occupe} onClick={partager}><Ic n="partager" />Envoyer l’invitation</button></>
@@ -39,15 +41,10 @@ export function Inviter({ vue }: { vue: Vue }) {
   );
 }
 
-function Habitant({ vue, m, classe }: { vue: Vue; m: Membre; classe: string }) {
-  const moi = m.id === vue.moi;
-  const corps = (
-    <>
-      <span class="plaque">{vue.presents.includes(m.id) && <i class="present" title="En ligne" />}{m.nom} <em style={{ color: moi ? '#2F6BE0' : '#B83A2D' }}>niv. {niveauDe(m.xp).niveau}</em></span>
-      <Slime teinte={m.teinte} chapeau={m.chapeau} humeur={humeurDe(vue, m)} taille={138} vivant />
-    </>
-  );
-  return <a class={`habitant ${classe}`} href={moi ? '#/slime' : '#/duo'}>{corps}</a>;
+/** L'humeur envoyée récemment, dans une bulle au-dessus de la tête. */
+export function Humeurs({ vue }: { vue: Vue }) {
+  const l = [...vue.membres].sort((a) => (a.id === vue.moi ? -1 : 1));
+  return <>{l.map((m, i) => { const h = humeurDe(vue, m); return h !== 'joie' && <span key={m.id} class={`humeur ${l.length < 2 ? '' : i ? 'd' : 'g'}`}><Slime teinte={m.teinte} humeur={h} taille={34} /></span>; })}</>;
 }
 
 export function LigneTache({ vue, tache }: { vue: Vue; tache: Tache }) {
@@ -81,28 +78,25 @@ export function Accueil({ vue }: { vue: Vue }) {
   // D'abord ce qui reste, les plus en retard puis les plus rapides ; ensuite ce qui est fait.
   const afaire = duJour.filter((x) => !cejour(x)).sort((a, b) => Math.min(0, echeance(a, t)!) - Math.min(0, echeance(b, t)!) || a.points - b.points);
   const faites = duJour.filter(cejour).sort((a, b) => b.dernier!.quand - a.dernier!.quand);
+  const dernier = vue.journal.find((e) => e.type === 'tache' && vue.maintenant - e.quand < 20_000);
   const montre = [...afaire.slice(0, 5), ...faites];
 
   return (
     <>
       <section class="salon" aria-label="Le salon">
-        <svg aria-hidden="true" viewBox="0 0 390 352" preserveAspectRatio="xMidYMax slice">
-          <rect x="-300" y="246" width="1000" height="106" fill="#F2B878" />
-          <path d="M-300 282H700M-300 318H700M70 246V282M230 246V282M330 282V318M140 282V318M60 318V352M260 318V352" stroke="#DD9C58" stroke-width="3" />
-          <rect x="-300" y="238" width="1000" height="10" fill="#fff" />
-          <rect x="246" y="84" width="104" height="104" rx="10" fill="#fff" /><rect x="255" y="93" width="86" height="86" rx="4" fill="#7CC5EE" />
-          <circle cx="318" cy="116" r="12" fill="#FFE08A" /><path d="M255 179V160C272 146 288 150 300 162C314 150 330 152 341 160V179Z" fill="#6DD88C" /><path d="M298 93V179M255 136H341" stroke="#fff" stroke-width="6" />
-          <rect x="26" y="150" width="96" height="92" rx="12" fill="#fff" /><rect x="26" y="150" width="96" height="20" rx="8" fill="#D9E4F2" /><circle cx="74" cy="206" r="27" fill="#D9E4F2" /><circle cx="74" cy="206" r="20" fill="#5B9BFF" /><path d="M56 208Q65 200 74 208T92 208V214A20 20 0 0 1 56 214Z" fill="#A9CCFF" /><circle cx="108" cy="160" r="4" fill="#E5484D" />
-          <ellipse cx="195" cy="318" rx="176" ry="26" fill="#FF8A7A" /><ellipse cx="195" cy="316" rx="150" ry="19" fill="#FFC2B8" />
-        </svg>
+        <Scene decor="salon" nom="Vos personnages au salon" humeur={dernier ? { n: dernier.id, cle: dernier.membre ?? undefined, geste: 'jump' } : undefined}
+          acteurs={autre ? [acteurDe(moi, { x: -.42, ry: .16, cote: -1, dort: humeurDe(vue, moi) === 'dodo' }), acteurDe(autre, { x: .42, ry: -.16, dort: humeurDe(vue, autre) === 'dodo' })] : [acteurDe(moi, { dort: humeurDe(vue, moi) === 'dodo' })]} />
+        <Humeurs vue={vue} />
         <div class="salon-haut">
           <h1>Sliménage</h1>
           {moi.serie.jours > 1 && <span class="pastille flamme" aria-label={`${moi.serie.jours} jours de suite`}><Ic n="flamme" t={20} />{moi.serie.jours} j</span>}
           <span class="pastille" aria-label={`${moi.bulles} bulles`}><Bulle />{moi.bulles}</span>
           <a class="rond" href="#/maison" aria-label="La maison et les réglages"><Ic n="reglage" /></a>
         </div>
-        <Habitant vue={vue} m={moi} classe={autre ? 'g' : 'seul'} />
-        {autre && <Habitant vue={vue} m={autre} classe="d" />}
+        <div class="plaques">
+          <a class="plaque habitant g" href="#/moi">{moi.nom} <em style={{ color: '#2F6BE0' }}>niv. {niveau}</em></a>
+          {autre && <a class="plaque habitant d" href="#/duo">{vue.presents.includes(autre.id) && <i class="present" title="En ligne" />}{autre.nom} <em style={{ color: '#B83A2D' }}>niv. {niveauDe(autre.xp).niveau}</em></a>}
+        </div>
       </section>
       <main class="page collee">
         <div>
@@ -111,6 +105,11 @@ export function Accueil({ vue }: { vue: Vue }) {
         </div>
         {!autre && <Inviter vue={vue} />}
         <DemandeAccord vue={vue} />
+        <a class="bloc rangee porte-boutique" href="#/boutique">
+          <Tuile n="linge" fond="#FFC2B8" />
+          <span class="grandit"><b>La boutique</b><small>Trois petits prix aujourd’hui</small></span>
+          <span class="eventail">{vitrine(vue.id, dateDe(t)).map((h) => <Vignette key={h.id} id={h.id} t={42} />)}</span>
+        </a>
         <a class="bloc nuit rangee" href="#/frise">
           <Tuile n="cadeau" fond="#FFC83D" />
           <span class="grandit"><b>Coffre du mois</b><small>{reste > 0 ? `Encore ${reste} points à deux` : 'Ouvert ! Bravo à vous deux'}</small></span>

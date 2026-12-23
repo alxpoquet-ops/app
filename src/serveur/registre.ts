@@ -12,7 +12,7 @@ export class Registre extends DurableObject<Env> {
   async reserver(maison: string): Promise<Resultat<{}>> {
     const maisons = (await this.ctx.storage.get<string[]>('maisons')) ?? [];
     if (maisons.length >= Number(this.env.MAISONS_MAX ?? 1))
-      return { ok: false, refus: 'La maison existe déjà. Demande un code d’invitation à l’autre slime.' };
+      return { ok: false, refus: 'La maison existe déjà. Demande un code d’invitation à l’autre joueur.' };
     await this.ctx.storage.put('maisons', [...maisons, maison]);
     return { ok: true };
   }

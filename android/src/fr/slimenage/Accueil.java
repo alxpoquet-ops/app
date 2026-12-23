@@ -67,7 +67,7 @@ public class Accueil extends Activity {
     private WebResourceResponse fichier(String chemin) {
         String p = chemin == null || chemin.equals("/") ? "/index.html" : chemin;
         String type = p.endsWith(".html") ? "text/html" : p.endsWith(".js") ? "text/javascript" : p.endsWith(".css") ? "text/css"
-            : p.endsWith(".png") ? "image/png" : p.endsWith(".woff2") ? "font/woff2" : p.endsWith(".woff") ? "font/woff" : "application/octet-stream";
+            : p.endsWith(".png") ? "image/png" : p.endsWith(".webp") ? "image/webp" : p.endsWith(".glb") ? "model/gltf-binary" : p.endsWith(".woff2") ? "font/woff2" : p.endsWith(".woff") ? "font/woff" : "application/octet-stream";
         try {
             InputStream s = getAssets().open("app" + p);
             Map<String, String> h = new HashMap<>();

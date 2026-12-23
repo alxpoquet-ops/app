@@ -65,13 +65,13 @@ export function Cartes({ vue }: { vue: Vue }) {
       <div class="album">
         {listes[onglet].map((x) => {
           const p = porteur(vue, x);
-          return <button type="button" key={x.id} class={vivante(x) ? '' : 'passee'} onClick={() => setOuverte(x.id)}><CarteVue carte={x} teinte={p.teinte} chapeau={p.chapeau} note={noteDe(vue, x)} /></button>;
+          return <button type="button" key={x.id} class={vivante(x) ? '' : 'passee'} onClick={() => setOuverte(x.id)}><CarteVue carte={x} m={p} note={noteDe(vue, x)} /></button>;
         })}
       </div>
       {!listes[onglet].length && <p class="vide">{onglet === 'moi' ? 'Pas encore de carte. Tente la Pioche !' : 'Rien ici pour l’instant.'}</p>}
       {c && (
         <Panneau titre={c.titre} fermer={() => setOuverte(null)}>
-          <div class="centre"><CarteVue carte={c} teinte={porteur(vue, c).teinte} chapeau={porteur(vue, c).chapeau} note={`${noteDe(vue, c)}.`} grande /></div>
+          <div class="centre"><CarteVue carte={c} m={porteur(vue, c)} note={`${noteDe(vue, c)}.`} grande /></div>
           {vivante(c) && c.statut === 'active' && (!c.proprietaire || c.proprietaire === vue.moi) && (
             <div class="pile">
               <button type="button" class="bouton" disabled={occupe} onClick={() => jouer('carte.utiliser')}>Utiliser maintenant</button>
@@ -105,8 +105,8 @@ export function Pioche({ vue }: { vue: Vue }) {
       <div class="paquet">
         <i /><i />
         {tiree
-          ? <div class="retourne" key={tiree.id}><CarteVue carte={tiree} teinte={moi.teinte} chapeau={moi.chapeau} /></div>
-          : <button type="button" class={`dos ${occupe ? 'secoue' : ''}`} disabled={occupe || manque > 0 || !total} onClick={tirer}><Slime teinte="lune" humeur="wow" chapeau="couronne" taille={108} />Mystère</button>}
+          ? <div class="retourne" key={tiree.id}><CarteVue carte={tiree} m={moi} /></div>
+          : <button type="button" class={`dos ${occupe ? 'secoue' : ''}`} disabled={occupe || manque > 0 || !total} onClick={tirer}><Slime teinte="lune" humeur="wow" couronne taille={108} />Mystère</button>}
       </div>
       <button type="button" class="bouton" disabled={occupe || manque > 0 || !total} onClick={tirer}>
         {!total ? 'Paquet vide jusqu’au 1er' : moi.piochesGratuites ? `Pioche gratuite (${moi.piochesGratuites})` : manque > 0 ? <>Encore {manque}<Bulle t={22} /></> : <>{tiree ? 'Repiocher' : 'Piocher'}, {prix}<Bulle t={22} /></>}
@@ -129,7 +129,7 @@ function NouvelleCarte({ vue, fermer }: { vue: Vue; fermer: () => void }) {
   return (
     <Panneau titre="Nouvelle carte" fermer={fermer}>
       <form class="pile" onSubmit={(e) => { e.preventDefault(); void lancer(async () => { if (await agir({ type: 'paquet.ajouter', carte: c, nombre })) fermer(); }); }}>
-        <div class="centre"><CarteVue carte={{ ...c, titre: c.titre || 'Ta carte', detail: c.detail || '…' }} teinte={moi.teinte} chapeau={moi.chapeau} /></div>
+        <div class="centre"><CarteVue carte={{ ...c, titre: c.titre || 'Ta carte', detail: c.detail || '…' }} m={moi} /></div>
         <label for="ctitre">Titre</label>
         <input id="ctitre" class="champ" maxLength={28} value={c.titre} placeholder="Bowling" onInput={(e) => maj({ titre: e.currentTarget.value })} />
         <label for="cdetail">Détail</label>

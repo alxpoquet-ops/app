@@ -1,6 +1,7 @@
 import type { JSX } from 'preact';
 import { NOMS_RARETE } from '../partage/regles';
-import type { Carte, Chapeau, Humeur, ModeleCarte, Scene, Teinte } from '../partage/types';
+import type { Carte, Humeur, Membre, ModeleCarte, Scene, Teinte } from '../partage/types';
+import { Portrait } from './Bonhommes';
 
 const TRACES = {
   maison: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -70,25 +71,23 @@ const COULEURS: Record<Teinte | 'lune', [string, string, string, string]> = {
   vert: ['#6DD88C', '#2E9E57', '#BDF2CC', '#F39AB4'],
   lune: ['#C6D3E8', '#8FA1C2', '#E8EFF9', '#E3A9BC'],
 };
-export const couleurDe = (t: Teinte) => COULEURS[t][0];
 
+/** Le slime ne sert plus que d'autocollant : les slimojis et le Génie. */
 interface SlimeProps {
-  teinte: Teinte | 'lune'; humeur?: Humeur; chapeau?: Chapeau; taille?: number | string; vivant?: boolean; class?: string;
+  teinte: Teinte | 'lune'; humeur?: Humeur; couronne?: boolean; taille?: number | string; vivant?: boolean; class?: string;
 }
-export function Slime({ teinte, humeur = 'joie', chapeau = 'rien', taille = 100, vivant, class: k = '' }: SlimeProps) {
+export function Slime({ teinte, humeur = 'joie', couronne, taille = 100, vivant, class: k = '' }: SlimeProps) {
   const c = COULEURS[teinte];
   const si = (b: boolean) => (b ? 1 : 0);
   const o = {
     oEyes: si(['joie', 'clin', 'grr', 'wow'].includes(humeur)), oEyeR: si(['joie', 'grr', 'wow'].includes(humeur)),
     oWink: si(humeur === 'clin'), oLove: si(humeur === 'love'), oSleep: si(humeur === 'dodo'), oGrr: si(humeur === 'grr'),
     oSmile: si(['joie', 'clin', 'love'].includes(humeur)), oWow: si(humeur === 'wow'), oFrown: si(humeur === 'grr'),
-    oPousse: si(chapeau === 'pousse'), oToque: si(chapeau === 'toque' || chapeau === 'cape'),
-    oCouronne: si(chapeau === 'couronne'), oCape: si(chapeau === 'cape' || chapeau === 'couronne'),
+    oCouronne: si(!!couronne),
   };
   return (
     <span class={`slime ${vivant ? 'vivant' : ''} ${k}`} style={{ width: px(taille), height: px(taille) }}>
       <svg aria-hidden="true" viewBox="0 -34 200 200" class="slime-svg">
-      <path d="M42 70 C10 100 6 140 14 158 L186 158 C194 140 190 100 158 70 Z" fill="#E5484D" opacity={o.oCape}/>
       <path d="M18 128 C18 66 54 28 100 28 C146 28 182 66 182 128 C182 140 190 146 186 153 C182 161 150 160 100 160 C50 160 18 161 14 153 C10 146 18 140 18 128 Z" fill={c[0]}/>
       <path d="M18 128 C18 140 10 146 14 153 C18 161 50 160 100 160 C150 160 182 161 186 153 C190 146 182 140 182 128 C176 143 150 147 100 147 C50 147 24 143 18 128 Z" fill={c[1]}/>
       <ellipse cx="62" cy="62" rx="17" ry="9" transform="rotate(-42 62 62)" fill="#FFFFFF" opacity="0.75"/>
@@ -105,8 +104,6 @@ export function Slime({ teinte, humeur = 'joie', chapeau = 'rien', taille = 100,
       <ellipse cx="100" cy="121" rx="8" ry="10" fill="#7A1F3D" stroke="#1F2547" stroke-width="5" opacity={o.oWow}/>
       <path d="M88 123 Q100 113 112 123" fill="none" stroke="#1F2547" stroke-width="5.5" stroke-linecap="round" opacity={o.oFrown}/>
       <path d="M92 118 Q100 124 108 118" fill="none" stroke="#1F2547" stroke-width="5" stroke-linecap="round" opacity={o.oSleep}/>
-      <g opacity={o.oPousse}><path d="M100 30 C100 18 99 12 100 4" stroke="#2E8B57" stroke-width="6" stroke-linecap="round" fill="none"/><path d="M100 8 C84 8 74 -2 72 -14 C88 -16 100 -8 100 8 Z" fill="#4CC47A"/><path d="M100 8 C116 8 126 -2 128 -14 C112 -16 100 -8 100 8 Z" fill="#35A862"/></g>
-      <g opacity={o.oToque}><path d="M68 34 C50 26 56 -2 78 0 C84 -22 116 -22 122 0 C144 -2 150 26 132 34 Z" fill="#FFFFFF" stroke="#C9D5E6" stroke-width="3"/><path d="M67 28 H133 V44 Q100 34 67 44 Z" fill="#E5484D"/></g>
       <g opacity={o.oCouronne}><path d="M64 38 L58 -4 L82 14 L100 -14 L118 14 L142 -4 L136 38 Q100 28 64 38 Z" fill="#FFC83D" stroke="#D6960A" stroke-width="4" stroke-linejoin="round"/><circle cx="100" cy="20" r="6" fill="#E5484D"/><circle cx="78" cy="24" r="4" fill="#2F6BE0"/><circle cx="122" cy="24" r="4" fill="#2F6BE0"/></g>
       </svg>
     </span>
@@ -124,17 +121,16 @@ const DECORS: Record<Scene, [string, string]> = {
   joker: ['#BDF2CC', '<rect y="100" width="200" height="30" fill="#4CC47A"/><path d="M168 10L150 66" stroke="#8A5A2B" stroke-width="7" stroke-linecap="round"/><path d="M136 60L166 70L160 102H112Z" fill="#FFC83D"/><path d="M134 72L126 100M146 76L142 100" stroke="#D6960A" stroke-width="4"/>'],
 };
 
-export function CarteVue({ carte, teinte, chapeau, humeur, note, grande }: {
-  carte: ModeleCarte | Carte; teinte: Teinte; chapeau: Chapeau; humeur?: Humeur; note?: string; grande?: boolean;
+export function CarteVue({ carte, m, note, grande }: {
+  carte: ModeleCarte | Carte; m: Membre; note?: string; grande?: boolean;
 }) {
   const [fond, art] = DECORS[carte.scene];
-  const humeurs: Partial<Record<Scene, Humeur>> = { resto: 'love', lit: 'dodo', film: 'wow', joker: 'clin' };
   return (
     <span class={`carte ${carte.rarete} ${grande ? 'grande' : ''}`}>
       <span class="carte-dedans">
         <span class="carte-image" style={{ background: fond }}>
           <svg aria-hidden="true" viewBox="0 0 200 130" preserveAspectRatio="xMidYMax slice" dangerouslySetInnerHTML={{ __html: art }} />
-          <Slime teinte={teinte} chapeau={chapeau} humeur={humeur ?? humeurs[carte.scene] ?? 'joie'} taille="46%" class="carte-slime" />
+          <Portrait m={m} taille="50%" dort={carte.scene === 'lit'} class="carte-perso" />
         </span>
         <span class="carte-texte">
           <strong>{carte.titre}</strong>
@@ -160,7 +156,7 @@ export function Genie({ taille, humeur = 'clin', tourne }: { taille: number; hum
           <circle cx="128" cy="72" r="4" fill="#8FD3F7" /><circle cx="74" cy="158" r="5" fill="#8FD3F7" />
         </g>
       </svg>
-      <Slime teinte="jaune" chapeau="couronne" humeur={humeur} taille="50%" class="genie-slime" />
+      <Slime teinte="jaune" couronne humeur={humeur} taille="50%" class="genie-slime" />
     </span>
   );
 }

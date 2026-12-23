@@ -99,7 +99,7 @@ async function traiter(chemin: string, c: any): Promise<any> {
   switch (chemin) {
     case 'maison': {
       const e = nouvelEtat(idNeuf(), ctx);
-      ajouterMembre(e, c.nom, c.teinte as Teinte, ctx);
+      ajouterMembre(e, c.nom, c.teinte as Teinte, ctx, c.look);
       return envoyer('creer', { cle: CLE, doc: JSON.stringify(e) });
     }
     case 'code': return envoyer('entrer', { code: c.code, sonde: true });
@@ -108,7 +108,7 @@ async function traiter(chemin: string, c: any): Promise<any> {
       if (!s.ok || s.reconnexion) return s.ok ? envoyer('entrer', { code: c.code }) : s;
       for (let essai = 0; essai < 6; essai++) {
         const e = JSON.parse(s.doc) as Etat;
-        const m = ajouterMembre(e, c.nom, c.teinte as Teinte, ctx);
+        const m = ajouterMembre(e, c.nom, c.teinte as Teinte, ctx, c.look);
         const evts: Evenement[] = [{ type: 'arrivee', membre: m.id }];
         s = await envoyer('entrer', { code: c.code, v: s.v, doc: JSON.stringify(e), evts, annonces: annonces(e, evts) });
         if (!s.conflit) return s;

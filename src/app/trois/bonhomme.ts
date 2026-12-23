@@ -5,10 +5,10 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import { elanNeuf, matiere, ombreSouple, type Elan, type Motif } from './matiere';
+import type { Piece } from '../../partage/garderobe';
+import { elanNeuf, matiere, ombreSouple, repeindre, type Elan } from './matiere';
 
-export type Case = 'top' | 'bottom' | 'shoes' | 'hat' | 'back' | 'handR' | 'handL' | 'face';
-export interface Piece { f: string; c?: Partial<Record<string, string>>; motif?: Motif; couleur2?: string; grain?: number }
+export type Case = 'top' | 'bottom' | 'shoes' | 'hat' | 'back' | 'handR' | 'handL' | 'face' | 'pet';
 export interface Allure {
   corps: 'classic' | 'chubby' | 'slim'; tete: string; coiffure: string | null; barbe?: string | null;
   peau: string; cheveux: string; yeux: string; dessous: 1 | 2; couleurDessous: string;
@@ -24,20 +24,37 @@ export function charger(f: string) {
   return p;
 }
 
-/** Objets entiers (pas découpés pour le squelette) : où les poser sur la tête ou dans la main. */
-interface Pose { os: string; p: [number, number, number]; r?: [number, number, number]; e: number; droit?: boolean }
+type Point = [number, number, number];
+/** Objets entiers (pas découpés pour le squelette) : où les poser sur la tête ou dans la main. `g` est l'endroit de l'objet que la main serre. */
+interface Pose { os: string; p: Point; r?: Point; e: number; s?: Point; droit?: boolean; g?: Point }
+const main = (cote: 'L' | 'R', e: number, g: Point, r?: Point, p: Point = [0, 0, .025]): Pose => ({ os: `hand.${cote}`, p, r, e, droit: true, g });
 export const POSES: Record<string, Pose> = {
   'baseball-cap': { os: 'head', p: [0, .205, .02], r: [-.06, 0, 0], e: 3.15 }, 'bucket-hat': { os: 'head', p: [0, .235, -.015], r: [-.16, 0, 0], e: 2.6 },
   'party-hat': { os: 'head', p: [.03, .385, .02], r: [.05, 0, -.14], e: 1.7 }, 'santa-hat': { os: 'head', p: [.022, .2, -.02], r: [-.16, 0, 0], e: 2.4 },
   'top-hat': { os: 'head', p: [.02, .31, -.01], r: [-.1, 0, -.1], e: 2 }, 'straw-hat': { os: 'head', p: [0, .24, -.02], r: [-.14, 0, 0], e: 2.35 },
   'cowboy-hat': { os: 'head', p: [0, .25, -.02], r: [-.12, 0, 0], e: 2.4 }, 'graduation-cap': { os: 'head', p: [0, .27, -.01], r: [-.08, 0, 0], e: 2.5 },
-  'hair-bow': { os: 'head', p: [.15, .37, .09], r: [.95, .1, -.45], e: 2.7 }, sunglasses: { os: 'head', p: [0, .13, .035], e: 3.15 },
+  'hair-bow': { os: 'head', p: [.15, .37, .09], r: [.95, .1, -.45], e: 2.7 }, sunglasses: { os: 'head', p: [0, .115, .055], e: 2.55 },
   'hard-hat': { os: 'head', p: [0, .215, -.03], r: [-.08, 0, 0], e: 2.25 }, tiara: { os: 'head', p: [0, .36, .05], r: [-.1, 0, 0], e: 3.4 },
   broom: { os: 'hand.R', p: [0, -.24, .03], e: .56, droit: true }, mop: { os: 'hand.R', p: [0, -.24, .03], e: .54, droit: true },
   balloon: { os: 'hand.L', p: [0, 0, .02], e: .42, droit: true }, umbrella: { os: 'hand.R', p: [0, -.05, .02], e: .8, droit: true }, 'teddy-bear': { os: 'hand.L', p: [.03, -.2, .02], e: .75, droit: true },
 };
-const CHEVEUX_CACHES = new Set(['hat_knight', 'hat_space']);
-const CASES_LIBRES = new Set(['hair-bow', 'tiara', 'party-hat']);
+Object.assign(POSES, {
+  fedora: { os: 'head', p: [0, .245, -.015], r: [-.12, 0, 0], e: 2.3 }, headphones: { os: 'head', p: [0, -.02, .0], e: 2.35, s: [1.04, 1.08, 1] }, 'witch-hat': { os: 'head', p: [0, .25, -.02], r: [-.14, 0, 0], e: 1.6 },
+  'viking-helmet': { os: 'head', p: [0, .19, -.02], r: [-.08, 0, 0], e: 1.9 }, 'miner-helmet-lamp': { os: 'head', p: [0, .22, .02], r: [-.1, 0, 0], e: 1.75 }, 'diving-helmet': { os: 'head', p: [0, -.245, .0], e: 1.52 },
+  'safety-goggles': { os: 'head', p: [0, .105, .03], e: 2.25 },
+  plunger: main('L', .75, [0, .4, 0]), 'spray-bottle': main('L', .95, [0, .12, 0]), 'rolling-pin': main('R', .9, [-.15, .03, 0], [0, 0, 1.35]), 'heart-shaped-cake': main('L', .85, [0, .0, 0], [0, 0, 0], [.02, .02, .06]),
+  lollipop: main('R', 1.9, [.08, .01, .02], [Math.PI / 2, -1.45, 0]), 'candy-cane': main('R', 2.2, [-.03, .005, .0], [Math.PI / 2, 1.45, 0]), 'cotton-candy': main('L', 1.05, [0, .07, 0]), popcorn: main('L', .85, [0, .08, 0]),
+  donut: main('L', 2.4, [0, .0, .045], [Math.PI / 2 - .2, 0, 0]), 'bubble-tea': main('L', 1, [0, .08, 0]), 'hot-cocoa-mug': main('L', 1.3, [0, .05, 0]), trumpet: main('R', .95, [-.05, .06, 0], [0, -1.2, 0]),
+  'acoustic-guitar': main('L', .62, [0, .62, .02], [0, 0, .55], [0, .02, .06]), trophy: main('R', .9, [0, .1, 0]), 'gift-box': main('L', .85, [0, .02, 0], [0, .4, 0], [.02, .0, .07]), 'game-controller': main('L', 1.7, [.06, .02, 0], [1.1, 0, 0]),
+  'tennis-racket': main('R', .85, [-.25, .02, -.09], [Math.PI / 2, 1.5, 0]), 'witch-broom': main('R', .58, [-.1, .16, 0], [0, 0, 1.45]), 'heart-balloon-bunch': main('L', .5, [0, 0, 0]),
+} satisfies Record<string, Pose>);
+/** Compagnons : hauteur à l'écran, et ce qui flotte au lieu de marcher. */
+const COMPAGNONS: Record<string, { h: number; vol?: number; ry?: number }> = {
+  'robot-vacuum': { h: .11 }, 'cute-snail': { h: .3, ry: -.6 }, 'cute-butterfly': { h: .4 }, 'cute-mouse': { h: .3 }, 'cute-love-heart': { h: .3, vol: .5 }, axolotl: { h: .26 }, 'cute-parrot': { h: .62 }, 'baby-dragon': { h: .5 }, unicorn: { h: .72, ry: .7 },
+  snowman: { h: .62 }, 'cute-hamster': { h: .27 }, 'cute-turtle': { h: .24, ry: .5 }, 'cute-hedgehog': { h: .28 }, 'cute-owl': { h: .42 }, 'cute-bee': { h: .24, vol: .55 }, 'cute-deer': { h: .55, ry: .6 }, 'cute-bear': { h: .55 }, 'cute-sheep': { h: .42, ry: .6 }, 'cute-pig': { h: .36, ry: .6 }, slime: { h: .3 },
+};
+const CHEVEUX_CACHES = new Set(['hat_knight', 'hat_space', 'diving-helmet']);
+const CASES_LIBRES = new Set(['hair-bow', 'tiara', 'party-hat', 'headphones']);
 
 interface Porte { groupe: Object3D; mailles: Mesh[]; elan: Elan | null; age: number; taille: number }
 /** Ressort amorti : la pointe d'une mèche ou d'une jupe court après son point d'attache. */
@@ -66,10 +83,15 @@ export class Bonhomme {
   private reste = Infinity;
   private saut = 9;
   allure!: Allure;
+  /** Les yeux restent fermés. */
+  dort = false;
+  /** De quel côté marche le compagnon. */
+  cote: 1 | -1 = 1;
+  private balancier = 0;
   tenue: Tenue = {};
 
-  static async creer(allure: Allure, tenue: Tenue = {}) {
-    const b = new Bonhomme();
+  static async creer(allure: Allure, tenue: Tenue = {}, cote: 1 | -1 = 1) {
+    const b = new Bonhomme(); b.cote = cote;
     const [sq, an] = await Promise.all([charger('pieces/skeleton'), charger('pieces/animations')]);
     const rig = clone(sq.scene);
     b.groupe.add(rig);
@@ -108,9 +130,9 @@ export class Bonhomme {
       const cle = `${c}|${JSON.stringify(p)}|${JSON.stringify(allure)}|${c === 'body' && !!tenue.top}`;
       return [cle, this.portes.get(cle) ?? await this.fabriquer(c, p)] as const;
     }));
-    if (n !== this.demande) return;
+    if (n !== this.demande) { for (const [cle, p] of faits) if (this.portes.get(cle) !== p) jeter(p); return; }
     const garde = new Map(faits);
-    for (const [cle, p] of this.portes) if (!garde.has(cle)) p.groupe.removeFromParent();
+    for (const [cle, p] of this.portes) if (!garde.has(cle)) jeter(p);
     this.portes = garde;
     const premiere = !this.groupe.userData.vetu; this.groupe.userData.vetu = true;
     for (const [, p] of faits) if (!p.groupe.parent) p.age = premiere ? 9 : 0;
@@ -120,17 +142,17 @@ export class Bonhomme {
 
   private async fabriquer(c: string, p: Piece): Promise<Porte> {
     const a = this.allure;
+    if (c === 'pet') return this.compagnon(p);
     const pose = POSES[p.f];
     if (pose) {
       const { scene } = await charger(`objets/${p.f}`);
-      const o = scene.clone(true); const g = new Group();
-      g.add(o); g.userData.os = pose.os;
-      g.position.set(...pose.p); g.rotation.set(...(pose.r ?? [0, 0, 0])); g.scale.setScalar(pose.e);
+      const o = objet(scene, p); const g = new Group();
+      g.add(o); if (pose.g) o.position.set(-pose.g[0], -pose.g[1], -pose.g[2]); g.userData.os = pose.os;
+      g.position.set(...pose.p); g.rotation.set(...(pose.r ?? [0, 0, 0])); g.scale.setScalar(pose.e); if (pose.s) o.scale.multiply(new Vector3(...pose.s));
       if (pose.droit) { // redressé par rapport à la main au repos, puis tenu dans le creux de la paume
         const q = this.repos.get(nomOs(pose.os))!.clone().invert();
         g.quaternion.premultiply(q); g.position.applyQuaternion(q).add(new Vector3(0, .055, 0));
       }
-      o.traverse((m) => { if (m instanceof Mesh) { m.castShadow = m.receiveShadow = true; } });
       return { groupe: g, mailles: [], elan: null, age: 0, taille: pose.e };
     }
     const { scene } = await charger(`pieces/${p.f}`);
@@ -141,8 +163,8 @@ export class Bonhomme {
       if (!(o instanceof SkinnedMesh)) return;
       souplesse(o, p.f);
       const src = o.material as MeshStandardMaterial;
-      const couleur = src.name === 'skin' ? a.peau : src.name === 'hair' ? a.cheveux : src.name === 'eyes' ? a.yeux : p.c?.[src.name] ?? `#${src.color.getHexString()}`;
-      const mat = matiere(src, { couleur: c === 'body' && src.name === 'secondary' ? a.couleurDessous : couleur, motif: p.motif, couleur2: p.couleur2, grain: p.grain }, elan);
+      const couleur = src.name === 'skin' ? a.peau : src.name === 'hair' ? a.cheveux : src.name === 'eyes' ? a.yeux : p.c?.[src.name as keyof NonNullable<Piece['c']>] ?? `#${src.color.getHexString()}`;
+      const mat = matiere(src, { couleur: c === 'body' && src.name === 'secondary' ? a.couleurDessous : couleur, motif: p.motif, couleur2: p.couleur2, grain: p.grain, sur: p.sur }, elan);
       const u = mat.userData.u;
       if (c === 'body' && src.name === 'skin') { u.uDessous.value = this.tenue.top ? 3 : a.dessous; u.uCouleurDessous.value.set(a.couleurDessous); }
       if (c === 'body' && this.tenue.top) u.uRentre.value = .022;
@@ -163,6 +185,21 @@ export class Bonhomme {
       yeux.forEach((m) => { (m.material as MeshPhysicalMaterial).userData.u.uOeil.value = (b.min.y + b.max.y) / 2; });
     }
     return { groupe: g, mailles, elan, age: 0, taille: 1 };
+  }
+
+  /** Rend la mémoire de la carte graphique. */
+  fermer() { this.demande++; this.portes.forEach(jeter); this.portes.clear(); this.groupe.removeFromParent(); }
+
+  private async compagnon(p: Piece): Promise<Porte> {
+    const { scene } = await charger(`objets/${p.f}`);
+    const { h = .4, vol = 0, ry = 0 } = COMPAGNONS[p.f] ?? {};
+    const o = objet(scene, p); const b = new Box3().setFromObject(o); const t = b.getSize(new Vector3()); const e = Math.min(h / t.y, .62 / Math.max(t.x, t.z * .8));
+    const corps = new Group(); const g = new Group();
+    o.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
+    corps.add(o); g.add(corps); corps.rotation.y = -ry * this.cote; corps.scale.setScalar(e);
+    g.position.set((.3 + Math.min(.3, t.x * e * .55)) * this.cote, vol, .16);
+    g.userData.pas = { corps, vol, e };
+    return { groupe: g, mailles: [], elan: null, age: 0, taille: 1 };
   }
 
   avancer(dt: number) {
@@ -204,9 +241,48 @@ export class Bonhomme {
     this.prochain -= dt;
     if (this.prochain < 0) { this.cligne = .16; this.prochain = 2 + Math.random() * 3.5; }
     this.cligne = Math.max(0, this.cligne - dt);
-    const c = this.cligne ? Math.sin((this.cligne / .16) * Math.PI) * .92 : 0;
+    const c = this.dort ? .95 : this.cligne ? Math.sin((this.cligne / .16) * Math.PI) * .92 : 0;
+    // Le compagnon respire, sautille de temps en temps, ou flotte.
+    this.balancier += dt * (this.dort ? .5 : 1);
+    for (const p of this.portes.values()) {
+      const x = p.groupe.userData.pas as { corps: Group; vol: number; e: number } | undefined;
+      if (!x) continue;
+      const cycle = this.balancier % 5.2; const saut = cycle < 1.1 && !this.dort ? Math.abs(Math.sin((cycle / 1.1) * Math.PI * 2)) : 0;
+      const souffle = Math.sin(this.balancier * 2.6) * .018;
+      x.corps.position.y = x.vol ? Math.sin(this.balancier * 2.2) * .05 : saut * .07;
+      x.corps.rotation.z = Math.sin(this.balancier * 1.7) * .035;
+      x.corps.scale.set(x.e * (1 - souffle - saut * .03), x.e * (1 + souffle + saut * .05), x.e * (1 - souffle - saut * .03));
+    }
     for (const p of this.portes.values()) for (const m of p.mailles) { const x = m.material as MeshPhysicalMaterial; if (x.userData.oeil) x.userData.u.uCligne.value = c; }
   }
+}
+
+function jeter(p: Porte) {
+  p.groupe.removeFromParent();
+  for (const m of p.mailles) { (m as SkinnedMesh).skeleton?.dispose(); (m.material as MeshPhysicalMaterial).dispose(); m.customDepthMaterial?.dispose(); }
+}
+function objet(scene: Group, p: Piece) {
+  const o = scene.clone(true);
+  o.traverse((m) => {
+    if (!(m instanceof Mesh)) return;
+    m.castShadow = m.receiveShadow = true;
+    if (p.vire || p.or) m.material = repeindre(m.material, p.vire, p.or);
+  });
+  return o;
+}
+/** Une pièce seule, posée comme sur une étagère : pour les vignettes de la boutique. */
+export async function etaler(p: Piece): Promise<Object3D> {
+  if (POSES[p.f] || !/_/.test(p.f)) return objet((await charger(`objets/${p.f}`)).scene, p);
+  const { scene } = await charger(`pieces/${p.f}`); const g = new Group();
+  scene.updateMatrixWorld(true);
+  scene.traverse((o) => {
+    if (!(o instanceof SkinnedMesh)) return;
+    const src = o.material as MeshStandardMaterial;
+    souplesse(o, p.f);
+    const m = new Mesh(o.geometry, matiere(src, { couleur: src.name === 'skin' ? '#EDB894' : p.c?.[src.name as keyof NonNullable<Piece['c']>] ?? `#${src.color.getHexString()}`, motif: p.motif, couleur2: p.couleur2, grain: p.grain, sur: p.sur }, elanNeuf()));
+    m.castShadow = m.receiveShadow = true; g.add(m);
+  });
+  return g;
 }
 
 const nomOs = (n: string) => n.replace(/[.\s]/g, '').replace(/_\d+$/, '');
