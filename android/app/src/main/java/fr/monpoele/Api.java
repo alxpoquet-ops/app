@@ -29,6 +29,7 @@ final class Api extends NanoHTTPD {
         super(port);
         this.ctx = ctx == null ? null : ctx.getApplicationContext();
         this.engine = engine;
+        if (port != 0) engine.duo.port = port;
     }
 
     private static final class HttpError extends Exception {
@@ -46,7 +47,8 @@ final class Api extends NanoHTTPD {
         String remote = session.getRemoteIpAddress();
         boolean local = remote == null || remote.equals("127.0.0.1") || remote.equals("::1") || remote.startsWith("0:0:0:0:0:0:0:1");
         try {
-            if (!local && !path.startsWith("/api/thermometre/push")) {
+            boolean duo = path.equals("/api/duo/hello") || path.equals("/api/duo/pair") || path.equals("/api/duo/tunnel");
+            if (!local && !duo && !path.startsWith("/api/thermometre/push")) {
                 throw new HttpError(Response.Status.FORBIDDEN, "Accès réservé au téléphone");
             }
             if (!path.startsWith("/api/")) return file(path);
@@ -55,26 +57,94 @@ final class Api extends NanoHTTPD {
                 Map<String, String> files = new HashMap<>();
                 session.parseBody(files);
                 String raw = files.get(session.getMethod() == Method.PUT ? "content" : "postData");
-                if (raw != null && session.getMethod() == Method.PUT) raw = readFile(raw);
+                if (raw != null && session.getMethod() == Method.PUT) raw = new String(java.nio.file.Files.readAllBytes(new java.io.File(raw).toPath()), java.nio.charset.StandardCharsets.UTF_8);
                 if (raw != null && !raw.trim().isEmpty()) body = new JSONObject(raw);
             }
-            Object result = route(session, path, body);
-            return json(Response.Status.OK, result);
-        } catch (HttpError e) {
-            return error(e.status, e.getMessage());
-        } catch (Stove.WriteLimitException e) {
-            return error(status(429, "Too Many Requests"), e.getMessage());
-        } catch (IllegalArgumentException | org.json.JSONException e) {
-            return error(Response.Status.BAD_REQUEST, e.getMessage());
-        } catch (Backend.StoveException e) {
-            return error(status(502, "Bad Gateway"), e.getMessage());
+            if (path.startsWith("/api/duo")) return json(Response.Status.OK, duo(path, body));
+            JSONObject query = new JSONObject();
+            for (Map.Entry<String, List<String>> e : session.getParameters().entrySet()) {
+                if (!e.getValue().isEmpty()) query.put(e.getKey(), e.getValue().get(0));
+            }
+            if (path.startsWith("/api/thermometre/push") && !query.has("token") && session.getHeaders().containsKey("x-token")) {
+                query.put("token", session.getHeaders().get("x-token"));
+            }
+            if (engine.duo.remoteApp && !path.equals("/api/session")) {
+                Duo.Reply r = engine.duo.call(session.getMethod().name(), path, query, body);
+                return json(status(r.code, r.code == 200 ? "OK" : "Erreur"), r.body);
+            }
+            return json(Response.Status.OK, route(session.getMethod(), path, query, body));
         } catch (Exception e) {
-            return error(Response.Status.INTERNAL_ERROR, String.valueOf(e.getMessage()));
+            return error(status(codeOf(e), "Erreur"), message(e));
         }
     }
 
-    private static String readFile(String p) throws Exception {
-        return new String(java.nio.file.Files.readAllBytes(new java.io.File(p).toPath()), java.nio.charset.StandardCharsets.UTF_8);
+    private static int codeOf(Exception e) {
+        if (e instanceof HttpError) return ((HttpError) e).status.getRequestStatus();
+        if (e instanceof SecurityException) return 403;
+        if (e instanceof Stove.WriteLimitException) return 429;
+        if (e instanceof IllegalArgumentException || e instanceof org.json.JSONException) return 400;
+        if (e instanceof Backend.StoveException) return 502;
+        if (e instanceof Duo.Unreachable) return 503;
+        return 500;
+    }
+
+    private static String message(Exception e) {
+        return String.valueOf(e.getMessage());
+    }
+
+    /** Demande venue de l'autre téléphone par le tunnel chiffré. */
+    private Duo.Reply fromPeer(String method, String path, JSONObject query, JSONObject body) {
+        try {
+            Object out;
+            if (path.equals("/api/duo/digest")) out = engine.digest();
+            else out = route(Method.valueOf(method), path, query, body);
+            return new Duo.Reply(200, out.toString());
+        } catch (Exception e) {
+            String m = message(e);
+            try {
+                m = new JSONObject().put("detail", m).toString();
+            } catch (org.json.JSONException ignored) {
+            }
+            return new Duo.Reply(codeOf(e), m);
+        }
+    }
+
+    /** Deux téléphones : association, liaison, et qui pilote. */
+    private Object duo(String path, JSONObject body) throws Exception {
+        Duo duo = engine.duo;
+        switch (path) {
+            case "/api/duo":
+                return duo.state();
+            case "/api/duo/code":
+                if (body.optBoolean("cancel")) {
+                    duo.cancelCode();
+                    return duo.state();
+                }
+                return duo.newCode();
+            case "/api/duo/link":
+                return duo.link(body.optString("code"), body.optString("address"));
+            case "/api/duo/unlink":
+                duo.unlink();
+                return duo.state();
+            case "/api/duo/move":
+                return duo.move(body.optString("code"), body.optString("address"), body.optBoolean("replace"));
+            case "/api/duo/resume":
+                duo.resume();
+                return duo.state();
+            case "/api/duo/forget":
+                duo.forgetPeers();
+                return duo.state();
+            case "/api/duo/hello":
+                JSONObject h = duo.hello();
+                if (h == null) throw new HttpError(Response.Status.FORBIDDEN, "Accès réservé au téléphone");
+                return h;
+            case "/api/duo/pair":
+                return duo.pair(body);
+            case "/api/duo/tunnel":
+                return duo.tunnel(body, this::fromPeer);
+            default:
+                throw new HttpError(Response.Status.NOT_FOUND, "Introuvable");
+        }
     }
 
     private Object state() throws Exception {
@@ -84,14 +154,20 @@ final class Api extends NanoHTTPD {
             .put("bluetooth", engine.ble == null || engine.ble.status() == null ? JSONObject.NULL : engine.ble.status());
     }
 
-    private Object route(IHTTPSession s, String path, JSONObject body) throws Exception {
-        Method m = s.getMethod();
+    private Object route(Method m, String path, JSONObject query, JSONObject body) throws Exception {
+        if (path.equals("/api/session") && engine.duo.remoteApp) {
+            return new JSONObject().put("auth_required", false).put("authenticated", true).put("demo", false)
+                .put("platform", "android").put("needs_setup", false).put("role", engine.duo.role());
+        }
+        if (!engine.duo.pilot() && !path.equals("/api/session")) {
+            throw new HttpError(Response.Status.CONFLICT, "Ce téléphone est en veille : l'autre pilote le poêle");
+        }
         Stove stove = engine.stove;
         Automation auto = engine.automation;
         switch (path) {
             case "/api/session":
                 return new JSONObject().put("auth_required", false).put("authenticated", true).put("demo", engine.demo)
-                    .put("platform", "android").put("needs_setup", engine.needsSetup);
+                    .put("platform", "android").put("needs_setup", engine.duo.pilot() && engine.needsSetup).put("role", engine.duo.role());
             case "/api/state":
                 engine.markLive(); // appli ouverte : lectures plus fréquentes
                 return state();
@@ -177,7 +253,7 @@ final class Api extends NanoHTTPD {
                 if (engine.ble == null) throw new HttpError(Response.Status.SERVICE_UNAVAILABLE, "Bluetooth indisponible");
                 return engine.ble.discover();
             case "/api/thermometre/push":
-                return push(s, body);
+                return push(query, body);
             default:
                 throw new HttpError(Response.Status.NOT_FOUND, "Introuvable");
         }
@@ -284,15 +360,12 @@ final class Api extends NanoHTTPD {
         }
     }
 
-    private Object push(IHTTPSession s, JSONObject body) throws Exception {
-        Map<String, List<String>> q = s.getParameters();
-        JSONObject p = new JSONObject();
-        for (Map.Entry<String, List<String>> e : q.entrySet()) if (!e.getValue().isEmpty()) p.put(e.getKey(), e.getValue().get(0));
+    private Object push(JSONObject p, JSONObject body) throws Exception {
         for (java.util.Iterator<String> it = body.keys(); it.hasNext(); ) {
             String k = it.next();
             p.put(k, body.get(k));
         }
-        String token = p.optString("token", s.getHeaders().getOrDefault("x-token", ""));
+        String token = p.optString("token", "");
         if (!token.equals(engine.store.secret("thermometer_token", false))) throw new HttpError(Response.Status.FORBIDDEN, "Jeton invalide");
         String temp = first(p, "temperature", "temp", "t");
         if (temp == null) throw new IllegalArgumentException("Paramètre « temperature » manquant");

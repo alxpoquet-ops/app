@@ -12,6 +12,7 @@ let targetTimer = null;
 let busy = false;
 let session = {};
 const isAndroid = () => session.platform === "android";
+const isRemote = () => session.role === "remote";   // appli télécommande : ne parle qu'à « Poêle Maison »
 
 // ------------------------------------------------------------------ outils
 const fmt = (v, digits = 1) => {
@@ -63,7 +64,8 @@ document.querySelectorAll(".tab").forEach((tab) => {
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t === tab));
     document.querySelectorAll(".page").forEach((p) => p.classList.toggle("active", p.id === "page-" + tab.dataset.page));
     window.scrollTo(0, 0);
-    if (tab.dataset.page === "settings") { loadThermometerInfo(); renderAlarmLog(); loadParameters(); }
+    if (tab.dataset.page === "settings") loadDuo();
+    if (tab.dataset.page === "settings" && !isRemote()) { loadThermometerInfo(); renderAlarmLog(); loadParameters(); }
   });
 });
 
@@ -102,7 +104,7 @@ function render() {
     banner.textContent = "⚠️ Programme : " + a.error;
   } else if (state.demo) {
     banner.className = "banner info";
-    banner.textContent = isAndroid()
+    banner.textContent = isRemote() ? "Mode démo : poêle simulé dans Poêle Maison." : isAndroid()
       ? "Mode démo : poêle simulé. Réglages → « Changer de compte » pour piloter votre vrai poêle."
       : "Mode démo : poêle simulé. Renseignez vos identifiants Easy Connect Plus pour piloter le vrai poêle.";
   } else {
@@ -208,7 +210,7 @@ function render() {
     $("#program-next").textContent = a.next ? "Ensuite : " + a.next.text : "";
   } else {
     $("#program-now").textContent = "Programmation désactivée";
-    $("#program-next").textContent = "Activez-la dans l'onglet Programme.";
+    $("#program-next").textContent = isRemote() ? "Elle se règle dans l'appli Poêle Maison." : "Activez-la dans l'onglet Programme.";
   }
   $("#btn-resume").classList.toggle("hidden", !a.override);
   const ecoText = { preheat: "⏰ Préchauffage : allumé en avance pour être chaud au début du créneau",
@@ -1264,16 +1266,24 @@ async function refreshState() {
   if (busy) return;
   try {
     state = await api("/api/state");
+    document.body.classList.remove("offline");
     render();
     renderReading();
   } catch (err) {
-    $("#device-sub").textContent = "Serveur injoignable";
+    $("#device-sub").textContent = isRemote() ? "Maison injoignable" : "Serveur injoignable";
+    document.querySelector(".live-dot").classList.remove("ok");
+    if (isRemote()) {
+      state = null;                                       // rien de périmé à l'écran sans le dire
+      document.body.classList.add("offline");
+      $("#banner").className = "banner";
+      $("#banner").textContent = "📡 " + err.message;
+    }
   }
 }
 
 // ------------------------------------------------------ compte (Android)
 async function loadAccount() {
-  if (!isAndroid()) return;
+  if (!isAndroid() || isRemote()) return;
   $("#android-card").classList.remove("hidden");
   try {
     const acc = await api("/api/account");
@@ -1347,6 +1357,13 @@ $("#login-form").addEventListener("submit", async (e) => {
 async function start() {
   session = await api("/api/session");
   if (session.auth_required && !session.authenticated) return showLogin();
+  document.body.classList.toggle("remote-app", isRemote());
+  if (isRemote()) return startRemote();
+  if (isAndroid()) {
+    $("#duo-group").classList.remove("hidden");
+    $("#btn-setup-move").classList.remove("hidden");
+    if (session.role === "standby") return showStandby();
+  }
   if (session.needs_setup) showSetup(false);
   loadAccount();
   applySettings(await api("/api/settings"));
@@ -1355,6 +1372,192 @@ async function start() {
   setInterval(refreshState, 10000);
   setInterval(loadHistory, 5 * 60000);
 }
+
+// ------------------------- « Poêle Maison » et la télécommande « Mon Poêle »
+let duo = null;
+let duoTimer = null;
+
+async function loadDuo() {
+  if (!isAndroid()) return;
+  try { duo = await api("/api/duo"); } catch { return; }
+  const n = duo.peers;
+  $("#duo-title").textContent = isRemote() ? "Liaison" : "Téléphones";
+  $("#duo-status").innerHTML = isRemote()
+    ? (duo.reachable ? '<div class="note eco">✅ Relié au téléphone de la maison</div>' : `<div class="note warn">📡 ${esc(duo.error || "Connexion à la maison…")}</div>`)
+    : `<b>🏠 Ce téléphone pilote le poêle</b><p class="muted small">${n
+      ? `${n} télécommande${n > 1 ? "s" : ""} reliée${n > 1 ? "s" : ""}.`
+      : "Laissez-le branché à la maison, à moins de 10 m du thermomètre. Sur vos autres téléphones, installez l'appli « Mon Poêle »."}</p>`;
+  const box = $("#duo-actions");
+  box.innerHTML = "";
+  const add = (text, css, fn) => {
+    const b = document.createElement("button");
+    b.className = "wide-btn " + css;
+    b.textContent = text;
+    b.addEventListener("click", fn);
+    box.appendChild(b);
+  };
+  if (isRemote()) {
+    add("🔗 Relier à nouveau", "secondary", async () => {
+      if (await ask("Oublier la liaison actuelle ?", "Il faudra taper un nouveau code, affiché dans Poêle Maison.", "Oui", "Non")) {
+        await api("/api/duo/unlink", { method: "POST", body: {} });
+        showLink();
+      }
+    });
+  } else {
+    add("➕ Relier un téléphone", "primary", () => showCode(false));
+    add("📦 Déménager sur un autre téléphone", "secondary", showMove);
+    if (n) add("Déconnecter toutes les télécommandes", "secondary", async () => {
+      if (!await ask("Déconnecter toutes les télécommandes ?", "Il faudra les relier à nouveau avec un code.", "Oui, déconnecter", "Non")) return;
+      await api("/api/duo/forget", { method: "POST", body: {} });
+      loadDuo();
+    });
+  }
+  $("#duo-away-status").innerHTML = duo.away ? '<div class="note eco">✅ Tailscale est prêt sur le téléphone de la maison</div>' : "";
+}
+
+function openDuo(html) {
+  clearInterval(duoTimer);
+  $("#duo-box").innerHTML = html;
+  $("#duo").classList.remove("hidden");
+}
+function closeDuo() {
+  clearInterval(duoTimer);
+  $("#duo").classList.add("hidden");
+}
+
+/** Affiche le code à taper sur l'autre téléphone, et attend qu'il arrive. moving : ce téléphone va tout recevoir. */
+async function showCode(moving) {
+  const first = await action(api("/api/duo/code", { method: "POST", body: {} }));
+  if (!first) return;
+  const c = first.code;
+  openDuo(`<div class="logo big">${moving ? "📦" : "🔗"}</div>
+    <h2>Le code</h2>
+    <div class="duo-code">${c.slice(0, 3)} ${c.slice(3)}</div>
+    <p class="muted">${moving
+      ? "Sur l'ancien téléphone : <b>Poêle Maison → Réglages → Déménager sur un autre téléphone</b>, puis tapez ce code."
+      : "Sur l'autre téléphone, ouvrez <b>Mon Poêle</b> et tapez ce code."}</p>
+    <p class="muted small">Les deux téléphones sur le même Wi-Fi. Valable 10 minutes.${first.addresses[0] ? `<br>Adresse, si on vous la demande : <b>${esc(first.addresses[0])}</b>` : ""}</p>
+    <button class="wide-btn secondary" id="duo-cancel">Fermer</button>`);
+  $("#duo-cancel").addEventListener("click", () => {
+    closeDuo();
+    api("/api/duo/code", { method: "POST", body: { cancel: true } }).catch(() => {});
+  });
+  duoTimer = setInterval(async () => {
+    let now, ses;
+    try { now = await api("/api/duo"); ses = await api("/api/session"); } catch { return; }
+    if (moving && !ses.needs_setup) return moved();
+    if (now.peers > first.peers) { closeDuo(); toast("Téléphone relié ✔"); return loadDuo(); }
+    if (!now.code) {
+      closeDuo();
+      toast("Code expiré ou annulé : affichez-en un nouveau", true);
+    }
+  }, 2000);
+}
+
+/** Ce téléphone vient de tout recevoir : c'est lui qui reste à la maison. */
+function moved() {
+  openDuo(`<div class="logo big">🏠</div><h2>C'est fait !</h2>
+    <p class="muted">Ce téléphone pilote maintenant votre poêle.</p>
+    <ol class="steps left"><li>Laissez-le <b>branché</b> et en Wi-Fi, à moins de 10 m du thermomètre, loin de la chaleur du poêle.</li>
+      <li>Répondez <b>Autoriser</b> aux deux questions qui suivent (Bluetooth et batterie).</li></ol>
+    <button class="wide-btn primary" id="duo-perm">Continuer</button>`);
+  $("#duo-perm").addEventListener("click", () => {
+    if (window.AndroidApp) {
+      if (AndroidApp.requestBluetooth() === "ok" && !AndroidApp.batteryExempt()) AndroidApp.requestBattery();
+      else if (!AndroidApp.batteryExempt()) {
+        $("#duo-perm").textContent = "🔋 Autoriser à rester actif";
+        $("#duo-perm").onclick = () => { AndroidApp.requestBattery(); setTimeout(() => location.reload(), 3000); };
+        return;
+      }
+    }
+    location.reload();
+  }, { once: true });
+}
+
+/** Champ de code commun à la télécommande et au déménagement. */
+function codeForm(html, button, send) {
+  openDuo(`${html}
+    <input id="duo-input" class="duo-input" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="000 000" aria-label="Code à 6 chiffres">
+    <button class="wide-btn primary" id="duo-ok">${button}</button>
+    <div id="duo-error" class="error"></div>
+    <details class="more"><summary>Il ne le trouve pas ?</summary>
+      <input id="duo-address" placeholder="Adresse, ex. 192.168.1.20" autocapitalize="off" autocomplete="off" aria-label="Adresse du téléphone"></details>`);
+  $("#duo-ok").addEventListener("click", async () => {
+    const ok = $("#duo-ok");
+    ok.disabled = true;
+    ok.textContent = "Recherche du téléphone…";
+    $("#duo-error").textContent = "";
+    try {
+      await send({ code: $("#duo-input").value, address: $("#duo-address").value });
+    } catch (err) {
+      $("#duo-error").textContent = err.message;
+      ok.disabled = false;
+      ok.textContent = button;
+    }
+  });
+}
+
+function showLink() {
+  codeForm(`<div class="logo big">🔥</div><h2>Mon Poêle</h2>
+    <p class="muted">Sur le téléphone de la maison, ouvrez <b>Poêle Maison → Réglages → Relier un téléphone</b>, puis tapez ici le code affiché.</p>`,
+  "Relier", async (body) => {
+    await api("/api/duo/link", { method: "POST", body });
+    closeDuo();
+    toast("Relié ✔");
+    loadRemote();
+  });
+}
+
+function showMove() {
+  const send = async (body) => {
+    const res = await api("/api/duo/move", { method: "POST", body });
+    if (res.question) {
+      if (await ask("L'autre téléphone a déjà ses réglages", "Les remplacer par ceux de ce téléphone ?", "Oui, remplacer", "Non")) {
+        return send({ ...body, replace: true });
+      }
+      throw new Error("Rien n'a été changé.");
+    }
+    showStandby();
+  };
+  codeForm(`<div class="logo big">📦</div><h2>Déménager</h2>
+    <p class="muted">Installez <b>Poêle Maison</b> sur l'autre téléphone, touchez <b>« Tout reprendre d'un autre téléphone »</b>, puis tapez ici le code affiché.</p>
+    <p class="muted small">Compte, programme et tout ce que l'appli a appris sont copiés, chiffrés.</p>`, "Tout transférer", send);
+  $("#duo-box").insertAdjacentHTML("beforeend", '<button class="wide-btn secondary" id="duo-cancel">Annuler</button>');
+  $("#duo-cancel").addEventListener("click", closeDuo);
+}
+
+function showStandby() {
+  openDuo(`<div class="logo big">✅</div><h2>Poêle Maison a déménagé</h2>
+    <p class="muted">L'autre téléphone pilote le poêle. Ici, installez l'appli <b>« Mon Poêle »</b> (la télécommande), puis désinstallez celle-ci.</p>
+    <button class="wide-btn secondary" id="duo-resume">Piloter avec ce téléphone</button>`);
+  $("#duo-resume").addEventListener("click", async () => {
+    if (!await ask("Reprendre le poêle ici ?", "Seulement si l'autre téléphone ne sert plus : fermez-y Poêle Maison, sinon les deux donneront des ordres différents.", "Oui, reprendre", "Non")) return;
+    await api("/api/duo/resume", { method: "POST", body: {} });
+    location.reload();
+  });
+}
+
+let remoteLoaded = false;
+async function loadRemote() {
+  await refreshState();
+  if (state && !remoteLoaded) {
+    try { applySettings(await api("/api/settings")); remoteLoaded = true; render(); loadHistory(); } catch { /* prochain essai */ }
+  }
+}
+
+async function startRemote() {
+  $("#duo-group").classList.remove("hidden");
+  $("#tab-eco").textContent = "Infos";
+  $("#tab-settings").textContent = "Liaison";
+  setInterval(() => { if (duo && !$("#duo").classList.contains("hidden")) return; loadRemote(); loadDuo(); }, 10000);
+  setInterval(loadHistory, 5 * 60000);
+  await loadDuo();
+  if (!duo.linked) return showLink();
+  await loadRemote();
+  loadDuo();
+}
+
+$("#btn-setup-move").addEventListener("click", () => showCode(true));
 
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { refreshState(); updateBatteryHint(); } });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

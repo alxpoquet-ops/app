@@ -385,3 +385,12 @@ body.sheet-open { overflow: hidden; }
 #link-shelly .note, #scan-results .note, #shelly-results .note { line-height: 1.4; }
 #device-info + .sensors { margin-top: 10px; }
 #footer-info { margin-top: 12px; }
+
+/* ---------- télécommande et liaison des téléphones ---------- */
+.remote-app .home-only, .remote-app #page-settings > :not(#duo-group) { display: none !important; }
+.remote-app .tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.offline #page-home > *, .offline #page-eco > * { opacity: .35; pointer-events: none; }
+.duo-code { font-size: 3rem; font-weight: 800; letter-spacing: .06em; color: var(--orange2); margin: 12px 0; white-space: nowrap; }
+#duo input { width: 100%; box-sizing: border-box; background: var(--card2); color: #f4f4f6; border: 1px solid #3a3a43; border-radius: 14px; padding: 14px; font: inherit; }
+#duo .duo-input { font-size: 2rem; text-align: center; letter-spacing: .1em; }
+.steps.left { text-align: left; }

@@ -18,8 +18,7 @@ public class PoeleService extends Service {
     static final int NOTIF_ID = 1;
     static final String ALARM_CHANNEL = "alarmes";
     static final int ALARM_NOTIF_ID = 2;
-    private int notifiedEpisode;
-    private String notifiedNotice;
+    private String notified; // dernière alerte montrée
     private Api api;
     private PowerManager.WakeLock wakeLock;
     private String lastText = "";
@@ -53,7 +52,7 @@ public class PoeleService extends Service {
 
         Engine engine = Engine.get(this);
         engine.onUpdate = this::updateNotification;
-        api = new Api(this, engine);
+        api = new Api(this, engine, BuildConfig.PORT);
         try {
             api.start(fi.iki.elonen.NanoHTTPD.SOCKET_READ_TIMEOUT, true);
         } catch (Exception e) {
@@ -66,7 +65,7 @@ public class PoeleService extends Service {
         PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return new Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_flame)
-            .setContentTitle("Mon Poêle")
+            .setContentTitle(getString(R.string.app_name))
             .setContentText(text)
             .setContentIntent(pi)
             .setOngoing(true)
@@ -75,30 +74,16 @@ public class PoeleService extends Service {
     }
 
     /** Prévient tout de suite (son, bandeau) quand le poêle passe en alarme ou ne démarre pas. */
-    private void alertIfNeeded() {
-        Automation a = Engine.get(this).automation;
-        Stove s = Engine.get(this).stove;
-        if (a == null || s == null) return;
-        String title = null, text = null;
-        try {
-            org.json.JSONObject info = s.alarmInfo();
-            if (info != null && a.alarmEpisode > notifiedEpisode) {
-                notifiedEpisode = a.alarmEpisode;
-                title = "🚨 Alarme du poêle : " + info.getString("title");
-                text = info.getBoolean("resettable")
-                    ? "Touchez pour voir quoi faire et réarmer à distance."
-                    : (info.getBoolean("safety") ? "Alarme de sécurité : vérification sur place nécessaire."
-                    : "Touchez pour voir quoi faire.");
-            }
-        } catch (Exception ignored) {
+    private void alertIfNeeded(org.json.JSONObject digest) {
+        org.json.JSONObject alarm = digest.optJSONObject("alarm");
+        String key = alarm == null ? null : alarm.optString("key");
+        if (alarm == null) {
+            if (notified != null && !notified.startsWith("alarme-")) notified = null;
+            return;
         }
-        String notice = a.notice;
-        if (title == null && notice != null && (notice.startsWith("Le poêle a essayé") || notice.startsWith("Le poêle n'a pas réagi")) && !notice.equals(notifiedNotice)) {
-            title = "🔥 Le poêle n'a pas démarré";
-            text = "Vérifiez les granulés, la porte et le cendrier.";
-        }
-        notifiedNotice = notice;
-        if (title == null) return;
+        if (key.equals(notified)) return;
+        notified = key;
+        String title = alarm.optString("title"), text = alarm.optString("text");
         Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi = PendingIntent.getActivity(this, 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(this, ALARM_CHANNEL)
@@ -114,8 +99,13 @@ public class PoeleService extends Service {
     }
 
     private void updateNotification() {
-        alertIfNeeded();
-        String text = Engine.get(this).summary();
+        // Seul le téléphone qui pilote doit rester éveillé ; l'autre économise sa batterie.
+        boolean pilot = Engine.get(this).duo.pilot();
+        if (pilot && !wakeLock.isHeld()) wakeLock.acquire();
+        else if (!pilot && wakeLock.isHeld()) wakeLock.release();
+        org.json.JSONObject digest = Engine.get(this).digest();
+        alertIfNeeded(digest);
+        String text = digest.optString("summary", "Connexion au poêle…");
         if (text.equals(lastText)) return;
         lastText = text;
         getSystemService(NotificationManager.class).notify(NOTIF_ID, build(text));

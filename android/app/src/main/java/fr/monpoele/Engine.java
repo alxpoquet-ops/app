@@ -8,6 +8,7 @@ import org.json.JSONObject;
 final class Engine {
     static final int POLL_MS = 60_000;
     static final int LIVE_POLL_MS = 30_000; // quand l'appli est ouverte
+    static final int REMOTE_POLL_MS = 120_000; // téléphone emporté : des nouvelles toutes les 2 min
     private volatile long liveUntil;
     static final int EEPROM_DAILY_LIMIT = 30;
 
@@ -18,6 +19,9 @@ final class Engine {
     final Thermometer thermometer = new Thermometer();
     final Ble ble;
     final ShellyCloud shelly;
+    final Duo duo;
+    private volatile Thread loop;
+    private volatile JSONObject remoteDigest; // dernières nouvelles du téléphone de la maison
     volatile Stove stove;
     volatile Automation automation;
     volatile boolean demo;
@@ -36,15 +40,21 @@ final class Engine {
     }
 
     private Engine(Context ctx) {
-        this(ctx, new Store(ctx.getFilesDir()));
+        this(ctx, new Store(ctx.getFilesDir()), BuildConfig.TELECOMMANDE);
     }
 
     /** ctx peut être null (tests) : pas de Bluetooth. */
     Engine(Context ctx, Store store) {
+        this(ctx, store, false);
+    }
+
+    /** remoteApp : appli télécommande, qui ne parle qu'au téléphone de la maison. */
+    Engine(Context ctx, Store store, boolean remoteApp) {
         this.ctx = ctx;
         this.store = store;
         this.ble = ctx == null ? null : new Ble(ctx, thermometer);
         this.shelly = new ShellyCloud(store, thermometer);
+        this.duo = new Duo(this, store, remoteApp);
         configure();
     }
 
@@ -54,6 +64,10 @@ final class Engine {
 
     /** (Re)crée le poêle selon le compte enregistré, puis lance la boucle de lecture. */
     synchronized void configure() {
+        if (duo.remoteApp) {
+            startRemote();
+            return;
+        }
         JSONObject acc = account();
         String email = acc.optString("email", "").trim();
         needsSetup = email.isEmpty() && !acc.optBoolean("demo", false);
@@ -72,11 +86,89 @@ final class Engine {
         a.onAction = () -> onUpdate.run();
         stove = s;
         automation = a;
+        shelly.reload();
         final int gen = ++generation;
-        Thread t = new Thread(() -> loop(gen, s), "poele-boucle");
-        t.setDaemon(true);
-        t.start();
+        if (!duo.pilot()) return; // en veille : l'autre téléphone pilote
+        run(() -> loop(gen, s));
         requestRefresh();
+    }
+
+    private void run(Runnable r) {
+        Thread t = new Thread(r, "poele-boucle");
+        t.setDaemon(true);
+        loop = t;
+        t.start();
+    }
+
+    /** Arrête de piloter et attend la fin de l'ordre en cours. */
+    void halt() {
+        synchronized (this) {
+            generation++;
+        }
+        requestRefresh();
+        Thread t = loop;
+        if (t != null && t != Thread.currentThread()) {
+            try {
+                t.join(20_000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        if (ble != null) ble.follow("");
+    }
+
+    /** Télécommande : ne pilote rien, prend des nouvelles de la maison (notification, alarmes). */
+    private void startRemote() {
+        final int gen = ++generation;
+        run(() -> {
+            while (current(gen)) {
+                try {
+                    Duo.Reply r = duo.call("GET", "/api/duo/digest", null, null);
+                    remoteDigest = r.code == 200 ? new JSONObject(r.body) : null;
+                } catch (Exception e) {
+                    remoteDigest = null;
+                }
+                onUpdate.run();
+                synchronized (wake) {
+                    if (!wakeFlag) {
+                        try {
+                            wake.wait(REMOTE_POLL_MS);
+                        } catch (InterruptedException ignored) {
+                            return;
+                        }
+                    }
+                    wakeFlag = false;
+                }
+            }
+        });
+    }
+
+    /** Résumé pour la notification : {summary, alarm: {key, title, text} ou absent}. */
+    JSONObject digest() {
+        JSONObject out = new JSONObject();
+        try {
+            if (duo.remoteApp) {
+                JSONObject d = remoteDigest;
+                return d != null ? d : out.put("summary", duo.linked() ? "Téléphone de la maison injoignable" : "À relier au téléphone de la maison");
+            }
+            if (!duo.pilot()) return out.put("summary", "En veille : l'autre téléphone pilote le poêle");
+            out.put("summary", summary());
+            Automation a = automation;
+            Stove s = stove;
+            JSONObject info = s.alarmInfo();
+            String notice = a.notice;
+            if (info != null && a.alarmEpisode > 0) {
+                out.put("alarm", new JSONObject().put("key", "alarme-" + a.alarmEpisode)
+                    .put("title", "🚨 Alarme du poêle : " + info.getString("title"))
+                    .put("text", info.getBoolean("resettable") ? "Touchez pour voir quoi faire et réarmer à distance."
+                        : info.getBoolean("safety") ? "Alarme de sécurité : vérification sur place nécessaire." : "Touchez pour voir quoi faire."));
+            } else if (notice != null && (notice.startsWith("Le poêle a essayé") || notice.startsWith("Le poêle n'a pas réagi"))) {
+                out.put("alarm", new JSONObject().put("key", notice).put("title", "🔥 Le poêle n'a pas démarré")
+                    .put("text", "Vérifiez les granulés, la porte et le cendrier."));
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
     }
 
     /** Relire la météo au prochain tour (ville modifiée). */

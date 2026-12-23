@@ -18,8 +18,24 @@ android {
         applicationId 'fr.monpoele'
         minSdk 26
         targetSdk 35
-        versionCode 19
-        versionName '1.11'
+        versionCode 20
+        versionName '2.0'
+    }
+
+    // Deux applis : « Poêle Maison » pilote le poêle ; « Mon Poêle » est la télécommande.
+    flavorDimensions 'appli'
+    productFlavors {
+        maison {
+            dimension 'appli'
+            buildConfigField 'boolean', 'TELECOMMANDE', 'false'
+            buildConfigField 'int', 'PORT', '8765'
+        }
+        telecommande {
+            dimension 'appli'
+            applicationId 'fr.monpoele.telecommande'
+            buildConfigField 'boolean', 'TELECOMMANDE', 'true'
+            buildConfigField 'int', 'PORT', '8766'
+        }
     }
 
     // Clé de signature : décrite dans android/keystore.properties (jamais publiée sur GitHub).

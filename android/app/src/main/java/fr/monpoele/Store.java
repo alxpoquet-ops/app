@@ -62,6 +62,11 @@ final class Store {
         }
     }
 
+    synchronized void delete(String name) {
+        //noinspection ResultOfMethodCallIgnored
+        new File(dir, name + ".json").delete();
+    }
+
     // ------------------------------------------------------------ réglages
     static JSONObject defaultSettings() {
         try {

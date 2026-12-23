@@ -181,6 +181,14 @@ final class ShellyCloud {
         return parseSensors(body);
     }
 
+    /** Réglages reçus d'un autre téléphone. */
+    synchronized void reload() {
+        conf = store.object("shelly");
+        lastMark = null;
+        error = null;
+        nextPoll = 0;
+    }
+
     private synchronized boolean has(String key) {
         return !conf.optString(key, "").isEmpty();
     }

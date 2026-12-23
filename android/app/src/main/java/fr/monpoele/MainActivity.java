@@ -28,7 +28,7 @@ import java.util.List;
 
 /** Écran de l'appli : affiche l'interface servie par le service local. */
 public class MainActivity extends Activity {
-    static final String URL = "http://127.0.0.1:" + Api.PORT + "/";
+    static final String URL = "http://127.0.0.1:" + BuildConfig.PORT + "/";
     private WebView web;
     private final Handler handler = new Handler(Looper.getMainLooper());
 

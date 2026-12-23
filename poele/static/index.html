@@ -76,7 +76,7 @@
           ménager sur des cendres tièdes.</div>
       </div>
 
-      <div id="city-card" class="card city-card hidden">
+      <div id="city-card" class="home-only card city-card hidden">
         <div class="card-title">📍 Où habitez-vous ?</div>
         <p class="muted small">Avec votre ville, l'appli connaît la température dehors et la météo prévue, et
           règle la puissance au plus juste.</p>
@@ -248,7 +248,7 @@
         <div id="eco-week" class="sensors"></div>
       </div>
 
-      <div class="card" id="eco-tips-card">
+      <div class="card home-only" id="eco-tips-card">
         <div class="card-title">💡 Conseils pour consommer moins</div>
         <ul id="eco-tips" class="tips"></ul>
       </div>
@@ -259,10 +259,10 @@
         <div id="eco-clean-alert" class="note warn hidden"></div>
         <p class="muted small">Plus les fumées sortent chaudes, plus de chaleur part dans le conduit. L'appli mémorise
           la température des fumées à chaque puissance et vous prévient si elle dérive (poêle encrassé).</p>
-        <button id="btn-cleaned" class="wide-btn secondary">🧹 J'ai nettoyé le poêle</button>
+        <button id="btn-cleaned" class="home-only wide-btn secondary">🧹 J'ai nettoyé le poêle</button>
       </div>
 
-      <div class="card" id="prec-card">
+      <div class="card home-only" id="prec-card">
         <div class="card-title">🎯 Au degré près</div>
         <div id="prec-status" class="sensors"></div>
         <details class="more"><summary>Comment ça marche ?</summary>
@@ -274,7 +274,7 @@
           alors et repart).</p></details>
       </div>
 
-      <div class="card" id="comb-card">
+      <div class="card home-only" id="comb-card">
         <div class="card-title">🌬️ Combustion</div>
         <div id="comb-status" class="sensors"></div>
         <div id="comb-note" class="note hidden"></div>
@@ -292,7 +292,7 @@
           granulés sont ajustés seuls si votre poêle le permet, toujours dans les limites du fabricant.</p></details>
       </div>
 
-      <details class="card">
+      <details class="card home-only">
         <summary class="card-title">🛠️ Avancé (facultatif)</summary>
         <p class="muted small">Tout est déjà réglé pour consommer le moins possible. Rien à toucher ici.</p>
 
@@ -371,6 +371,24 @@
 
     <!-- ============================= RÉGLAGES ============================ -->
     <section id="page-settings" class="page">
+      <div id="duo-group" class="hidden">
+        <h2 class="group" id="duo-title">Téléphones</h2>
+        <div class="card">
+          <div id="duo-status"></div>
+          <div id="duo-actions"></div>
+        </div>
+        <details class="card" id="duo-away">
+          <summary class="card-title">🌍 Piloter le poêle depuis dehors</summary>
+          <div id="duo-away-status"></div>
+          <ol class="steps">
+            <li>Installez l'appli gratuite <b>Tailscale</b> (Play Store) sur le téléphone de la maison <b>et</b> sur
+              les vôtres.</li>
+            <li>Connectez-les tous avec <b>le même compte</b> (Google par exemple) et activez l'interrupteur.</li>
+            <li>Ouvrez Mon Poêle une fois à la maison : il retient le chemin, et marche ensuite de partout.</li>
+          </ol>
+          <p class="muted small">Tailscale crée un réseau privé entre vos téléphones : rien n'est ouvert sur Internet.</p>
+        </details>
+      </div>
       <h2 class="group">Thermomètre</h2>
       <div class="card">
         <label class="toggle-row">
@@ -517,9 +535,9 @@
 
   <nav class="tabs">
     <button data-page="home" class="tab active"><svg class="ic tab-ic"><use href="#i-flame"/></svg>Poêle</button>
-    <button data-page="program" class="tab"><svg class="ic tab-ic"><use href="#i-calendar"/></svg>Programme</button>
-    <button data-page="eco" class="tab"><svg class="ic tab-ic"><use href="#i-euro"/></svg>Économies</button>
-    <button data-page="settings" class="tab"><svg class="ic tab-ic"><use href="#i-sliders"/></svg>Réglages</button>
+    <button data-page="program" class="tab home-only"><svg class="ic tab-ic"><use href="#i-calendar"/></svg>Programme</button>
+    <button data-page="eco" class="tab"><svg class="ic tab-ic"><use href="#i-euro"/></svg><span id="tab-eco">Économies</span></button>
+    <button data-page="settings" class="tab"><svg class="ic tab-ic"><use href="#i-sliders"/></svg><span id="tab-settings">Réglages</span></button>
   </nav>
 
   <div id="login" class="overlay hidden">
@@ -545,11 +563,15 @@
         <option value="easyconnectpoele">Appli « Easy Connect Poêle »</option>
       </select>
       <button class="wide-btn primary" type="submit" id="btn-setup-ok">Se connecter</button>
+      <button class="wide-btn secondary hidden" type="button" id="btn-setup-move">📱 Tout reprendre d'un autre téléphone</button>
       <button class="wide-btn secondary" type="button" id="btn-demo">Essayer en démo</button>
       <button class="wide-btn secondary hidden" type="button" id="btn-setup-cancel">Annuler</button>
       <div id="setup-error" class="error"></div>
     </form>
   </div>
+
+  <!-- Liaison entre « Poêle Maison » et la télécommande -->
+  <div id="duo" class="overlay hidden"><div id="duo-box" class="card login"></div></div>
 
   <!-- Assistant : reconnecter le poêle au Wi-Fi (notice Easy Connect Plus, Freepoint) -->
   <div id="wifi-help" class="overlay hidden">

@@ -14,7 +14,7 @@ depuis le téléphone, et faire ce que l'application Easy Connect Plus ne sait p
 | S'installe comme une appli sur le téléphone | ✅ | ✅ |
 
 <p>
-<img src="docs/accueil.png" width="230"> <img src="docs/programme.png" width="230"> <img src="docs/thermometre.png" width="230">
+<img src="docs/accueil.png" width="230"> <img src="docs/maison.png" width="230"> <img src="docs/programme.png" width="230"> <img src="docs/thermometre.png" width="230">
 </p>
 
 L'application utilise **le même cloud que l'appli officielle** (Micronova), avec votre e-mail
@@ -24,25 +24,37 @@ et votre mot de passe Easy Connect Plus. Rien à brancher sur le poêle.
 
 ## 📱 Application Android (le plus simple)
 
-**Téléchargez [`telechargement/MonPoele.apk`](telechargement/MonPoele.apk)** sur le téléphone, puis :
+Il y a **deux applis** :
 
-1. Ouvrez le fichier téléchargé. Android demande d'**autoriser l'installation** depuis cette source
-   (Chrome ou « Fichiers ») : acceptez, puis **Installer**.
-   Si Play Protect affiche « appli inconnue », touchez « Plus de détails → Installer quand même ».
-2. Ouvrez **Mon Poêle** : entrez l'e-mail et le mot de passe d'**Easy Connect Plus**
-   (ou « Essayer en démo »).
-3. Autorisez les **notifications** et, dans Réglages, touchez **« Rester actif en arrière-plan »** :
-   le programme et le thermomètre continuent alors de fonctionner appli fermée
-   (une petite notification « Mon Poêle » le montre). L'appli redémarre seule avec le téléphone.
+| | [**Poêle Maison**](telechargement/1-Poele-Maison.apk) | [**Mon Poêle**](telechargement/2-Mon-Poele.apk) |
+|---|---|---|
+| Rôle | pilote le poêle : programme, thermomètre, économies | télécommande : température, marche/arrêt, infos, alarmes |
+| Où | **un seul** téléphone, qui reste branché à la maison | autant de téléphones que vous voulez |
+| Compte Easy Connect Plus | oui | non : elle se relie avec un code à 6 chiffres |
 
-Tout tourne dans le téléphone : **pas besoin de Raspberry Pi**.
+*Poêle Maison* suffit seule si vous n'avez qu'un téléphone (le thermomètre Bluetooth n'est alors
+suivi que lorsque vous êtes chez vous).
+
+**Installer** : ouvrez le fichier téléchargé et acceptez l'installation depuis cette source. Si Play
+Protect affiche « appli inconnue » : « Plus de détails → Installer quand même ».
+
+1. **Téléphone de la maison** : ouvrez *Poêle Maison*, entrez le compte **Easy Connect Plus**, ou touchez
+   **« Tout reprendre d'un autre téléphone »** s'il pilotait déjà le poêle ailleurs (compte, programme et
+   apprentissage sont transférés, chiffrés). Autorisez les notifications, le Bluetooth et
+   « Rester actif en arrière-plan ». Laissez-le branché, en Wi-Fi, à moins de 10 m du thermomètre et loin
+   de la chaleur du poêle.
+2. **Vos téléphones** : dans *Poêle Maison* → Réglages → **Relier un téléphone**, un code s'affiche ;
+   tapez-le dans *Mon Poêle* (même Wi-Fi). S'il ne trouve pas le téléphone de la maison, tapez aussi
+   l'adresse affichée sous le code.
+3. **Hors de chez vous** (facultatif) : installez [Tailscale](https://tailscale.com) (gratuit) sur tous ces
+   téléphones avec le même compte, puis ouvrez *Mon Poêle* une fois à la maison.
 
 Bon à savoir :
-- **Un seul téléphone doit avoir la programmation activée** (sinon deux téléphones donneraient des
-  ordres différents). Les autres peuvent garder l'appli Easy Connect Plus ou Mon Poêle sans programme.
-- **Thermomètre Bluetooth** : le téléphone doit rester à portée (≈ 10 m). Si vous emportez le téléphone,
-  l'appli revient d'elle-même à la sonde du poêle. Pour ne plus y penser : la **passerelle Shelly**
-  (voir plus bas), ou un **ancien téléphone Android** resté branché à la maison.
+- **Un seul pilote.** *Poêle Maison* ne doit tourner que sur un téléphone ; pour en changer : Réglages →
+  **Déménager sur un autre téléphone**. L'ancien s'arrête avant que le nouveau démarre.
+- Les échanges entre téléphones sont chiffrés (AES-GCM). Une télécommande ne peut changer ni le
+  programme, ni le compte, ni les réglages.
+- Si le téléphone de la maison s'éteint, plus rien ne pilote le poêle : il garde son dernier réglage.
 - Android 8 ou plus récent ; Android 12+ conseillé pour le Bluetooth.
 
 ---
@@ -463,7 +475,7 @@ Collez-le dans une conversation avec Claude pour savoir quoi améliorer.
   (l'APK sort dans `android/app/build/outputs/apk/release/`). La clé de signature n'est pas dans le
   dépôt : elle est décrite dans `android/keystore.properties` (à créer, ignoré par git) ; sans elle,
   l'APK est signé avec la clé de débogage.
-- Tests : `pip install -r requirements-dev.txt && pytest` ; Android : `cd android && gradle testReleaseUnitTest`.
+- Tests : `pip install -r requirements-dev.txt && pytest` ; Android : `cd android && gradle testMaisonReleaseUnitTest`.
 
 Application non officielle, sans lien avec Free Point, MCZ ou Micronova. Le protocole du cloud
 est documenté grâce au projet libre

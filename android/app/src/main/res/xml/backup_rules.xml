@@ -4,4 +4,5 @@
     <exclude domain="file" path="account.json" />
     <exclude domain="file" path="shelly.json" />
     <exclude domain="file" path="secrets.json" />
+    <exclude domain="file" path="duo.json" />
 </full-backup-content>
