@@ -212,7 +212,7 @@ final class Combustion {
 
     Integer minutesToPurge() {
         if (!eco().optBoolean("purge", true) || purge != null) return null;
-        double left = eco().optDouble("purge_hours", 3) * 3600 - lowTime;
+        double left = eco().optDouble("purge_hours", 2) * 3600 - lowTime;
         return Math.max(0, (int) (left / 60));
     }
 
@@ -282,7 +282,7 @@ final class Combustion {
         }
         if (!eco().optBoolean("purge", true) || stove.register("power_set") == null) return;
         if (purgesToday() >= PURGES_PER_DAY) return;
-        if (lowTime < eco().optDouble("purge_hours", 3) * 3600) return;
+        if (lowTime < eco().optDouble("purge_hours", 2) * 3600) return;
         Double temp = Num.opt(goal, "temp");
         if (!"heating".equals(stove.phase()) || Boolean.FALSE.equals(on) || temp == null
             || auto.burnoutUntil != null || auto.mildPause != null) return;

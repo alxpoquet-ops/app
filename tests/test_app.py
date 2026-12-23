@@ -1,3 +1,4 @@
+import copy
 import asyncio
 import base64
 import datetime as dt
@@ -922,3 +923,15 @@ def test_purge_counter_survives_app_restart(service):
     data["low"]["t"] -= 3600                      # appli arrêtée depuis 1 h : le poêle a eu le temps de s'éteindre
     store.save("combustion", data)
     assert Combustion(auto).low_time == 0
+
+
+def test_purge_every_2h_migration(tmp_path):
+    """Ancien réglage 3 h (défaut d'avant) : passé une fois à 2 h ; un choix fait ensuite est respecté."""
+    store = Store(str(tmp_path))
+    s = copy.deepcopy(DEFAULT_SETTINGS)
+    s["economy"]["purge_hours"] = 3
+    store.save("settings", s)                       # réglages enregistrés par une ancienne version
+    assert store.settings()["economy"]["purge_hours"] == 2
+    s["economy"]["purge_hours"] = 3
+    store.save_settings(s)
+    assert store.settings()["economy"]["purge_hours"] == 3

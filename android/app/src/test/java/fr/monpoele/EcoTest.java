@@ -508,6 +508,18 @@ public class EcoTest {
     }
 
     @Test
+    public void purgeEvery2hMigration() throws Exception {
+        Store fresh = new Store(tmp.newFolder());
+        JSONObject old = new JSONObject("{\"economy\":{\"purge_hours\":3}}");
+        fresh.save("settings", old);                         // réglages enregistrés par une ancienne version
+        assertEquals(2, fresh.settings().getJSONObject("economy").getDouble("purge_hours"), 1e-9);
+        JSONObject s = fresh.settings();
+        s.getJSONObject("economy").put("purge_hours", 3);
+        fresh.saveSettings(s);                                // choisi ensuite : respecté
+        assertEquals(3, fresh.settings().getJSONObject("economy").getDouble("purge_hours"), 1e-9);
+    }
+
+    @Test
     public void purgeCounterSurvivesAppRestart() throws Exception {
         Object[] o = combustion(false, 4, 21.2, 1);
         Automation a = (Automation) o[1];

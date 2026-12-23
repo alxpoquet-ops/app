@@ -77,7 +77,7 @@ final class Store {
                 + "\"min_pause_minutes\":60,\"pause_drop\":2,\"kg_per_hour_min\":0.6,"
                 + "\"kg_per_hour_max\":2.0,\"bag_price\":7.0,\"bag_kg\":15,\"flue_alert\":15,\"city\":\"\","
                 + "\"clean_shutdown\":true,\"burnout_minutes\":15,\"mild_cycle\":true,\"mild_overshoot\":1.0,\"mild_minutes\":20,\"boost_air\":true,"
-                + "\"purge\":true,\"purge_hours\":3,\"purge_minutes\":15,\"combustion_auto\":true}}");
+                + "\"purge\":true,\"purge_hours\":2,\"purge_minutes\":15,\"combustion_auto\":true}}");
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }
@@ -110,6 +110,18 @@ final class Store {
         JSONObject s = merge(defaultSettings(), object("settings"));
         JSONObject eco = s.optJSONObject("economy");
         if (eco != null) for (String old : OBSOLETE_ECONOMY) eco.remove(old);
+        JSONArray done = array("migrations");
+        if (!done.toString().contains("\"purge_2h\"")) {
+            // ancien défaut 3 h : le conduit s'encrasse, décrassage toutes les 2 h
+            try {
+                if (eco != null && eco.optDouble("purge_hours", 2) == 3) {
+                    eco.put("purge_hours", 2);
+                    save("settings", s);
+                }
+                save("migrations", done.put("purge_2h"));
+            } catch (Exception ignored) {
+            }
+        }
         return s;
     }
 

@@ -350,7 +350,7 @@ def validate_economy(e: dict) -> dict:
         "mild_minutes": int(_clamp(e.get("mild_minutes", 20), 5, 120)),
         "boost_air": bool(e.get("boost_air", True)),
         "purge": bool(e.get("purge", True)),
-        "purge_hours": _clamp(e.get("purge_hours", 3), 1, 8),
+        "purge_hours": _clamp(e.get("purge_hours", 2), 1, 8),
         "purge_minutes": int(_clamp(e.get("purge_minutes", 15), 5, 30)),
         "combustion_auto": bool(e.get("combustion_auto", True)),
         "city": str(e.get("city", "")).strip()[:60],

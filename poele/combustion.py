@@ -150,7 +150,7 @@ class Combustion:
     def minutes_to_purge(self):
         if not self.eco.get("purge", True) or self.purge:
             return None
-        left = float(self.eco.get("purge_hours", 3)) * 3600 - self.low_time
+        left = float(self.eco.get("purge_hours", 2)) * 3600 - self.low_time
         return max(0, int(left / 60))
 
     async def start_purge(self, goal=None, now=None, manual=False):
@@ -216,7 +216,7 @@ class Combustion:
             return
         if self._today()["purges"] >= PURGES_PER_DAY:
             return
-        if self.low_time < float(self.eco.get("purge_hours", 3)) * 3600:
+        if self.low_time < float(self.eco.get("purge_hours", 2)) * 3600:
             return
         if stove.phase() != "heating" or goal.get("on") is False or goal.get("temp") is None \
                 or auto.burnout or auto.mild_pause is not None:

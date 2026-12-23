@@ -277,7 +277,7 @@ avec couvercle, posé dehors, loin de tout ce qui brûle. Jamais d'aspirateur m�
 ## 🌪️ Combustion : décrassage, air et granulés
 
 **Décrassage automatique.** Des heures à la puissance mini, c'est une flamme faible qui encrasse : vitre
-noire, imbrûlés, brasier qui se bouche. Après **3 h cumulées au minimum**, l'appli fait chauffer le poêle
+noire, imbrûlés, brasier qui se bouche. Après **2 h cumulées au minimum**, l'appli fait chauffer le poêle
 fort pendant **15 min** (puissance 4 sur 5), avec un cran d'air en plus, pour tout brûler. Puis elle remet
 le réglage économique. Le bouton **« Décrasser maintenant »** (onglet Économies) le lance à la demande.
 Garde-fous : au plus 2 décrassages automatiques par jour, jamais si la pièce a déjà 1,5 °C de trop,

@@ -55,7 +55,7 @@ DEFAULT_SETTINGS = {
         "city": "",                    # ville pour la température extérieure (météo)
         "boost_air": True,             # fin de chauffe : un cran d'air en plus, si le poêle le permet
         "purge": True,                 # décrassage : un moment à forte puissance après des heures au minimum
-        "purge_hours": 3,
+        "purge_hours": 2,
         "purge_minutes": 15,
         "combustion_auto": True,       # air +1 cran à puissance mini, granulés -1 cran en intersaison (si possible)
     },
@@ -93,6 +93,12 @@ class Store:
         s = _merge(DEFAULT_SETTINGS, self.load("settings", {}) or {})
         for old in OBSOLETE_ECONOMY:
             s["economy"].pop(old, None)
+        done = self.load("migrations", []) or []
+        if "purge_2h" not in done:  # ancien défaut 3 h : le conduit s'encrasse, décrassage toutes les 2 h
+            if s["economy"].get("purge_hours") == 3:
+                s["economy"]["purge_hours"] = 2
+                self.save("settings", s)
+            self.save("migrations", done + ["purge_2h"])
         return s
 
     def save_settings(self, settings: dict):
