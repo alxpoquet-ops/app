@@ -3,6 +3,7 @@ import { BARBES, CHEVEUX, COIFFURES, COLLECTIONS, COULEURS_DESSOUS, DESSOUS, PEA
 import { niveauDe } from '../../partage/regles';
 import type { Look, Teinte, Vue } from '../../partage/types';
 import { acteurDe, Scene, Vignette } from '../Bonhommes';
+import { Couronne } from '../Course';
 import { Ic, Tuile } from '../dessin';
 import { agir, dire } from '../magasin';
 import { Barre, Entete, fondDe, humeurDe, iconeDe, Panneau, useOccupe } from '../outils';
@@ -51,8 +52,9 @@ export function Personnage({ vue }: { vue: Vue }) {
   const [occupe, lancer] = useOccupe();
   const { niveau, acquis, requis } = niveauDe(moi.xp);
   const total = Object.values(moi.faites).reduce((s, n) => s + n, 0);
-  const favorites = vue.taches.filter((t) => moi.faites[t.id]).sort((a, b) => moi.faites[b.id] - moi.faites[a.id]).slice(0, 2);
+  const favorites = vue.taches.filter((t) => moi.faites[t.id]).sort((a, b) => moi.faites[b.id] - moi.faites[a.id]).slice(0, 1);
   const tresors = COLLECTIONS.map((c) => piecesDe(c.id).tresor!).filter((h) => moi.habits.includes(h.id));
+  const couronnes = vue.palmares.filter((p) => p.gagnants.includes(moi.id)).length;
   const dort = humeurDe(vue, moi) === 'dodo';
   const garder = () => lancer(async () => { if (await agir({ type: 'membre.modifier', look: brouillon! })) { setBrouillon(null); dire('Nouvelle allure enregistrée'); } });
   return (
@@ -74,6 +76,7 @@ export function Personnage({ vue }: { vue: Vue }) {
             <div><Tuile n="flamme" fond="#FFC2B8" t={40} /><span><b>{moi.serie.jours} jour{moi.serie.jours > 1 ? 's' : ''}</b><small>Record : {moi.serie.record}</small></span></div>
             <div><Tuile n="linge" fond="#E9E1F8" t={40} /><span><b>{moi.habits.length}</b><small>habit{moi.habits.length > 1 ? 's' : ''}</small></span></div>
             <div><Tuile n="etoile" fond="#FFEBB0" t={40} /><span><b>{tresors.length} / {COLLECTIONS.length}</b><small>collections</small></span></div>
+            <div><Couronne t={40} /><span><b>{couronnes}</b><small>semaine{couronnes > 1 ? 's' : ''} gagnée{couronnes > 1 ? 's' : ''}</small></span></div>
             {favorites.map((t) => <div key={t.id}><Tuile n={iconeDe(t)} fond={fondDe(t.points)} t={40} /><span><b>{moi.faites[t.id]} fois</b><small>{t.nom}</small></span></div>)}
           </div>
           {tresors.length > 0 && <><h2>Ses trésors</h2><div class="tresors">{tresors.map((h) => <Vignette key={h.id} id={h.id} t={72} />)}</div></>}

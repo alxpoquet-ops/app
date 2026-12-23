@@ -3,26 +3,29 @@ import { vitrine } from '../../partage/garderobe';
 import { dateDe, echeance, niveauDe } from '../../partage/regles';
 import type { Tache, Vue } from '../../partage/types';
 import { acteurDe, Scene, Vignette } from '../Bonhommes';
-import { Bulle, Ic, Slime, Tuile } from '../dessin';
+import { Couronne, enTete, phraseCourse, resteSemaine } from '../Course';
+import { Bulle, Ic, Bouille, Tuile } from '../dessin';
 import { coque } from '../telephone';
 import { SERVEUR } from '../wordpress';
 import { activerNotifications, agir, api, dire, notificationsActives, notificationsPossibles, useMagasin } from '../magasin';
+import { partDuChemin, prochainBon } from './Frise';
 import { Barre, humeurDe, nomDe, quandFaire, useOccupe } from '../outils';
 import { DemandeAccord } from './Cartes';
+import { BanniereDemande } from './Demande';
 
 export function Inviter({ vue }: { vue: Vue }) {
   const [occupe, lancer] = useOccupe();
   const code = vue.codeInvitation;
   const partager = () => lancer(async () => {
     if (SERVEUR) {
-      const message = `Viens dans notre maison Sliménage ! Installe l’appli, touche « J’ai un code » et tape : ${code}`;
+      const message = `Viens dans notre maison Caleçon & Balai ! Installe l’appli, touche « J’ai un code » et tape : ${code}`;
       if (coque) coque.partager(message); else { await navigator.clipboard.writeText(message); dire('Invitation copiée'); }
       return;
     }
     const url = `${location.origin}/#/code/${code}`;
-    const texte = `Viens dans notre maison Sliménage ! Ton code : ${code}`;
+    const texte = `Viens dans notre maison Caleçon & Balai ! Ton code : ${code}`;
     try {
-      if (navigator.share) await navigator.share({ title: 'Sliménage', text: texte, url });
+      if (navigator.share) await navigator.share({ title: 'Caleçon & Balai', text: texte, url });
       else { await navigator.clipboard.writeText(`${texte}\n${url}`); dire('Invitation copiée'); }
     } catch { /* partage annulé */ }
   });
@@ -44,7 +47,7 @@ export function Inviter({ vue }: { vue: Vue }) {
 /** L'humeur envoyée récemment, dans une bulle au-dessus de la tête. */
 export function Humeurs({ vue }: { vue: Vue }) {
   const l = [...vue.membres].sort((a) => (a.id === vue.moi ? -1 : 1));
-  return <>{l.map((m, i) => { const h = humeurDe(vue, m); return h !== 'joie' && <span key={m.id} class={`humeur ${l.length < 2 ? '' : i ? 'd' : 'g'}`}><Slime teinte={m.teinte} humeur={h} taille={34} /></span>; })}</>;
+  return <>{l.map((m, i) => { const h = humeurDe(vue, m); return h !== 'joie' && <span key={m.id} class={`humeur ${l.length < 2 ? '' : i ? 'd' : 'g'}`}><Bouille teinte={m.teinte} humeur={h} taille={34} /></span>; })}</>;
 }
 
 export function LigneTache({ vue, tache }: { vue: Vue; tache: Tache }) {
@@ -71,7 +74,7 @@ export function Accueil({ vue }: { vue: Vue }) {
   const moi = vue.membres.find((m) => m.id === vue.moi)!;
   const autre = vue.membres.find((m) => m.id !== vue.moi);
   const { niveau, acquis, requis } = niveauDe(moi.xp);
-  const reste = vue.reglages.objectif - vue.frise.points;
+  const tete = enTete(vue);
   const t = vue.maintenant;
   const cejour = (x: Tache) => !!x.dernier && dateDe(x.dernier.quand) === dateDe(t);
   const duJour = vue.taches.filter((x) => { const e = echeance(x, t); return cejour(x) || (e !== null && e <= 0); });
@@ -88,14 +91,14 @@ export function Accueil({ vue }: { vue: Vue }) {
           acteurs={autre ? [acteurDe(moi, { x: -.42, ry: .16, cote: -1, dort: humeurDe(vue, moi) === 'dodo' }), acteurDe(autre, { x: .42, ry: -.16, dort: humeurDe(vue, autre) === 'dodo' })] : [acteurDe(moi, { dort: humeurDe(vue, moi) === 'dodo' })]} />
         <Humeurs vue={vue} />
         <div class="salon-haut">
-          <h1>Sliménage</h1>
+          <h1>Caleçon &amp; Balai</h1>
           {moi.serie.jours > 1 && <span class="pastille flamme" aria-label={`${moi.serie.jours} jours de suite`}><Ic n="flamme" t={20} />{moi.serie.jours} j</span>}
           <span class="pastille" aria-label={`${moi.bulles} bulles`}><Bulle />{moi.bulles}</span>
           <a class="rond" href="#/maison" aria-label="La maison et les réglages"><Ic n="reglage" /></a>
         </div>
         <div class="plaques">
-          <a class="plaque habitant g" href="#/moi">{moi.nom} <em style={{ color: '#2F6BE0' }}>niv. {niveau}</em></a>
-          {autre && <a class="plaque habitant d" href="#/duo">{vue.presents.includes(autre.id) && <i class="present" title="En ligne" />}{autre.nom} <em style={{ color: '#B83A2D' }}>niv. {niveauDe(autre.xp).niveau}</em></a>}
+          <a class="plaque habitant g" href="#/moi">{moi.nom}{tete === moi.id && <Couronne t={24} />} <em style={{ color: '#2F6BE0' }}>niv. {niveau}</em></a>
+          {autre && <a class="plaque habitant d" href="#/duo">{vue.presents.includes(autre.id) && <i class="present" title="En ligne" />}{autre.nom}{tete === autre.id && <Couronne t={24} />} <em style={{ color: '#B83A2D' }}>niv. {niveauDe(autre.xp).niveau}</em></a>}
         </div>
       </section>
       <main class="page collee">
@@ -105,18 +108,25 @@ export function Accueil({ vue }: { vue: Vue }) {
         </div>
         {!autre && <Inviter vue={vue} />}
         <DemandeAccord vue={vue} />
-        <a class="bloc rangee porte-boutique" href="#/boutique">
-          <Tuile n="linge" fond="#FFC2B8" />
-          <span class="grandit"><b>La boutique</b><small>Trois petits prix aujourd’hui</small></span>
-          <span class="eventail">{vitrine(vue.id, dateDe(t)).map((h) => <Vignette key={h.id} id={h.id} t={42} />)}</span>
-        </a>
-        <a class="bloc nuit rangee" href="#/frise">
-          <Tuile n="cadeau" fond="#FFC83D" />
-          <span class="grandit"><b>Coffre du mois</b><small>{reste > 0 ? `Encore ${reste} points à deux` : 'Ouvert ! Bravo à vous deux'}</small></span>
+        <BanniereDemande vue={vue} />
+        {moi.aGratter > 0 && (
+          <a class="bloc jaune rangee" href="#/gratter">
+            <Tuile n="ticket" fond="#fff" />
+            <span class="grandit"><b>{moi.aGratter > 1 ? `${moi.aGratter} bons à gratter` : 'Un bon à gratter'}</b><small>Découvre ce que tu as gagné</small></span>
+            <Ic n="droite" t={20} />
+          </a>
+        )}
+        <a class="bloc nuit rangee" href="#/duo">
+          <Tuile n="duo" fond="#FFC83D" />
+          <span class="grandit"><b>{phraseCourse(vue)}</b><small>Cette semaine, {resteSemaine(vue)}</small></span>
           <Ic n="droite" t={20} />
         </a>
+        <div class="deux-portes">
+          <a class="bloc" href="#/boutique"><b>La boutique</b><small>Petits prix du jour</small><span class="eventail">{vitrine(vue.id, dateDe(t)).map((h) => <Vignette key={h.id} id={h.id} t={42} />)}</span></a>
+          <a class="bloc" href="#/chemin"><b>Ton chemin</b><small>{prochainBon(vue)}</small><Barre part={partDuChemin(vue)} /></a>
+        </div>
         {installer && <button type="button" class="bloc jaune rangee" onClick={installer}><Tuile n="telecharger" fond="#fff" /><span class="grandit"><b>Installer l’appli</b><small>Sur l’écran d’accueil du téléphone</small></span></button>}
-        {!notif && notificationsPossibles() && <button type="button" class="bloc jaune rangee" onClick={async () => setNotif(await activerNotifications())}><Tuile n="cloche" fond="#fff" /><span class="grandit"><b>Activer les notifications</b><small>Pour les slimojis et les demandes</small></span></button>}
+        {!notif && notificationsPossibles() && <button type="button" class="bloc jaune rangee" onClick={async () => setNotif(await activerNotifications())}><Tuile n="cloche" fond="#fff" /><span class="grandit"><b>Activer les notifications</b><small>Pour les bullojis et les demandes</small></span></button>}
         <h2>À faire aujourd’hui</h2>
         <div class="liste">
           {montre.map((x) => <LigneTache key={x.id} vue={vue} tache={x} />)}

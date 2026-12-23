@@ -1,24 +1,26 @@
-import { dateDe, GESTES_DEFI, heureDe, SLIMOJIS } from '../../partage/regles';
+import { BONUS_DUEL, BULLOJIS, dateDe, GESTES_DUEL, heureDe } from '../../partage/regles';
 import type { Entree, Vue } from '../../partage/types';
 import { acteurDe, Portrait, Scene } from '../Bonhommes';
-import { Ic, Slime, type NomIcone } from '../dessin';
+import { Ic, Bouille, type NomIcone } from '../dessin';
+import { Classement, Couronne, Palmares, phraseCourse, resteSemaine } from '../Course';
 import { agir } from '../magasin';
 import { Barre, Entete, humeurDe, useOccupe } from '../outils';
 import { Humeurs, Inviter } from './Accueil';
+import { BanniereDemande } from './Demande';
 
-const ICONES: Partial<Record<Entree['type'], NomIcone>> = { palier: 'cadeau', defi: 'flamme', habit: 'linge' };
+const ICONES: Partial<Record<Entree['type'], NomIcone>> = { palier: 'cadeau', duel: 'flamme', habit: 'linge' };
 
 function Ligne({ vue, e }: { vue: Vue; e: Entree }) {
   const m = vue.membres.find((x) => x.id === e.membre);
   // Écrit pour celui qui reçoit : l'expéditeur lit une autre phrase.
-  const envoye = e.type === 'slimoji' && e.membre === vue.moi;
-  const titre = e.type === 'tache' ? `${m?.nom ?? 'Quelqu’un'} : ${e.texte}` : envoye ? `Tu as envoyé « ${SLIMOJIS.find((s) => s.humeur === e.humeur)?.nom ?? 'un slimoji'} »` : e.texte;
+  const envoye = e.type === 'bulloji' && e.membre === vue.moi;
+  const titre = e.type === 'tache' ? `${m?.nom ?? 'Quelqu’un'} : ${e.texte}` : envoye ? `Tu as envoyé « ${BULLOJIS.find((s) => s.humeur === e.humeur)?.nom ?? 'un bulloji'} »` : e.texte;
   const cejour = dateDe(e.quand) === dateDe(vue.maintenant);
   const quand = cejour ? heureDe(e.quand) : new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' }).format(e.quand);
   return (
     <li>
-      {m ? e.humeur ? <Slime teinte={m.teinte} humeur={e.humeur} taille={42} /> : <Portrait m={m} taille={46} /> : <span class="tuile" style={{ width: '42px', height: '42px', background: '#FFC83D' }}><Ic n={ICONES[e.type] ?? 'etoile'} /></span>}
-      <span class="grandit"><b>{titre}</b>{e.type === 'tache' && <small>{e.points ? `+${e.points} points` : 'Pour la gloire, plafond atteint'}</small>}</span>
+      {m ? e.humeur ? <Bouille teinte={m.teinte} humeur={e.humeur} taille={42} /> : <Portrait m={m} taille={46} /> : <span class="tuile" style={{ width: '42px', height: '42px', background: '#FFC83D' }}><Ic n={ICONES[e.type] ?? 'etoile'} /></span>}
+      <span class="grandit"><b>{titre}</b>{e.type === 'tache' && <small>{`+${e.points} points${(e.bulles ?? 0) < (e.points ?? 0) ? ', plafond de bulles atteint' : ''}`}</small>}</span>
       <time>{quand}</time>
     </li>
   );
@@ -28,12 +30,11 @@ export function Duo({ vue }: { vue: Vue }) {
   const [occupe, lancer] = useOccupe();
   const moi = vue.membres.find((m) => m.id === vue.moi)!;
   const autre = vue.membres.find((m) => m.id !== vue.moi);
-  if (!autre) return <main class="page"><Entete titre="Duo" /><Inviter vue={vue} /></main>;
+  if (!autre) return <main class="page"><Entete titre="Duel" /><Inviter vue={vue} /></main>;
   const la = vue.presents.includes(autre.id);
-  const gestes = (id: string) => Math.min(GESTES_DEFI, vue.jour.gestes[id] ?? 0);
-  const dernier = vue.journal.find((e) => e.type === 'slimoji');
-  const fait = gestes(moi.id) + gestes(autre.id);
-  const reste = GESTES_DEFI - gestes(moi.id);
+  const gestes = (id: string) => Math.min(GESTES_DUEL, vue.jour.gestes[id] ?? 0);
+  const { duel } = vue.jour;
+  const dernier = vue.journal.find((e) => e.type === 'bulloji');
   return (
     <>
       <section class="scene-duo">
@@ -43,21 +44,28 @@ export function Duo({ vue }: { vue: Vue }) {
         <Entete titre={la ? `${autre.nom} est là` : `${autre.nom} et toi`}>{la && <span class="direct"><i class="present" />En direct</span>}</Entete>
       </section>
       <main class="page collee">
-        <div class="deux-bouts base"><h2>Envoyer un slimoji</h2></div>
-        <div class="slimojis">
-          {SLIMOJIS.map((s) => (
-            <button type="button" key={s.humeur} disabled={occupe} onClick={() => lancer(() => agir({ type: 'slimoji', humeur: s.humeur }))}>
-              <Slime teinte={moi.teinte} humeur={s.humeur} taille={46} />{s.nom}
+        <BanniereDemande vue={vue} />
+        <section class="bloc">
+          <div class="deux-bouts base"><h2>{phraseCourse(vue)}</h2><small>{resteSemaine(vue)}</small></div>
+          <Classement vue={vue} />
+          <div class="recompense"><Couronne t={44} /><span class="grandit"><b>En tête dimanche soir ?</b><small>Tu gagnes une demande personnelle</small></span></div>
+        </section>
+        <section class="bloc nuit">
+          <div class="deux-bouts base"><h2>Duel du jour</h2><b class="titre or">+{BONUS_DUEL}</b></div>
+          <p>{duel ? (duel === moi.id ? 'Gagné ! Les bulles sont à toi.' : `${autre.nom} a été plus rapide. Revanche demain.`) : `Le premier à ${GESTES_DUEL} tâches gagne.`}</p>
+          {[moi, autre].map((m) => <div key={m.id} class="duelliste"><span>{m.nom}</span><Barre part={gestes(m.id) / GESTES_DUEL} sombre /><b>{gestes(m.id)}/{GESTES_DUEL}</b></div>)}
+        </section>
+        <div class="deux-bouts base"><h2>Envoyer un bulloji</h2></div>
+        <div class="bullojis">
+          {BULLOJIS.map((s) => (
+            <button type="button" key={s.humeur} disabled={occupe} onClick={() => lancer(() => agir({ type: 'bulloji', humeur: s.humeur }))}>
+              <Bouille teinte={moi.teinte} humeur={s.humeur} taille={46} />{s.nom}
             </button>
           ))}
         </div>
-        <section class="bloc nuit">
-          <div class="deux-bouts base"><h2>Défi du jour, à deux</h2><b class="titre or">+15</b></div>
-          <p>{vue.jour.defi ? 'Réussi ! Les bulles sont dans vos poches.' : reste > 0 ? `Deux tâches chacun. Il t’en reste ${reste}.` : `Ta part est faite. On attend ${autre.nom}.`}</p>
-          <Barre part={fait / (GESTES_DEFI * 2)} sombre />
-        </section>
         <h2>Ce qui s’est passé</h2>
         <ul class="bloc journal">{vue.journal.slice(0, 40).map((e) => <Ligne key={e.id} vue={vue} e={e} />)}</ul>
+        <Palmares vue={vue} />
       </main>
     </>
   );

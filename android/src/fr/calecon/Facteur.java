@@ -1,4 +1,4 @@
-package fr.slimenage;
+package fr.calecon;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -22,9 +22,9 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
-/** Passe environ tous les quarts d'heure, appli fermée, et affiche ce que l'autre slime a fait. */
+/** Passe environ tous les quarts d'heure, appli fermée, et affiche ce que l'autre a fait. */
 public class Facteur extends JobService {
-    static final String CARNET = "slimenage";
+    static final String CARNET = "calecon";
     private static final String CANAL = "nouvelles";
     private static final int TOURNEE = 1;
 
@@ -37,7 +37,7 @@ public class Facteur extends JobService {
     @Override
     public boolean onStartJob(JobParameters p) {
         new Thread(() -> {
-            try { relever(); } catch (IOException | JSONException | RuntimeException e) { android.util.Log.w("Slimenage", "tournée manquée", e); }
+            try { relever(); } catch (IOException | JSONException | RuntimeException e) { android.util.Log.w("Calecon", "tournée manquée", e); }
             jobFinished(p, false);
         }).start();
         return true;

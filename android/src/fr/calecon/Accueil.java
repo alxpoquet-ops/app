@@ -1,4 +1,4 @@
-package fr.slimenage;
+package fr.calecon;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
@@ -41,7 +41,7 @@ public class Accueil extends Activity {
         r.setAllowFileAccess(false);
         r.setAllowContentAccess(false);
         r.setTextZoom(100);
-        web.addJavascriptInterface(new Coque(), "Slimenage");
+        web.addJavascriptInterface(new Coque(), "Calecon");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest q) {

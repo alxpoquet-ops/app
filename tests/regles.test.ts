@@ -2,8 +2,8 @@ import { existsSync } from 'node:fs';
 import { COLLECTIONS, HABITS, habitDe, piecesDe, prixDuJour, vitrine } from '../src/partage/garderobe';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  ajouterMembre, appliquer, budgetRestant, dateDe, demanderVoeu, echeance, joursRestantsDuMois, moisDe,
-  niveauDe, nouvelEtat, rafraichir, Refus, rendreVerdict, semaineDe, voeuxRestants, type ReponseGenie,
+  ajouterMembre, appliquer, budgetRestant, dateDe, echeance, joursRestantsDeLaSemaine,
+  niveauDe, nouvelEtat, rafraichir, Refus, seuilDe, semaineDe,
 } from '../src/partage/regles';
 import type { Action, Etat, Tache } from '../src/partage/types';
 
@@ -17,14 +17,6 @@ const base = () => ({ maintenant: t, id: () => `i${++n}`, hasard: () => tirage }
 const faire = (moi: string, action: Action) => { t += 61_000; return appliquer(etat, action, { ...base(), moi }); };
 const tache = (nom: string): Tache => etat.taches.find((x) => x.nom === nom)!;
 const m = (id: string) => etat.membres.find((x) => x.id === id)!;
-const verdict = (plus: Partial<ReponseGenie> = {}): ReponseGenie => ({
-  decision: 'accorde', message: 'Oui', titre: 'Balade', detail: 'En forêt', prix: 100, euros: 0, rarete: 'rare', scene: 'foret', engage_autre: true, ...plus,
-});
-const voeu = (moi: string, plus?: Partial<ReponseGenie>) => {
-  const v = demanderVoeu(etat, 'une balade', { ...base(), moi });
-  rendreVerdict(etat, v.id, verdict(plus), t);
-  return etat.voeux.find((x) => x.id === v.id)!;
-};
 
 beforeEach(() => {
   t = Date.parse('2026-11-04T10:00:00+01:00');
@@ -35,9 +27,10 @@ beforeEach(() => {
 });
 
 describe('maison', () => {
-  it('part avec un paquet de 20 cartes qui tient dans le budget', () => {
-    expect(etat.modele.reduce((s, l) => s + l.nombre, 0)).toBe(20);
-    expect(etat.modele.reduce((s, l) => s + l.nombre * l.euros, 0)).toBeLessThanOrEqual(etat.reglages.budget);
+  it('part avec une boîte de 28 bons et un bon offert à chacun', () => {
+    expect(etat.modele.reduce((s, l) => s + l.nombre, 0)).toBe(28);
+    for (const l of etat.modele) { expect(l.titre.length).toBeLessThanOrEqual(28); expect(l.detail.length).toBeLessThanOrEqual(60); }
+    expect(etat.membres.map((x) => x.aGratter)).toEqual([1, 1]);
   });
   it('refuse une troisième personne', () => expect(() => ajouterMembre(etat, 'Zed', 'vert', base())).toThrow(Refus));
 });
@@ -46,14 +39,16 @@ describe('tâches', () => {
   it('donne XP, bulles et points de frise', () => {
     faire(a, { type: 'tache.faire', id: tache('Faire à manger').id });
     expect(m(a)).toMatchObject({ xp: 20, bulles: 20, serie: { jours: 1 } });
-    expect(etat.frise.points).toBe(20);
+    expect(etat.frise.points).toEqual({ [a]: 20 });
+    expect(etat.semaine.points).toEqual({ [a]: 20 });
     expect(echeance(tache('Faire à manger'), t)).toBe(1);
   });
   it('s’annule et remet tout comme avant', () => {
     faire(a, { type: 'tache.faire', id: tache('Le linge, de A à Z').id });
     faire(a, { type: 'geste.annuler', id: etat.journal[0].id });
     expect(m(a)).toMatchObject({ xp: 0, bulles: 0 });
-    expect(etat.frise.points).toBe(0);
+    expect(etat.frise.points[a]).toBe(0);
+    expect(etat.semaine.points[a]).toBe(0);
     expect(tache('Le linge, de A à Z').dernier).toBeNull();
   });
   it('n’annule pas la tâche de l’autre', () => {
@@ -65,26 +60,97 @@ describe('tâches', () => {
     faire(a, { type: 'tache.faire', id });
     expect(() => appliquer(etat, { type: 'tache.faire', id }, { ...base(), moi: b })).toThrow('déjà noté');
   });
-  it('respecte le plafond du jour, remis à zéro le lendemain', () => {
+  it('plafonne les bulles et l’XP du jour, mais pas les points, puis remet à zéro le lendemain', () => {
     faire(a, { type: 'tache.faire', id: tache('Travaux').id });
     const evts = faire(a, { type: 'tache.faire', id: tache('Travaux').id });
     expect(m(a).xp).toBe(120);
-    expect(evts.some((e) => e.type === 'plafond')).toBe(true);
+    expect(evts).toContainEqual(expect.objectContaining({ type: 'gain', points: 80, bulles: 40 }));
+    expect(etat.frise.points[a]).toBe(160);
+    faire(a, { type: 'geste.annuler', id: etat.journal.find((e) => e.type === 'tache')!.id });
+    expect(m(a).xp).toBe(80);
+    expect(etat.frise.points[a]).toBe(80);
+    faire(a, { type: 'tache.imprevu', nom: 'Grenier', points: 80 });
     t += 86_400_000;
     faire(a, { type: 'tache.faire', id: tache('Coup de balai').id });
     expect(m(a).xp).toBe(130);
     expect(m(a).serie.jours).toBe(2);
   });
-  it('récompense le défi à deux une seule fois par jour', () => {
-    for (const nom of ['Faire le lit', 'Coup de balai']) faire(a, { type: 'tache.faire', id: tache(nom).id });
-    faire(b, { type: 'tache.faire', id: tache('Courrier').id });
-    expect(etat.jour.defi).toBe(false);
+  it('donne le duel du jour au premier à trois tâches, une seule fois', () => {
+    for (const nom of ['Faire le lit', 'Coup de balai']) { faire(a, { type: 'tache.faire', id: tache(nom).id }); }
+    for (const nom of ['Courrier', 'Papiers']) faire(b, { type: 'tache.faire', id: tache(nom).id });
+    expect(etat.jour.duel).toBeNull();
     const avant = m(b).bulles;
-    faire(b, { type: 'tache.faire', id: tache('Papiers').id });
-    expect(etat.jour.defi).toBe(true);
-    expect(m(b).bulles).toBe(avant + 25 + 15);
-    faire(b, { type: 'tache.faire', id: tache('La vaisselle').id });
-    expect(etat.journal.filter((e) => e.type === 'defi')).toHaveLength(1);
+    expect(faire(b, { type: 'tache.faire', id: tache('La vaisselle').id })).toContainEqual({ type: 'duel', membre: b });
+    expect(m(b).bulles).toBeGreaterThanOrEqual(avant + 15 + 15);
+    const sesBulles = m(a).bulles;
+    faire(a, { type: 'tache.faire', id: tache('Sortir les poubelles').id });
+    expect(m(a).bulles).toBe(sesBulles + 10);
+    expect(etat.jour.duel).toBe(b);
+  });
+  it('reprend le duel si la tâche décisive est annulée', () => {
+    for (const nom of ['Faire le lit', 'Coup de balai', 'Courrier']) faire(a, { type: 'tache.faire', id: tache(nom).id });
+    expect(etat.jour.duel).toBe(a);
+    faire(a, { type: 'geste.annuler', id: etat.journal.find((e) => e.type === 'tache')!.id });
+    expect(etat.jour.duel).toBeNull();
+    expect(m(a).bulles).toBe(15);
+    expect(etat.journal.some((e) => e.type === 'duel')).toBe(false);
+  });
+});
+
+describe('semaine', () => {
+  const lundi = (d = '2026-11-09') => { t = Date.parse(`${d}T08:00:00+01:00`); return rafraichir(etat, t); };
+  const demande = { type: 'demande.faire', titre: 'Massage', detail: '', scene: 'bain', euros: 0 } as const;
+  it('remet la semaine à zéro le lundi, garde le total, et donne une demande au meilleur', () => {
+    etat.semaine.points = { [a]: 210, [b]: 245 };
+    etat.frise.points = { [a]: 900, [b]: 700 };
+    lundi();
+    expect(etat.palmares).toEqual([{ debut: '2026-11-02', points: { [a]: 210, [b]: 245 }, gagnants: [b] }]);
+    expect(etat.semaine).toEqual({ debut: '2026-11-09', points: {} });
+    expect(etat.frise.points).toEqual({ [a]: 900, [b]: 700 });
+    expect([m(a).demande, m(b).demande]).toEqual([false, true]);
+    expect(rafraichir(etat, t + 1000)).toBe(false);
+  });
+  it('donne le même résultat sur les deux téléphones', () => {
+    etat.semaine.points = { [a]: 10 };
+    const copie = structuredClone(etat);
+    lundi(); rafraichir(copie, t);
+    expect(copie).toEqual(etat);
+  });
+  it('récompense les deux en cas d’égalité, et personne si personne n’a rien fait', () => {
+    etat.semaine.points = { [a]: 50, [b]: 50 };
+    lundi();
+    expect(etat.palmares[0].gagnants).toEqual([a, b]);
+    lundi('2026-11-16');
+    expect(etat.palmares).toHaveLength(1);
+    expect([m(a).demande, m(b).demande]).toEqual([false, false]);
+  });
+  it('une seule demande, réservée au meilleur, et l’autre répond', () => {
+    expect(() => faire(a, demande)).toThrow('gagne la semaine');
+    etat.semaine.points = { [a]: 50, [b]: 10 };
+    lundi();
+    expect(() => faire(b, demande)).toThrow('gagne la semaine');
+    expect(faire(a, demande)).toMatchObject([{ type: 'accord', membre: a }]);
+    expect(() => faire(a, demande)).toThrow(Refus);
+    const { id } = etat.cartes[0];
+    expect(etat.cartes[0]).toMatchObject({ titre: 'Massage', rarete: 'legendaire', statut: 'attente', origine: 'demande' });
+    expect(() => faire(a, { type: 'carte.repondre', id, oui: true })).toThrow(Refus);
+    expect(() => faire(a, { type: 'carte.utiliser', id })).toThrow(Refus);
+    faire(b, { type: 'carte.repondre', id, oui: true });
+    expect(etat.cartes[0].statut).toBe('active');
+    faire(a, { type: 'carte.utiliser', id });
+    expect(m(a).demande).toBe(false);
+  });
+  it('un refus permet une autre demande, dans le budget', () => {
+    etat.semaine.points = { [a]: 50 };
+    lundi();
+    faire(a, demande);
+    faire(b, { type: 'carte.repondre', id: etat.cartes[0].id, oui: false });
+    expect(m(a).demande).toBe(true);
+    expect(() => faire(a, { ...demande, euros: 61 })).toThrow('budget');
+    expect(() => faire(a, { ...demande, titre: ' ' })).toThrow(Refus);
+    expect(m(a).demande).toBe(true);
+    faire(a, { ...demande, euros: 60 });
+    expect(budgetRestant(etat, t)).toBe(0);
   });
 });
 
@@ -95,36 +161,38 @@ describe('niveaux et frise', () => {
     expect(niveauDe(208).niveau).toBe(5);
     m(a).xp = 200;
     const evts = faire(a, { type: 'tache.faire', id: tache('Coup de balai').id });
-    expect(evts).toContainEqual(expect.objectContaining({ type: 'niveau', niveau: 5, habits: ['t-shirt-slimenage', 'petit-slime', 'short-etoile'] }));
-    expect(m(a).tenue).toMatchObject({ haut: 't-shirt-slimenage', compagnon: 'petit-slime' });
+    expect(evts).toContainEqual(expect.objectContaining({ type: 'niveau', niveau: 5, habits: ['t-shirt-d-equipe', 'petit-slime', 'short-etoile'] }));
+    expect(m(a).tenue).toMatchObject({ haut: 't-shirt-d-equipe', compagnon: 'petit-slime' });
     const bulles = m(a).bulles;
     faire(a, { type: 'geste.annuler', id: etat.journal.find((e) => e.type === 'tache')!.id });
     expect(faire(a, { type: 'tache.faire', id: tache('Coup de balai').id }).some((e) => e.type === 'niveau')).toBe(false);
     expect(m(a).bulles).toBe(bulles);
     expect(m(a).habits).toHaveLength(3);
   });
-  it('donne chaque palier une seule fois, même après une annulation', () => {
-    etat.frise.points = 95;
-    faire(a, { type: 'tache.faire', id: tache('Coup de balai').id });
-    expect(etat.frise.atteints).toEqual([0]);
+  it('donne un bon par palier, une seule fois, même après une annulation', () => {
+    etat.frise.points[a] = 95;
+    expect(faire(a, { type: 'tache.faire', id: tache('Coup de balai').id })).toContainEqual({ type: 'palier', membre: a, seuil: 100, bons: 1 });
+    expect(etat.frise.paliers).toEqual({ [a]: 1 });
+    expect([m(a).aGratter, m(b).aGratter]).toEqual([2, 1]);
     faire(a, { type: 'geste.annuler', id: etat.journal.find((e) => e.type === 'tache')!.id });
     faire(a, { type: 'tache.faire', id: tache('Coup de balai').id });
     expect(etat.journal.filter((e) => e.type === 'palier')).toHaveLength(1);
+    expect(m(a).aGratter).toBe(2);
   });
-  it('remplace le fast-food si le budget est épuisé', () => {
-    etat.reglages.budget = 0;
-    etat.frise = { mois: moisDe(t), points: 645, atteints: [0, 1, 2, 3] };
-    faire(a, { type: 'tache.faire', id: tache('Coup de balai').id });
-    expect(etat.cartes).toHaveLength(0);
-    expect(m(b).piochesGratuites).toBe(3);
+  it('continue sans fin, avec deux bons au septième palier', () => {
+    expect([0, 1, 6, 7].map(seuilDe)).toEqual([100, 200, 700, 800]);
+    etat.frise = { points: { [a]: 695 }, paliers: { [a]: 6 } };
+    expect(faire(a, { type: 'tache.faire', id: tache('Coup de balai').id })).toContainEqual({ type: 'palier', membre: a, seuil: 700, bons: 2 });
+    etat.frise.points[a] = 795;
+    expect(faire(a, { type: 'tache.faire', id: tache('Coup de balai').id })).toContainEqual({ type: 'palier', membre: a, seuil: 800, bons: 1 });
   });
-  it('repart à zéro le mois suivant, avec un paquet plein', () => {
-    etat.frise.points = 400;
-    faire(a, { type: 'pioche.tirer' });
+  it('garde le total et remplit la boîte le mois suivant', () => {
+    etat.frise.points = { [a]: 400 };
+    faire(a, { type: 'bon.gratter' });
     t = Date.parse('2026-12-01T00:30:00+01:00');
     expect(rafraichir(etat, t)).toBe(true);
-    expect(etat.frise.points).toBe(0);
-    expect(etat.paquet.lots.reduce((s, l) => s + l.nombre, 0)).toBe(20);
+    expect(etat.frise.points).toEqual({ [a]: 400 });
+    expect(etat.paquet.lots.reduce((s, l) => s + l.nombre, 0)).toBe(28);
   });
 });
 
@@ -180,27 +248,26 @@ describe('boutique', () => {
   it('reprend une partie d’avant la boutique', () => {
     Object.assign(m(b), { xp: 210, look: undefined, tenue: undefined, habits: undefined, niveauVu: undefined, chapeau: 'pousse' });
     expect(rafraichir(etat, t)).toBe(true);
-    expect(m(b)).toMatchObject({ niveauVu: 5, tenue: {}, habits: ['t-shirt-slimenage', 'petit-slime', 'short-etoile'] });
+    expect(m(b)).toMatchObject({ niveauVu: 5, tenue: {}, habits: ['t-shirt-d-equipe', 'petit-slime', 'short-etoile'] });
     expect(m(b)).not.toHaveProperty('chapeau');
   });
 });
 
-describe('pioche', () => {
-  it('utilise la pioche gratuite, puis des bulles', () => {
-    faire(a, { type: 'pioche.tirer' });
-    expect(etat.cartes[0]).toMatchObject({ titre: 'Resto en amoureux', proprietaire: a });
-    expect(() => faire(a, { type: 'pioche.tirer' })).toThrow('80 bulles');
-    m(a).bulles = 100;
-    faire(a, { type: 'pioche.tirer' });
-    expect(m(a).bulles).toBe(20);
-    expect(budgetRestant(etat, t)).toBe(15);
+describe('boîte à bons', () => {
+  it('se gratte avec un bon gagné, jamais avec des bulles', () => {
+    m(a).bulles = 999;
+    expect(faire(a, { type: 'bon.gratter' })).toMatchObject([{ type: 'carte', membre: a }]);
+    expect(etat.cartes[0]).toMatchObject({ titre: 'Resto en amoureux', proprietaire: a, origine: 'palier', statut: 'active' });
+    expect(m(a)).toMatchObject({ aGratter: 0, bulles: 999 });
+    expect(budgetRestant(etat, t)).toBe(25);
+    expect(() => faire(a, { type: 'bon.gratter' })).toThrow('palier');
   });
-  it('ne dépasse jamais le budget, même en vidant tout le paquet', () => {
+  it('ne dépasse jamais le budget, et donne toujours un bon', () => {
     etat.reglages.budget = 40;
-    m(a).piochesGratuites = 50;
-    let tires = 0;
-    for (;;) { tirage = (tires * 0.37) % 1; try { faire(a, { type: 'pioche.tirer' }); tires++; } catch { break; } }
-    expect(tires).toBeGreaterThanOrEqual(17);
+    m(a).aGratter = 70;
+    for (let i = 0; i < 70; i++) { tirage = (i * 0.37) % 1; faire(a, { type: 'bon.gratter' }); }
+    expect(m(a).aGratter).toBe(0);
+    expect(etat.cartes).toHaveLength(70);
     expect(etat.cartes.reduce((s, c) => s + c.euros, 0)).toBeLessThanOrEqual(40);
   });
   it('se modifie : ajout et retrait', () => {
@@ -211,49 +278,9 @@ describe('pioche', () => {
   });
 });
 
-describe('vœux', () => {
-  it('attend l’accord de l’autre, et rend les bulles s’il refuse', () => {
-    m(a).bulles = 150;
-    const v = voeu(a);
-    faire(a, { type: 'voeu.prendre', id: v.id });
-    expect(m(a).bulles).toBe(50);
-    expect(etat.cartes[0].statut).toBe('attente');
-    expect(() => faire(a, { type: 'carte.repondre', id: etat.cartes[0].id, oui: true })).toThrow(Refus);
-    expect(() => faire(a, { type: 'carte.utiliser', id: etat.cartes[0].id })).toThrow(Refus);
-    faire(b, { type: 'carte.repondre', id: etat.cartes[0].id, oui: false });
-    expect(m(a).bulles).toBe(150);
-    expect(voeuxRestants(etat, a, t)).toBe(1);
-  });
-  it('limite à un vœu par semaine', () => {
-    m(a).bulles = 500;
-    const v = voeu(a, { engage_autre: false });
-    faire(a, { type: 'voeu.prendre', id: v.id });
-    expect(() => voeu(a)).toThrow('semaine');
-    t += 7 * 86_400_000;
-    expect(voeuxRestants(etat, a, t)).toBe(1);
-  });
-  it('corrige l’IA : budget dépassé, prix absurde, texte trop long', () => {
-    expect(voeu(a, { euros: 61 }).statut).toBe('refuse');
-    expect(voeu(a, { prix: -5 }).prix).toBe(20);
-    expect(voeu(a, { prix: 99999 }).prix).toBe(600);
-    expect(voeu(a, { titre: 'x'.repeat(90) }).carte!.titre.length).toBe(28);
-  });
-  it('n’est pas prenable deux fois ni par l’autre', () => {
-    m(a).bulles = 500; m(b).bulles = 500; etat.reglages.voeuxParSemaine = 5;
-    const v = voeu(a, { engage_autre: false });
-    expect(() => faire(b, { type: 'voeu.prendre', id: v.id })).toThrow(Refus);
-    faire(a, { type: 'voeu.prendre', id: v.id });
-    expect(() => faire(a, { type: 'voeu.prendre', id: v.id })).toThrow(Refus);
-  });
-  it('limite le nombre de demandes à l’IA par jour', () => {
-    for (let i = 0; i < 6; i++) voeu(a, { decision: 'refuse' });
-    expect(() => voeu(a)).toThrow('demain');
-  });
-});
-
 describe('cartes, réglages, dates', () => {
   it('s’offrent puis s’utilisent, et expirent', () => {
-    faire(a, { type: 'pioche.tirer' });
+    faire(a, { type: 'bon.gratter' });
     const { id } = etat.cartes[0];
     faire(a, { type: 'carte.offrir', id });
     expect(() => faire(a, { type: 'carte.utiliser', id })).toThrow(Refus);
@@ -266,9 +293,8 @@ describe('cartes, réglages, dates', () => {
     faire(a, { type: 'reglages.modifier', reglages: { budget: 80 } });
     expect(etat.reglages.budget).toBe(80);
   });
-  it('compte les semaines du lundi et les mois à l’heure de Paris', () => {
+  it('compte les semaines du lundi, à l’heure de Paris', () => {
     expect(semaineDe(Date.parse('2026-11-08T12:00:00+01:00'))).toBe('2026-11-02');
-    expect(moisDe(Date.parse('2026-11-30T23:30:00Z'))).toBe('2026-12');
-    expect(joursRestantsDuMois(Date.parse('2026-11-04T10:00:00Z'))).toBe(26);
+    expect(['2026-11-02', '2026-11-04', '2026-11-08'].map((j) => joursRestantsDeLaSemaine(Date.parse(`${j}T23:30:00+01:00`)))).toEqual([6, 4, 0]);
   });
 });

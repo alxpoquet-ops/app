@@ -47,7 +47,7 @@ async function salon() {
   const plinthe = new Mesh(new BoxGeometry(9, .12, .03), mat('#ffffff')); plinthe.position.set(0, .06, -1.28);
   [sol, mur, plinthe].forEach((m) => { m.receiveShadow = true; g.add(m); });
   const tapis = ombre((await charger('decor/rug')).scene.clone(true)); tapis.scale.setScalar(1.15); tapis.position.set(0, .002, .12); g.add(tapis);
-  g.add(...await Promise.all([meuble('sofa', .74, .1, -.86), meuble('floor-lamp', 1.5, 1.12, -.95), meuble('monstera-plant', .85, 1.5, -.55), meuble('washing-machine', .8, -1.32, -.9, .3), meuble('picture-frame', .46, .1, -1.22, 0, 1.28)]));
+  g.add(...await Promise.all([meuble('sofa', .74, .1, -.86), meuble('floor-lamp', 1.5, 1.12, -.95), meuble('monstera-plant', .85, 1.5, -.55), meuble('washing-machine', .8, -1.32, -.9, .3), meuble('picture-frame', .42, -1.02, -1.22, 0, .98)]));
   return g;
 }
 const R = 2.6;

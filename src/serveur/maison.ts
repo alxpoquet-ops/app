@@ -1,12 +1,10 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
-  ajouterMembre, appliquer, autreDe, budgetRestant, dateDe, demanderVoeu, echeance, heureDe, nouvelEtat,
-  rafraichir, Refus, rendreVerdict, voeuxRestants, type Contexte,
+  ajouterMembre, appliquer, budgetRestant, dateDe, echeance, heureDe, nouvelEtat, rafraichir, Refus, type Contexte,
 } from '../partage/regles';
 import { annonces } from '../partage/annonces';
 import type { Action, Etat, Evenement, Look, Teinte, Vue } from '../partage/types';
 import type { Env, Resultat } from './env';
-import { consulterGenie, GenieAbsent } from './genie';
 import { envoyerPush, type Abonnement, type Notification } from './push';
 
 interface Acces {
@@ -72,8 +70,7 @@ export class Maison extends DurableObject<Env> {
     const inv = this.acces.invitation;
     return {
       ...etat, moi, maintenant: t, presents: [...new Set(this.prises().map((p) => p.membre))],
-      genieActif: !!this.env.ANTHROPIC_API_KEY, budgetRestant: budgetRestant(etat, t),
-      voeuxRestants: voeuxRestants(etat, moi, t),
+      budgetRestant: budgetRestant(etat, t),
       codeInvitation: etat.membres.length < 2 && inv && inv.expire > t ? inv.code : null,
     };
   }
@@ -146,38 +143,6 @@ export class Maison extends DurableObject<Env> {
     } catch (e) { return this.refus(e); }
   }
 
-  async voeu(secret: string, texte: string): Promise<Resultat<{ vue: Vue; id: string }>> {
-    const moi = await this.identifier(secret);
-    if (!moi) return { ok: false, refus: 'Reconnecte-toi.' };
-    if (!this.env.ANTHROPIC_API_KEY) return { ok: false, refus: 'Le Génie dort encore : il lui manque sa clé.' };
-    try {
-      const etat = structuredClone(this.etat!);
-      const voeu = demanderVoeu(etat, texte, this.contexte(moi));
-      this.etat = etat;
-      await this.garder();
-      await this.diffuser([]);
-      const membre = etat.membres.find((m) => m.id === moi)!;
-      try {
-        const reponse = await consulterGenie(this.env, {
-          voeu: voeu.texte, moi: membre.nom, autre: autreDe(etat, moi)?.nom ?? null, bulles: membre.bulles,
-          budget: budgetRestant(etat, Date.now()), date: dateDe(Date.now()),
-        });
-        // L'état a pu changer pendant la réflexion : on repart toujours de this.etat.
-        rendreVerdict(this.etat!, voeu.id, reponse, Date.now());
-      } catch (e) {
-        console.error('Génie indisponible', e instanceof Error ? e.message : e);
-        // Un vœu sans réponse ne compte pas.
-        this.etat!.voeux = this.etat!.voeux.filter((v) => v.id !== voeu.id);
-        await this.garder();
-        await this.diffuser([]);
-        return { ok: false, refus: e instanceof GenieAbsent ? 'Le Génie dort encore : il lui manque sa clé.' : 'Le Génie n’a pas répondu. Réessaie dans un instant.' };
-      }
-      await this.garder();
-      await this.diffuser([]);
-      return { ok: true, vue: this.vue(moi), id: voeu.id };
-    } catch (e) { return this.refus(e); }
-  }
-
   // ---- Notifications
   async abonner(secret: string, a: Abonnement, actif: boolean): Promise<Resultat<{}>> {
     const moi = await this.identifier(secret);
@@ -231,7 +196,7 @@ export class Maison extends DurableObject<Env> {
     serveur.serializeAttachment({ membre, onglet: req.headers.get('X-Onglet') ?? '' } satisfies Prise);
     if (rafraichir(this.etat!, Date.now())) await this.garder();
     await this.diffuser([]);
-    return new Response(null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': 'slimenage' } });
+    return new Response(null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': 'calecon' } });
   }
   async webSocketMessage(ws: WebSocket, m: string | ArrayBuffer) { if (m === 'ping') ws.send('pong'); }
   async webSocketClose(ws: WebSocket) { await this.diffuser([], undefined, ws); }

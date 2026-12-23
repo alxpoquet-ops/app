@@ -36,7 +36,10 @@ export interface Membre {
   niveauVu: number;
   xp: number;
   bulles: number;
-  piochesGratuites: number;
+  /** Bons gagnés aux paliers, encore à gratter. Le premier est offert. */
+  aGratter: number;
+  /** Vrai après une semaine gagnée : une demande personnelle à faire avant dimanche soir. */
+  demande: boolean;
   serie: { jours: number; record: number; dernierJour: string };
   /** Nombre de fois que chaque tâche a été faite, par identifiant. */
   faites: Record<string, number>;
@@ -47,9 +50,12 @@ export interface Entree {
   id: string;
   quand: number;
   membre: string | null;
-  type: 'tache' | 'carte' | 'palier' | 'niveau' | 'defi' | 'arrivee' | 'slimoji' | 'habit';
+  type: 'tache' | 'carte' | 'palier' | 'niveau' | 'duel' | 'champion' | 'arrivee' | 'bulloji' | 'habit';
   texte: string;
+  /** Le travail fait : il compte toujours pour le classement. */
   points?: number;
+  /** Ce qui a été versé en bulles et en XP, dans la limite du plafond du jour. */
+  bulles?: number;
   tacheId?: string;
   /** État de la tâche avant ce geste, pour pouvoir l'annuler. */
   avant?: Tache['dernier'];
@@ -66,34 +72,17 @@ export interface ModeleCarte {
 
 export interface Carte extends ModeleCarte {
   id: string;
-  /** null = carte de toute la famille. */
-  proprietaire: string | null;
-  origine: 'pioche' | 'genie' | 'frise';
+  proprietaire: string;
+  origine: 'palier' | 'demande';
   statut: 'attente' | 'active' | 'utilisee' | 'refusee';
   cree: number;
   expire: number;
-  prix: number;
-}
-
-export interface Voeu {
-  id: string;
-  membre: string;
-  texte: string;
-  quand: number;
-  statut: 'reflexion' | 'accorde' | 'contre' | 'refuse' | 'pris';
-  message: string;
-  prix: number;
-  engageAutre: boolean;
-  carte: ModeleCarte | null;
 }
 
 export interface Reglages {
   budget: number;
-  voeuxParSemaine: number;
+  /** Bulles par personne et par jour. */
   plafond: number;
-  prixPioche: number;
-  objectif: number;
-  accordAutre: boolean;
   nuitTranquille: boolean;
   rappelSoir: boolean;
 }
@@ -104,6 +93,9 @@ export interface Lot extends ModeleCarte {
   nombre: number;
 }
 
+/** Une semaine terminée, désignée par son lundi. Deux gagnants en cas d'égalité. */
+export interface Semaine { debut: string; points: Record<string, number>; gagnants: string[] }
+
 export interface Etat {
   version: 1;
   id: string;
@@ -111,14 +103,18 @@ export interface Etat {
   taches: Tache[];
   journal: Entree[];
   cartes: Carte[];
-  voeux: Voeu[];
   /** Le paquet tel que la famille l'a composé. */
   modele: Lot[];
-  /** Ce qu'il reste à piocher ce mois-ci. */
+  /** Ce qu'il reste dans la boîte ce mois-ci. */
   paquet: { mois: string; lots: Lot[] };
-  frise: { mois: string; points: number; atteints: number[] };
-  /** Points gagnés aujourd'hui et nombre de tâches, par membre. */
-  jour: { date: string; points: Record<string, number>; gestes: Record<string, number>; defi: boolean };
+  /** Le chemin de chacun : le total des points, jamais remis à zéro, et le nombre de paliers atteints. */
+  frise: { points: Record<string, number>; paliers: Record<string, number> };
+  /** Le compteur de la semaine, remis à zéro le lundi. */
+  semaine: { debut: string; points: Record<string, number> };
+  /** Les semaines terminées, la plus récente d'abord. */
+  palmares: Semaine[];
+  /** Ce que chaque membre a fait aujourd'hui, et qui a gagné le duel. */
+  jour: { date: string; points: Record<string, number>; bulles: Record<string, number>; gestes: Record<string, number>; duel: string | null };
   reglages: Reglages;
 }
 
@@ -127,9 +123,7 @@ export interface Vue extends Etat {
   moi: string;
   presents: string[];
   maintenant: number;
-  genieActif: boolean;
   budgetRestant: number;
-  voeuxRestants: number;
   codeInvitation: string | null;
 }
 
@@ -140,14 +134,14 @@ export type Action =
   | { type: 'tache.modifier'; id: string; nom: string; icone: Icone; points: number; rythme: number }
   | { type: 'tache.supprimer'; id: string }
   | { type: 'geste.annuler'; id: string }
-  | { type: 'pioche.tirer' }
+  | { type: 'bon.gratter' }
   | { type: 'paquet.ajouter'; carte: ModeleCarte; nombre: number }
   | { type: 'paquet.nombre'; id: string; nombre: number }
-  | { type: 'voeu.prendre'; id: string }
+  | { type: 'demande.faire'; titre: string; detail: string; scene: Scene; euros: number }
   | { type: 'carte.repondre'; id: string; oui: boolean }
   | { type: 'carte.utiliser'; id: string }
   | { type: 'carte.offrir'; id: string }
-  | { type: 'slimoji'; humeur: Humeur }
+  | { type: 'bulloji'; humeur: Humeur }
   | { type: 'membre.modifier'; nom?: string; teinte?: Teinte; look?: Look }
   | { type: 'habit.acheter'; id: string; cadeau?: boolean }
   | { type: 'habit.porter'; place: Place; id: string | null }
@@ -155,18 +149,17 @@ export type Action =
 
 /** Ce qui vient de se passer, pour les animations et les notifications. */
 export type Evenement =
-  | { type: 'gain'; membre: string; points: number; texte: string }
-  | { type: 'plafond'; membre: string }
+  | { type: 'gain'; membre: string; points: number; bulles: number; texte: string }
   | { type: 'niveau'; membre: string; niveau: number; habits: string[] }
   | { type: 'habit'; membre: string; id: string }
   | { type: 'habitOffert'; de: string; a: string; id: string }
   | { type: 'collection'; membre: string; id: string; tresor: string }
-  | { type: 'palier'; seuil: number; texte: string; final: boolean }
-  | { type: 'defi' }
+  | { type: 'palier'; membre: string; seuil: number; bons: number }
+  | { type: 'duel'; membre: string }
   | { type: 'carte'; membre: string; carte: Carte }
   | { type: 'accord'; membre: string; carte: Carte }
   | { type: 'reponse'; membre: string; carte: Carte; oui: boolean }
   | { type: 'utilisee'; membre: string; carte: Carte }
   | { type: 'offerte'; de: string; a: string; carte: Carte }
-  | { type: 'slimoji'; de: string; humeur: Humeur }
+  | { type: 'bulloji'; de: string; humeur: Humeur }
   | { type: 'arrivee'; membre: string };

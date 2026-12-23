@@ -25,6 +25,7 @@ const travail = async (part, parts) => {
       if (d.y < d.x * .35 && d.y < d.z * .8 && (h.place === 'mainD' || h.place === 'mainG' || /straw/.test(h.piece.f))) g.rotation.x = 1;                 // les objets couchés se montrent de dessus
       if (['lollipop', 'candy-cane', 'tennis-racket', 'witch-broom', 'rolling-pin', 'trumpet'].includes(h.piece.f)) g.rotation.set(1.2, .1, .75);
       const angle = { handL_shield: [.1, -1.1, 0], handL_book: [.3, -.9, 0], face_glasses: [.1, .3, 0], sunglasses: [.12, .35, 0], face_eyepatch: [.05, .5, 0], handR_sword: [0, 1.2, 0], handR_wrench: [0, 1.2, 0], handR_spyglass: [0, 1.1, 0], handR_raygun: [0, 1.3, 0], handR_wand: [0, .9, 0] }[h.piece.f];
+      if (h.piece.f === 'hat_crown') { g.rotation.set(.42, .3, 0); o.scale.y *= 2.1; }   // aplatie dans le fichier, elle se redresse sur la tête
       if (angle) g.rotation.set(...angle);
       s.scene.add(g); g.updateMatrixWorld(true);
       // Cadre au plus juste, d'après les points projetés.

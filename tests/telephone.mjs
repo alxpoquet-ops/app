@@ -1,33 +1,24 @@
-// Les écrans sortis de l'APK, contre un vrai WordPress local et un faux Génie.
+// Les écrans sortis de l'APK, contre un vrai WordPress local.
 // Usage : WP_DIR=/chemin/wordpress node tests/telephone.mjs (après outils/telephone.mjs, avec VITE_SERVEUR=http://localhost:8790/...)
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const WP = process.env.WP_DIR, PHOTOS = process.env.PHOTOS, SITE = 'http://localhost:8790', JEU = `${SITE}/wp-json/slimenage/v1/jeu`;
+const WP = process.env.WP_DIR, PHOTOS = process.env.PHOTOS, SITE = 'http://localhost:8790', JEU = `${SITE}/wp-json/calecon/v1/jeu`;
 if (PHOTOS) mkdirSync(PHOTOS, { recursive: true });
-const plugin = `${WP}/wp-content/plugins/slimenage`;
+const plugin = `${WP}/wp-content/plugins/calecon-balai`;
 rmSync(plugin, { recursive: true, force: true });
-execFileSync('unzip', ['-q', 'sortie/slimenage-extension.zip', '-d', `${WP}/wp-content/plugins`]);
+execFileSync('unzip', ['-q', 'sortie/calecon-balai-extension.zip', '-d', `${WP}/wp-content/plugins`]);
 execFileSync('php', [`${WP}/../poser.php`]);
 const ecrans = mkdtempSync(join(tmpdir(), 'apk-'));
-execFileSync('unzip', ['-q', 'sortie/Slimenage.apk', 'assets/*', '-d', ecrans]);
+execFileSync('unzip', ['-q', 'sortie/Calecon-et-Balai.apk', 'assets/*', '-d', ecrans]);
 const cle = /^VITE_CLE=(\S+)/m.exec(readFileSync('.env.telephone', 'utf8'))[1];
 
-let demande;
-const genie = createServer((q, r) => {
-  let c = ''; q.on('data', (x) => { c += x; }); q.on('end', () => {
-    demande = { d: JSON.parse(c), h: q.headers };
-    const rep = { decision: 'accorde', message: 'Allez, à vos chaussures !', titre: 'Balade en forêt', detail: 'Une après-midi, vous deux', prix: 60, euros: 5, rarete: 'rare', scene: 'foret', engage_autre: true };
-    setTimeout(() => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: demande.d.model, content: [{ type: 'text', text: JSON.stringify(rep) }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } })); }, 500);
-  });
-}).listen(8791);
-const php = spawn('php', ['-S', 'localhost:8790', '-t', WP], { env: { ...process.env, PHP_CLI_SERVER_WORKERS: '4', ANTHROPIC_BASE_URL: 'http://localhost:8791' }, detached: true });
+const php = spawn('php', ['-S', 'localhost:8790', '-t', WP], { env: { ...process.env, PHP_CLI_SERVER_WORKERS: '4' }, detached: true });
 let journal = ''; php.stderr.on('data', (d) => { journal += d; });
 // Le vrai site est public ; ici il est sur cette machine, ce que Chrome bloque d'habitude.
 const nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=LocalNetworkAccessChecks,BlockInsecurePrivateNetworkRequests'] });
@@ -39,7 +30,7 @@ try {
   const telephone = async (nom, width = 390) => {
     const c = await nav.newContext({ viewport: { width, height: 844 }, locale: 'fr-FR', timezoneId: 'Europe/Paris', hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
     await c.route('https://appassets.androidplatform.net/**', (r) => { const p = new URL(r.request().url()).pathname; return r.fulfill({ path: `${ecrans}/assets/app${p}` }); });
-    await c.addInitScript(() => { window.carnet = {}; window.Slimenage = {
+    await c.addInitScript(() => { window.carnet = {}; window.Calecon = {
       partager: (t) => { window.carnet.partage = t; }, relier: (s, j) => { window.carnet.jeton = j; }, notifications: () => !!window.carnet.actif, activer: () => { window.carnet.actif = true; }, couper: () => { window.carnet.actif = false; } }; });
     const p = await c.newPage(); p.setDefaultTimeout(9000);
     p.on('pageerror', (e) => erreurs.push(`${nom} : ${e.message}`));
@@ -69,34 +60,40 @@ try {
   for (const p of [A, B]) await p.waitForFunction(() => document.querySelectorAll('.tache.faite').length === 2);
   etape('deux tâches cochées au même instant : aucune perdue');
   await aller(A, '#/taches'); await A.locator('.tache', { hasText: 'Travaux' }).click(); await A.locator('.fete').waitFor();
-  await A.getByRole('button', { name: 'Continuer' }).click();
+  while (await A.locator('.fete').count()) { await A.getByRole('button', { name: 'Continuer' }).click(); await A.waitForTimeout(80); }
   await aller(B, '#/boutique/collections'); await B.locator('.collection').first().waitFor(); await B.waitForFunction(() => document.querySelector('.cabine canvas.pret'), undefined, { timeout: 25_000 }); await photo(B, 't2-boutique');
   await aller(A, '#/boutique/haut'); await A.locator('.article', { hasText: 'T-shirt corail' }).click(); await A.locator('.caisse').getByRole('button', { name: 'Acheter' }).click(); await A.locator('.caisse').getByRole('button', { name: 'Enlever' }).waitFor();
   await A.waitForFunction(() => document.querySelector('.cabine canvas.pret'), undefined, { timeout: 25_000 }); await photo(A, 't2-achat');
   await B.locator('.message', { hasText: 'T-shirt corail' }).waitFor();
   etape('la 3D sort de l’APK, un habit s’achète et l’autre le voit');
-  await aller(B, '#/duo'); await B.locator('.slimojis button').first().click(); await A.locator('.slimoji-geant').waitFor();
-  etape('niveau gagné et slimoji reçu en direct');
+  await aller(B, '#/duo'); await B.locator('.bullojis button').first().click(); await A.locator('.bulloji-geant').waitFor();
+  etape('niveau gagné et bulloji reçu en direct');
 
-  await aller(A, '#/voeux'); await photo(A, 't3-voeux'); await A.getByLabel('Mon vœu').fill('Une balade <b>à deux</b>'); await A.getByRole('button', { name: 'Envoyer au Génie' }).click();
-  await A.getByText('Vœu accordé').waitFor(); await photo(A, 't4-verdict');
-  assert.ok(JSON.stringify(demande.h).includes('cle-de-test')); assert.equal(demande.d.output_config.format.schema.additionalProperties, false);
-  assert.match(demande.d.messages[0].content, /<voeu>Une balade {1,2}b à deux {1,2}\/b ?<\/voeu>/);
-  await A.getByRole('button', { name: 'Demander à Praline' }).click(); await aller(B, '#/cartes'); await B.getByRole('button', { name: 'Avec plaisir' }).click();
-  await A.locator('.album .carte', { hasText: 'Balade' }).waitFor();
-  await A.waitForFunction(() => !document.querySelector('.album')?.textContent.includes('attente'));
-  etape('vœu passé par le vrai kit Claude du site, puis accord');
+  // Une semaine plus tard : on recule le début de semaine dans la partie gardée par le serveur.
+  const jetonA = await A.evaluate(() => window.carnet.jeton);
+  const lu = (await brut({ op: 'etat', jeton: jetonA, v: -1 })).j; const partie = JSON.parse(lu.doc);
+  partie.semaine.debut = new Date(Date.parse(partie.semaine.debut) - 7 * 86_400_000).toISOString().slice(0, 10);
+  assert.equal((await brut({ op: 'ecrire', jeton: jetonA, v: lu.v, doc: JSON.stringify(partie) })).j.v, lu.v + 1);
+  await A.locator('.fete', { hasText: 'Tu gagnes la semaine' }).waitFor(); await photo(A, 't3-semaine'); await A.getByRole('button', { name: 'Continuer' }).click();
+  await B.locator('.fete', { hasText: 'Glouton gagne la semaine' }).waitFor(); await B.getByRole('button', { name: 'Continuer' }).click();
+  await aller(A, '#/duo'); await A.getByRole('link', { name: /Ta demande personnelle/ }).click(); await A.getByRole('button', { name: 'Petit-déj au lit' }).click(); await photo(A, 't4-demande');
+  await A.getByRole('button', { name: 'Demander à Praline' }).click(); await aller(B, '#/bons'); await B.getByRole('button', { name: 'Avec plaisir' }).waitFor(); await photo(B, 't4-reponse'); await B.getByRole('button', { name: 'Avec plaisir' }).click();
+  await A.locator('.album .carte', { hasText: 'Petit-déj' }).waitFor(); await A.waitForFunction(() => !document.querySelector('.album')?.textContent.includes('attente'));
+  await aller(A, '#/demande'); await A.getByText('Elle est pour la personne').waitFor();
+  etape('la semaine se termine : une seule demande personnelle, pour le meilleur, et l’autre accepte');
+  await aller(B, '#/gratter'); await B.locator('.bon-neuf').click(); await B.getByRole('button', { name: 'Tout découvrir' }).click(); await B.getByText('Gagné :').waitFor();
+  etape('le bon offert se gratte');
   const tout = (await A.content()) + (await B.content()) + readFileSync(`${ecrans}/assets/app/index.html`, 'utf8') + execFileSync('sh', ['-c', `cat ${ecrans}/assets/app/assets/*.js`], { encoding: 'utf8' });
   // INTERDITS : d'autres mots que l'appli ne doit jamais contenir, séparés par des |
-  assert.ok(!new RegExp(['cle-de-test', process.env.INTERDITS].filter(Boolean).join('|'), 'i').test(tout));
-  etape('ni la clé ni un mot interdit dans l’appli');
+  assert.ok(!new RegExp(['anthropic', process.env.INTERDITS].filter(Boolean).join('|'), 'i').test(tout));
+  etape('aucun mot interdit dans l’appli');
 
   assert.equal(await A.evaluate(() => window.retour()), true); assert.equal(await A.evaluate(() => location.hash), '#/'); assert.equal(await A.evaluate(() => window.retour()), false);
   const jB = await B.evaluate(() => window.carnet.jeton); const doc = async () => (await brut({ op: 'etat', jeton: await A.evaluate(() => window.carnet.jeton), v: -1 })).j;
   await B.context().close(); await new Promise((r) => setTimeout(r, 20_500));
   await aller(A, '#/maison'); if (/true/.test(await A.getByRole('switch', { name: /Nuit tranquille/ }).getAttribute('aria-checked'))) { await A.getByRole('switch', { name: /Nuit tranquille/ }).click(); await A.locator('[role=switch][aria-checked=false]', { hasText: 'Nuit' }).waitFor(); }
-  await aller(A, '#/duo'); await A.locator('.slimojis button').first().click(); await A.getByText('Tu as envoyé').first().waitFor();
-  const n1 = await brut({ op: 'notif', jeton: jB }); assert.equal(n1.j.liste.find((x) => x.tag === 'slimoji').corps, 'Glouton t’envoie un câlin'); assert.equal((await brut({ op: 'notif', jeton: jB })).j.liste.length, 0);
+  await aller(A, '#/duo'); await A.locator('.bullojis button').first().click(); await A.getByText('Tu as envoyé').first().waitFor();
+  const n1 = await brut({ op: 'notif', jeton: jB }); assert.equal(n1.j.liste.find((x) => x.tag === 'bulloji').corps, 'Glouton t’envoie un câlin'); assert.equal((await brut({ op: 'notif', jeton: jB })).j.liste.length, 0);
   assert.equal((await doc()).presents.length, 1);
   etape('l’absent reçoit sa notification, une seule fois');
 
@@ -104,12 +101,12 @@ try {
   const d0 = (await brut({ op: 'etat', jeton: jA, v: -1 })).j;
   const course = await Promise.all(Array.from({ length: 8 }, () => brut({ op: 'ecrire', jeton: jA, v: d0.v, doc: d0.doc })));
   assert.equal(course.filter((x) => x.j.ok && !x.j.conflit).length, 1); assert.equal(course.filter((x) => x.j.conflit).length, 7);
-  let r; for (let i = 0; i < 13; i++) r = await brut({ op: 'genie', jeton: jA, texte: 'encore' }); assert.equal(r.s, 429);
+  assert.equal((await brut({ op: 'inconnue', jeton: jA })).s, 400);
   assert.equal((await brut({ op: 'ecrire', jeton: jA, v: d0.v + 1, doc: '{"membres":[]}' })).s, 400);
-  etape('huit écritures simultanées : une seule gagne ; l’IA s’arrête à 12 demandes par jour');
+  etape('huit écritures simultanées : une seule gagne');
   assert.deepEqual(erreurs, []); console.log('Tout est bon.');
 } catch (e) {
   code = 1; console.error(e, erreurs, journal.split('\n').filter((l) => /error|warning|fatal/i.test(l)).slice(-8));
   if (PHOTOS) for (const [i, c] of nav.contexts().entries()) await c.pages()[0]?.screenshot({ path: `${PHOTOS}/t-echec-${i}.png` });
-} finally { await nav.close(); genie.close(); process.kill(-php.pid, 'SIGTERM'); rmSync(ecrans, { recursive: true, force: true }); }
+} finally { await nav.close(); process.kill(-php.pid, 'SIGTERM'); rmSync(ecrans, { recursive: true, force: true }); }
 process.exit(code);

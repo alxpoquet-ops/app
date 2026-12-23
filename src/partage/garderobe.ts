@@ -225,7 +225,7 @@ const RANGEES: [Collection, Ligne[]][] = [
 ];
 /** Un cadeau à ces niveaux. */
 const CADEAUX: [number, Ligne][] = [
-  [2, ['T-shirt Sliménage', 'haut', 'top_tshirt', 'r', { p: '#5B9BFF', s: SOLEIL, a: SOLEIL }]],
+  [2, ['T-shirt d’équipe', 'haut', 'top_tshirt', 'r', { p: '#5B9BFF', s: SOLEIL, a: SOLEIL }]],
   [3, ['Petit slime', 'compagnon', 'slime', 'e']],
   [4, ['Short étoilé', 'bas', 'bottom_shorts', 'r', { p: MARINE, s: SOLEIL, m: 'etoiles', k: SOLEIL }]],
   [6, ['Baskets arc-en-ciel', 'chaussures', 'shoes_sneakers', 'r', { p: '#8E6BD1', s: SOLEIL, a: MENTHE }]],

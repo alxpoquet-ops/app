@@ -1,5 +1,5 @@
 {
-  "id": "/", "name": "Sliménage", "short_name": "Sliménage",
+  "id": "/", "name": "Caleçon & Balai", "short_name": "Caleçon & Balai",
   "description": "Le ménage à deux, avec deux petits bonshommes.",
   "lang": "fr", "start_url": "/", "scope": "/", "display": "standalone", "orientation": "portrait",
   "background_color": "#BFE4F7", "theme_color": "#BFE4F7",
@@ -10,6 +10,6 @@
   ],
   "shortcuts": [
     { "name": "Tâches", "url": "/#/taches", "icons": [{ "src": "/icone-192.png", "sizes": "192x192" }] },
-    { "name": "Faire un vœu", "url": "/#/voeux", "icons": [{ "src": "/icone-192.png", "sizes": "192x192" }] }
+    { "name": "Mes bons", "url": "/#/bons", "icons": [{ "src": "/icone-192.png", "sizes": "192x192" }] }
   ]
 }

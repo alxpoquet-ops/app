@@ -71,7 +71,7 @@ export function matiere(source: Material, t: Teinture, elan: Elan): MeshPhysical
     assouplir(s, elan, u);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>${MOTIF}`).replace('#include <color_fragment>', PEINDRE);
   };
-  m.customProgramCacheKey = () => 'slimenage-tissu';
+  m.customProgramCacheKey = () => 'calecon-tissu';
   return m;
 }
 function assouplir(s: WebGLProgramParametersWithUniforms, e: Elan, u: Uniformes) {
@@ -97,13 +97,13 @@ export function repeindre(source: Material, vire = 0, or = false) {
         { vec3 k = vec3(.57735); vec3 v = pow(max(diffuseColor.rgb, vec3(0.)), vec3(1./2.2)); float l = dot(v, vec3(.299,.587,.114));
           v = v*cos(uVire) + cross(k, v)*sin(uVire) + k*dot(k, v)*(1.-cos(uVire)); v += l - dot(v, vec3(.299,.587,.114)); diffuseColor.rgb = pow(clamp(v, 0., 1.), vec3(2.2)); }`);
   };
-  m.customProgramCacheKey = () => 'slimenage-vire';
+  m.customProgramCacheKey = () => 'calecon-vire';
   return m;
 }
 /** L'ombre suit le tissu. */
 export function ombreSouple(elan: Elan) {
   const m = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, side: DoubleSide });
   m.onBeforeCompile = (s) => assouplir(s, elan, { uCligne: { value: 0 }, uOeil: { value: 0 }, uRentre: { value: 0 } });
-  m.customProgramCacheKey = () => 'slimenage-ombre';
+  m.customProgramCacheKey = () => 'calecon-ombre';
   return m;
 }

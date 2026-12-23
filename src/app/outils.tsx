@@ -82,7 +82,7 @@ export const iconeDe = (t: Tache) => t.icone as NomIcone;
 export const nomDe = (v: Vue, id: string | null) => v.membres.find((m) => m.id === id)?.nom ?? 'Vous deux';
 
 export function humeurDe(v: Vue, m: Membre): Humeur {
-  const s = v.journal.find((e) => e.type === 'slimoji' && e.membre === m.id);
+  const s = v.journal.find((e) => e.type === 'bulloji' && e.membre === m.id);
   if (s?.humeur && v.maintenant - s.quand < 30 * 60_000) return s.humeur;
   return enDort(m, v.maintenant) ? 'dodo' : 'joie';
 }

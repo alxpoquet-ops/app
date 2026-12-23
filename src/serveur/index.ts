@@ -72,7 +72,6 @@ export default {
       case 'POST action':
         if (typeof (corps.action as Action | undefined)?.type !== 'string') return json({ ok: false, refus: 'Action inconnue.' }, 400);
         return rendre(await maison.agir(jeton.secret, corps.action as Action, texte(corps.onglet).slice(0, 40)));
-      case 'POST voeu': return rendre(await maison.voeu(jeton.secret, texte(corps.texte)));
       case 'POST invitation': return rendre(await maison.inviter(jeton.secret, texte(corps.membre) || null));
       case 'GET push': return json({ ok: true, cle: (await registre.clesPush()).publique });
       case 'POST push': {

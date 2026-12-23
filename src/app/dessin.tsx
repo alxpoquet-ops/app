@@ -6,7 +6,8 @@ import { Portrait } from './Bonhommes';
 const TRACES = {
   maison: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   liste: '<path d="M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M4 20l1.5 1.5L8 19M12 6h8M12 13h8M12 20h8"/>',
-  voeu: '<path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2zM19 17v4M17 19h4"/>',
+  ticket: '<path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v1.5a2.5 2.5 0 0 0 0 5V16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1.5a2.5 2.5 0 0 0 0-5zM14.5 6.5v2M14.5 11v2M14.5 15.5v2"/>',
+  chemin: '<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/>',
   cartes: '<rect x="8" y="4" width="12" height="16" rx="2.5"/><path d="M5 7.5L3.5 17A2 2 0 0 0 5 19"/>',
   duo: '<path d="M20 12a8 8 0 0 1-11.5 7.2L4 20l1-4A8 8 0 1 1 20 12z"/><path d="M12 15l-2.8-2.7a1.7 1.7 0 0 1 2.8-1.9 1.7 1.7 0 0 1 2.8 1.9z"/>',
   balai: '<path d="M20 3l-8 9M9 10l5 5-3 5c-3 1-6-1-8-4 3 0 4-3 6-6z"/>',
@@ -72,11 +73,11 @@ const COULEURS: Record<Teinte | 'lune', [string, string, string, string]> = {
   lune: ['#C6D3E8', '#8FA1C2', '#E8EFF9', '#E3A9BC'],
 };
 
-/** Le slime ne sert plus que d'autocollant : les slimojis et le Génie. */
-interface SlimeProps {
+/** Une bulle à visage, pour les bullojis. */
+interface BouilleProps {
   teinte: Teinte | 'lune'; humeur?: Humeur; couronne?: boolean; taille?: number | string; vivant?: boolean; class?: string;
 }
-export function Slime({ teinte, humeur = 'joie', couronne, taille = 100, vivant, class: k = '' }: SlimeProps) {
+export function Bouille({ teinte, humeur = 'joie', couronne, taille = 100, vivant, class: k = '' }: BouilleProps) {
   const c = COULEURS[teinte];
   const si = (b: boolean) => (b ? 1 : 0);
   const o = {
@@ -86,13 +87,14 @@ export function Slime({ teinte, humeur = 'joie', couronne, taille = 100, vivant,
     oCouronne: si(!!couronne),
   };
   return (
-    <span class={`slime ${vivant ? 'vivant' : ''} ${k}`} style={{ width: px(taille), height: px(taille) }}>
-      <svg aria-hidden="true" viewBox="0 -34 200 200" class="slime-svg">
-      <path d="M18 128 C18 66 54 28 100 28 C146 28 182 66 182 128 C182 140 190 146 186 153 C182 161 150 160 100 160 C50 160 18 161 14 153 C10 146 18 140 18 128 Z" fill={c[0]}/>
-      <path d="M18 128 C18 140 10 146 14 153 C18 161 50 160 100 160 C150 160 182 161 186 153 C190 146 182 140 182 128 C176 143 150 147 100 147 C50 147 24 143 18 128 Z" fill={c[1]}/>
-      <ellipse cx="62" cy="62" rx="17" ry="9" transform="rotate(-42 62 62)" fill="#FFFFFF" opacity="0.75"/>
-      <circle cx="45" cy="86" r="5" fill="#FFFFFF" opacity="0.75"/>
-      <circle cx="146" cy="72" r="7" fill={c[2]}/><circle cx="158" cy="92" r="4" fill={c[2]}/>
+    <span class={`bouille ${vivant ? 'vivant' : ''} ${k}`} style={{ width: px(taille), height: px(taille) }}>
+      <svg aria-hidden="true" viewBox="0 -34 200 200" class="bouille-svg">
+      <circle cx="100" cy="100" r="76" fill={c[0]}/>
+      <path d="M27 121 A76 76 0 0 0 173 121 A84 84 0 0 1 27 121 Z" fill={c[1]}/>
+      <circle cx="100" cy="100" r="71" fill="none" stroke={c[2]} stroke-width="5" opacity=".7"/>
+      <ellipse cx="62" cy="60" rx="18" ry="9" transform="rotate(-42 62 60)" fill="#FFFFFF" opacity="0.85"/>
+      <circle cx="43" cy="84" r="5" fill="#FFFFFF" opacity="0.85"/>
+      <circle cx="150" cy="70" r="6" fill={c[2]}/>
       <ellipse cx="54" cy="117" rx="11" ry="7" fill={c[3]}/><ellipse cx="146" cy="117" rx="11" ry="7" fill={c[3]}/>
       <g opacity={o.oEyes}><ellipse cx="76" cy="98" rx="10" ry="12" fill="#1F2547"/><circle cx="79.5" cy="93" r="4" fill="#FFFFFF"/></g>
       <g opacity={o.oEyeR}><ellipse cx="124" cy="98" rx="10" ry="12" fill="#1F2547"/><circle cx="127.5" cy="93" r="4" fill="#FFFFFF"/></g>
@@ -142,24 +144,6 @@ export function CarteVue({ carte, m, note, grande }: {
   );
 }
 
-export function Genie({ taille, humeur = 'clin', tourne }: { taille: number; humeur?: Humeur; tourne?: boolean }) {
-  return (
-    <span class={`genie ${tourne ? 'tourne' : ''}`} style={{ width: px(taille), height: px(taille) }}>
-      <svg aria-hidden="true" viewBox="0 0 200 200">
-        <rect x="14" y="8" width="172" height="184" rx="22" fill="#fff" />
-        <path d="M14 30A22 22 0 0 1 36 8H164A22 22 0 0 1 186 30V46H14Z" fill="#D9E4F2" />
-        <rect x="28" y="19" width="50" height="16" rx="6" fill="#fff" />
-        <circle cx="140" cy="27" r="8" fill="#FFC83D" /><circle cx="164" cy="27" r="8" fill="#E5484D" />
-        <circle cx="100" cy="118" r="66" fill="#A9B8D0" /><circle cx="100" cy="118" r="55" fill="#1F3F86" />
-        <g class="genie-bulles">
-          <circle cx="62" cy="92" r="6" fill="#8FD3F7" /><circle cx="140" cy="86" r="8" fill="#8FD3F7" />
-          <circle cx="128" cy="72" r="4" fill="#8FD3F7" /><circle cx="74" cy="158" r="5" fill="#8FD3F7" />
-        </g>
-      </svg>
-      <Slime teinte="jaune" couronne humeur={humeur} taille="50%" class="genie-slime" />
-    </span>
-  );
-}
 
 export function Tuile({ n, fond, t = 44 }: { n: NomIcone; fond: string; t?: number }): JSX.Element {
   return <span class="tuile" style={{ width: px(t), height: px(t), background: fond }}><Ic n={n} t={Math.round(t * 0.55)} /></span>;

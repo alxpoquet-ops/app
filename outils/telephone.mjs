@@ -3,15 +3,14 @@
 import { spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, appendFileSync, readdirSync } from 'node:fs';
-import { build, createServer } from 'vite';
-import { z } from 'zod';
+import { build } from 'vite';
 
 function lancer(quoi, args, options = {}) {
   const r = spawnSync(quoi, args, { encoding: 'utf8', ...options });
   if (r.status !== 0) { console.error(`${quoi} a échoué\n${r.stdout ?? ''}${r.stderr ?? r.error ?? ''}`); process.exit(1); }
 }
 const env = '.env.telephone';
-if (!existsSync(env)) throw new Error('Crée .env.telephone avec VITE_SERVEUR=https://ton-site/wp-json/slimenage/v1/jeu');
+if (!existsSync(env)) throw new Error('Crée .env.telephone avec VITE_SERVEUR=https://ton-site/wp-json/calecon/v1/jeu');
 if (!/^VITE_CLE=./m.test(readFileSync(env, 'utf8'))) appendFileSync(env, `\nVITE_CLE=${randomBytes(24).toString('hex')}\n`);
 const cle = /^VITE_CLE=(\S+)/m.exec(readFileSync(env, 'utf8'))[1];
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
@@ -20,17 +19,11 @@ rmSync(T, { recursive: true, force: true });
 mkdirSync(`${T}/plugin`, { recursive: true });
 
 // 1. L'extension
-const v = await createServer({ server: { middlewareMode: true }, logLevel: 'error' });
-const { Reponse } = await v.ssrLoadModule('/src/serveur/genie.ts');
-const { CONSIGNES, REFUS_GENIE } = await v.ssrLoadModule('/src/partage/genie.ts');
-await v.close();
-const { $schema, ...schema } = z.toJSONSchema(Reponse);
-cpSync('wordpress/slimenage', `${T}/plugin/slimenage`, { recursive: true });
-const php = `${T}/plugin/slimenage/slimenage.php`;
+cpSync('wordpress/calecon-balai', `${T}/plugin/calecon-balai`, { recursive: true });
+const php = `${T}/plugin/calecon-balai/calecon-balai.php`;
 writeFileSync(php, readFileSync(php, 'utf8').replace('__EMPREINTE__', createHash('sha256').update(cle).digest('hex')));
-writeFileSync(`${T}/plugin/slimenage/genie.json`, JSON.stringify({ consignes: CONSIGNES, schema, refus: REFUS_GENIE }, null, 1));
-rmSync('sortie/slimenage-extension.zip', { force: true });
-lancer('zip', ['-qrX', '../../slimenage-extension.zip', 'slimenage'], { cwd: `${T}/plugin` });
+rmSync('sortie/calecon-balai-extension.zip', { force: true });
+lancer('zip', ['-qrX', '../../calecon-balai-extension.zip', 'calecon-balai'], { cwd: `${T}/plugin` });
 
 // 2. Les écrans
 await build({ mode: 'telephone', logLevel: 'error', build: { outDir: `${T}/assets/app`, emptyOutDir: true } });
@@ -53,12 +46,12 @@ lancer(`${O}/aapt2`, ['compile', '--dir', `${T}/res`, '-o', `${T}/res.zip`]);
 mkdirSync(`${T}/gen`); mkdirSync(`${T}/classes`);
 lancer(`${O}/aapt2`, ['link', '-o', `${T}/brut.apk`, '-I', JAR, '--manifest', 'android/AndroidManifest.xml', '--java', `${T}/gen`, '-A', `${T}/assets`,
   '--min-sdk-version', '26', '--target-sdk-version', '34', '--version-code', String(a * 10000 + b * 100 + c), '--version-name', version, `${T}/res.zip`]);
-lancer('javac', ['--release', '11', '-Xlint:-options', '-cp', JAR, '-d', `${T}/classes`, ...readdirSync('android/src/fr/slimenage').map((f) => `android/src/fr/slimenage/${f}`), `${T}/gen/fr/slimenage/R.java`]);
-lancer(`${O}/d8`, ['--release', '--min-api', '26', '--lib', JAR, '--output', T, ...readdirSync(`${T}/classes/fr/slimenage`).map((f) => `${T}/classes/fr/slimenage/${f}`)]);
+lancer('javac', ['--release', '11', '-Xlint:-options', '-cp', JAR, '-d', `${T}/classes`, ...readdirSync('android/src/fr/calecon').map((f) => `android/src/fr/calecon/${f}`), `${T}/gen/fr/calecon/R.java`]);
+lancer(`${O}/d8`, ['--release', '--min-api', '26', '--lib', JAR, '--output', T, ...readdirSync(`${T}/classes/fr/calecon`).map((f) => `${T}/classes/fr/calecon/${f}`)]);
 lancer('zip', ['-qjX', `${T}/brut.apk`, `${T}/classes.dex`]);
 lancer(`${O}/zipalign`, ['-f', '-p', '4', `${T}/brut.apk`, `${T}/aligne.apk`]);
-const signature = 'sortie/slimenage.keystore';
-if (!existsSync(signature)) lancer('keytool', ['-genkeypair', '-keystore', signature, '-storetype', 'PKCS12', '-storepass', cle, '-alias', 'slimenage', '-keyalg', 'RSA', '-keysize', '3072', '-validity', '18000', '-dname', 'CN=Slimenage']);
-lancer(`${O}/apksigner`, ['sign', '--ks', signature, '--ks-pass', `pass:${cle}`, '--out', 'sortie/Slimenage.apk', `${T}/aligne.apk`]);
-rmSync('sortie/Slimenage.apk.idsig', { force: true });
-console.log('Prêt : sortie/Slimenage.apk et sortie/slimenage-extension.zip');
+const signature = 'sortie/calecon.keystore';
+if (!existsSync(signature)) lancer('keytool', ['-genkeypair', '-keystore', signature, '-storetype', 'PKCS12', '-storepass', cle, '-alias', 'calecon', '-keyalg', 'RSA', '-keysize', '3072', '-validity', '18000', '-dname', 'CN=Calecon']);
+lancer(`${O}/apksigner`, ['sign', '--ks', signature, '--ks-pass', `pass:${cle}`, '--out', 'sortie/Calecon-et-Balai.apk', `${T}/aligne.apk`]);
+rmSync('sortie/Calecon-et-Balai.apk.idsig', { force: true });
+console.log('Prêt : sortie/Calecon-et-Balai.apk et sortie/calecon-balai-extension.zip');

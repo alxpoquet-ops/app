@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { LOOK_DEPART, LOOK_ELLE } from '../../partage/garderobe';
 import type { Look } from '../../partage/types';
 import { Scene } from '../Bonhommes';
+import { Logo } from '../Lancement';
 import { api, creerMaison, entrer } from '../magasin';
 import { Entete, useOccupe } from '../outils';
 import { Editeur } from './Personnage';
@@ -55,8 +56,8 @@ export function Bienvenue({ codeLien }: { codeLien: string }) {
   );
   return (
     <main class="bienvenue">
-      <h1>Sliménage</h1>
-      <p>Le ménage à deux, sur votre petite planète.</p>
+      <h1><Logo taille="min(16vw, 66px, 8.5vh)" /></h1>
+      <p>Deux joueurs, une maison. Qui en fera le plus ?</p>
       <Scene decor="planete" nom="Deux petits bonshommes sur leur planète" classe="grandit" acteurs={ACCUEIL} />
       {mode === 'choix' && (
         <div class="pile">

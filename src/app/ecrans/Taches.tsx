@@ -75,7 +75,7 @@ export function Taches({ vue }: { vue: Vue }) {
     ['Vraie corvée', '15 à 45 min', vue.taches.filter((t) => t.points > 15 && t.points < 50)],
     ['Mission du week-end', '1 h et plus', vue.taches.filter((t) => t.points >= 50)],
   ] as const;
-  const duJour = vue.jour.points[vue.moi] ?? 0;
+  const duJour = vue.jour.bulles[vue.moi] ?? 0;
   return (
     <main class="page">
       <Entete titre="Tâches"><Bourse n={moi.bulles} /></Entete>
@@ -83,7 +83,7 @@ export function Taches({ vue }: { vue: Vue }) {
         <button type="button" class="bouton petit" onClick={() => setOuverte('imprevu')}><Ic n="plus" />Autre chose</button>
         <button type="button" class="puce" aria-pressed={edite} onClick={() => setEdite(!edite)}><Ic n="crayon" t={18} />{edite ? 'Terminé' : 'Modifier'}</button>
       </div>
-      {!edite && <p class="aide">Touche une tâche quand elle est faite. Aujourd’hui : {duJour} points sur {vue.reglages.plafond}.</p>}
+      {!edite && <p class="aide">Touche une tâche quand elle est faite. Aujourd’hui : {duJour} bulles sur {vue.reglages.plafond}. Tous tes points comptent pour la course.</p>}
       {edite && <button type="button" class="bloc rangee" onClick={() => setOuverte('neuve')}><Tuile n="plus" fond="#FFC83D" /><b>Ajouter une tâche à la liste</b></button>}
       {groupes.filter(([, , l]) => l.length).map(([titre, duree, l]) => (
         <section class="liste" key={titre}>

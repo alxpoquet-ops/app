@@ -4,20 +4,19 @@
  */
 import { annonces } from '../partage/annonces';
 import {
-  ajouterMembre, appliquer, autreDe, budgetRestant, dateDe, demanderVoeu, nouvelEtat, rafraichir, Refus, rendreVerdict,
-  voeuxRestants, type Contexte, type ReponseGenie,
+  ajouterMembre, appliquer, budgetRestant, nouvelEtat, rafraichir, Refus, type Contexte,
 } from '../partage/regles';
 import type { Action, Etat, Evenement, Teinte, Vue } from '../partage/types';
 
 export const SERVEUR: string = import.meta.env.VITE_SERVEUR ?? '';
 const CLE: string = import.meta.env.VITE_CLE ?? '';
 
-interface Infos { v: number; moi: string; presents: string[]; genie: boolean; code: string | null; evts: Evenement[]; doc?: string }
+interface Infos { v: number; moi: string; presents: string[]; code: string | null; evts: Evenement[]; doc?: string }
 type Rep<T> = ({ ok: true; t: number } & T) | { ok: false; refus: string; statut?: number };
 
 let v = -1;
 let etat: Etat | null = null;
-let infos: Omit<Infos, 'v' | 'evts' | 'doc'> = { moi: '', presents: [], genie: false, code: null };
+let infos: Omit<Infos, 'v' | 'evts' | 'doc'> = { moi: '', presents: [], code: null };
 let decalage = 0;
 let jeton = '';
 let onglet = '';
@@ -50,8 +49,8 @@ function vue(): Vue {
   const e = structuredClone(etat!);
   rafraichir(e, t);
   return {
-    ...e, moi: infos.moi, maintenant: t, presents: infos.presents, genieActif: infos.genie, budgetRestant: budgetRestant(e, t),
-    voeuxRestants: voeuxRestants(e, infos.moi, t), codeInvitation: e.membres.length < 2 ? infos.code : null,
+    ...e, moi: infos.moi, maintenant: t, presents: infos.presents, budgetRestant: budgetRestant(e, t),
+    codeInvitation: e.membres.length < 2 ? infos.code : null,
   };
 }
 function retenir(i: Infos) {
@@ -122,23 +121,6 @@ async function traiter(chemin: string, c: any): Promise<any> {
     case 'action': {
       const r = await changer((e, x) => ({ evts: appliquer(e, c.action as Action, x), valeur: null }));
       return r.ok ? { ok: true, vue: vue(), evts: r.evts } : r;
-    }
-    case 'voeu': {
-      const pose = await changer((e, x) => ({ evts: [], valeur: demanderVoeu(e, c.texte, x) }));
-      if (!pose.ok) return pose;
-      const voeu = pose.valeur;
-      const moi = etat!.membres.find((m) => m.id === infos.moi)!;
-      const r = await envoyer<{ reponse: ReponseGenie }>('genie', {
-        texte: voeu.texte, de: moi.nom, autre: autreDe(etat!, moi.id)?.nom ?? '', bulles: moi.bulles,
-        budget: budgetRestant(etat!, maintenant()), date: dateDe(maintenant()),
-      }, 85_000);
-      // Un vœu sans réponse ne compte pas.
-      const fin = await changer((e) => {
-        if (r.ok) rendreVerdict(e, voeu.id, r.reponse, maintenant()); else e.voeux = e.voeux.filter((w) => w.id !== voeu.id);
-        return { evts: [], valeur: null };
-      });
-      if (!r.ok) return r;
-      return fin.ok ? { ok: true, vue: vue(), id: voeu.id } : fin;
     }
     case 'invitation': {
       const r = await envoyer<{ code: string }>('inviter', { membre: c.membre });

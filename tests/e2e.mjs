@@ -1,35 +1,18 @@
-// Deux téléphones, un vrai serveur local, et un faux Génie (aucun appel payant). Usage : npm run e2e
+// Deux téléphones et un vrai serveur local. Usage : npm run e2e
 import assert from 'node:assert/strict';
 import { spawn, execSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync } from 'node:fs';
-import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
-const PORT = 8799, PORT_GENIE = 8798, URL_APP = `http://localhost:${PORT}`;
+const PORT = 8799, URL_APP = `http://localhost:${PORT}`;
 const PHOTOS = process.env.PHOTOS;
 if (PHOTOS) mkdirSync(PHOTOS, { recursive: true });
 execSync('npm run build', { stdio: 'ignore' });
 
-const demandes = [];
-const genie = createServer((req, res) => {
-  let corps = '';
-  req.on('data', (d) => { corps += d; });
-  req.on('end', () => {
-    const d = JSON.parse(corps); demandes.push({ d, entetes: req.headers });
-    const refus = JSON.stringify(d.messages).includes('piège');
-    const rep = { decision: 'contre', message: 'Le grand restaurant, c’est un peu lourd pour ce mois-ci. Et si on commençait par une balade ?', titre: 'Balade en forêt', detail: 'Une après-midi, vous deux', prix: 60, euros: 5, rarete: 'rare', scene: 'foret', engage_autre: true };
-    setTimeout(() => {
-      res.setHeader('content-type', 'application/json');
-      res.end(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: d.model, content: refus ? [] : [{ type: 'text', text: JSON.stringify(rep) }], stop_reason: refus ? 'refusal' : 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } }));
-    }, 900);
-  });
-}).listen(PORT_GENIE);
-
-const serveur = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--persist-to', mkdtempSync(join(tmpdir(), 'slimenage-')),
-  '--var', 'ANTHROPIC_API_KEY:cle-de-test', '--var', `ANTHROPIC_BASE_URL:http://localhost:${PORT_GENIE}`], { env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' }, detached: true });
+const serveur = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--persist-to', mkdtempSync(join(tmpdir(), 'calecon-'))], { env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' }, detached: true });
 let journal = '';
 serveur.stdout.on('data', (d) => { journal += d; }); serveur.stderr.on('data', (d) => { journal += d; });
 const nav = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -38,7 +21,7 @@ let code = 0;
 try {
   for (let i = 0; ; i++) { try { if ((await fetch(URL_APP)).ok) break; } catch { /* pas prêt */ } if (i > 80) throw new Error('serveur muet'); await new Promise((r) => setTimeout(r, 250)); }
   const telephone = async (nom, largeur = 390) => {
-    const c = await nav.newContext({ viewport: { width: largeur, height: 844 }, locale: 'fr-FR', timezoneId: 'Europe/Paris', hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+    const c = await nav.newContext({ viewport: { width: largeur, height: 844 }, locale: 'fr-FR', timezoneId: 'Europe/Paris', hasTouch: true, isMobile: true, deviceScaleFactor: Number(process.env.FINESSE || 1), reducedMotion: 'reduce' });
     const p = await c.newPage(); p.setDefaultTimeout(9000);
     p.on('pageerror', (e) => erreurs.push(`${nom} : ${e.message}`));
     p.on('console', (m) => m.type() === 'error' && !/status of 4|GPU stall|ERR_INTERNET_DISCONNECTED/.test(m.text()) && erreurs.push(`${nom} : ${m.text()}`));
@@ -46,6 +29,7 @@ try {
   };
   const photo = async (p, n) => {
     if (!PHOTOS) return;
+    await p.locator('#lancement').waitFor({ state: 'detached', timeout: 25_000 });
     await p.waitForTimeout(350);
     // Les scènes 3D arrivent un peu après le reste.
     await p.waitForFunction(() => [...document.querySelectorAll('.scene3d canvas')].every((c) => c.classList.contains('pret')) && [...document.querySelectorAll('.portrait')].every((x) => x.querySelector('img')), undefined, { timeout: 25_000 }).catch(() => erreurs.push(`${n} : la 3D n'arrive pas`));
@@ -96,7 +80,8 @@ try {
   await A.locator('.tache', { hasText: 'Travaux' }).click();
   await A.locator('.fete', { hasText: 'Niveau' }).waitFor(); await photo(A, '09-niveau'); await feter(A);
   await A.locator('.tache', { hasText: 'Comptabilité' }).click();
-  await B.locator('.fete', { hasText: 'Palier' }).waitFor(); await photo(B, '10-palier'); await feter(A); await feter(B);
+  await A.locator('.fete', { hasText: '100 points' }).waitFor(); await photo(A, '10-palier'); await feter(A);
+  await B.getByText('Glouton mène de 120 points').waitFor(); assert.equal(await B.locator('.fete').count(), 0, 'le cadeau de l’un ne va pas à l’autre');
   await A.getByRole('button', { name: 'Autre chose' }).click(); await A.getByLabel('Quoi donc').fill('Réparer l’étagère'); await photo(A, '11-imprevu');
   await A.getByRole('button', { name: 'C’est fait' }).click(); await A.locator('dialog').waitFor({ state: 'detached' });
   await A.getByRole('button', { name: 'Modifier', exact: true }).click(); await A.getByText('Ajouter une tâche').click();
@@ -105,37 +90,35 @@ try {
   etape('niveaux, imprévu et nouvelle tâche');
 
   await aller(B, '#/duo'); await aller(A, '#/duo'); await photo(A, '13-duo');
-  await B.locator('.slimojis button').nth(1).click();
-  await A.locator('.slimoji-geant').waitFor(); await photo(A, '14-slimoji');
-  etape('les slimojis arrivent en direct');
+  await B.locator('.bullojis button').nth(1).click();
+  await A.locator('.bulloji-geant').waitFor(); await photo(A, '14-bulloji');
+  etape('les bullojis arrivent en direct');
 
-  await aller(A, '#/voeux'); await photo(A, '15-voeux');
-  await A.getByLabel('Mon vœu').fill('Un grand resto étoilé'); await A.getByRole('button', { name: 'Envoyer au Génie' }).click();
-  await A.getByText('laisse-moi essorer').waitFor(); await photo(A, '16-reflechit');
-  await A.getByText('Et si plutôt').waitFor(); await photo(A, '17-verdict');
-  const { d, entetes } = demandes[0];
-  assert.equal(entetes.authorization, 'Bearer cle-de-test'); assert.equal(d.fallbacks, 'default'); assert.ok(d.output_config.format.schema);
-  assert.match(d.messages[0].content, /<voeu>Un grand resto étoilé<\/voeu>/);
-  await A.getByRole('button', { name: 'Demander à Praline' }).click();
-  await aller(B, '#/cartes'); await B.getByRole('button', { name: 'Avec plaisir' }).waitFor(); await photo(B, '18-accord');
-  await B.getByRole('button', { name: 'Avec plaisir' }).click();
-  await A.locator('.message', { hasText: 'C’est oui' }).waitFor();
-  etape('un vœu passe par le Génie, puis par l’accord de l’autre');
-  await aller(B, '#/voeux'); await B.getByLabel('Mon vœu').fill('piège'); await B.getByRole('button', { name: 'Envoyer au Génie' }).click();
-  await B.getByText('Pas celui-là').waitFor(); await photo(B, '19-refus');
-  etape('un refus de l’IA est bien géré');
+  await aller(A, '#/gratter'); await photo(A, '15-gratter');
+  await A.locator('.bon-neuf').click(); await A.locator('.couche').waitFor(); await A.waitForTimeout(500);
+  const gratter = async (p, part) => {
+    const b = await p.locator('.couche').boundingBox();
+    await p.mouse.move(b.x + 15, b.y + 20); await p.mouse.down();
+    for (let k = 0, n = 6; k < n * part; k++) await p.mouse.move(b.x + (k % 2 ? 15 : b.width - 15), b.y + 20 + (k * (b.height - 40)) / (n - 1), { steps: 12 });
+    await p.mouse.up();
+  };
+  await gratter(A, .4); assert.equal(await A.locator('.couche.finie').count(), 0); await photo(A, '16-gratte');
+  await gratter(A, 1); await A.locator('.couche.finie').waitFor(); await A.getByText('Gagné :').waitFor(); await A.waitForTimeout(500); await photo(A, '17-gagne');
+  await aller(B, '#/gratter'); await photo(B, '18-gratter-360'); await B.getByRole('button', { name: 'Gratter mon bon' }).click(); await B.getByRole('button', { name: 'Tout découvrir' }).click(); await B.getByText('Gagné :').waitFor();
+  etape('le bon offert et celui du palier se grattent au doigt');
+  await A.getByRole('button', { name: 'Encore un' }).click(); await A.getByRole('button', { name: 'Tout découvrir' }).click(); await A.getByText('Gagné :').waitFor(); await A.getByText('Encore 70 points').waitFor();
+  await A.getByText('Remplir la boîte').click(); await photo(A, '22-boite');
+  await A.getByRole('button', { name: 'Ajouter un bon' }).click(); await A.getByLabel('Titre').fill('Bowling'); await A.getByLabel('Détail').fill('Le perdant fait la vaisselle'); await photo(A, '23-bon-neuf');
+  await A.getByRole('button', { name: 'Mettre dans la boîte' }).click(); await A.locator('.ligne-reglage', { hasText: 'Bowling' }).waitFor();
+  await aller(A, '#/bons'); await photo(A, '24-bons'); await aller(B, '#/bons'); await photo(B, '25-bons-360');
+  await A.locator('.album button').first().click(); await photo(A, '26-bon'); await A.getByRole('button', { name: 'Utiliser maintenant' }).click();
+  await B.locator('.message', { hasText: 'utilise' }).waitFor();
+  etape('boîte modifiable et bon utilisé');
 
-  await aller(A, '#/pioche'); await photo(A, '20-pioche');
-  await A.locator('.dos').click(); await A.locator('.retourne').waitFor(); await A.waitForTimeout(600); await photo(A, '21-tiree');
-  await A.getByText('Composer le paquet').click(); await photo(A, '22-paquet');
-  await A.getByRole('button', { name: 'Ajouter une carte' }).click(); await A.getByLabel('Titre').fill('Bowling'); await A.getByLabel('Détail').fill('Le perdant fait la vaisselle'); await photo(A, '23-carte-neuve');
-  await A.getByRole('button', { name: 'Ajouter au paquet' }).click(); await A.locator('.ligne-reglage', { hasText: 'Bowling' }).waitFor();
-  await aller(A, '#/cartes'); await photo(A, '24-cartes'); await aller(B, '#/cartes'); await photo(B, '25-cartes-360');
-  await A.locator('.album button').first().click(); await photo(A, '26-carte'); await A.getByRole('button', { name: 'Utiliser maintenant' }).click();
-  await B.locator('.message', { hasText: 'joue' }).waitFor();
-  etape('pioche, paquet modifiable et carte jouée');
-
-  await aller(A, '#/frise'); await photo(A, '27-frise'); await aller(B, '#/frise'); await photo(B, '28-frise-360');
+  await aller(A, '#/demande'); await A.getByText('Elle est pour la personne').waitFor();
+  await aller(B, '#/duo'); await B.locator('.recompense').waitFor(); await photo(B, '40-duel-360');
+  etape('la demande personnelle reste fermée tant qu’on n’a pas gagné la semaine');
+  await aller(A, '#/chemin'); await photo(A, '27-chemin'); await aller(B, '#/chemin'); await photo(B, '28-chemin-360');
   await aller(A, '#/moi'); await photo(A, '29-moi');
   await A.getByRole('button', { name: 'Son allure' }).click(); await A.getByRole('button', { name: 'Cheveux' }).click(); await A.getByRole('button', { name: 'Bouclé' }).click(); await photo(A, '30-allure');
   await A.getByRole('button', { name: 'Garder' }).click(); await A.locator('.message', { hasText: 'allure' }).waitFor();
@@ -180,6 +163,6 @@ try {
   code = 1; console.error(e, erreurs, journal.split('\n').filter((l) => !/200 OK|304/.test(l)).join('\n').slice(-1500));
   if (PHOTOS) for (const [i, c] of nav.contexts().entries()) await c.pages()[0]?.screenshot({ path: `${PHOTOS}/echec-${i}.png` });
 } finally {
-  await nav.close(); genie.close(); process.kill(-serveur.pid, 'SIGTERM');
+  await nav.close(); process.kill(-serveur.pid, 'SIGTERM');
 }
 process.exit(code);

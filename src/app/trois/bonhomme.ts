@@ -20,9 +20,12 @@ const cache = new Map<string, Promise<{ scene: Group; animations: AnimationClip[
 export let RACINE = './modeles/';
 export function charger(f: string) {
   let p = cache.get(f);
-  if (!p) cache.set(f, p = chargeur.loadAsync(`${RACINE}${f}.glb`) as Promise<{ scene: Group; animations: AnimationClip[] }>);
+  if (!p) cache.set(f, p = chargeur.loadAsync(`${RACINE}${f}.glb`) as Promise<{ scene: Group; animations: AnimationClip[] }>), void p.then(() => { faits++; }, () => { faits++; });
   return p;
 }
+let faits = 0;
+/** Modèles arrivés et modèles demandés, pour la jauge d'ouverture. */
+export const avancee = (): [number, number] => [faits, cache.size];
 
 type Point = [number, number, number];
 /** Objets entiers (pas découpés pour le squelette) : où les poser sur la tête ou dans la main. `g` est l'endroit de l'objet que la main serre. */

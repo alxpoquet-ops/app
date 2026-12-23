@@ -2,23 +2,23 @@ import { useEffect, useState } from 'preact/hooks';
 import { habitDe } from '../partage/garderobe';
 import { coque } from './telephone';
 import { apiWordpress, ouvrir, SERVEUR } from './wordpress';
-import type { Action, Evenement, Humeur, Look, Teinte, Vue } from '../partage/types';
+import type { Action, Evenement, Humeur, Look, Semaine, Teinte, Vue } from '../partage/types';
 
 /** Tout ce que l'écran a besoin de savoir, et la liaison avec la maison. */
-export interface Fete { type: 'niveau' | 'palier' | 'collection'; evt: Evenement }
+export interface Fete { type: 'niveau' | 'palier' | 'collection' | 'champion'; evt: Evenement | ({ type: 'champion' } & Semaine) }
 interface Magasin {
   jeton: string | null;
   vue: Vue | null;
   enLigne: boolean;
   fetes: Fete[];
   message: { texte: string; erreur?: boolean; action?: { nom: string; faire: () => void } } | null;
-  slimoji: { humeur: Humeur; de: string } | null;
+  bulloji: { humeur: Humeur; de: string } | null;
   installer: (() => void) | null;
 }
 
-const CLE = 'slimenage.jeton';
+const CLE = 'calecon.jeton';
 const onglet = crypto.randomUUID();
-const m: Magasin = { jeton: localStorage.getItem(CLE), vue: null, enLigne: true, fetes: [], message: null, slimoji: null, installer: null };
+const m: Magasin = { jeton: localStorage.getItem(CLE), vue: null, enLigne: true, fetes: [], message: null, bulloji: null, installer: null };
 const abonnes = new Set<() => void>();
 const changer = (p: Partial<Magasin>) => { Object.assign(m, p); abonnes.forEach((f) => f()); };
 
@@ -70,29 +70,35 @@ function recevoir(vue: Vue, evts: Evenement[]) {
   // Une réponse lente ne doit pas effacer un état plus récent.
   if (!m.vue || vue.maintenant >= m.vue.maintenant) changer({ vue });
   const nom = (id: string) => vue.membres.find((x) => x.id === id)?.nom ?? '';
+  // Le résultat de la semaine passée s'affiche une fois sur chaque téléphone.
+  const fini = vue.palmares[0];
+  if (fini && localStorage.getItem('calecon.champion') !== fini.debut) {
+    localStorage.setItem('calecon.champion', fini.debut);
+    changer({ fetes: [...m.fetes, { type: 'champion', evt: { type: 'champion', ...fini } }] });
+  }
   for (const e of evts) {
     if (e.type === 'niveau' && e.membre === vue.moi) changer({ fetes: [...m.fetes, { type: 'niveau', evt: e }] });
-    if (e.type === 'palier') changer({ fetes: [...m.fetes, { type: 'palier', evt: e }] });
+    if (e.type === 'palier') { if (e.membre === vue.moi) changer({ fetes: [...m.fetes, { type: 'palier', evt: e }] }); else dire(`${nom(e.membre)} arrive à ${e.seuil} points et gagne ${e.bons > 1 ? `${e.bons} bons` : 'un bon'}`); }
     if (e.type === 'collection') { if (e.membre === vue.moi) changer({ fetes: [...m.fetes, { type: 'collection', evt: e }] }); else dire(`${nom(e.membre)} complète une collection !`); }
     if (e.type === 'habit' && e.membre !== vue.moi) dire(`${nom(e.membre)} s’offre « ${habitDe(e.id)?.nom} »`);
     if (e.type === 'habitOffert' && e.a === vue.moi) dire(`${nom(e.de)} t’offre « ${habitDe(e.id)?.nom} »`, { action: { nom: 'Voir', faire: () => { location.hash = '#/boutique/armoire'; } } });
     if (e.type === 'gain' && e.membre === vue.moi) {
       const geste = vue.journal.find((x) => x.type === 'tache' && x.membre === vue.moi);
-      dire(e.points ? `+${e.points} pour ${e.texte.toLowerCase()}` : 'Plafond du jour atteint, bravo quand même', {
+      dire(`+${e.points} pour ${e.texte.toLowerCase()}${e.bulles < e.points ? '. Plafond de bulles atteint' : ''}`, {
         action: geste && { nom: 'Annuler', faire: () => void agir({ type: 'geste.annuler', id: geste.id }) },
       });
       navigator.vibrate?.(30);
     }
     if (e.type === 'gain' && e.membre !== vue.moi) dire(`${nom(e.membre)} : ${e.texte.toLowerCase()}, +${e.points}`);
-    if (e.type === 'defi') dire('Défi à deux réussi : 15 bulles chacun !');
-    if (e.type === 'slimoji' && e.de !== vue.moi) {
-      changer({ slimoji: { humeur: e.humeur, de: e.de } });
+    if (e.type === 'duel') dire(e.membre === vue.moi ? 'Duel du jour gagné : +15 bulles !' : `${nom(e.membre)} gagne le duel du jour`);
+    if (e.type === 'bulloji' && e.de !== vue.moi) {
+      changer({ bulloji: { humeur: e.humeur, de: e.de } });
       navigator.vibrate?.([40, 60, 40]);
-      setTimeout(() => changer({ slimoji: null }), 2600);
+      setTimeout(() => changer({ bulloji: null }), 2600);
     }
     if (e.type === 'accord' && e.membre !== vue.moi) dire(`${nom(e.membre)} te demande : ${e.carte.titre}`);
-    if (e.type === 'reponse' && e.membre !== vue.moi) dire(e.oui ? `C’est oui pour ${e.carte.titre} !` : 'Pas cette fois, bulles rendues');
-    if (e.type === 'utilisee' && e.membre !== vue.moi) dire(`${nom(e.membre)} joue « ${e.carte.titre} »`);
+    if (e.type === 'reponse' && e.membre !== vue.moi) dire(e.oui ? `C’est oui pour ${e.carte.titre} !` : `${nom(e.membre)} ne veut pas. Propose autre chose !`);
+    if (e.type === 'utilisee' && e.membre !== vue.moi) dire(`${nom(e.membre)} utilise « ${e.carte.titre} »`);
     if (e.type === 'offerte' && e.a === vue.moi) dire(`${nom(e.de)} t’offre « ${e.carte.titre} »`);
     if (e.type === 'arrivee') dire(`${nom(e.membre)} a rejoint la maison`);
   }
@@ -104,13 +110,6 @@ export async function agir(action: Action): Promise<Evenement[] | null> {
   recevoir(r.vue, r.evts);
   return r.evts;
 }
-export async function faireVoeu(texte: string): Promise<string | null> {
-  const r = await api<{ vue: Vue; id: string }>('POST', 'voeu', { texte });
-  if (!r.ok) { dire(r.refus, { erreur: true }); return null; }
-  recevoir(r.vue, []);
-  return r.id;
-}
-
 // ---- Direct : la prise se ferme quand l'appli passe en arrière-plan (les notifications prennent le relais)
 let prise: WebSocket | null = null;
 let essais = 0;
@@ -135,7 +134,7 @@ export function brancher() {
   if (SERVEUR) { coque?.relier(SERVEUR, m.jeton); void relever(); return; }
   const url = new URL('/api/direct', location.href);
   url.protocol = url.protocol.replace('http', 'ws');
-  const ws = new WebSocket(url, ['slimenage', m.jeton, onglet]);
+  const ws = new WebSocket(url, ['calecon', m.jeton, onglet]);
   prise = ws;
   const pouls = window.setInterval(() => { if (ws.readyState === 1) ws.send('ping'); }, 40_000);
   ws.onopen = () => { essais = 0; changer({ enLigne: true }); };

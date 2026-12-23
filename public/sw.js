@@ -1,5 +1,5 @@
 // Garde l'appli ouvrable sans réseau et affiche les notifications.
-const CACHE = 'slimenage-2';
+const CACHE = 'calecon-2';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icone-192.png'])).then(() => self.skipWaiting()));
@@ -20,7 +20,7 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let n = {};
   try { n = e.data.json(); } catch { /* message vide */ }
-  e.waitUntil(self.registration.showNotification(n.titre || 'Sliménage', {
+  e.waitUntil(self.registration.showNotification(n.titre || 'Caleçon & Balai', {
     body: n.corps || '', tag: n.tag, renotify: !!n.tag, icon: '/icone-192.png', badge: '/badge.png', data: { url: n.url || '/' },
   }));
 });

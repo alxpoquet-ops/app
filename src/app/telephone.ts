@@ -6,7 +6,7 @@ interface Coque {
   activer(): void;
   couper(): void;
 }
-export const coque = (window as unknown as { Slimenage?: Coque }).Slimenage ?? null;
+export const coque = (window as unknown as { Calecon?: Coque }).Calecon ?? null;
 
 /** Bouton Retour du téléphone. Renvoie false s'il faut quitter l'appli. */
 (window as unknown as { retour: () => boolean }).retour = () => {

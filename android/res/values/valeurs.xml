@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
   <color name="ciel">#BFE4F7</color>
-  <color name="soleil">#FFC83D</color>
+  <color name="soleil">#7CC4F2</color>
   <style name="Theme" parent="android:Theme.Material.Light.NoActionBar">
     <item name="android:windowBackground">@color/ciel</item>
     <item name="android:statusBarColor">@color/ciel</item>

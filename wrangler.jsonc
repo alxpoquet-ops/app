@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "slimenage",
+  "name": "calecon",
   "main": "src/serveur/index.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -19,8 +19,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Maison", "Registre"] }],
   "vars": {
     // Nombre de maisons autorisées. 1 = personne d'autre que vous ne peut s'inscrire.
-    "MAISONS_MAX": "1",
-    "MODELE_IA": "claude-opus-5-6"
+    "MAISONS_MAX": "1"
   },
   "observability": { "enabled": true }
 }
