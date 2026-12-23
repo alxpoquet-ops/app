@@ -50,7 +50,7 @@ export interface Entree {
   id: string;
   quand: number;
   membre: string | null;
-  type: 'tache' | 'carte' | 'palier' | 'niveau' | 'duel' | 'champion' | 'arrivee' | 'bulloji' | 'habit';
+  type: 'tache' | 'carte' | 'palier' | 'niveau' | 'duel' | 'champion' | 'arrivee' | 'bulloji' | 'habit' | 'mission';
   texte: string;
   /** Le travail fait : il compte toujours pour le classement. */
   points?: number;
@@ -130,7 +130,7 @@ export interface Etat {
   /** Le total des points, jamais remis à zéro, et le nombre de paliers atteints. */
   frise: { points: Record<string, number>; paliers: Record<string, number> };
   /** Le compteur de la semaine, remis à zéro le lundi. */
-  semaine: { debut: string; points: Record<string, number> };
+  semaine: { debut: string; points: Record<string, number>; /** Défis de la semaine déjà réussis, par personne. */ missions?: Record<string, string[]> };
   /** Les semaines terminées, la plus récente d'abord. */
   palmares: Semaine[];
   /** Qui a fait quoi, jour par jour, pendant un an : date, puis membre. */
@@ -185,6 +185,7 @@ export type Evenement =
   | { type: 'palier'; membre: string; seuil: number; bons: number }
   | { type: 'objectif'; membre: string; objectif: number }
   | { type: 'duel'; membre: string }
+  | { type: 'mission'; membre: string; id: string }
   | { type: 'carte'; membre: string; carte: Carte }
   | { type: 'accord'; membre: string; carte: Carte }
   | { type: 'reponse'; membre: string; carte: Carte; oui: boolean }

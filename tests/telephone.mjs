@@ -118,7 +118,7 @@ try {
   assert.ok(!new RegExp(['anthropic', process.env.INTERDITS].filter(Boolean).join('|'), 'i').test(tout));
   etape('aucun mot interdit dans l’appli');
 
-  assert.equal(await A.evaluate(() => window.retour()), true); assert.equal(await A.evaluate(() => location.hash), '#/'); assert.equal(await A.evaluate(() => window.retour()), false);
+  for (const h of ['#/gratter', '#/bons', '#/']) { assert.equal(await A.evaluate(() => window.retour()), true); assert.equal(await A.evaluate(() => location.hash), h); await A.waitForTimeout(80); } assert.equal(await A.evaluate(() => window.retour()), false);
   const jB = await B.evaluate(() => window.carnet.jeton); const doc = async () => (await brut({ op: 'etat', jeton: await A.evaluate(() => window.carnet.jeton), v: -1 })).j;
   await B.context().close(); await new Promise((r) => setTimeout(r, 20_500));
   await aller(A, '#/maison'); if (/true/.test(await A.getByRole('switch', { name: /Nuit tranquille/ }).getAttribute('aria-checked'))) { await A.getByRole('switch', { name: /Nuit tranquille/ }).click(); await A.locator('[role=switch][aria-checked=false]', { hasText: 'Nuit' }).waitFor(); }

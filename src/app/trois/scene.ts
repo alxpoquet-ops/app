@@ -8,8 +8,10 @@ export function studio(toile: HTMLCanvasElement, fond?: string) {
   rendu.shadowMap.enabled = true; rendu.shadowMap.type = PCFShadowMap;
   const scene = new Scene();
   if (fond) scene.background = new Color(fond);
-  const pm = new PMREMGenerator(rendu);
-  scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .42;
+  const eclairer = () => { const pm = new PMREMGenerator(rendu); scene.environment = pm.fromScene(new RoomEnvironment(), .04).texture; pm.dispose(); };
+  eclairer(); scene.environmentIntensity = .42;
+  // Android reprend parfois la carte graphique, appli en arrière-plan : au retour, la lumière est à refaire.
+  toile.addEventListener('webglcontextrestored', eclairer);
   scene.add(new HemisphereLight('#fff6ea', '#e0a78e', .75));
   const cle = new DirectionalLight('#fff0dc', 2.05);
   cle.position.set(1.4, 3, 2.4); cle.castShadow = true; cle.shadow.mapSize.set(2048, 2048); cle.shadow.radius = 6; cle.shadow.bias = -.0004; cle.shadow.normalBias = .012;

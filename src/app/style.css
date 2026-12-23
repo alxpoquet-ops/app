@@ -241,3 +241,8 @@ label { font-weight: 900; margin-bottom: -6px; }
 .jauge { position: relative; height: 34px; border: 4px solid var(--encre); border-radius: 17px; background: #fff; overflow: hidden; box-shadow: 0 5px 0 rgb(31 37 71 / .25); isolation: isolate; }
 .mousse { position: absolute; inset: 0; border-radius: 0 13px 13px 0; overflow: hidden; background: #FF8A7A; transition: transform .18s linear; } .mousse i { position: absolute; inset: 0 -56px 0 0; background: repeating-linear-gradient(115deg, #F2604F 0 14px, transparent 14px 28px); background-size: 30.9px 100%; animation: raies 1s linear infinite; } @keyframes raies { from { transform: translateX(-30.9px); } } .mousse::after { content: ''; position: absolute; inset: 4px 8px auto 0; height: 5px; border-radius: 3px; background: rgb(255 255 255 / .55); }
 @media (prefers-reduced-motion: reduce) { .lancement.sort { transform: none; opacity: 0; transition: opacity .2s; } }
+.etat { position: relative; flex-shrink: 0; } .etat > i { position: absolute; right: -5px; bottom: -5px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #6DD88C; border: 2.5px solid #fff; } .en-cours .etat > i { background: var(--soleil); } .tache.en-cours { background: #FFF6D9; }
+.missions .grandit > .barre { margin: 5px 0; }
+.cabine .entete h1 { white-space: nowrap; }
+@media (max-width: 379px) { .cabine .direct + .pastille { display: none; } }
+@media (max-width: 349px) { .deux-coins b { display: none; } .deux-coins a { white-space: nowrap; } .case .bon-gagne { top: auto; bottom: -5px; } }

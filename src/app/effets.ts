@@ -1,9 +1,10 @@
 /** Les effets par-dessus l'appli : bulles, confettis, étoiles, et les bulles gagnées qui volent jusqu'à la bourse. */
+import type { Humeur } from '../partage/types';
 import { son } from './sons';
 
 const calme = matchMedia('(prefers-reduced-motion: reduce)');
 const COULEURS = ['#FFC83D', '#FF8A7A', '#5B9BFF', '#6DD88C', '#C9A7F5', '#FFFFFF'];
-type Genre = 'anneau' | 'bulle' | 'confetti' | 'etoile' | 'poudre' | 'texte';
+type Genre = 'anneau' | 'bulle' | 'confetti' | 'etoile' | 'coeur' | 'poudre' | 'texte';
 interface Grain {
   g: Genre; x: number; y: number; vx: number; vy: number; r: number; a: number; va: number; age: number; vie: number; c: string; poids: number;
   texte?: string; vol?: { x: number; y: number; dx: number; dy: number; attente: number; fini?: () => void };
@@ -39,13 +40,16 @@ const grain = (p: Partial<Grain> & Pick<Grain, 'g' | 'x' | 'y'>): Grain => ({ vx
 export function eclater({ x, y }: { x: number; y: number } = depart(), n = 18, genres: Genre[] = ['bulle', 'etoile', 'confetti'], force = 1, rayon = 0) {
   semer(Array.from({ length: n }, (_, i) => {
     const a = (i / n) * Math.PI * 2 + au(-.2, .2), v = au(140, 380) * force; const g = genres[i % genres.length];
-    return grain({ g, x: x + Math.cos(a) * rayon, y: y + Math.sin(a) * rayon, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 130, r: g === 'bulle' ? au(5, 13) : au(5, 9), vie: au(.6, 1.15), poids: g === 'bulle' ? 60 : 900 });
+    return grain({ g, x: x + Math.cos(a) * rayon, y: y + Math.sin(a) * rayon, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 130, r: g === 'bulle' ? au(5, 13) : au(5, 9), vie: g === 'coeur' ? au(1, 1.7) : au(.6, 1.15), poids: g === 'bulle' ? 60 : g === 'coeur' ? -90 : 900 });
   }));
 }
 /** Des confettis qui tombent sur tout l'écran, pour les grands moments. */
 export function pluie(n = 110) {
   semer(Array.from({ length: n }, (_, i) => grain({ g: i % 6 ? 'confetti' : 'etoile', x: au(0, innerWidth), y: au(-innerHeight * .7, -10), vx: au(-40, 40), vy: au(130, 330), r: au(5, 10), vie: au(2.6, 4), poids: 130 })));
 }
+/** Un bulloji part ou arrive : des cœurs pour un câlin, des étoiles pour un waouh… */
+const SALUTS: Partial<Record<Humeur, Genre[]>> = { love: ['coeur', 'coeur', 'bulle'], clin: ['coeur', 'etoile'], wow: ['etoile', 'confetti'], dodo: ['bulle'], grr: ['etoile', 'poudre'] };
+export const saluer = (h: Humeur, ou?: { x: number; y: number }, n = 14) => eclater(ou, n, SALUTS[h] ?? ['bulle', 'etoile'], n > 20 ? 1.3 : .8);
 export const poudre = (x: number, y: number) => semer(Array.from({ length: 3 }, () => grain({ g: 'poudre', x: x + au(-14, 14), y: y + au(-10, 10), vx: au(-90, 90), vy: au(-150, 10), r: au(2, 5), vie: au(.35, .7), c: Math.random() < .5 ? '#2F6BE0' : '#8FB8FF' })));
 
 /** Les tâches cochées à la suite font une série, et la fête grandit. */
@@ -101,6 +105,7 @@ function dessiner(x: CanvasRenderingContext2D, p: Grain, fin: number) {
   } else {
     x.rotate(p.a); x.fillStyle = p.c;
     if (p.g === 'confetti') { x.scale(1, Math.cos(p.age * 9 + p.r)); x.fillRect(-p.r * .75, -p.r * .45, p.r * 1.5, p.r * .9); }
+    else if (p.g === 'coeur') { const r = p.r * 1.25; x.rotate(-p.a + Math.sin(p.age * 5 + p.a) * .35); x.fillStyle = '#FF6B7F'; x.beginPath(); x.moveTo(0, r); x.bezierCurveTo(-r * 1.5, -r * .1, -r * .8, -r * 1.15, 0, -r * .4); x.bezierCurveTo(r * .8, -r * 1.15, r * 1.5, -r * .1, 0, r); x.fill(); }
     else if (p.g === 'etoile') { x.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? p.r * .45 : p.r; const a = (i / 10) * Math.PI * 2; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); x.fill(); }
     else { x.beginPath(); x.arc(0, 0, p.r, 0, 7); x.fill(); }
   }

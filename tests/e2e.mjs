@@ -162,8 +162,8 @@ try {
   etape('on essaie, on achète, et l’autre le voit');
   await aller(A, '#/boutique/chaussures'); await A.locator('.article', { hasText: 'Baskets lilas' }).click();
   await A.getByRole('button', { name: `Offrir à ${ELLE}` }).click(); await photo(A, '34-offrir'); await A.getByRole('button', { name: 'Offrir pour' }).click();
-  await B.locator('.message', { hasText: 't’offre' }).waitFor(); await B.getByRole('button', { name: 'Voir' }).click();
-  await B.locator('.article', { hasText: 'Baskets lilas' }).click(); await B.locator('.article', { hasText: 'Baskets lilas' }).getByText('Porté').waitFor(); await photo(B, '35-garde-robe-360');
+  await B.locator('.fete', { hasText: 't’offre' }).waitFor(); await photo(B, '34b-cadeau'); await B.getByRole('button', { name: 'Le mettre tout de suite' }).click();
+  await B.locator('.article', { hasText: 'Baskets lilas' }).getByText('Porté').waitFor(); await photo(B, '35-garde-robe-360');
   await B.getByRole('button', { name: 'Tout enlever' }).click(); await B.getByText('Porté').waitFor({ state: 'detached' }); await B.getByRole('button', { name: 'Tenue surprise' }).click(); await B.getByText('Porté').first().waitFor();
   await aller(A, '#/'); await A.locator('.robe-porte').click(); await A.locator('.article', { hasText: 'T-shirt à cœurs' }).getByText('Porté').waitFor(); await A.getByRole('link', { name: 'Boutique' }).first().click(); await A.getByText('Petits prix du jour').waitFor();
   etape('un habit offert arrive dans la garde-robe de l’autre, qui s’habille d’un doigt');

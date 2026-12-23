@@ -1,7 +1,7 @@
 import { collectionDe, habitDe, LOOK_DEPART, LOOK_ELLE, lookValide, HABITS, piecesDe, prixDuJour } from './garderobe';
 import type {
   Action, Carte, Entree, Etat, Evenement, Geste, Humeur, Icone, Look, Lot, Membre, ModeleCarte,
-  Rarete, Reglages, Scene, Tache, Teinte, Tenue,
+  Journee, Rarete, Reglages, Scene, Tache, Teinte, Tenue,
 } from './types';
 
 export const JOUR = 86_400_000;
@@ -24,8 +24,27 @@ export const NOMS_RARETE: Record<Rarete, string> = {
 };
 export const BONUS_NIVEAU = 20;
 export const BONUS_DEFI = 15;
-/** Le premier à ce nombre de tâches dans la journée gagne le défi du jour. */
-export const GESTES_DEFI = 3;
+export const BONUS_MISSION = 20;
+
+// ---- Les défis. Un seul par jour, au premier arrivé ; et trois par semaine, que chacun réussit de son côté.
+export interface Defi { nom: string; info: string; cible: number; compte: (faites: Entree[]) => number }
+const DEFIS: Defi[] = [
+  { nom: 'Le petit chantier', info: 'Le premier à finir une tâche de 25 points ou plus', cible: 1, compte: (l) => l.filter((e) => e.points! >= 25).length },
+  { nom: 'Trois à la suite', info: 'Le premier à 3 tâches validées', cible: 3, compte: (l) => l.length },
+  { nom: 'Cinquante !', info: 'Le premier à 50 points dans la journée', cible: 50, compte: (l) => l.reduce((s, e) => s + e.points!, 0) },
+  { nom: 'Un peu de tout', info: 'Le premier à 3 tâches différentes', cible: 3, compte: (l) => new Set(l.map((e) => e.texte)).size },
+  { nom: 'Les petites mains', info: 'Le premier à 3 tâches de 15 points ou moins', cible: 3, compte: (l) => l.filter((e) => e.points! <= 15).length },
+];
+export interface Mission { id: string; nom: string; info: string; cible: number; compte: (jours: { date: string; j: Journee }[]) => number }
+const MISSIONS: Mission[] = [
+  { id: 'jours', nom: 'Toujours là', info: 'Faire quelque chose 5 jours différents', cible: 5, compte: (l) => l.length },
+  { id: 'varie', nom: 'Touche-à-tout', info: 'Faire 6 tâches différentes', cible: 6, compte: (l) => new Set(l.flatMap((x) => x.j.faits)).size },
+  { id: 'journee', nom: 'Grande journée', info: 'Gagner 80 points en un seul jour', cible: 80, compte: (l) => Math.max(0, ...l.map((x) => x.j.points)) },
+  { id: 'nombre', nom: 'Quinze tâches', info: 'Finir 15 tâches dans la semaine', cible: 15, compte: (l) => l.reduce((s, x) => s + x.j.faits.length, 0) },
+  { id: 'weekend', nom: 'Week-end actif', info: 'Faire quelque chose samedi et dimanche', cible: 2, compte: (l) => l.filter((x) => [0, 6].includes(new Date(x.date).getUTCDay())).length },
+  { id: 'trois', nom: 'Bon rythme', info: 'Trois jours à 40 points ou plus', cible: 3, compte: (l) => l.filter((x) => x.j.points >= 40).length },
+];
+export const missionDe = (id: string) => MISSIONS.find((x) => x.id === id);
 
 /** Erreur à montrer telle quelle à la personne. */
 export class Refus extends Error {}
@@ -199,8 +218,23 @@ export const pointsDe = (etat: Etat, id: string) => etat.semaine.points[id] ?? 0
 export const totalDe = (etat: Etat, id: string) => etat.frise.points[id] ?? 0;
 /** Tâches cochées qui attendent la validation de l'autre. */
 export const attentesDe = (etat: Etat, id: string) => (etat.aConfirmer ?? []).filter((g) => g.membre === id);
-/** Tâches du jour déjà validées : ce sont elles qui comptent pour le défi. */
-export const valideesDe = (etat: Etat, id: string) => Math.max(0, (etat.jour.gestes[id] ?? 0) - attentesDe(etat, id).filter((g) => dateDe(g.quand) === etat.jour.date).length);
+/** Le défi change chaque jour, et les deux téléphones tombent sur le même. */
+export const defiDe = (etat: Etat) => DEFIS[Math.floor(Date.parse(etat.jour.date) / JOUR) % DEFIS.length];
+/** Seules les tâches du jour déjà validées comptent. `sauf` : une tâche qu'on s'apprête à annuler. */
+export function avanceeDefi(etat: Etat, id: string, sauf = '') {
+  const d = defiDe(etat);
+  return Math.min(d.cible, d.compte(etat.journal.filter((e) => e.type === 'tache' && e.membre === id && e.id !== sauf && dateDe(e.quand) === etat.jour.date)));
+}
+/** Les trois défis de la semaine. */
+export function missionsDe(etat: Etat) {
+  const n = Math.floor(Date.parse(etat.semaine.debut) / (7 * JOUR));
+  return [0, 1, 3].map((k) => MISSIONS[(n + k) % MISSIONS.length]);
+}
+export const missionFaite = (etat: Etat, id: string, mission: string) => !!etat.semaine.missions?.[id]?.includes(mission);
+export function avanceeMission(etat: Etat, id: string, mission: Mission) {
+  const jours = Array.from({ length: 7 }, (_, i) => new Date(Date.parse(etat.semaine.debut) + i * JOUR).toISOString().slice(0, 10));
+  return Math.min(mission.cible, mission.compte(jours.flatMap((date) => { const j = etat.calendrier[date]?.[id]; return j ? [{ date, j }] : []; })));
+}
 export const autreDe = (etat: Etat, moi: string) => etat.membres.find((m) => m.id !== moi) ?? null;
 
 /** Argent engagé ce mois-ci. Une carte refusée ne compte pas. */
@@ -384,11 +418,19 @@ function gagner(etat: Etat, ctx: Carnet, m: Membre, geste: Geste, evts: Evenemen
 
   donnerBons(etat, ctx, aujourdhui, m, evts);
 
-  if (duJour && !etat.jour.duel && etat.membres.length === 2 && valideesDe(etat, m.id) >= GESTES_DEFI) {
+  if (duJour && !etat.jour.duel && etat.membres.length === 2 && avanceeDefi(etat, m.id) >= defiDe(etat).cible) {
     etat.jour.duel = m.id;
     donnerBulles(m, BONUS_DEFI);
     noter(etat, ctx, { membre: m.id, type: 'duel', texte: `${m.nom} gagne le défi du jour` });
     evts.push({ type: 'duel', membre: m.id });
+  }
+  // Un défi de la semaine rapporte des bulles, jamais de points : la course reste juste.
+  if (etat.membres.length === 2 && semaineDe(geste.quand) === etat.semaine.debut) for (const x of missionsDe(etat)) {
+    if (missionFaite(etat, m.id, x.id) || avanceeMission(etat, m.id, x) < x.cible) continue;
+    ((etat.semaine.missions ??= {})[m.id] ??= []).push(x.id);
+    donnerBulles(m, BONUS_MISSION);
+    noter(etat, ctx, { membre: m.id, type: 'mission', texte: `${m.nom} réussit le défi « ${x.nom} »` });
+    evts.push({ type: 'mission', membre: m.id, id: x.id });
   }
   const { niveau } = niveauDe(m.xp);
   if (niveau > m.niveauVu) {
@@ -489,7 +531,7 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
       const moins = (compte: Record<string, number>, n: number) => Math.max(0, (compte[moi.id] ?? 0) - n);
       const gestes = moins(etat.jour.gestes, 1);
       // Un défi gagné avec une tâche annulée ne l'est plus.
-      const defiPerdu = etat.jour.duel === moi.id && valideesDe(etat, moi.id) - 1 < GESTES_DEFI;
+      const defiPerdu = etat.jour.duel === moi.id && avanceeDefi(etat, moi.id, e.id) < defiDe(etat).cible;
       const rendre = bulles + (defiPerdu ? BONUS_DEFI : 0);
       if (moi.bulles < rendre) throw new Refus('Tu as déjà dépensé ces bulles.');
       moi.bulles -= rendre;

@@ -12,8 +12,9 @@ export const coque = (window as unknown as { Calecon?: Coque }).Calecon ?? null;
 (window as unknown as { retour: () => boolean }).retour = () => {
   const panneau = document.querySelector<HTMLDialogElement>('dialog[open]');
   if (panneau) { panneau.close(); return true; }
-  if (document.querySelector('.fete')) return true;
+  const fete = document.querySelector('.fete');
+  if (fete) { [...fete.querySelectorAll('button')].at(-1)?.click(); return true; }
   if (location.hash.replace(/^#\/?/, '') === '') return false;
-  location.hash = '#/';
+  location.hash = document.querySelector('.entete a.rond')?.getAttribute('href') ?? '#/';
   return true;
 };

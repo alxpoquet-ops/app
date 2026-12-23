@@ -26,11 +26,17 @@ import org.json.JSONObject;
 public class Facteur extends JobService {
     static final String CARNET = "calecon";
     private static final String CANAL = "nouvelles";
+    /** Quand l'autre attend une réponse : la notification s'affiche par-dessus l'écran, avec un son. */
+    private static final String CANAL_REPONSE = "reponses";
     private static final int TOURNEE = 1;
 
     static void embaucher(Context c) {
         c.getSystemService(JobScheduler.class).schedule(new JobInfo.Builder(TOURNEE, new ComponentName(c, Facteur.class))
             .setPeriodic(15 * 60_000L).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build());
+    }
+    /** Un arrêt forcé ou un nettoyeur de batterie supprime la tournée sans prévenir : on la remet à chaque ouverture. */
+    static void verifier(Context c) {
+        if (c.getSharedPreferences(CARNET, MODE_PRIVATE).getBoolean("actif", false) && c.getSystemService(JobScheduler.class).getPendingJob(TOURNEE) == null) embaucher(c);
     }
     static void remercier(Context c) { c.getSystemService(JobScheduler.class).cancel(TOURNEE); }
 
@@ -74,11 +80,13 @@ public class Facteur extends JobService {
     private void afficher(JSONObject n) {
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(CANAL, "Nouvelles de la maison", NotificationManager.IMPORTANCE_DEFAULT));
+        nm.createNotificationChannel(new NotificationChannel(CANAL_REPONSE, "On attend ta réponse", NotificationManager.IMPORTANCE_HIGH));
         String tag = n.optString("tag", "nouvelle");
+        boolean reponse = tag.equals("a-valider") || tag.equals("accord") || (tag.startsWith("bon-") && n.optString("titre").contains("veut utiliser"));
         Intent ouvrir = new Intent(this, Accueil.class).putExtra("ecran", n.optString("url", "/#/").replaceFirst("^/(?!#)", "#/").replaceFirst("^/#", "#"));
         PendingIntent geste = PendingIntent.getActivity(this, tag.hashCode(), ouvrir, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         String corps = n.optString("corps");
-        nm.notify(tag, 1, new Notification.Builder(this, CANAL).setSmallIcon(R.drawable.badge).setColor(0xFF2F6BE0)
+        nm.notify(tag, 1, new Notification.Builder(this, reponse ? CANAL_REPONSE : CANAL).setSmallIcon(R.drawable.badge).setColor(0xFF2F6BE0)
             .setContentTitle(n.optString("titre")).setContentText(corps).setStyle(new Notification.BigTextStyle().bigText(corps))
             .setContentIntent(geste).setAutoCancel(true).build());
     }

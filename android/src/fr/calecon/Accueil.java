@@ -10,6 +10,7 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -53,6 +54,12 @@ public class Accueil extends Activity {
                 try { startActivity(new Intent(Intent.ACTION_VIEW, q.getUrl())); } catch (RuntimeException e) { /* aucun navigateur */ }
                 return true;
             }
+            /** Android a fermé la page pour reprendre de la mémoire : on la rouvre, au lieu de laisser l'appli planter. */
+            @Override
+            public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+                recreate();
+                return true;
+            }
         });
         setContentView(web);
         web.loadUrl(DEPART + ecran(getIntent()));
@@ -61,7 +68,7 @@ public class Accueil extends Activity {
     /** L'écran demandé par une notification, sinon l'accueil. */
     private static String ecran(Intent i) {
         String e = i == null ? null : i.getStringExtra("ecran");
-        return e != null && e.matches("#/[a-z]*") ? e : "#/";
+        return e != null && e.matches("#/[a-z-]*") ? e : "#/";
     }
 
     private WebResourceResponse fichier(String chemin) {
@@ -85,7 +92,7 @@ public class Accueil extends Activity {
     }
     @Override
     public void onBackPressed() {
-        web.evaluateJavascript("!!(window.retour&&retour())", r -> { if (!"true".equals(r)) finish(); });
+        web.evaluateJavascript("!!(window.retour&&retour())", r -> { if (!"true".equals(r)) moveTaskToBack(true); });
     }
     // En arrière-plan, la page se croit cachée : elle arrête de demander des nouvelles et le facteur prend le relais.
     @Override
@@ -93,6 +100,7 @@ public class Accueil extends Activity {
         super.onStart();
         web.onResume();
         getSystemService(NotificationManager.class).cancelAll();
+        Facteur.verifier(this);
     }
     @Override
     protected void onStop() { web.onPause(); super.onStop(); }

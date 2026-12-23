@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { COLLECTIONS, HABITS, habitDe, piecesDe, prixDuJour, vitrine } from '../src/partage/garderobe';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { objectifDe,
+import { avanceeDefi, avanceeMission, defiDe, missionsDe, objectifDe,
   ajouterMembre, appliquer, budgetRestant, dateDe, echeance, joursRestantsDeLaSemaine,
   niveauDe, nouvelEtat, rafraichir, Refus, seuilDe, semaineDe,
 } from '../src/partage/regles';
@@ -104,6 +104,30 @@ describe('tâches', () => {
     expect(m(a).bulles).toBe(sesBulles + 10);
     expect(etat.jour.duel).toBe(b);
   });
+  it('change de défi chaque jour, avec cinq défis différents, et compte juste pour chacun', () => {
+    const noms = Array.from({ length: 5 }, () => { const d = defiDe(etat).nom; t += 86_400_000; rafraichir(etat, t); return d; });
+    expect(new Set(noms).size).toBe(5);
+    while (defiDe(etat).nom !== 'Un peu de tout') { t += 86_400_000; rafraichir(etat, t); }
+    for (let i = 0; i < 3; i++) faire(a, { type: 'tache.faire', id: tache('Faire le lit').id });
+    expect([avanceeDefi(etat, a), etat.jour.duel]).toEqual([1, null]);
+    faire(a, { type: 'tache.faire', id: tache('Courrier').id }); faire(a, { type: 'tache.faire', id: tache('Papiers').id });
+    expect(etat.jour.duel).toBe(a);
+  });
+  it('donne trois défis par semaine, chacun le sien, une seule fois, sans toucher aux points', () => {
+    for (let s = 0; s < 6; s++) { expect(new Set(missionsDe(etat).map((x) => x.id)).size).toBe(3); t += 7 * 86_400_000; rafraichir(etat, t); }
+    while (!missionsDe(etat).some((x) => x.id === 'journee')) { t += 7 * 86_400_000; rafraichir(etat, t); }
+    const journee = missionsDe(etat).find((x) => x.id === 'journee')!;
+    seul(a, { type: 'tache.imprevu', nom: 'Grenier', points: 80 });
+    expect(avanceeMission(etat, a, journee)).toBe(0);
+    const evts = seul(b, { type: 'geste.valider', ids: etat.aConfirmer!.map((g) => g.id), oui: true });
+    expect(evts).toContainEqual({ type: 'mission', membre: a, id: 'journee' });
+    expect(annonces(etat, evts).find((x) => x.n.tag === 'mission')).toMatchObject({ a });
+    expect([etat.semaine.points[a], etat.frise.points[a], m(a).xp]).toEqual([80, 80, 80]);
+    expect(faire(a, { type: 'tache.imprevu', nom: 'Cave', points: 80 }).filter((e) => e.type === 'mission')).toEqual([]);
+    expect(etat.semaine.missions![b]).toBeUndefined();
+    t += 7 * 86_400_000; rafraichir(etat, t);
+    expect(etat.semaine.missions).toBeUndefined();
+  });
   it('reprend le défi si la tâche décisive est annulée', () => {
     for (const nom of ['Faire le lit', 'Coup de balai', 'Courrier']) faire(a, { type: 'tache.faire', id: tache(nom).id });
     expect(etat.jour.duel).toBe(a);
@@ -178,7 +202,7 @@ describe('validation des tâches par l’autre', () => {
     seul(b, { type: 'geste.valider', ids: hier, oui: true });
     expect(m(a).serie.jours).toBe(2);
     expect(etat.jour.bulles[a]).toBe(5);
-    expect(m(a).bulles).toBe(85 + 20 * (m(a).niveauVu - 1));
+    expect(m(a).bulles).toBe(85 + 20 * (m(a).niveauVu - 1) + 20 * (etat.semaine.missions?.[a]?.length ?? 0));
   });
   it('regroupe les notifications, et prévient la personne quand c’est validé', () => {
     seul(a, lit());

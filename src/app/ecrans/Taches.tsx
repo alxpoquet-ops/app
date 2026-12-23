@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { echeance, ICONES } from '../../partage/regles';
+import { dateDe, echeance, ICONES } from '../../partage/regles';
 import type { Icone, Tache, Vue } from '../../partage/types';
 import { Ic, Tuile } from '../dessin';
 import { agir } from '../magasin';
@@ -92,10 +92,11 @@ export function Taches({ vue }: { vue: Vue }) {
           <div class="deux-bouts base"><h2>{titre}</h2><small>{duree}</small></div>
           {[...l].sort(tri).map((t) => {
             const e = echeance(t, vue.maintenant);
+            const attend = !edite && vue.aConfirmer?.some((g) => g.tacheId === t.id), fait = !edite && !attend && !!t.dernier && dateDe(t.dernier.quand) === dateDe(vue.maintenant);
             return (
-              <button type="button" key={t.id} class="tache" disabled={occupe} aria-label={edite ? `Modifier ${t.nom}` : `${t.nom}, plus ${t.points} points`}
+              <button type="button" key={t.id} class={`tache ${attend ? 'en-cours' : fait ? 'du-jour' : ''}`} disabled={occupe} aria-label={edite ? `Modifier ${t.nom}` : `${t.nom}, plus ${t.points} points`}
                 onClick={() => (edite ? setOuverte(t) : void lancer(() => agir({ type: 'tache.faire', id: t.id })))}>
-                <Tuile n={iconeDe(t)} fond={fondDe(t.points)} />
+                <span class="etat"><Tuile n={iconeDe(t)} fond={fondDe(t.points)} />{(attend || fait) && <i><Ic n={attend ? 'sablier' : 'ok'} t={14} e={3} /></i>}</span>
                 <span class="grandit"><b>{t.nom}</b><small class={e !== null && e < 0 ? 'retard' : ''}>{quandFaire(vue, t)}</small></span>
                 {edite ? <Ic n="crayon" /> : <span class="points">+{t.points}</span>}
               </button>

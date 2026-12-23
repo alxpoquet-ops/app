@@ -1,5 +1,5 @@
 import { habitDe } from './garderobe';
-import { attentesDe, BONUS_DEFI, BULLOJIS, GESTES_DEFI, pointsDe } from './regles';
+import { attentesDe, BONUS_DEFI, BONUS_MISSION, BULLOJIS, defiDe, missionDe, pointsDe } from './regles';
 import type { Etat, Evenement } from './types';
 
 export interface Annonce { titre: string; corps: string; tag: string; url: string }
@@ -21,7 +21,8 @@ export function annonces(etat: Etat, evts: Evenement[]): { a: string; n: Annonce
         return vers(autres(e.membre), l.length > 1 ? `${nom(e.membre)} a fait ${l.length} tâches` : `${nom(e.membre)} a fait une tâche`, `${l.map((g) => g.nom).join(', ')}. Touche ici pour valider`, 'a-valider', '/');
       }
       case 'confirme': return vers([e.a], e.oui ? `${nom(e.membre)} a validé : +${e.points} points` : 'À revoir ensemble', e.oui ? `${e.noms.join(', ')}. ${score(e.a, e.membre)}` : `${nom(e.membre)} n’a pas validé : ${e.noms.join(', ')}`, 'confirme', '/#/duo');
-      case 'duel': return vers([e.membre], 'Défi du jour gagné !', `${GESTES_DEFI} tâches validées en premier : +${BONUS_DEFI} bulles`, 'duel', '/#/duo');
+      case 'duel': return vers([e.membre], 'Défi du jour gagné !', `« ${defiDe(etat).nom} » : +${BONUS_DEFI} bulles`, 'duel', '/#/duo');
+      case 'mission': return vers([e.membre], 'Défi de la semaine réussi !', `« ${missionDe(e.id)?.nom ?? 'Défi'} » : +${BONUS_MISSION} bulles`, 'mission', '/#/duo');
       case 'bulloji': return vers(autres(e.de), nom(e.de), `${nom(e.de)} ${BULLOJIS.find((s) => s.humeur === e.humeur)?.texte ?? ''}`, 'bulloji', '/#/duo');
       case 'accord': return vers(autres(e.membre), `${nom(e.membre)} a gagné la semaine`, `Son bon ultime : « ${e.carte.titre} ». Tu es d’accord ?`, 'accord', '/#/bons');
       case 'reponse': return vers(autres(e.membre), e.oui ? 'C’est oui !' : 'Pas celle-là', e.oui ? `« ${e.carte.titre} » est dans tes bons` : 'Propose autre chose pour ton bon ultime', 'reponse', '/#/bons');

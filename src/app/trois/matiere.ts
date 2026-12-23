@@ -87,7 +87,7 @@ function assouplir(s: WebGLProgramParametersWithUniforms, e: Elan, u: Uniformes)
 }
 /** Objet peint : on tourne toute la palette, ou on le coule dans l'or. */
 export function repeindre(source: Material, vire = 0, or = false) {
-  const m = (source as MeshStandardMaterial).clone();
+  const m = (source as MeshStandardMaterial).clone(); m.userData.neuf = true;
   if (or) { m.color.set('#FFC23A'); m.metalness = 1; m.roughness = .28; m.metalnessMap = m.roughnessMap = null; m.map = null; m.envMapIntensity = 2.6; return m; }
   const a = (vire * Math.PI) / 180;
   m.onBeforeCompile = (s) => {

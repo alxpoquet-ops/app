@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { vitrine } from '../../partage/garderobe';
-import { dateDe, echeance, niveauDe, objectifDe, pointsDe } from '../../partage/regles';
+import { dateDe, defiDe, echeance, niveauDe, objectifDe, pointsDe } from '../../partage/regles';
 import type { Tache, Vue } from '../../partage/types';
 import { acteurDe, Portrait, Scene, Vignette } from '../Bonhommes';
 import { Couronne, enTete, phraseCourse, resteSemaine } from '../Course';
@@ -141,7 +141,7 @@ export function Accueil({ vue }: { vue: Vue }) {
         <a class="bloc rangee vers-objectif" href="#/objectif"><Couronne t={50} /><span class="grandit"><span class="deux-bouts base"><b>Objectif de la semaine</b><b class="titre">{pointsDe(vue, moi.id)}/{objectifDe(vue)}</b></span><Barre part={pointsDe(vue, moi.id) / objectifDe(vue)} /><small>{reste(vue)}. {prochainBon(vue)}</small></span></a>
         <a class="bloc nuit rangee" href="#/duo">
           <Tuile n="duo" fond="#FFC83D" />
-          <span class="grandit"><b>{phraseCourse(vue)}</b><small>Cette semaine, {resteSemaine(vue)}</small></span>
+          <span class="grandit"><b>{phraseCourse(vue)}</b><small>{autre && !vue.jour.duel ? `Défi du jour : ${defiDe(vue).info.toLowerCase()}` : `Cette semaine, ${resteSemaine(vue)}`}</small></span>
           <Ic n="droite" t={20} />
         </a>
         <SemaineEnTetes vue={vue} />

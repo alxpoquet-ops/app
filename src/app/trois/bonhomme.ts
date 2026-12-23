@@ -251,6 +251,7 @@ export class Bonhomme {
 function jeter(p: Porte) {
   p.groupe.removeFromParent();
   for (const m of p.mailles) { (m as SkinnedMesh).skeleton?.dispose(); (m.material as MeshPhysicalMaterial).dispose(); m.customDepthMaterial?.dispose(); }
+  p.groupe.traverse((o) => { if (o instanceof Mesh && (o.material as MeshStandardMaterial).userData.neuf) (o.material as MeshStandardMaterial).dispose(); });
 }
 function objet(scene: Group, p: Piece) {
   const o = scene.clone(true);

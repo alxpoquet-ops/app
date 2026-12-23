@@ -83,12 +83,16 @@ export function Bascule({ nom, info, actif, changer }: { nom: string; info: stri
   );
 }
 
+// La réponse est immédiate : un double appui involontaire, au même endroit, ne doit pas faire puis défaire.
+let appui = { x: 0, y: 0, quand: -1e9 }, dernier = appui;
+addEventListener('pointerdown', (e) => { appui = { x: e.clientX, y: e.clientY, quand: performance.now() }; }, { capture: true, passive: true });
 /** Empêche un double appui pendant qu'une action part. */
 export function useOccupe() {
   const [occupe, setOccupe] = useState(false);
   const lancer = async (f: () => Promise<unknown>) => {
-    if (occupe) return;
-    setOccupe(true);
+    const double = appui !== dernier && appui.quand - dernier.quand < 400 && Math.hypot(appui.x - dernier.x, appui.y - dernier.y) < 30;
+    if (occupe || double) return;
+    dernier = appui; setOccupe(true);
     try { await f(); } finally { setOccupe(false); }
   };
   return [occupe, lancer] as const;

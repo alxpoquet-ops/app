@@ -65,6 +65,8 @@ export function recevoirPose(brut: string, age = 0) {
   const suite = { tenue, look: lookValide(p.l) };
   if (JSON.stringify(suite) !== JSON.stringify(sienne)) { sienne = suite; ecoutes.forEach((f) => f()); }
 }
+/** Le direct tourne et dit déjà quand la partie change : inutile de la relire souvent. */
+export const veille = () => !prise && Date.now() - reponduA < 4000;
 export function useDirect(): EnDirect {
   const [s, setS] = useState(sienne);
   useEffect(() => { const f = () => setS(sienne); f(); ecoutes.add(f); return () => { ecoutes.delete(f); }; }, []);
@@ -72,6 +74,7 @@ export function useDirect(): EnDirect {
 }
 
 // ---- Le rythme
+let reponduA = 0;
 let minuterie = 0, prevu = Infinity, enCours = false, absente = false;
 function planifier(ms: number) {
   if (enCours || absente || !la || document.hidden) return;
@@ -97,6 +100,7 @@ async function battre() {
   enCours = false;
   if (r === 'inconnu') { absente = true; return; } // extension du site trop ancienne : le reste marche sans
   if (r) {
+    reponduA = Date.now();
     if (aDire) { envoye = t; envoyeA = Date.now(); }
     if (r.autre) recevoirPose(r.autre, r.age);
     if (r.change) nouvelles();

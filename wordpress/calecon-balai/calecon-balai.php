@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Caleçon & Balai
  * Description: Garde la partie de l'appli Caleçon & Balai. N'ajoute rien aux pages du site.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Requires PHP: 8.1
  * Requires at least: 6.2
  */
@@ -243,17 +243,42 @@ function calecon_notifications(array $m, string $moi) {
     $jour = $ici->format('Y-m-d');
     $liste = $m['file'][$moi] ?? [];
     $gestes = ($etat['jour']['date'] ?? '') === $jour ? (int) ($etat['jour']['gestes'][$moi] ?? 0) : 0;
-    $rappel = !empty($etat['reglages']['rappelSoir']) && $heure >= '18:30' && !$gestes && ($m['rappel'][$moi] ?? '') !== $jour;
+    $rappel = !empty($etat['reglages']['rappelSoir']) && $heure >= '18:30' && (!$gestes || $ici->format('N') === '7') && ($m['rappel'][$moi] ?? '') !== $jour;
     if (!$liste && !$rappel) return [];
     if ($rappel) {
-        $nom = current(array_filter($etat['membres'], fn($x) => $x['id'] === $moi))['nom'] ?? 'Ta moitié';
-        $liste[] = ['titre' => "$nom s’ennuie", 'corps' => 'Un petit geste pour la maison avant ce soir ?', 'tag' => 'rappel', 'url' => '/#/taches'];
+        $liste[] = calecon_rappel($etat, $moi, $ici);
     }
     calecon_changer(function (&$m) use ($moi, $rappel, $jour) {
         unset($m['file'][$moi]);
         if ($rappel) $m['rappel'][$moi] = $jour;
     });
     return $liste;
+}
+
+/** Le mot du soir : ce qui reste à faire, ou, le dimanche, où en est la semaine. */
+function calecon_rappel(array $etat, string $moi, DateTimeImmutable $ici) {
+    $nom = current(array_filter($etat['membres'], fn($x) => $x['id'] === $moi))['nom'] ?? 'Ta moitié';
+    $lundi = $ici->modify('monday this week')->format('Y-m-d');
+    if ($ici->format('N') === '7' && count($etat['membres']) > 1 && ($etat['semaine']['debut'] ?? '') === $lundi) {
+        $p = $etat['semaine']['points'] ?? [];
+        $miens = (int) ($p[$moi] ?? 0);
+        $siens = max([0, ...array_values(array_diff_key($p, [$moi => 0]))]);
+        $manque = max((int) ($etat['reglages']['objectif'] ?? 280), $siens) - $miens;
+        $corps = $manque > 0 ? "Plus que $manque point" . ($manque > 1 ? 's' : '') . " pour le bon ultime. La semaine se termine à minuit" : 'C’est bien parti pour le bon ultime. Tiens bon jusqu’à minuit !';
+        return ['titre' => 'Dernier soir de la semaine', 'corps' => $corps, 'tag' => 'rappel', 'url' => '/#/taches'];
+    }
+    $jour = new DateTimeImmutable($ici->format('Y-m-d'), new DateTimeZone('UTC'));
+    $reste = [];
+    foreach ($etat['taches'] ?? [] as $x) {
+        if (empty($x['rythme'])) continue;
+        $fait = empty($x['dernier']['quand']) ? null : new DateTimeImmutable($ici->setTimestamp((int) ($x['dernier']['quand'] / 1000))->format('Y-m-d'), new DateTimeZone('UTC'));
+        $retard = $fait ? (int) $fait->diff($jour)->format('%r%a') - $x['rythme'] : 0;
+        if ($retard >= 0) $reste[] = [$retard, (string) $x['nom']];
+    }
+    usort($reste, fn($a, $b) => $b[0] <=> $a[0]);
+    $n = count($reste) - 2;
+    $corps = $reste ? implode(', ', array_column(array_slice($reste, 0, 2), 1)) . ($n > 0 ? " et $n autre" . ($n > 1 ? 's' : '') : '') . '. Un petit geste avant ce soir ?' : 'Un petit geste pour la maison avant ce soir ?';
+    return ['titre' => "$nom s’ennuie", 'corps' => $corps, 'tag' => 'rappel', 'url' => '/#/taches'];
 }
 
 register_uninstall_hook(__FILE__, 'calecon_effacer');

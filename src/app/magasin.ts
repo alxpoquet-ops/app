@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'preact/hooks';
-import { recevoirPose, suivre } from './direct';
+import { recevoirPose, suivre, veille } from './direct';
 import { habitDe, HABITS } from '../partage/garderobe';
-import { attentesDe, autreDe, objectifDe, pointsDe, totalDe } from '../partage/regles';
-import { cocher, eclater, gagner, pluie } from './effets';
+import { attentesDe, autreDe, BONUS_DEFI, BONUS_MISSION, missionDe, objectifDe, pointsDe, totalDe } from '../partage/regles';
+import { cocher, gagner, pluie, saluer } from './effets';
 import { son } from './sons';
 import { coque } from './telephone';
-import { apiWordpress, ouvrir, SERVEUR } from './wordpress';
+import { apiWordpress, effacer, jouer, ouvrir, reprendre, SERVEUR } from './wordpress';
 import type { Action, Evenement, Humeur, Look, Semaine, Teinte, Vue } from '../partage/types';
 
 /** Tout ce que l'écran a besoin de savoir, et la liaison avec la maison. */
-export interface Fete { type: 'niveau' | 'palier' | 'collection' | 'champion' | 'validee' | 'objectif'; evt: Evenement | ({ type: 'champion' } & Semaine) }
+export interface Fete { type: 'niveau' | 'palier' | 'collection' | 'champion' | 'validee' | 'objectif' | 'cadeau'; evt: Evenement | ({ type: 'champion' } & Semaine) }
 interface Magasin {
   jeton: string | null;
   vue: Vue | null;
@@ -23,6 +23,7 @@ interface Magasin {
 const CLE = 'calecon.jeton';
 const onglet = crypto.randomUUID();
 const m: Magasin = { jeton: localStorage.getItem(CLE), vue: null, enLigne: true, fetes: [], message: null, bulloji: null, installer: null };
+if (SERVEUR && m.jeton) m.vue = reprendre(m.jeton, onglet);
 const abonnes = new Set<() => void>();
 const changer = (p: Partial<Magasin>) => { Object.assign(m, p); abonnes.forEach((f) => f()); };
 
@@ -71,11 +72,19 @@ export async function api<T = {}>(methode: string, chemin: string, corps?: unkno
 }
 
 let ouvert = false;
-function recevoir(vue: Vue, evts: Evenement[]) {
-  // Une réponse lente ne doit pas effacer un état plus récent.
-  if (!m.vue || vue.maintenant >= m.vue.maintenant) changer({ vue });
+/** Appli fermée, on a raté ça : à l'ouverture, on le raconte quand même. */
+const RATTRAPE = new Set<Evenement['type']>(['validee', 'habitOffert', 'offerte', 'reponse', 'collection', 'palier']);
+/** `sur` : false tant que le site n'a pas répondu. On montre l'action, et le bilan attendra. */
+function recevoir(vue: Vue, evts: Evenement[], sur = true) {
+  // Une réponse lente ne doit pas effacer un état plus récent. Avec WordPress, tout arrive déjà dans l'ordre.
+  if (SERVEUR || !m.vue || vue.maintenant >= m.vue.maintenant) changer({ vue });
+  if (sur) bilan(vue);
+  if (!ouvert) evts = sur ? evts.filter((e) => RATTRAPE.has(e.type) && !('membre' in e && e.membre === vue.moi && e.type !== 'palier' && e.type !== 'collection')) : evts;
+  if (sur) ouvert = true;
+  raconter(vue, evts);
+}
+function bilan(vue: Vue) {
   suivre(vue, () => void relever(), prise ? (t) => { if (prise?.readyState === 1) prise.send(`d${t}`); } : null);
-  const nom = (id: string) => vue.membres.find((x) => x.id === id)?.nom ?? '';
   // Le résultat de la semaine passée s'affiche une fois sur chaque téléphone.
   const fini = vue.palmares[0];
   if (fini && localStorage.getItem('calecon.champion') !== fini.debut) {
@@ -84,7 +93,8 @@ function recevoir(vue: Vue, evts: Evenement[]) {
   }
   // L'objectif de la semaine se fête une fois, même s'il a été atteint pendant que l'appli était fermée.
   const but = objectifDe(vue);
-  if (vue.membres.length > 1 && pointsDe(vue, vue.moi) >= but && localStorage.getItem('calecon.objectif') !== vue.semaine.debut) {
+  if (pointsDe(vue, vue.moi) < but) { if (localStorage.getItem('calecon.objectif') === vue.semaine.debut) localStorage.removeItem('calecon.objectif'); }
+  else if (vue.membres.length > 1 && localStorage.getItem('calecon.objectif') !== vue.semaine.debut) {
     localStorage.setItem('calecon.objectif', vue.semaine.debut);
     changer({ fetes: [...m.fetes, { type: 'objectif', evt: { type: 'objectif', membre: vue.moi, objectif: but } }] });
   }
@@ -95,14 +105,17 @@ function recevoir(vue: Vue, evts: Evenement[]) {
     dire(`Pendant ton absence : +${total - vu} points validés !`); son('fete'); pluie(90);
     if (niveau > niveauVu) changer({ fetes: [...m.fetes, { type: 'niveau', evt: { type: 'niveau', membre: vue.moi, niveau, habits: HABITS.filter((h) => h.niveau && h.niveau > niveauVu && h.niveau <= niveau).map((h) => h.id) } }] });
   }
-  ouvert = true; localStorage.setItem('calecon.vu', `${total} ${niveau}`);
+  localStorage.setItem('calecon.vu', `${total} ${niveau}`);
+}
+function raconter(vue: Vue, evts: Evenement[]) {
+  const nom = (id: string) => vue.membres.find((x) => x.id === id)?.nom ?? '';
   for (const e of evts) {
     if (e.type === 'niveau' && e.membre === vue.moi) changer({ fetes: [...m.fetes, { type: 'niveau', evt: e }] });
     if (e.type === 'palier') { if (e.membre === vue.moi) changer({ fetes: [...m.fetes, { type: 'palier', evt: e }] }); else dire(`${nom(e.membre)} arrive à ${e.seuil} points et gagne ${e.bons > 1 ? `${e.bons} bons` : 'un bon'}`); }
     if (e.type === 'objectif' && e.membre !== vue.moi) dire(`${nom(e.membre)} atteint l’objectif de la semaine !`);
     if (e.type === 'collection') { if (e.membre === vue.moi) changer({ fetes: [...m.fetes, { type: 'collection', evt: e }] }); else dire(`${nom(e.membre)} complète une collection !`); }
     if (e.type === 'habit' && e.membre !== vue.moi) dire(`${nom(e.membre)} s’offre « ${habitDe(e.id)?.nom} »`);
-    if (e.type === 'habitOffert' && e.a === vue.moi) dire(`${nom(e.de)} t’offre « ${habitDe(e.id)?.nom} »`, { action: { nom: 'Voir', faire: () => { location.hash = '#/garde-robe'; } } });
+    if (e.type === 'habitOffert' && e.a === vue.moi) changer({ fetes: [...m.fetes, { type: 'cadeau', evt: e }] });
     if (e.type === 'fait' && e.membre === vue.moi) {
       const g = attentesDe(vue, vue.moi).at(-1);
       dire(`Bravo ! ${autreDe(vue, vue.moi)?.nom} doit valider « ${e.texte} »`, { action: g && { nom: 'Annuler', faire: () => void agir({ type: 'geste.annuler', id: g.id }) } });
@@ -128,23 +141,43 @@ function recevoir(vue: Vue, evts: Evenement[]) {
       navigator.vibrate?.(30);
       cocher(); gagner(e.points, e.bulles);
     }
-    if (e.type === 'duel') dire(e.membre === vue.moi ? 'Défi du jour gagné : +15 bulles !' : `${nom(e.membre)} gagne le défi du jour`);
+    if (e.type === 'duel') { if (e.membre === vue.moi) reussir('Défi du jour gagné', BONUS_DEFI); else dire(`${nom(e.membre)} gagne le défi du jour`); }
+    if (e.type === 'mission') { if (e.membre === vue.moi) reussir(`« ${missionDe(e.id)?.nom} » réussi`, BONUS_MISSION); else dire(`${nom(e.membre)} réussit un défi de la semaine`); }
     if (e.type === 'bulloji' && e.de !== vue.moi) {
       changer({ bulloji: { humeur: e.humeur, de: e.de } });
       navigator.vibrate?.([40, 60, 40]);
-      son('coucou'); eclater({ x: innerWidth / 2, y: innerHeight * .4 }, 26, ['bulle', 'etoile'], 1.3);
+      son('coucou'); saluer(e.humeur, { x: innerWidth / 2, y: innerHeight * .4 }, 28);
       setTimeout(() => changer({ bulloji: null }), 2600);
     }
     if (e.type === 'accord' && e.membre !== vue.moi) dire(`${nom(e.membre)} te demande : ${e.carte.titre}`);
     if (e.type === 'reponse' && e.membre !== vue.moi) dire(e.oui ? `C’est oui pour ${e.carte.titre} !` : `${nom(e.membre)} ne veut pas. Propose autre chose !`);
     if (e.type === 'aValider') { if (e.membre === vue.moi) dire(`C’est parti ! ${vue.membres.find((x) => x.id !== vue.moi)?.nom ?? 'L’autre'} doit valider`); else { son('coucou'); navigator.vibrate?.([40, 60, 40]); } }
     if (e.type === 'validee' && e.membre !== vue.moi) { if (e.oui) changer({ fetes: [...m.fetes, { type: 'validee', evt: e }] }); else dire(`${nom(e.membre)} dit « pas maintenant ». Ton bon reste à toi.`); }
-    if (e.type === 'offerte' && e.a === vue.moi) dire(`${nom(e.de)} t’offre « ${e.carte.titre} »`);
+    if (e.type === 'offerte' && e.a === vue.moi) changer({ fetes: [...m.fetes, { type: 'cadeau', evt: e }] });
     if (e.type === 'arrivee') dire(`${nom(e.membre)} a rejoint la maison`);
   }
 }
 
+/** Un défi réussi se fête sans arrêter ce qu'on fait. */
+function reussir(quoi: string, bulles: number) {
+  dire(`${quoi} : +${bulles} bulles !`); son('fete'); pluie(100); navigator.vibrate?.([30, 50, 30, 50, 60]);
+}
+
 export async function agir(action: Action): Promise<Evenement[] | null> {
+  // Avec WordPress, les règles sont dans le téléphone : on montre le résultat sans attendre. Le bon à gratter, lui, attend son vrai tirage.
+  if (SERVEUR && m.jeton && action.type !== 'bon.gratter') {
+    ouvrir(m.jeton, onglet);
+    const j = jouer(action);
+    if (j && 'refus' in j) { dire(j.refus, { erreur: true }); return null; }
+    if (j) {
+      recevoir(j.tout.vue, j.tout.evts, false);
+      void j.suite.then((s) => {
+        if (s.statut === 401) return oublier();
+        if (!s.ok) { changer({ vue: s.vue }); dire(s.statut || !/réseau/.test(s.refus ?? '') ? s.refus! : 'Pas de réseau : ce n’est pas enregistré. Réessaie dans un instant.', { erreur: true }); } else recevoir(s.vue, s.evts);
+      });
+      return j.tout.evts;
+    }
+  }
   const r = await api<{ vue: Vue; evts: Evenement[] }>('POST', 'action', { action, onglet });
   if (!r.ok) { dire(r.refus, { erreur: true }); return null; }
   recevoir(r.vue, r.evts);
@@ -161,12 +194,11 @@ addEventListener('pointerdown', () => { dernierAppui = Date.now(); });
 async function relever() {
   if (enCours) return;
   enCours = true;
-  const r = await api<{ vue: Vue; evts: Evenement[] }>('GET', 'etat');
-  enCours = false;
+  const r = await api<{ vue: Vue; evts: Evenement[]; pareil?: boolean }>('GET', 'etat').catch(() => ({ ok: false, refus: '' }) as const).finally(() => { enCours = false; });
   if (!m.jeton || document.hidden) return;
-  if (r.ok) { essais = 0; if (!m.enLigne) changer({ enLigne: true }); recevoir(r.vue, r.evts); } else if (++essais > 1) changer({ enLigne: false });
+  if (r.ok) { essais = 0; if (!m.enLigne) changer({ enLigne: true }); if (!r.pareil || !ouvert || r.vue.maintenant - m.vue!.maintenant > 30_000) recevoir(r.vue, r.evts); } else if (++essais > 1) changer({ enLigne: false });
   clearTimeout(relance);
-  relance = window.setTimeout(brancher, essais ? Math.min(20_000, 1500 * 2 ** essais) : Date.now() - dernierAppui > 90_000 ? 10_000 : 3000);
+  relance = window.setTimeout(brancher, essais ? Math.min(20_000, 1500 * 2 ** essais) : Date.now() - dernierAppui > 90_000 ? 10_000 : veille() ? 8000 : 3000);
 }
 export function brancher() {
   clearTimeout(relance);
@@ -200,14 +232,15 @@ window.addEventListener('online', () => { essais = 0; brancher(); });
 
 // ---- Entrée et sortie
 export function entrer(jeton: string) {
-  localStorage.setItem(CLE, jeton);
+  localStorage.setItem(CLE, jeton); effacer(); ouvert = false;
   changer({ jeton, vue: null });
   void navigator.storage?.persist?.();
   location.hash = '#/';
   brancher();
 }
 function oublier() {
-  localStorage.removeItem(CLE);
+  for (const c of [CLE, 'calecon.vu', 'calecon.objectif', 'calecon.champion']) localStorage.removeItem(c);
+  effacer(); ouvert = false;
   coque?.relier('', '');
   const p = prise; prise = null; p?.close();
   changer({ jeton: null, vue: null });

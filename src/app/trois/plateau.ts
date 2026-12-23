@@ -108,7 +108,7 @@ class Vue implements Vue3D {
   racine = new Group(); joueurs = new Map<string, Joueur>(); visible = true; sale = 3;
   private s: Scene3D = { acteurs: [], decor: null }; private decor: Group | null = null; private demande = 0; private prochain = 3 + Math.random() * 4;
   private vitesse = 0; private tenu = false; private pris: Joueur | null = null; private monde = 0; private marche = false; private oeil: IntersectionObserver;
-  constructor(private ecran: HTMLCanvasElement) {
+  constructor(readonly ecran: HTMLCanvasElement) {
     this.racine.visible = false; scene.add(this.racine);
     this.oeil = new IntersectionObserver(([e]) => { this.visible = e.isIntersecting; if (this.visible) { this.sale = 3; demarrer(); } }); this.oeil.observe(ecran);
   }
@@ -208,8 +208,11 @@ function boucle(t: number) {
   const dt = Math.min(.05, (t - avant) / 1000 || .016); const ecart = t - avant; avant = t;
   if (document.hidden) return;
   let actif = false;
+  // Une fête ou l'ouverture cache tout le reste : inutile de dessiner dessous.
+  const devant = document.querySelector('.lancement:not(.sort)') ?? document.querySelector('.fete');
   for (const v of vues) {
     if (!v.visible) continue;
+    if (devant && v.sale <= 0 && !devant.contains(v.ecran) && v.ecran.classList.contains('pret')) { actif = true; continue; }
     if (calme.matches && v.sale <= 0) continue;
     v.pas(dt); v.dessiner(); v.sale--; actif = true;
   }
@@ -218,7 +221,9 @@ function boucle(t: number) {
   if (actif) demarrer();
 }
 function demarrer() { if (!image) image = requestAnimationFrame(boucle); }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { for (const v of vues) v.sale = 3; demarrer(); } });
+const redessiner = () => { for (const v of vues) v.sale = 3; demarrer(); };
+document.addEventListener('visibilitychange', () => { if (!document.hidden) redessiner(); });
+toile.addEventListener('webglcontextrestored', redessiner);
 
 // ---- Portraits : une photo gardée pour les listes et les cartes
 const photos = new Map<string, Promise<string>>();
