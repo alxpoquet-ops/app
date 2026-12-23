@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { habitDe } from '../partage/garderobe';
 import type { Look, Membre, Tenue } from '../partage/types';
 import { px } from './dessin';
+import { montrerGeste } from './direct';
 import type { Acteur, Decor, Geste, Vue3D } from './trois/plateau';
 
 // Le moteur 3D arrive après le premier affichage : l'appli s'ouvre sans l'attendre.
@@ -43,14 +44,14 @@ export function Scene({ acteurs, decor = null, zoom, classe = '', nom, humeur, c
         onPointerMove={(e) => {
           const d = doigt.current; if (!d) return;
           if (!d.bouge && Math.abs(e.clientX - d.x) < 8) return;
-          if (!d.bouge) { d.bouge = true; e.currentTarget.setPointerCapture(e.pointerId); }
+          if (!d.bouge) { d.bouge = true; const r = e.currentTarget.getBoundingClientRect(); vue.current?.prendre((d.x - r.left) / r.width); e.currentTarget.setPointerCapture(e.pointerId); }
           vue.current?.glisser((e.clientX - d.dernier) / large()); d.dernier = e.clientX;
         }}
         onPointerUp={(e) => {
           const d = doigt.current; doigt.current = null; if (!d) return;
           if (d.bouge) return vue.current?.lacher();
           const r = e.currentTarget.getBoundingClientRect(); const qui = vue.current?.sous((e.clientX - r.left) / r.width);
-          if (qui) { vue.current!.jouer(qui, GESTES[tour.current++ % 2]); navigator.vibrate?.(12); }
+          if (qui) { const g = GESTES[tour.current++ % 2]; vue.current!.jouer(qui, g); montrerGeste(qui, g); navigator.vibrate?.(12); }
         }}
         onPointerCancel={() => { doigt.current = null; vue.current?.lacher(); }} />
       {panne && <p class="panne">La 3D ne démarre pas sur ce téléphone, mais tout le reste marche.</p>}

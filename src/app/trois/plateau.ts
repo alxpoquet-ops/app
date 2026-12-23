@@ -12,16 +12,32 @@ export interface Acteur { cle: string; look: Look; tenue: Tenue; x?: number; ry?
 export type Decor = 'salon' | 'planete' | 'podium' | null;
 export type Geste = 'wave' | 'jump' | 'run' | 'walk' | 'idle' | 'tour';
 export interface Scene3D { acteurs: Acteur[]; decor: Decor; zoom?: number }
-interface Joueur { a: Acteur; b: Bonhomme; signature: string }
+interface Joueur { a: Acteur; b: Bonhomme; signature: string; tour: number; vitesse: number; repos: number; pirouette: number }
 export interface Vue3D {
   regler(s: Scene3D): Promise<void>;
   jouer(cle: string, g: Geste): void;
   /** Qui est sous le doigt (x de 0 à 1) ? */
   sous(x: number): string | null;
+  /** Le doigt se pose : c'est ce personnage-là qui tournera. */
+  prendre(x: number): void;
   glisser(dx: number): void;
   lacher(): void;
   fermer(): void;
 }
+
+// ---- Le direct : mon personnage tourne aussi chez l'autre, et le sien chez moi
+const T2 = Math.PI * 2;
+const entier = (a: number) => Math.round(a / T2) * T2;
+const distants = new Map<string, number>();
+let moi = '', dit = 0, raconter: (angle: number) => void = () => undefined;
+export function ecouter(cle: string, f: (angle: number) => void) { moi = cle; raconter = f; }
+/** L'angle du personnage de l'autre, donné par son téléphone. null : il n'est plus là. */
+export function orienter(cle: string, angle: number | null) {
+  const neuf = !distants.has(cle);
+  if (angle === null) distants.delete(cle); else distants.set(cle, angle);
+  for (const v of vues) { const j = v.joueurs.get(cle); if (!j) continue; if (neuf && angle !== null) j.tour += entier(angle - j.tour); v.sale = 3; vif = performance.now() + 1500; demarrer(); }
+}
+export function animer(cle: string, g: Geste) { for (const v of vues) if (v.visible && v.joueurs.has(cle)) v.jouer(cle, g); }
 
 const calme = matchMedia('(prefers-reduced-motion: reduce)');
 const toile = document.createElement('canvas');
@@ -91,7 +107,7 @@ function cadrer(s: Scene3D, aspect: number) {
 class Vue implements Vue3D {
   racine = new Group(); joueurs = new Map<string, Joueur>(); visible = true; sale = 3;
   private s: Scene3D = { acteurs: [], decor: null }; private decor: Group | null = null; private demande = 0; private prochain = 3 + Math.random() * 4;
-  private tour = 0; private vitesse = 0; private tenu = false; private repos = 0; private pirouette = 0; private monde = 0; private marche = false; private oeil: IntersectionObserver;
+  private vitesse = 0; private tenu = false; private pris: Joueur | null = null; private monde = 0; private marche = false; private oeil: IntersectionObserver;
   constructor(private ecran: HTMLCanvasElement) {
     this.racine.visible = false; scene.add(this.racine);
     this.oeil = new IntersectionObserver(([e]) => { this.visible = e.isIntersecting; if (this.visible) { this.sale = 3; demarrer(); } }); this.oeil.observe(ecran);
@@ -103,7 +119,7 @@ class Vue implements Vue3D {
       if (!j) {
         const b = await Bonhomme.creer(allureDe(a.look), tenueDe(a.tenue), a.cote);
         if (n !== this.demande || this.joueurs.has(a.cle)) { b.fermer(); return; }
-        this.joueurs.set(a.cle, j = { a, b, signature }); this.racine.add(b.groupe);
+        this.joueurs.set(a.cle, j = { a, b, signature, tour: a.cle === moi ? entier(dit) : distants.get(a.cle) ?? 0, vitesse: 0, repos: 0, pirouette: 0 }); this.racine.add(b.groupe);
       } else if (j.signature !== signature) { j.signature = signature; await j.b.habiller(allureDe(a.look), tenueDe(a.tenue)); }
       j.a = a; j.b.dort = !!a.dort;
     })]);
@@ -113,29 +129,47 @@ class Vue implements Vue3D {
   }
   jouer(c: string, g: Geste) {
     // Un tour complet, vite fait, qui finit toujours de face.
-    if (g === 'tour' && !calme.matches) { this.vitesse = 0; this.tour = 0; this.pirouette = 1; g = 'jump'; }
-    if (!calme.matches) this.joueurs.get(c)?.b.jouer(g as Exclude<Geste, 'tour'>); vif = performance.now() + 2500; this.sale = 3; demarrer(); }
+    const qui = this.joueurs.get(c);
+    if (g === 'tour' && !calme.matches) { if (qui) { qui.vitesse = 0; qui.tour = entier(qui.tour); qui.pirouette = 1; } g = 'jump'; }
+    if (!calme.matches) qui?.b.jouer(g as Exclude<Geste, 'tour'>); vif = performance.now() + 2500; this.sale = 3; demarrer(); }
   sous(x: number) {
     let mieux: string | null = null, d = .24; cadrer(this.s, this.ecran.width / this.ecran.height); camera.updateMatrixWorld();
     for (const [c, j] of this.joueurs) { const e = Math.abs((new Vector3(j.b.groupe.position.x, .6, j.b.groupe.position.z).project(camera).x + 1) / 2 - x); if (e < d) { d = e; mieux = c; } }
     return mieux;
   }
-  glisser(dx: number) { this.tenu = true; this.vitesse = dx * 60; vif = performance.now() + 3000; this.sale = 3; demarrer(); if (this.s.decor === 'planete') this.monde -= dx * .35; else this.tour += dx * 5; }
-  lacher() { this.tenu = false; this.repos = 0; }
-  fermer() { this.demande++; this.oeil.disconnect(); this.joueurs.forEach((j) => j.b.fermer()); this.racine.removeFromParent(); vues.delete(this); }
+  prendre(x: number) {
+    const l = [...this.joueurs.values()];
+    const cote = (j: Joueur) => Math.abs((j.a.x ?? 0) - (x - .5));
+    this.pris = this.s.decor === 'planete' ? null : this.joueurs.get(this.sous(x) ?? '') ?? l.sort((p, q) => cote(p) - cote(q))[0] ?? null;
+  }
+  glisser(dx: number) {
+    this.tenu = true; vif = performance.now() + 3000; this.sale = 3; demarrer();
+    if (this.s.decor === 'planete') { this.vitesse = dx * 60; this.monde -= dx * .35; } else if (this.pris) { this.pris.vitesse = dx * 60; this.pris.tour += dx * 5; }
+  }
+  lacher() { this.tenu = false; if (this.pris) this.pris.repos = 0; this.pris = null; this.sale = 3; demarrer(); }
+  fermer() {
+    if (this.joueurs.has(moi) && dit !== entier(dit)) raconter(dit = entier(dit));
+    this.demande++; this.oeil.disconnect(); this.joueurs.forEach((j) => j.b.fermer()); this.racine.removeFromParent(); vues.delete(this); }
   pas(dt: number) {
     const planete = this.s.decor === 'planete';
     if (!this.tenu) {
       this.vitesse *= Math.exp(-3.2 * dt);
-      if (planete) this.monde -= this.vitesse * .35 * dt; else { this.tour += this.vitesse * 5 * dt; if ((this.repos += dt) > 2.5) { const cible = Math.round(this.tour / (Math.PI * 2)) * Math.PI * 2; this.tour += (cible - this.tour) * Math.min(1, dt * 3); } }
+      if (planete) this.monde -= this.vitesse * .35 * dt;
     }
-    if (this.pirouette > 0) this.pirouette = Math.max(0, this.pirouette - dt / .75);
-    const elan = this.pirouette ** 3 * Math.PI * -2;
+    for (const j of this.joueurs.values()) {
+      const loin = distants.get(j.a.cle);
+      if (j !== this.pris) {
+        if (loin !== undefined) { j.vitesse = 0; j.tour += (loin - j.tour) * (calme.matches ? 1 : Math.min(1, dt * 7)); }
+        else { j.vitesse *= Math.exp(-3.2 * dt); j.tour += j.vitesse * 5 * dt; if ((j.repos += dt) > 2.5) j.tour += (entier(j.tour) - j.tour) * Math.min(1, dt * 3); }
+      }
+      if (!planete && j.a.cle === moi && Math.abs(j.tour - dit) > .015) raconter(dit = j.tour);
+      if (j.pirouette > 0) j.pirouette = Math.max(0, j.pirouette - dt / .75);
+    }
     const court = planete && Math.abs(this.vitesse) > .12;
     if (court !== this.marche) { this.marche = court; for (const j of this.joueurs.values()) j.b.jouer(court ? 'run' : 'idle'); }
     if ((this.prochain -= dt) < 0 && !court) { this.prochain = 6 + Math.random() * 7; const l = [...this.joueurs.values()].filter((j) => !j.a.dort); l[Math.floor(Math.random() * l.length)]?.b.jouer('wave'); }
     for (const j of this.joueurs.values()) {
-      const vise = court ? -Math.sign(this.vitesse) * 1.25 : (j.a.ry ?? 0) + (planete ? 0 : this.tour + elan);
+      const vise = court ? -Math.sign(this.vitesse) * 1.25 : (j.a.ry ?? 0) + j.tour + j.pirouette ** 3 * -T2;
       const g = j.b.groupe; g.position.x = j.a.x ?? 0; g.position.z = this.s.decor === 'salon' ? .3 : planete ? .12 : 0;
       if (planete) g.position.y = Math.sqrt(R * R - g.position.x ** 2) - R; else g.position.y = 0;
       g.rotation.y += (vise - g.rotation.y) * (court || planete ? Math.min(1, dt * 9) : 1);

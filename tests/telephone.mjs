@@ -46,6 +46,8 @@ try {
   assert.equal((await brut({ op: 'creer', cle: 'fausse', doc: '{}' })).s, 400);
   assert.equal((await brut({ op: 'etat', jeton: 'x' })).s, 401);
   const A = await telephone('A'), B = await telephone('B', 360);
+  // L'ouverture recouvre l'écran au moins cinq secondes, un peu plus sur une machine lente.
+  for (const p of [A, B]) await p.locator('#lancement').waitFor({ state: 'detached', timeout: 30_000 });
   await A.getByRole('button', { name: 'Créer notre maison' }).click();
   await A.getByLabel('Comment s’appelle').fill(`${LUI}`); await A.getByRole('button', { name: 'Emménager' }).click();
   const inv = (await A.locator('.code-grand').textContent()).trim(); await photo(A, 't1-invite');
@@ -60,8 +62,10 @@ try {
 
   await Promise.all([A.locator('.tache', { hasText: 'Faire le lit' }).click(), B.locator('.tache', { hasText: 'Ranger le salon' }).click()]);
   for (const p of [A, B]) await p.waitForFunction(() => document.querySelectorAll('.tache.faite').length === 2);
-  etape('deux tâches cochées au même instant : aucune perdue');
-  await aller(A, '#/taches'); await A.locator('.tache', { hasText: 'Travaux' }).click(); await A.locator('.fete').waitFor();
+  await A.getByRole('button', { name: 'Valider : Ranger le salon' }).click(); await B.getByRole('button', { name: 'Valider : Faire le lit' }).click();
+  for (const p of [A, B]) await p.waitForFunction(() => document.querySelectorAll('.tache.faite').length === 2 && !document.querySelector('.tache.attend, .bloc.valider'));
+  etape('deux tâches cochées au même instant : aucune perdue, et chacun valide l’autre');
+  await aller(A, '#/taches'); await A.locator('.tache', { hasText: 'Travaux' }).click(); await B.getByRole('button', { name: 'Valider : Travaux' }).click(); await A.locator('.fete').waitFor();
   while (await A.locator('.fete').count()) { await A.getByRole('button', { name: 'Continuer' }).click(); await A.waitForTimeout(80); }
   await aller(B, '#/boutique/collections'); await B.locator('.collection').first().waitFor(); await B.waitForFunction(() => document.querySelector('.cabine canvas.pret'), undefined, { timeout: 25_000 }); await photo(B, 't2-boutique');
   await aller(A, '#/boutique/haut'); await A.locator('.article', { hasText: 'T-shirt corail' }).click(); await A.locator('.caisse').getByRole('button', { name: 'Acheter' }).click(); await A.locator('.caisse').getByRole('button', { name: 'Enlever' }).waitFor();
@@ -71,18 +75,29 @@ try {
   await aller(B, '#/duo'); await B.locator('.bullojis button').first().click(); await A.locator('.bulloji-geant').waitFor();
   etape('niveau gagné et bulloji reçu en direct');
 
+  // Le direct : l'un tourne son personnage et essaie un habit, l'autre le voit sans rien toucher.
+  await aller(B, '#/autre'); await B.locator('.direct', { hasText: 'En direct' }).waitFor(); await B.waitForFunction(() => document.querySelector('.cabine canvas.pret'), undefined, { timeout: 25_000 });
+  await aller(A, '#/'); await A.waitForFunction(() => document.querySelector('.salon canvas.pret'), undefined, { timeout: 25_000 }); await A.evaluate(() => scrollTo(0, 0)); await A.waitForTimeout(1200);
+  const image = () => B.evaluate(() => document.querySelector('.cabine canvas').toDataURL()); const deFace = await image();
+  const s = await A.locator('.salon canvas').boundingBox(); await A.mouse.move(s.x + s.width * .3, s.y + s.height * .55); await A.mouse.down(); await A.mouse.move(s.x + s.width * .62, s.y + s.height * .55, { steps: 8 });
+  const t0 = Date.now(); while (await image() === deFace) { assert.ok(Date.now() - t0 < 4000, 'le personnage ne tourne pas chez l’autre'); await A.waitForTimeout(40); }
+  console.log(`   vu chez l’autre après ${Date.now() - t0} ms`); await A.waitForTimeout(900); await photo(B, 't2b-tourne'); await A.mouse.up();
+  await aller(A, '#/boutique/tete'); await A.locator('.article').nth(3).click(); await B.locator('.valider', { hasText: 'essaie des habits' }).waitFor(); await B.locator('.porte-liste .bloc').first().waitFor(); await photo(B, 't2b-essaie');
+  await aller(A, '#/taches'); await B.locator('.valider', { hasText: `${LUI} est là` }).waitFor();
+  etape('en direct : le personnage qui tourne et l’habit essayé se voient chez l’autre');
+
   // Une semaine plus tard : on recule le début de semaine dans la partie gardée par le serveur.
   const jetonA = await A.evaluate(() => window.carnet.jeton);
   const lu = (await brut({ op: 'etat', jeton: jetonA, v: -1 })).j; const partie = JSON.parse(lu.doc);
-  partie.semaine.debut = new Date(Date.parse(partie.semaine.debut) - 7 * 86_400_000).toISOString().slice(0, 10);
+  partie.semaine.debut = new Date(Date.parse(partie.semaine.debut) - 7 * 86_400_000).toISOString().slice(0, 10); partie.reglages.objectif = 70;
   assert.equal((await brut({ op: 'ecrire', jeton: jetonA, v: lu.v, doc: JSON.stringify(partie) })).j.v, lu.v + 1);
   await A.locator('.fete', { hasText: 'Tu gagnes la semaine' }).waitFor(); await photo(A, 't3-semaine'); await A.getByRole('button', { name: 'Continuer' }).click();
   await B.locator('.fete', { hasText: `${LUI} gagne la semaine` }).waitFor(); await B.getByRole('button', { name: 'Continuer' }).click();
-  await aller(A, '#/duo'); await A.getByRole('link', { name: /Ta demande personnelle/ }).click(); await A.getByRole('button', { name: 'Petit-déj au lit' }).click(); await photo(A, 't4-demande');
+  await aller(A, '#/duo'); await A.getByRole('link', { name: /Ton bon ultime/ }).click(); await A.getByRole('button', { name: 'Petit-déj au lit' }).click(); await photo(A, 't4-demande');
   await A.getByRole('button', { name: `Demander à ${ELLE}` }).click(); await aller(B, '#/bons'); await B.getByRole('button', { name: 'Avec plaisir' }).waitFor(); await photo(B, 't4-reponse'); await B.getByRole('button', { name: 'Avec plaisir' }).click();
   await A.locator('.album .carte', { hasText: 'Petit-déj' }).waitFor(); await A.waitForFunction(() => !document.querySelector('.album')?.textContent.includes('attente'));
-  await aller(A, '#/demande'); await A.getByText('Elle est pour la personne').waitFor();
-  etape('la semaine se termine : une seule demande personnelle, pour le meilleur, et l’autre accepte');
+  await aller(A, '#/demande'); await A.getByText('Il est pour la personne').waitFor();
+  etape('la semaine se termine : un seul bon ultime, pour le meilleur, et l’autre accepte');
   await aller(B, '#/gratter'); await B.locator('.bon-neuf').click(); await B.getByRole('button', { name: 'Tout découvrir' }).click(); await B.getByText('Gagné :').waitFor();
   await aller(B, '#/bons'); await B.locator('.album button').first().click(); await B.getByRole('button', { name: 'Utiliser maintenant' }).click();
   await A.locator('.bon-attend').getByRole('button', { name: 'Je valide' }).click(); await B.locator('.fete', { hasText: 'Bon validé' }).waitFor(); await B.getByRole('button', { name: 'Continuer' }).click();
@@ -93,7 +108,7 @@ try {
   ancienne.modele.find((l) => l.scene === 'joker').titre = 'Joker corvée'; ancienne.journal[0].texte = `${LUI} gagne le duel du jour`;
   assert.equal((await brut({ op: 'ecrire', jeton: jetonA, v: vieux.v, doc: JSON.stringify(ancienne) })).j.v, vieux.v + 1);
   await A.waitForTimeout(3500);
-  for (const h of ['', 'taches', 'chemin', 'bons', 'gratter', 'boite', 'boutique', 'garde-robe', 'duo', 'calendrier', 'maison', 'moi']) {
+  for (const h of ['', 'taches', 'objectif', 'demande', 'bons', 'gratter', 'boite', 'boutique', 'garde-robe', 'duo', 'calendrier', 'maison', 'moi', 'autre']) {
     await aller(A, `#/${h}`); const texte = await A.locator('#app').innerText();
     assert.ok(texte.length > 60 && !/corvée|duel|revanche|perdant/i.test(texte), `mot trop dur dans ${h || 'accueil'}`);
   }

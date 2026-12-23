@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { enDort, echeance } from '../partage/regles';
+import { autreDe, enDort, echeance } from '../partage/regles';
 import type { Humeur, Membre, Tache, Vue } from '../partage/types';
 import { Bulle, Ic, type NomIcone } from './dessin';
 
@@ -106,6 +106,8 @@ export function humeurDe(v: Vue, m: Membre): Humeur {
 }
 
 export function quandFaire(v: Vue, t: Tache) {
+  const g = v.aConfirmer?.find((x) => x.tacheId === t.id && x.quand === t.dernier?.quand);
+  if (g) return g.membre === v.moi ? `Fait ! ${autreDe(v, v.moi)?.nom ?? 'L’autre'} doit valider` : `Fait par ${nomDe(v, g.membre)}. À toi de valider`;
   const e = echeance(t, v.maintenant);
   if (e === null) return 'Quand il y en a besoin';
   if (!t.dernier) return 'À faire';

@@ -198,7 +198,13 @@ export class Maison extends DurableObject<Env> {
     await this.diffuser([]);
     return new Response(null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': 'calecon' } });
   }
-  async webSocketMessage(ws: WebSocket, m: string | ArrayBuffer) { if (m === 'ping') ws.send('pong'); }
+  async webSocketMessage(ws: WebSocket, m: string | ArrayBuffer) {
+    if (m === 'ping') return ws.send('pong');
+    // Une pose : elle passe chez l'autre sans être gardée.
+    if (typeof m !== 'string' || m[0] !== 'd' || m.length > 2000) return;
+    const { membre } = ws.deserializeAttachment() as Prise;
+    for (const w of this.ctx.getWebSockets()) if (w.readyState === WebSocket.OPEN && (w.deserializeAttachment() as Prise).membre !== membre) w.send(JSON.stringify({ pose: m.slice(1) }));
+  }
   async webSocketClose(ws: WebSocket) { await this.diffuser([], undefined, ws); }
   async webSocketError(ws: WebSocket) { await this.diffuser([], undefined, ws); }
 

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Caleçon & Balai
  * Description: Garde la partie de l'appli Caleçon & Balai. N'ajoute rien aux pages du site.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Requires PHP: 8.1
  * Requires at least: 6.2
  */
@@ -135,6 +135,23 @@ function calecon_vue(array $m, string $moi, int $depuis, string $onglet) {
     return $r + ['doc' => $m['doc']];
 }
 
+/* ---- Le direct : la pose du personnage de chacun, en dehors de la partie et sans historique ---- */
+function calecon_direct_nom(string $membre) { return 'calecon_direct_' . md5($membre); }
+function calecon_direct(array $m, string $moi, array $d) {
+    global $wpdb;
+    $la = (int) (microtime(true) * 1000);
+    $pose = calecon_texte($d, 'd', 2000);
+    if ($pose !== '' && is_array(json_decode($pose, true))) {
+        $wpdb->query($wpdb->prepare("INSERT INTO $wpdb->options (option_name, option_value, autoload) VALUES (%s, %s, 'no') ON DUPLICATE KEY UPDATE option_value = VALUES(option_value)", calecon_direct_nom($moi), "$la|$pose"));
+    }
+    $r = ['v' => $m['v'], 'autre' => null, 'age' => 0];
+    foreach (calecon_membres($m) as $id) if ($id !== $moi) {
+        $lu = $wpdb->get_var($wpdb->prepare("SELECT option_value FROM $wpdb->options WHERE option_name = %s", calecon_direct_nom($id)));
+        if ($lu) { [$t, $r['autre']] = explode('|', $lu, 2); $r['age'] = max(0, $la - (int) $t); }
+    }
+    return $r;
+}
+
 /* ---- Les demandes de l'appli ---- */
 function calecon_traiter(array $d) {
     [, $m] = calecon_lire();
@@ -197,6 +214,9 @@ function calecon_traiter(array $d) {
             });
             return $conflit ? ['conflit' => true] + calecon_vue($m, $moi, $depuis, $onglet) : ['v' => $m['v']];
 
+        case 'direct':
+            return calecon_direct($m, calecon_qui($m, $d), $d);
+
         case 'inviter':
             calecon_qui($m, $d);
             $pour = calecon_texte($d, 'membre', 40) ?: null;
@@ -237,4 +257,8 @@ function calecon_notifications(array $m, string $moi) {
 }
 
 register_uninstall_hook(__FILE__, 'calecon_effacer');
-function calecon_effacer() { delete_option(CALECON_OPTION); }
+function calecon_effacer() {
+    global $wpdb;
+    delete_option(CALECON_OPTION);
+    $wpdb->query($wpdb->prepare("DELETE FROM $wpdb->options WHERE option_name LIKE %s", $wpdb->esc_like('calecon_direct_') . '%'));
+}

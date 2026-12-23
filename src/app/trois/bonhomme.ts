@@ -31,16 +31,16 @@ type Point = [number, number, number];
 /** Objets entiers (pas découpés pour le squelette) : où les poser sur la tête ou le corps. */
 interface Pose { os: string; p: Point; r?: Point; e: number; s?: Point }
 export const POSES: Record<string, Pose> = {
-  'baseball-cap': { os: 'head', p: [0, .205, .02], r: [-.06, 0, 0], e: 3.15 }, 'bucket-hat': { os: 'head', p: [0, .235, -.015], r: [-.16, 0, 0], e: 2.6 },
-  'party-hat': { os: 'head', p: [.03, .385, .02], r: [.05, 0, -.14], e: 1.7 }, 'santa-hat': { os: 'head', p: [.022, .2, -.02], r: [-.16, 0, 0], e: 2.4 },
-  'top-hat': { os: 'head', p: [.02, .31, -.01], r: [-.1, 0, -.1], e: 2 }, 'straw-hat': { os: 'head', p: [0, .24, -.02], r: [-.14, 0, 0], e: 2.35 },
-  'cowboy-hat': { os: 'head', p: [0, .25, -.02], r: [-.12, 0, 0], e: 2.4 }, 'graduation-cap': { os: 'head', p: [0, .27, -.01], r: [-.08, 0, 0], e: 2.5 },
+  'baseball-cap': { os: 'head', p: [0, .225, .06], r: [-.12, 0, 0], e: 3.15, s: [.95, .78, .76] }, 'bucket-hat': { os: 'head', p: [0, .235, -.015], r: [-.16, 0, 0], e: 2.6, s: [.92, .92, .92] },
+  'party-hat': { os: 'head', p: [.03, .385, .02], r: [.05, 0, -.14], e: 1.7 }, 'santa-hat': { os: 'head', p: [.022, .235, -.015], r: [-.16, 0, 0], e: 2.4, s: [1, .8, 1] },
+  'top-hat': { os: 'head', p: [.02, .31, -.01], r: [-.1, 0, -.1], e: 2 }, 'straw-hat': { os: 'head', p: [0, .275, -.02], r: [-.14, 0, 0], e: 2.35, s: [.92, .88, .92] },
+  'cowboy-hat': { os: 'head', p: [0, .25, -.02], r: [-.12, 0, 0], e: 2.4, s: [.9, .9, .8] }, 'graduation-cap': { os: 'head', p: [0, .27, -.01], r: [-.08, 0, 0], e: 2.5 },
   'hair-bow': { os: 'head', p: [.15, .37, .09], r: [.95, .1, -.45], e: 2.7 }, sunglasses: { os: 'head', p: [0, .115, .055], e: 2.55 },
-  'hard-hat': { os: 'head', p: [0, .215, -.03], r: [-.08, 0, 0], e: 2.25 }, tiara: { os: 'head', p: [0, .36, .05], r: [-.1, 0, 0], e: 3.4 },
+  'hard-hat': { os: 'head', p: [0, .245, .015], r: [-.08, 0, 0], e: 2.25, s: [1, .88, .88] }, tiara: { os: 'head', p: [0, .36, .05], r: [-.1, 0, 0], e: 3.4 },
 };
 Object.assign(POSES, {
-  fedora: { os: 'head', p: [0, .245, -.015], r: [-.12, 0, 0], e: 2.3 }, headphones: { os: 'head', p: [0, -.02, .0], e: 2.35, s: [1.04, 1.08, 1] }, 'witch-hat': { os: 'head', p: [0, .25, -.02], r: [-.14, 0, 0], e: 1.6 },
-  'viking-helmet': { os: 'head', p: [0, .19, -.02], r: [-.08, 0, 0], e: 1.9 }, 'miner-helmet-lamp': { os: 'head', p: [0, .22, .02], r: [-.1, 0, 0], e: 1.75 }, 'diving-helmet': { os: 'head', p: [0, -.245, .0], e: 1.52 },
+  fedora: { os: 'head', p: [0, .245, -.015], r: [-.12, 0, 0], e: 2.3 }, headphones: { os: 'head', p: [0, .0, .0], e: 2.35, s: [1.04, .98, .9] }, 'witch-hat': { os: 'head', p: [0, .3, -.02], r: [-.14, 0, 0], e: 1.6, s: [.95, .7, .95] },
+  'viking-helmet': { os: 'head', p: [0, .19, -.02], r: [-.08, 0, 0], e: 1.9 }, 'miner-helmet-lamp': { os: 'head', p: [0, .23, .03], r: [-.1, 0, 0], e: 1.75, s: [.95, .84, .8] }, 'diving-helmet': { os: 'head', p: [0, -.245, .0], e: 1.52 },
   'safety-goggles': { os: 'head', p: [0, .105, .03], e: 2.25 },
 } satisfies Record<string, Pose>);
 /** Compagnons : hauteur à l'écran, et ce qui flotte au lieu de marcher. */

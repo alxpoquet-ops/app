@@ -1,4 +1,4 @@
-import { BONUS_DEFI, BULLOJIS, dateDe, GESTES_DEFI, heureDe } from '../../partage/regles';
+import { BONUS_DEFI, BULLOJIS, dateDe, GESTES_DEFI, heureDe, objectifDe, valideesDe } from '../../partage/regles';
 import type { Entree, Vue } from '../../partage/types';
 import { acteurDe, Portrait, Scene } from '../Bonhommes';
 import { Ic, Bouille, type NomIcone } from '../dessin';
@@ -6,6 +6,7 @@ import { Classement, Couronne, Palmares, phraseCourse, resteSemaine } from '../C
 import { agir } from '../magasin';
 import { Barre, Entete, humeurDe, useOccupe } from '../outils';
 import { Humeurs, Inviter } from './Accueil';
+import { AConfirmer } from './Confirmer';
 import { BanniereDemande } from './Demande';
 
 const ICONES: Partial<Record<Entree['type'], NomIcone>> = { palier: 'cadeau', duel: 'flamme', habit: 'linge' };
@@ -32,7 +33,7 @@ export function Duo({ vue }: { vue: Vue }) {
   const autre = vue.membres.find((m) => m.id !== vue.moi);
   if (!autre) return <main class="page"><Entete titre="Nous deux" /><Inviter vue={vue} /></main>;
   const la = vue.presents.includes(autre.id);
-  const gestes = (id: string) => Math.min(GESTES_DEFI, vue.jour.gestes[id] ?? 0);
+  const gestes = (id: string) => Math.min(GESTES_DEFI, valideesDe(vue, id));
   const { duel } = vue.jour;
   const dernier = vue.journal.find((e) => e.type === 'bulloji');
   return (
@@ -44,17 +45,19 @@ export function Duo({ vue }: { vue: Vue }) {
         <Entete titre={la ? `${autre.nom} est là` : `${autre.nom} et toi`}>{la && <span class="direct"><i class="present" />En direct</span>}</Entete>
       </section>
       <main class="page collee">
+        <AConfirmer vue={vue} />
         <BanniereDemande vue={vue} />
         <section class="bloc">
           <div class="deux-bouts base"><h2>{phraseCourse(vue)}</h2><small>{resteSemaine(vue)}</small></div>
           <Classement vue={vue} />
-          <div class="recompense"><Couronne t={44} /><span class="grandit"><b>En tête dimanche soir ?</b><small>Tu gagnes une demande personnelle</small></span></div>
+          <div class="recompense"><Couronne t={44} /><span class="grandit"><b>À gagner : le bon ultime</b><small>Fais {objectifDe(vue)} points et finis la semaine en tête. Tu demandes alors ce que tu veux à {autre.nom}</small></span></div>
         </section>
         <section class="bloc nuit">
           <div class="deux-bouts base"><h2>Défi du jour</h2><b class="titre or">+{BONUS_DEFI}</b></div>
-          <p>{duel ? (duel === moi.id ? 'Bravo ! Les bulles sont à toi.' : `${autre.nom} a fini en premier. On remet ça demain !`) : `Le premier à ${GESTES_DEFI} tâches gagne.`}</p>
+          <p>{duel ? (duel === moi.id ? 'Bravo ! Les bulles sont à toi.' : `${autre.nom} a fini en premier. On remet ça demain !`) : `Le premier à ${GESTES_DEFI} tâches validées gagne.`}</p>
           {[moi, autre].map((m) => <div key={m.id} class="defi-ligne"><span>{m.nom}</span><Barre part={gestes(m.id) / GESTES_DEFI} sombre /><b>{gestes(m.id)}/{GESTES_DEFI}</b></div>)}
         </section>
+        <a class="bloc rangee voir-autre" href="#/autre"><Portrait m={autre} taille={58} /><span class="grandit"><b>Voir la tenue de {autre.nom}</b><small>{la ? 'En direct, en ce moment' : 'En grand, sous toutes les coutures'}</small></span><Ic n="droite" t={20} /></a>
         <div class="deux-bouts base"><h2>Envoyer un bulloji</h2></div>
         <div class="bullojis">
           {BULLOJIS.map((s) => (

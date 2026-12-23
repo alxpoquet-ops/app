@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { Reglages, Vue } from '../../partage/types';
 import { Portrait } from '../Bonhommes';
 import { Ic, Tuile } from '../dessin';
+import { objectifDe } from '../../partage/regles';
 import { activerNotifications, agir, api, couperNotifications, dire, notificationsActives, notificationsPossibles, useMagasin } from '../magasin';
 import { reglerSons, sonsActifs } from '../sons';
 import { Bascule, Entete, Panneau, Pas, useOccupe } from '../outils';
@@ -26,8 +27,9 @@ export function Maison({ vue }: { vue: Vue }) {
       <div class="membres">{vue.membres.map((m) => <div key={m.id}><Portrait m={m} taille={92} /><b>{m.nom}</b><small>{m.id === vue.moi ? 'Toi' : vue.presents.includes(m.id) ? 'En ligne' : 'Absent'}</small></div>)}</div>
       {vue.membres.length < 2 && <Inviter vue={vue} />}
       {installer && <button type="button" class="bloc jaune rangee" onClick={installer}><Tuile n="telecharger" fond="#fff" /><b>Installer l’appli sur le téléphone</b></button>}
-      <h2>Nos limites</h2>
+      <h2>Notre objectif et nos limites</h2>
       <section class="bloc reglages">
+        <Pas nom="Objectif de la semaine" info={`${Math.round(objectifDe(vue) / 7)} points par jour, chacun`} valeur={objectifDe(vue)} pas={70} min={70} max={1400} changer={(objectif) => regler({ objectif })} />
         <Pas nom="Budget plaisir" info="Par mois, à vous deux" valeur={r.budget} pas={10} min={0} max={2000} unite=" €" changer={(budget) => regler({ budget })} />
         <Pas nom="Plafond de bulles" info="Par jour. Les points, eux, comptent tous" valeur={r.plafond} pas={10} min={30} max={1000} changer={(plafond) => regler({ plafond })} />
       </section>

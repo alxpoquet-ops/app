@@ -51,16 +51,24 @@ export const poudre = (x: number, y: number) => semer(Array.from({ length: 3 }, 
 /** Les tâches cochées à la suite font une série, et la fête grandit. */
 let serie = 0;
 let derniere = 0;
-/** Une tâche faite : les points sautent, et les bulles volent jusqu'à la bourse. */
-export function gagner(points: number, bulles: number) {
+/** Une tâche cochée : la fête est là, les points attendent la validation. */
+export function cocher() {
   serie = performance.now() - derniere < 60_000 ? serie + 1 : 1; derniere = performance.now();
   son(serie > 1 ? 'serie' : 'gain');
   const de = { ...depart() };
   eclater(de, Math.min(48, 14 + serie * 8), undefined, Math.min(1.7, .95 + serie * .12));
   grains = grains.filter((g) => g.g !== 'texte');
   if (serie > 1) semer([grain({ g: 'texte', x: innerWidth / 2, y: de.y > 190 ? de.y - 88 : de.y + 96, vy: -95, poids: 0, vie: 1.5, r: 54, texte: `Série x${serie} !`, c: '#C4371F' })]);
+  else semer([grain({ g: 'texte', x: Math.max(70, Math.min(innerWidth - 70, de.x)), y: Math.max(70, de.y - 26), vy: -95, poids: 0, vie: 1.25, texte: 'Bravo !', c: '#1F2547' })]);
   if (serie > 2) pluie(Math.min(120, serie * 22));
-  semer([grain({ g: 'texte', x: Math.max(48, Math.min(innerWidth - 48, de.x)), y: Math.max(70, de.y - 26), vy: -95, poids: 0, vie: 1.25, texte: `+${points}`, c: '#1F2547' })]);
+}
+/** Les points arrivent : ils sautent, et les bulles volent jusqu'à la bourse. */
+export function gagner(points: number, bulles: number) {
+  son('gain');
+  const de = { ...depart() };
+  eclater(de, 26);
+  grains = grains.filter((g) => g.g !== 'texte');
+  semer([grain({ g: 'texte', x: Math.max(48, Math.min(innerWidth - 48, de.x)), y: Math.max(70, de.y - 26), vy: -95, poids: 0, vie: 1.25, r: 54, texte: `+${points}`, c: '#1F2547' })]);
   const bourse = document.querySelector('[data-bourse]');
   if (!bulles || !bourse) return;
   const n = Math.min(12, 3 + Math.round(bulles / 6)); const but = milieu(bourse);

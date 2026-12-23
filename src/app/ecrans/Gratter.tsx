@@ -7,7 +7,7 @@ import { agir } from '../magasin';
 import { son } from '../sons';
 import balai from '../marque/balai.webp';
 import calecon from '../marque/calecon.webp';
-import { prochainBon } from './Frise';
+import { prochainBon } from './Objectif';
 import { Entete, useOccupe } from '../outils';
 
 const image = (src: string) => new Promise<HTMLImageElement>((ok, non) => { const i = new Image(); i.onload = () => ok(i); i.onerror = non; i.src = src; });
@@ -101,7 +101,7 @@ export function Gratter({ vue }: { vue: Vue }) {
       </div>
       {tiree && !fini ? <button type="button" class="bouton clair" onClick={decouvrir}>Tout découvrir</button>
         : n > 0 ? <button type="button" class="bouton" disabled={occupe} onClick={prendre}>{tiree ? `Encore un (${n})` : n > 1 ? `Gratter un bon (${n})` : 'Gratter mon bon'}</button>
-          : <a class="bouton clair" href="#/chemin">{prochainBon(vue)}</a>}
+          : <a class="bouton clair" href="#/objectif">{prochainBon(vue)}</a>}
       {tiree && fini && <a class="lien" href="#/bons">Voir mes bons</a>}
       <section class="bloc">
         <div class="deux-bouts base"><h2>Dans la boîte</h2><small>{lots.reduce((s, l) => s + l.nombre, 0)} bons</small></div>

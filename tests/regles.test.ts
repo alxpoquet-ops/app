@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { COLLECTIONS, HABITS, habitDe, piecesDe, prixDuJour, vitrine } from '../src/partage/garderobe';
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
+import { objectifDe,
   ajouterMembre, appliquer, budgetRestant, dateDe, echeance, joursRestantsDeLaSemaine,
   niveauDe, nouvelEtat, rafraichir, Refus, seuilDe, semaineDe,
 } from '../src/partage/regles';
@@ -15,7 +15,14 @@ let etat: Etat;
 let a = '';
 let b = '';
 const base = () => ({ maintenant: t, id: () => `i${++n}`, hasard: () => tirage });
-const faire = (moi: string, action: Action) => { t += 61_000; return appliquer(etat, action, { ...base(), moi }); };
+const seul = (moi: string, action: Action) => { t += 61_000; return appliquer(etat, action, { ...base(), moi }); };
+/** Une tâche cochée est validée aussitôt par l'autre. */
+const faire = (moi: string, action: Action) => {
+  const evts = seul(moi, action);
+  const ids = (etat.aConfirmer ?? []).map((g) => g.id);
+  if (!/^tache\.(faire|imprevu)$/.test(action.type) || !ids.length) return evts;
+  return [...evts, ...appliquer(etat, { type: 'geste.valider', ids, oui: true }, { ...base(), moi: moi === a ? b : a })];
+};
 const tache = (nom: string): Tache => etat.taches.find((x) => x.nom === nom)!;
 const m = (id: string) => etat.membres.find((x) => x.id === id)!;
 
@@ -107,36 +114,131 @@ describe('tâches', () => {
   });
 });
 
+describe('validation des tâches par l’autre', () => {
+  const lit = () => ({ type: 'tache.faire', id: tache('Faire le lit').id }) as const;
+  const attente = () => etat.aConfirmer!.map((g) => g.id);
+  it('ne donne rien tant que l’autre n’a pas validé', () => {
+    expect(seul(a, lit())).toEqual([{ type: 'fait', membre: a, texte: 'Faire le lit', points: 5 }]);
+    expect(m(a)).toMatchObject({ xp: 0, bulles: 0 });
+    expect([etat.frise.points[a], etat.semaine.points[a], etat.calendrier]).toEqual([undefined, undefined, {}]);
+    expect(tache('Faire le lit').dernier).toMatchObject({ membre: a });
+    expect(() => seul(a, { type: 'geste.valider', ids: attente(), oui: true })).toThrow('autre de valider');
+    const quand = etat.aConfirmer![0].quand;
+    expect(seul(b, { type: 'geste.valider', ids: attente(), oui: true })).toMatchObject([{ type: 'confirme', membre: b, a, points: 5, bulles: 5, oui: true }, { type: 'gain', membre: a }]);
+    expect(m(a)).toMatchObject({ xp: 5, bulles: 5 });
+    expect(etat.journal.find((e) => e.type === 'tache')).toMatchObject({ membre: a, quand });
+    expect(etat.aConfirmer).toEqual([]);
+    expect(() => seul(b, { type: 'geste.valider', ids: ['i999'], oui: true })).toThrow('déjà réglé');
+  });
+  it('pas validée ou annulée : la tâche redevient à faire, sans rien compter', () => {
+    for (const fin of ['refus', 'annule']) {
+      seul(a, lit());
+      if (fin === 'refus') expect(seul(b, { type: 'geste.valider', ids: attente(), oui: false })).toMatchObject([{ type: 'confirme', oui: false, points: 0 }]);
+      else { expect(() => seul(b, { type: 'geste.annuler', id: attente()[0] })).toThrow(Refus); seul(a, { type: 'geste.annuler', id: attente()[0] }); }
+      expect(tache('Faire le lit').dernier).toBeNull();
+      expect([m(a).xp, etat.jour.gestes[a], etat.aConfirmer]).toEqual([0, 0, []]);
+    }
+  });
+  it('valide plusieurs tâches d’un coup, et remonte bien le fil d’une tâche faite deux fois', () => {
+    seul(a, lit()); seul(a, lit());
+    const [un, deux] = attente();
+    seul(b, { type: 'geste.valider', ids: [un], oui: false }); seul(b, { type: 'geste.valider', ids: [deux], oui: false });
+    expect(tache('Faire le lit').dernier).toBeNull();
+    for (const nom of ['Faire le lit', 'Coup de balai', 'Courrier']) seul(a, { type: 'tache.faire', id: tache(nom).id });
+    const evts = seul(b, { type: 'geste.valider', ids: attente(), oui: true });
+    expect(evts[0]).toMatchObject({ type: 'confirme', points: 25, noms: ['Faire le lit', 'Coup de balai', 'Courrier'] });
+    expect(evts).toContainEqual({ type: 'duel', membre: a });
+    expect(etat.journal.filter((e) => e.type === 'tache').map((e) => e.texte)).toEqual(['Courrier', 'Coup de balai', 'Faire le lit']);
+  });
+  it('se valide toute seule après un jour, au bon jour, pareil sur les deux téléphones', () => {
+    seul(a, { type: 'tache.faire', id: tache('Travaux').id });
+    seul(a, { type: 'tache.faire', id: tache('Comptabilité').id });
+    const jour = dateDe(t); const copie = structuredClone(etat);
+    t += 23 * 3_600_000; rafraichir(etat, t); expect(m(a).xp).toBe(0);
+    t += 2 * 3_600_000; expect(rafraichir(etat, t)).toBe(true);
+    rafraichir(copie, t + 5000); expect(copie).toEqual(etat);
+    expect([m(a).xp, etat.semaine.points[a], etat.jour.points[a], etat.calendrier[jour][a].points]).toEqual([120, 120, undefined, 120]);
+    expect(m(a).aGratter).toBe(2);
+    expect(etat.aConfirmer).toEqual([]);
+  });
+  it('une tâche du dimanche soir compte dans la bonne semaine', () => {
+    t = Date.parse('2026-11-08T22:00:00+01:00');
+    seul(a, lit());
+    t = Date.parse('2026-11-09T07:00:00+01:00'); rafraichir(etat, t);
+    expect(etat.palmares[0]).toMatchObject({ points: { [a]: 5 }, gagnants: [] });
+    expect(etat.semaine.points).toEqual({});
+  });
+  it('validée le lendemain, elle comble la série et respecte le plafond du jour où elle a été faite', () => {
+    t = Date.parse('2026-11-04T20:00:00+01:00');
+    seul(a, { type: 'tache.faire', id: tache('Travaux').id });
+    const hier = attente();
+    t = Date.parse('2026-11-05T10:00:00+01:00');
+    seul(a, lit());
+    seul(b, { type: 'geste.valider', ids: [attente()[1]], oui: true });
+    seul(b, { type: 'geste.valider', ids: hier, oui: true });
+    expect(m(a).serie.jours).toBe(2);
+    expect(etat.jour.bulles[a]).toBe(5);
+    expect(m(a).bulles).toBe(85 + 20 * (m(a).niveauVu - 1));
+  });
+  it('regroupe les notifications, et prévient la personne quand c’est validé', () => {
+    seul(a, lit());
+    const n = annonces(etat, seul(a, { type: 'tache.faire', id: tache('Courrier').id }));
+    expect(n).toMatchObject([{ a: b, n: { titre: 'Glouton a fait 2 tâches', tag: 'a-valider' } }]);
+    expect(annonces(etat, seul(b, { type: 'geste.valider', ids: attente(), oui: true }))).toMatchObject([{ a, n: { titre: 'Praline a validé : +15 points' } }]);
+  });
+  it('seul à la maison, tout compte tout de suite', () => {
+    etat.membres.pop();
+    expect(seul(a, lit())).toMatchObject([{ type: 'gain', points: 5 }]);
+    expect(etat.aConfirmer ?? []).toEqual([]);
+  });
+});
+
 describe('semaine', () => {
   const lundi = (d = '2026-11-09') => { t = Date.parse(`${d}T08:00:00+01:00`); return rafraichir(etat, t); };
   const demande = { type: 'demande.faire', titre: 'Massage', detail: '', scene: 'bain', euros: 0 } as const;
   it('remet la semaine à zéro le lundi, garde le total, et donne une demande au meilleur', () => {
-    etat.semaine.points = { [a]: 210, [b]: 245 };
+    etat.semaine.points = { [a]: 210, [b]: 285 };
     etat.frise.points = { [a]: 900, [b]: 700 };
     lundi();
-    expect(etat.palmares).toEqual([{ debut: '2026-11-02', points: { [a]: 210, [b]: 245 }, gagnants: [b] }]);
+    expect(etat.palmares).toEqual([{ debut: '2026-11-02', points: { [a]: 210, [b]: 285 }, gagnants: [b], objectif: 280 }]);
     expect(etat.semaine).toEqual({ debut: '2026-11-09', points: {} });
     expect(etat.frise.points).toEqual({ [a]: 900, [b]: 700 });
     expect([m(a).demande, m(b).demande]).toEqual([false, true]);
     expect(rafraichir(etat, t + 1000)).toBe(false);
   });
   it('donne le même résultat sur les deux téléphones', () => {
-    etat.semaine.points = { [a]: 10 };
+    etat.semaine.points = { [a]: 400 };
     const copie = structuredClone(etat);
     lundi(); rafraichir(copie, t);
     expect(copie).toEqual(etat);
   });
   it('récompense les deux en cas d’égalité, et personne si personne n’a rien fait', () => {
-    etat.semaine.points = { [a]: 50, [b]: 50 };
+    etat.semaine.points = { [a]: 300, [b]: 300 };
     lundi();
     expect(etat.palmares[0].gagnants).toEqual([a, b]);
     lundi('2026-11-16');
     expect(etat.palmares).toHaveLength(1);
     expect([m(a).demande, m(b).demande]).toEqual([false, false]);
   });
+  it('garde le bon ultime si personne n’atteint l’objectif, même en tête', () => {
+    etat.semaine.points = { [a]: 270, [b]: 100 };
+    m(b).demande = true;
+    lundi();
+    expect(etat.palmares[0]).toMatchObject({ gagnants: [], objectif: 280 });
+    expect([m(a).demande, m(b).demande]).toEqual([false, false]);
+    expect(etat.journal.some((e) => e.type === 'champion')).toBe(false);
+  });
+  it('fête l’objectif une seule fois, et on peut le changer', () => {
+    faire(a, { type: 'reglages.modifier', reglages: { objectif: 140 } });
+    expect(() => faire(a, { type: 'reglages.modifier', reglages: { objectif: 10 } })).toThrow(Refus);
+    const travaux = () => faire(a, { type: 'tache.faire', id: tache('Travaux').id }).filter((e) => e.type === 'objectif');
+    expect([travaux(), travaux(), travaux()]).toEqual([[], [{ type: 'objectif', membre: a, objectif: 140 }], []]);
+    delete etat.reglages.objectif;
+    expect(objectifDe(etat)).toBe(280);
+  });
   it('une seule demande, réservée au meilleur, et l’autre répond', () => {
     expect(() => faire(a, demande)).toThrow('gagne la semaine');
-    etat.semaine.points = { [a]: 50, [b]: 10 };
+    etat.semaine.points = { [a]: 300, [b]: 290 };
     lundi();
     expect(() => faire(b, demande)).toThrow('gagne la semaine');
     expect(faire(a, demande)).toMatchObject([{ type: 'accord', membre: a }]);
@@ -151,7 +253,7 @@ describe('semaine', () => {
     expect(m(a).demande).toBe(false);
   });
   it('un refus permet une autre demande, dans le budget', () => {
-    etat.semaine.points = { [a]: 50 };
+    etat.semaine.points = { [a]: 300 };
     lundi();
     faire(a, demande);
     faire(b, { type: 'carte.repondre', id: etat.cartes[0].id, oui: false });

@@ -3,6 +3,7 @@ import { echeance, ICONES } from '../../partage/regles';
 import type { Icone, Tache, Vue } from '../../partage/types';
 import { Ic, Tuile } from '../dessin';
 import { agir } from '../magasin';
+import { AConfirmer } from './Confirmer';
 import { Bourse, Entete, fondDe, iconeDe, Panneau, Pas, quandFaire, useOccupe } from '../outils';
 
 const RYTHMES: [number, string][] = [
@@ -31,7 +32,7 @@ function Editeur({ tache, fermer }: { tache: Tache | null; fermer: () => void })
         <div class="grille-icones" role="group" aria-label="Icône">
           {ICONES.map((i) => <button type="button" key={i} aria-label={i} aria-pressed={i === icone} onClick={() => setIcone(i)}><Ic n={i} /></button>)}
         </div>
-        <Pas nom="Points" info="Plus c’est pénible, plus ça paie" valeur={points} pas={5} min={5} max={200} changer={setPoints} />
+        <Pas nom="Points" info="Plus c’est long, plus ça rapporte" valeur={points} pas={5} min={5} max={200} changer={setPoints} />
         <label for="tryt">Elle revient</label>
         <select id="tryt" class="champ" value={String(rythme)} onChange={(e) => setRythme(Number(e.currentTarget.value))}>
           {RYTHMES.map(([j, n]) => <option key={j} value={String(j)}>{n}</option>)}
@@ -83,7 +84,8 @@ export function Taches({ vue }: { vue: Vue }) {
         <button type="button" class="bouton petit" onClick={() => setOuverte('imprevu')}><Ic n="plus" />Autre chose</button>
         <button type="button" class="puce" aria-pressed={edite} onClick={() => setEdite(!edite)}><Ic n="crayon" t={18} />{edite ? 'Terminé' : 'Modifier'}</button>
       </div>
-      {!edite && <p class="aide">Touche une tâche quand elle est faite. Aujourd’hui : {duJour} bulles sur {vue.reglages.plafond}. Tous tes points comptent pour la course.</p>}
+      {!edite && <AConfirmer vue={vue} />}
+      {!edite && <p class="aide">Touche une tâche quand elle est faite{vue.membres.length > 1 ? ', l’autre la valide' : ''}. Aujourd’hui : {duJour} bulles sur {vue.reglages.plafond}. Tous tes points comptent pour la course.</p>}
       {edite && <button type="button" class="bloc rangee" onClick={() => setOuverte('neuve')}><Tuile n="plus" fond="#FFC83D" /><b>Ajouter une tâche à la liste</b></button>}
       {groupes.filter(([, , l]) => l.length).map(([titre, duree, l]) => (
         <section class="liste" key={titre}>

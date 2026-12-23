@@ -1,8 +1,9 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { BARBES, CHEVEUX, COIFFURES, COLLECTIONS, COULEURS_DESSOUS, DESSOUS, PEAUX, piecesDe, SILHOUETTES, TETES, YEUX } from '../../partage/garderobe';
 import { niveauDe } from '../../partage/regles';
 import type { Look, Teinte, Vue } from '../../partage/types';
 import { acteurDe, Scene, Vignette } from '../Bonhommes';
+import { montrerTenue } from '../direct';
 import { Couronne } from '../Course';
 import { Ic, Tuile } from '../dessin';
 import { agir, dire } from '../magasin';
@@ -56,6 +57,8 @@ export function Personnage({ vue }: { vue: Vue }) {
   const tresors = COLLECTIONS.map((c) => piecesDe(c.id).tresor!).filter((h) => moi.habits.includes(h.id));
   const couronnes = vue.palmares.filter((p) => p.gagnants.includes(moi.id)).length;
   const dort = humeurDe(vue, moi) === 'dodo';
+  useEffect(() => { montrerTenue(brouillon ? {} : null, brouillon); }, [brouillon]);
+  useEffect(() => () => montrerTenue(null), []);
   const garder = () => lancer(async () => { if (await agir({ type: 'membre.modifier', look: brouillon! })) { setBrouillon(null); dire('Nouvelle allure enregistrée'); } });
   return (
     <>

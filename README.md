@@ -6,7 +6,9 @@ Le ménage à deux, sur une petite planète. Chaque tâche rapporte des points e
 - **La garde-robe** : tout ce qu'on possède, une touche pour mettre ou enlever, et une tenue surprise.
 - **17 collections** : quand elle est complète, le trésor est offert.
 - **La boîte à bons** : McDo, grasse mat', massage… Un bon à gratter à chaque palier, dans la limite d'un budget. On la remplit ensemble. Un bon ne sert que quand l'autre l'a validé.
-- **La semaine** : le total ne redescend jamais, le compteur de la semaine repart de zéro le lundi. La personne en tête gagne une demande personnelle.
+- **La semaine** : le total ne redescend jamais, le compteur de la semaine repart de zéro le lundi. Il y a un objectif à atteindre, en sept étapes. La personne qui l'atteint et qui est en tête le dimanche soir écrit elle-même son « bon ultime ».
+- **La confiance** : une tâche cochée ne compte que quand l'autre l'a validée. Sans réponse, elle est validée au bout d'un jour, ou quand la semaine se termine.
+- **En direct** : l'écran de l'autre montre son personnage en grand. Les tours, les essais et les changements de tenue s'y voient pendant qu'ils se font.
 - **Le calendrier** : la tête de chacun sur les jours où une tâche a été faite, et le détail en touchant le jour.
 - **Le défi du jour, les bullojis**, et des limites réglables.
 

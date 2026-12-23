@@ -5,7 +5,7 @@ import { CarteVue, Ic, Tuile } from '../dessin';
 import { eclater } from '../effets';
 import { agir, dire } from '../magasin';
 import { son } from '../sons';
-import { prochainBon } from './Frise';
+import { prochainBon } from './Objectif';
 import { Bourse, Entete, nomDe, Panneau, Pas, useOccupe } from '../outils';
 
 export const NOMS_SCENE: Record<Scene, string> = {
@@ -28,7 +28,7 @@ export function DemandeAccord({ vue }: { vue: Vue }) {
   const demandes = vue.cartes.filter((c) => c.statut === 'attente' && c.proprietaire !== vue.moi);
   return <>{demandes.map((c) => (
     <section class="bloc nuit pile" key={c.id}>
-      <div><h2>{nomDe(vue, c.proprietaire)} a gagné la semaine</h2><p>Sa demande personnelle : <b>{c.titre}</b>. {c.detail}{c.euros > 0 && `, environ ${c.euros} €`}. Tu es d’accord ?</p></div>
+      <div><h2>{nomDe(vue, c.proprietaire)} a gagné la semaine</h2><p>Son bon ultime : <b>{c.titre}</b>. {c.detail}{c.euros > 0 && `, environ ${c.euros} €`}. Tu es d’accord ?</p></div>
       <div class="deux-boutons">
         <button type="button" class="bouton" disabled={occupe} onClick={() => lancer(() => agir({ type: 'carte.repondre', id: c.id, oui: true }))}>Avec plaisir</button>
         <button type="button" class="bouton blanc" disabled={occupe} onClick={() => lancer(() => agir({ type: 'carte.repondre', id: c.id, oui: false }))}>Pas cette fois</button>

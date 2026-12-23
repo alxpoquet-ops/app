@@ -1,6 +1,6 @@
 import { collectionDe, habitDe, LOOK_DEPART, LOOK_ELLE, lookValide, HABITS, piecesDe, prixDuJour } from './garderobe';
 import type {
-  Action, Carte, Entree, Etat, Evenement, Humeur, Icone, Look, Lot, Membre, ModeleCarte,
+  Action, Carte, Entree, Etat, Evenement, Geste, Humeur, Icone, Look, Lot, Membre, ModeleCarte,
   Rarete, Reglages, Scene, Tache, Teinte, Tenue,
 } from './types';
 
@@ -70,13 +70,18 @@ export function niveauDe(xp: number) {
   return { niveau, acquis: reste, requis: xpPourMonter(niveau) };
 }
 
-// ---- Le chemin : tous les 100 points, un bon au hasard dans la boîte
+// ---- L'objectif de la semaine : sept étapes, et au bout le bon ultime
+export const ETAPES = 7;
+/** 40 points par jour : un peu moins de la moitié des tâches de départ. */
+const OBJECTIF_DEPART = 280;
+export const objectifDe = (etat: Etat) => etat.reglages.objectif ?? OBJECTIF_DEPART;
+
+// ---- Les paliers : tous les 100 points du total, un bon au hasard dans la boîte
 export const PAS = 100;
-/** Le septième palier ouvre le coffre (deux bons), puis un nouveau chemin commence. */
-export const PALIERS_PAR_CHEMIN = 7;
-/** Total de points du n-ième palier, à partir de 0, tous chemins confondus. */
+/** Total de points du n-ième palier, à partir de 0. */
 export const seuilDe = (n: number) => PAS * (n + 1);
-export const bonsDe = (n: number) => (n % PALIERS_PAR_CHEMIN === PALIERS_PAR_CHEMIN - 1 ? 2 : 1);
+/** Un palier sur sept donne deux bons. */
+export const bonsDe = (n: number) => (n % 7 === 6 ? 2 : 1);
 
 const PAQUET_DEPART: [ModeleCarte, number][] = [
   [{ titre: 'Resto en amoureux', detail: 'On se fait servir', rarete: 'legendaire', scene: 'resto', euros: 35 }, 1],
@@ -121,10 +126,10 @@ const TACHES_DEPART: [string, Icone, number, number][] = [
 ];
 
 export const REGLAGES_DEPART: Reglages = {
-  budget: 60, plafond: 120, nuitTranquille: true, rappelSoir: true,
+  budget: 60, plafond: 120, nuitTranquille: true, rappelSoir: true, objectif: OBJECTIF_DEPART,
 };
 const BORNES: Partial<Record<keyof Reglages, [number, number]>> = {
-  budget: [0, 2000], plafond: [30, 1000],
+  budget: [0, 2000], plafond: [30, 1000], objectif: [70, 1400],
 };
 
 export function nouvelEtat(id: string, ctx: Omit<Contexte, 'moi'>): Etat {
@@ -192,6 +197,10 @@ function noter(etat: Etat, ctx: Carnet, e: Omit<Entree, 'id' | 'quand'>) {
 export const pointsDe = (etat: Etat, id: string) => etat.semaine.points[id] ?? 0;
 /** Points depuis le début. */
 export const totalDe = (etat: Etat, id: string) => etat.frise.points[id] ?? 0;
+/** Tâches cochées qui attendent la validation de l'autre. */
+export const attentesDe = (etat: Etat, id: string) => (etat.aConfirmer ?? []).filter((g) => g.membre === id);
+/** Tâches du jour déjà validées : ce sont elles qui comptent pour le défi. */
+export const valideesDe = (etat: Etat, id: string) => Math.max(0, (etat.jour.gestes[id] ?? 0) - attentesDe(etat, id).filter((g) => dateDe(g.quand) === etat.jour.date).length);
 export const autreDe = (etat: Etat, moi: string) => etat.membres.find((m) => m.id !== moi) ?? null;
 
 /** Argent engagé ce mois-ci. Une carte refusée ne compte pas. */
@@ -228,6 +237,16 @@ export function rafraichir(etat: Etat, t: number): boolean {
     const neuf = e.texte.replace('Joker corvée', 'Joker coup de main').replace(/ le duel du jour$/, ' le défi du jour');
     if (neuf !== e.texte) { e.texte = neuf; change = true; }
   }
+  // Sans réponse au bout d'un jour, ou quand la semaine se termine, une tâche est validée toute seule.
+  for (const g of [...(etat.aConfirmer ?? [])]) {
+    if (t - g.quand < JOUR && semaineDe(g.quand) === semaineDe(t) && etat.membres.length > 1) continue;
+    let n = 0;
+    retirer(etat, g);
+    const m = etat.membres.find((x) => x.id === g.membre);
+    // Les deux téléphones font ce calcul chacun de leur côté : mêmes identifiants, même heure.
+    if (m) gagner(etat, { maintenant: g.quand, id: () => `${g.id}-${n++}` }, m, g, []);
+    change = true;
+  }
   if (etat.jour.date !== dateDe(t)) {
     etat.jour = { date: dateDe(t), points: {}, bulles: {}, gestes: {}, duel: null };
     const limite = dateDe(t - 366 * JOUR);
@@ -257,7 +276,7 @@ function creerCarte(etat: Etat, ctx: Carnet, modele: ModeleCarte, plus: Partial<
   return carte;
 }
 
-function donnerBons(etat: Etat, ctx: Contexte, m: Membre, evts: Evenement[]) {
+function donnerBons(etat: Etat, ctx: Carnet, date: string, m: Membre, evts: Evenement[]) {
   for (;;) {
     const n = etat.frise.paliers[m.id] ?? 0;
     const seuil = seuilDe(n);
@@ -265,67 +284,107 @@ function donnerBons(etat: Etat, ctx: Contexte, m: Membre, evts: Evenement[]) {
     etat.frise.paliers[m.id] = n + 1;
     const bons = bonsDe(n);
     m.aGratter += bons;
-    etat.calendrier[dateDe(ctx.maintenant)][m.id].bons += bons;
+    etat.calendrier[date][m.id].bons += bons;
     noter(etat, ctx, { membre: m.id, type: 'palier', texte: `${m.nom} atteint ${seuil.toLocaleString('fr-FR')} points et gagne ${bons > 1 ? `${bons} bons` : 'un bon'}` });
     evts.push({ type: 'palier', membre: m.id, seuil, bons });
   }
 }
 
-/** Le lundi : la personne en tête de la semaine passée gagne une demande personnelle. */
+/** Le lundi : la personne en tête, si elle a atteint l'objectif, gagne le bon ultime de la semaine passée. */
 function cloreLaSemaine(etat: Etat, t: number) {
   const { debut, points } = etat.semaine;
   const tete = Math.max(0, ...etat.membres.map((m) => pointsDe(etat, m.id)));
-  const gagnants = etat.membres.length > 1 && tete ? etat.membres.filter((m) => pointsDe(etat, m.id) === tete) : [];
+  const objectif = objectifDe(etat);
+  const gagnants = etat.membres.length > 1 && tete >= objectif ? etat.membres.filter((m) => pointsDe(etat, m.id) === tete) : [];
   for (const m of etat.membres) m.demande = gagnants.includes(m);
-  if (!gagnants.length) return;
+  if (!tete || etat.membres.length < 2) return;
   let n = 0;
   // Les deux téléphones font ce calcul chacun de leur côté : mêmes identifiants partout.
   const ctx: Carnet = { maintenant: t, id: () => `semaine-${debut}-${n++}` };
   for (const m of gagnants) noter(etat, ctx, { membre: m.id, type: 'champion', texte: `${m.nom} gagne la semaine avec ${tete} points` });
-  etat.palmares.unshift({ debut, points, gagnants: gagnants.map((m) => m.id) });
+  etat.palmares.unshift({ debut, points, gagnants: gagnants.map((m) => m.id), objectif });
   etat.palmares.length = Math.min(etat.palmares.length, 26);
 }
 
 /** Au-delà, le calendrier compte les points sans noter le nom des tâches. */
 const FAITS_MAX = 40;
 
-function gagner(etat: Etat, ctx: Contexte, m: Membre, geste: { nom: string; points: number; tache?: Tache }, evts: Evenement[]) {
+/** La tâche sort de la liste d'attente ; celles cochées ensuite se rattachent à ce qui précédait. */
+function retirer(etat: Etat, g: Geste) { etat.aConfirmer = (etat.aConfirmer ?? []).filter((x) => x.id !== g.id); }
+/** Pas validée, ou annulée par la personne : tout redevient comme avant. */
+function oublier(etat: Etat, g: Geste) {
+  retirer(etat, g);
+  if (dateDe(g.quand) === etat.jour.date) etat.jour.gestes[g.membre] = Math.max(0, (etat.jour.gestes[g.membre] ?? 0) - 1);
+  for (const x of etat.aConfirmer!) if (x.tacheId === g.tacheId && x.avant?.quand === g.quand) x.avant = g.avant;
+  const tache = g.tacheId && etat.taches.find((x) => x.id === g.tacheId);
+  if (tache && tache.dernier?.quand === g.quand) tache.dernier = g.avant ?? null;
+}
+
+/** Une tâche vient d'être cochée. À deux, elle attend l'autre ; seul, elle compte tout de suite. */
+function cocher(etat: Etat, ctx: Contexte, m: Membre, nom: string, points: number, tache: Tache | null, evts: Evenement[]) {
+  const g: Geste = { id: ctx.id(), quand: ctx.maintenant, membre: m.id, nom, points, ...(tache ? { tacheId: tache.id, avant: tache.dernier } : {}) };
+  etat.jour.gestes[m.id] = (etat.jour.gestes[m.id] ?? 0) + 1;
+  m.dernierGeste = ctx.maintenant;
+  if (tache) tache.dernier = { quand: ctx.maintenant, membre: m.id };
+  if (etat.membres.length < 2) return void gagner(etat, ctx, m, g, evts);
+  (etat.aConfirmer ??= []).push(g);
+  evts.push({ type: 'fait', membre: m.id, texte: nom, points });
+}
+
+/** Verse les points d'une tâche, au jour où elle a été faite. */
+function gagner(etat: Etat, ctx: Carnet, m: Membre, geste: Geste, evts: Evenement[]) {
   const { points } = geste;
   // Le plafond limite les bulles et l'XP. La semaine et le total, eux, comptent tout le travail.
-  const deja = etat.jour.bulles[m.id] ?? 0;
+  const aujourdhui = dateDe(geste.quand);
+  const duJour = aujourdhui === etat.jour.date;
+  const deja = (duJour ? etat.jour.bulles[m.id] : etat.calendrier[aujourdhui]?.[m.id]?.points) ?? 0;
   const bulles = Math.max(0, Math.min(points, etat.reglages.plafond - deja));
-  const aujourdhui = dateDe(ctx.maintenant);
 
-  etat.jour.bulles[m.id] = deja + bulles;
-  etat.jour.points[m.id] = (etat.jour.points[m.id] ?? 0) + points;
-  etat.jour.gestes[m.id] = (etat.jour.gestes[m.id] ?? 0) + 1;
-  etat.semaine.points[m.id] = pointsDe(etat, m.id) + points;
+  if (duJour) {
+    etat.jour.bulles[m.id] = deja + bulles;
+    etat.jour.points[m.id] = (etat.jour.points[m.id] ?? 0) + points;
+  }
+  if (semaineDe(geste.quand) === etat.semaine.debut) {
+    const avant = pointsDe(etat, m.id), but = objectifDe(etat);
+    etat.semaine.points[m.id] = avant + points;
+    if (avant < but && avant + points >= but && etat.membres.length > 1) {
+      noter(etat, ctx, { membre: m.id, type: 'champion', texte: `${m.nom} atteint l’objectif de la semaine` });
+      evts.push({ type: 'objectif', membre: m.id, objectif: but });
+    }
+  }
   etat.frise.points[m.id] = totalDe(etat, m.id) + points;
   const journee = (etat.calendrier[aujourdhui] ??= {})[m.id] ??= { points: 0, faits: [], bons: 0 };
   journee.points += points;
   if (journee.faits.length < FAITS_MAX) journee.faits.push(geste.nom);
   m.xp += bulles;
   donnerBulles(m, bulles);
-  m.dernierGeste = ctx.maintenant;
-  if (m.serie.dernierJour !== aujourdhui) {
+  if (aujourdhui > m.serie.dernierJour) {
     const hier = new Date(Date.parse(aujourdhui) - JOUR).toISOString().slice(0, 10);
     m.serie.jours = m.serie.dernierJour === hier ? m.serie.jours + 1 : 1;
     m.serie.record = Math.max(m.serie.record, m.serie.jours);
     m.serie.dernierJour = aujourdhui;
+  } else if (aujourdhui < m.serie.dernierJour) {
+    // Validée après une tâche plus récente : elle peut combler un trou dans la série.
+    let n = 0;
+    while (etat.calendrier[new Date(Date.parse(m.serie.dernierJour) - n * JOUR).toISOString().slice(0, 10)]?.[m.id]) n++;
+    m.serie.jours = Math.max(m.serie.jours, n);
+    m.serie.record = Math.max(m.serie.record, n);
   }
   const entree: Omit<Entree, 'id' | 'quand'> = { membre: m.id, type: 'tache', texte: geste.nom, points, bulles };
-  if (geste.tache) {
-    entree.tacheId = geste.tache.id;
-    entree.avant = geste.tache.dernier;
-    m.faites[geste.tache.id] = (m.faites[geste.tache.id] ?? 0) + 1;
-    geste.tache.dernier = { quand: ctx.maintenant, membre: m.id };
+  if (geste.tacheId) {
+    entree.tacheId = geste.tacheId;
+    entree.avant = geste.avant;
+    m.faites[geste.tacheId] = (m.faites[geste.tacheId] ?? 0) + 1;
   }
-  noter(etat, ctx, entree);
+  // Le journal reste dans l'ordre où les choses ont été faites.
+  const rang = etat.journal.findIndex((x) => x.quand <= geste.quand);
+  etat.journal.splice(rang < 0 ? etat.journal.length : rang, 0, { id: ctx.id(), quand: geste.quand, ...entree });
+  etat.journal.length = Math.min(etat.journal.length, 150);
   evts.push({ type: 'gain', membre: m.id, points, bulles, texte: geste.nom });
 
-  donnerBons(etat, ctx, m, evts);
+  donnerBons(etat, ctx, aujourdhui, m, evts);
 
-  if (!etat.jour.duel && etat.membres.length === 2 && etat.jour.gestes[m.id] >= GESTES_DEFI) {
+  if (duJour && !etat.jour.duel && etat.membres.length === 2 && valideesDe(etat, m.id) >= GESTES_DEFI) {
     etat.jour.duel = m.id;
     donnerBulles(m, BONUS_DEFI);
     noter(etat, ctx, { membre: m.id, type: 'duel', texte: `${m.nom} gagne le défi du jour` });
@@ -380,12 +439,12 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
     case 'tache.faire': {
       const tache = trouver(etat.taches, action.id, 'Cette tâche');
       if (tache.dernier && ctx.maintenant - tache.dernier.quand < 60_000) throw new Refus('C’est déjà noté.');
-      gagner(etat, ctx, moi, { nom: tache.nom, points: tache.points, tache }, evts);
+      cocher(etat, ctx, moi, tache.nom, tache.points, tache, evts);
       break;
     }
     case 'tache.imprevu': {
       const nom = texte(action.nom, 40, 'Le nom');
-      gagner(etat, ctx, moi, { nom, points: entier(action.points, 5, 80, 'Les points') }, evts);
+      cocher(etat, ctx, moi, nom, entier(action.points, 5, 80, 'Les points'), null, evts);
       break;
     }
     case 'tache.ajouter':
@@ -406,7 +465,23 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
       trouver(etat.taches, action.id, 'Cette tâche');
       etat.taches = etat.taches.filter((t) => t.id !== action.id);
       break;
+    case 'geste.valider': {
+      const l = (etat.aConfirmer ?? []).filter((g) => Array.isArray(action.ids) && action.ids.includes(g.id));
+      if (!l.length) throw new Refus('C’est déjà réglé.');
+      if (l.some((g) => g.membre === moi.id)) throw new Refus('C’est à l’autre de valider.');
+      const suite: Evenement[] = [];
+      for (const g of l) { if (action.oui) { retirer(etat, g); gagner(etat, ctx, autre!, g, suite); } else oublier(etat, g); }
+      const total = (f: 'points' | 'bulles') => suite.reduce((s, e) => s + (e.type === 'gain' ? e[f] : 0), 0);
+      evts.push({ type: 'confirme', membre: moi.id, a: autre!.id, noms: l.map((g) => g.nom), points: total('points'), bulles: total('bulles'), oui: !!action.oui }, ...suite);
+      break;
+    }
     case 'geste.annuler': {
+      const attend = etat.aConfirmer?.find((g) => g.id === action.id);
+      if (attend) {
+        if (attend.membre !== moi.id) throw new Refus('Tu ne peux annuler que tes propres tâches.');
+        oublier(etat, attend);
+        break;
+      }
       const e = trouver(etat.journal, action.id, 'Ce geste');
       if (e.type !== 'tache' || e.membre !== moi.id) throw new Refus('Tu ne peux annuler que tes propres tâches.');
       if (dateDe(e.quand) !== dateDe(ctx.maintenant)) throw new Refus('Trop tard : on n’annule que le jour même.');
@@ -414,7 +489,7 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
       const moins = (compte: Record<string, number>, n: number) => Math.max(0, (compte[moi.id] ?? 0) - n);
       const gestes = moins(etat.jour.gestes, 1);
       // Un défi gagné avec une tâche annulée ne l'est plus.
-      const defiPerdu = etat.jour.duel === moi.id && gestes < GESTES_DEFI;
+      const defiPerdu = etat.jour.duel === moi.id && valideesDe(etat, moi.id) - 1 < GESTES_DEFI;
       const rendre = bulles + (defiPerdu ? BONUS_DEFI : 0);
       if (moi.bulles < rendre) throw new Refus('Tu as déjà dépensé ces bulles.');
       moi.bulles -= rendre;
@@ -484,7 +559,7 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
     }
     case 'demande.faire': {
       if (!autre) throw new Refus('Il n’y a encore personne à qui demander.');
-      if (!moi.demande) throw new Refus('La demande est pour la personne qui gagne la semaine.');
+      if (!moi.demande) throw new Refus('Le bon ultime est pour la personne qui gagne la semaine.');
       const carte = modeleValide({
         titre: action.titre, detail: String(action.detail ?? '').trim() || 'Gagnée en finissant en tête', rarete: 'legendaire', scene: action.scene, euros: action.euros,
       });

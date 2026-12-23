@@ -3,6 +3,7 @@ import { COLLECTIONS, HABITS, habitDe, piecesDe, prixDuJour, RAYONS, vitrine, ty
 import { dateDe, NOMS_RARETE } from '../../partage/regles';
 import type { Membre, Tenue, Vue } from '../../partage/types';
 import { Scene, Vignette } from '../Bonhommes';
+import { montrerTenue } from '../direct';
 import { Bulle, Ic } from '../dessin';
 import { eclater, envoler, milieu, pluie } from '../effets';
 import { agir, dire } from '../magasin';
@@ -59,6 +60,9 @@ export function Boutique({ vue, rayon, robe = false }: { vue: Vue; rayon: string
   for (const [p, id] of Object.entries(cabine)) if (!id) delete cabine[p as keyof Tenue];
   // Une robe couvre le bas : essayer un pantalon montre donc le pantalon.
   if (h?.place === 'bas' && habitDe(cabine.haut)?.piece.f === 'top_robe') delete cabine.haut;
+  const montre = JSON.stringify(cabine);
+  useEffect(() => { montrerTenue(cabine); }, [montre]);
+  useEffect(() => () => montrerTenue(null), []);
   const enEssai = Object.entries(essai).some(([p, id]) => id !== moi.tenue[p as keyof Tenue]);
 
   const toucher = (x: Habit) => {

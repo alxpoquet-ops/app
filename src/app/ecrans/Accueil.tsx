@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { vitrine } from '../../partage/garderobe';
-import { dateDe, echeance, niveauDe } from '../../partage/regles';
+import { dateDe, echeance, niveauDe, objectifDe, pointsDe } from '../../partage/regles';
 import type { Tache, Vue } from '../../partage/types';
 import { acteurDe, Portrait, Scene, Vignette } from '../Bonhommes';
 import { Couronne, enTete, phraseCourse, resteSemaine } from '../Course';
@@ -10,9 +10,10 @@ import { son } from '../sons';
 import { coque } from '../telephone';
 import { SERVEUR } from '../wordpress';
 import { activerNotifications, agir, api, dire, notificationsActives, notificationsPossibles, useMagasin } from '../magasin';
-import { partDuChemin, prochainBon } from './Frise';
+import { prochainBon, reste } from './Objectif';
 import { Barre, Bourse, humeurDe, nomDe, quandFaire, useOccupe } from '../outils';
 import { SemaineEnTetes } from './Calendrier';
+import { AConfirmer } from './Confirmer';
 import { AValider, DemandeAccord } from './Cartes';
 import { BanniereDemande } from './Demande';
 
@@ -57,14 +58,16 @@ export function LigneTache({ vue, tache }: { vue: Vue; tache: Tache }) {
   const [occupe, lancer] = useOccupe();
   const fait = tache.dernier && dateDe(tache.dernier.quand) === dateDe(vue.maintenant) ? tache.dernier : null;
   const geste = fait && vue.journal.find((e) => e.type === 'tache' && e.tacheId === tache.id && e.quand === fait.quand);
+  const attend = fait && vue.aConfirmer?.find((g) => g.tacheId === tache.id && g.quand === fait.quand);
   const cliquer = () => lancer(async () => {
+    if (attend) return agir(attend.membre === vue.moi ? { type: 'geste.annuler', id: attend.id } : { type: 'geste.valider', ids: [attend.id], oui: true });
     if (!fait) return agir({ type: 'tache.faire', id: tache.id });
     if (geste && geste.membre === vue.moi) return agir({ type: 'geste.annuler', id: geste.id });
   });
   return (
-    <button type="button" class={`tache ${fait ? 'faite' : ''}`} aria-pressed={!!fait} disabled={occupe || (!!fait && fait.membre !== vue.moi)} onClick={cliquer}>
-      <span class="coche"><Ic n="ok" t={18} e={3.5} /></span>
-      <span class="grandit"><b>{tache.nom}</b><small>{fait ? `Fait par ${nomDe(vue, fait.membre)}` : quandFaire(vue, tache)}</small></span>
+    <button type="button" class={`tache ${fait ? 'faite' : ''} ${attend ? 'attend' : ''}`} aria-pressed={!!fait} disabled={occupe || (!!fait && !attend && fait.membre !== vue.moi)} onClick={cliquer}>
+      <span class="coche"><Ic n={attend ? 'sablier' : 'ok'} t={18} e={attend ? 2.6 : 3.5} /></span>
+      <span class="grandit"><b>{tache.nom}</b><small>{attend && attend.membre !== vue.moi ? `Fait par ${nomDe(vue, attend.membre)}. Touche pour valider` : fait && !attend ? `Fait par ${nomDe(vue, fait.membre)}` : quandFaire(vue, tache)}</small></span>
       <span class="points">+{tache.points}</span>
     </button>
   );
@@ -111,7 +114,7 @@ export function Accueil({ vue }: { vue: Vue }) {
         </div>
         <div class="plaques">
           <a class="plaque habitant g" href="#/moi">{moi.nom}{tete === moi.id && <Couronne t={24} />} <em style={{ color: '#2F6BE0' }}>niv. {niveau}</em></a>
-          {autre && <a class="plaque habitant d" href="#/duo">{vue.presents.includes(autre.id) && <i class="present" title="En ligne" />}{autre.nom}{tete === autre.id && <Couronne t={24} />} <em style={{ color: '#B83A2D' }}>niv. {niveauDe(autre.xp).niveau}</em></a>}
+          {autre && <a class="plaque habitant d" href="#/autre">{vue.presents.includes(autre.id) && <i class="present" title="En ligne" />}{autre.nom}{tete === autre.id && <Couronne t={24} />} <em style={{ color: '#B83A2D' }}>niv. {niveauDe(autre.xp).niveau}</em></a>}
         </div>
       </section>
       <main class="page collee">
@@ -124,6 +127,7 @@ export function Accueil({ vue }: { vue: Vue }) {
           <a class="porte robe-porte" href="#/garde-robe"><b><Ic n="cintre" />Garde-robe</b><small>{moi.habits.length ? `${moi.habits.length} habit${moi.habits.length > 1 ? 's' : ''} à\u00a0toi` : 'Habille ton personnage'}</small><Portrait m={moi} cadre="pied" taille={108} /></a>
         </div>
         {!autre && <Inviter vue={vue} />}
+        <AConfirmer vue={vue} />
         <AValider vue={vue} />
         <DemandeAccord vue={vue} />
         <BanniereDemande vue={vue} />
@@ -134,15 +138,15 @@ export function Accueil({ vue }: { vue: Vue }) {
             <Ic n="droite" t={20} />
           </a>
         )}
+        <a class="bloc rangee vers-objectif" href="#/objectif"><Couronne t={50} /><span class="grandit"><span class="deux-bouts base"><b>Objectif de la semaine</b><b class="titre">{pointsDe(vue, moi.id)}/{objectifDe(vue)}</b></span><Barre part={pointsDe(vue, moi.id) / objectifDe(vue)} /><small>{reste(vue)}. {prochainBon(vue)}</small></span></a>
         <a class="bloc nuit rangee" href="#/duo">
           <Tuile n="duo" fond="#FFC83D" />
           <span class="grandit"><b>{phraseCourse(vue)}</b><small>Cette semaine, {resteSemaine(vue)}</small></span>
           <Ic n="droite" t={20} />
         </a>
         <SemaineEnTetes vue={vue} />
-        <a class="bloc rangee" href="#/chemin"><Tuile n="chemin" fond="#BDF2CC" /><span class="grandit"><b>{prochainBon(vue)}</b><Barre part={partDuChemin(vue)} /></span><Ic n="droite" t={20} /></a>
         {installer && <button type="button" class="bloc jaune rangee" onClick={installer}><Tuile n="telecharger" fond="#fff" /><span class="grandit"><b>Installer l’appli</b><small>Sur l’écran d’accueil du téléphone</small></span></button>}
-        {!notif && notificationsPossibles() && <button type="button" class="bloc jaune rangee" onClick={async () => setNotif(await activerNotifications())}><Tuile n="cloche" fond="#fff" /><span class="grandit"><b>Activer les notifications</b><small>Pour les bullojis et les demandes</small></span></button>}
+        {!notif && notificationsPossibles() && <button type="button" class="bloc jaune rangee" onClick={async () => setNotif(await activerNotifications())}><Tuile n="cloche" fond="#fff" /><span class="grandit"><b>Activer les notifications</b><small>Pour valider, et ne rien rater</small></span></button>}
         <h2>À faire aujourd’hui</h2>
         <div class="liste">
           {montre.map((x) => <LigneTache key={x.id} vue={vue} tache={x} />)}

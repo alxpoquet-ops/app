@@ -84,6 +84,13 @@ async function changer<T>(f: (e: Etat, ctx: Contexte) => { evts: Evenement[]; va
   return { ok: false, refus: 'Vous jouez trop vite à deux ! Réessaie.' };
 }
 
+/** La pose de chacun, hors de la file : elle ne touche pas à la partie. `change` : la partie a bougé, il faut la relire. */
+export async function echangerPose(d: string): Promise<{ autre: string | null; age: number; change: boolean } | 'inconnu' | null> {
+  const r = await envoyer<{ v: number; autre: string | null; age: number }>('direct', d ? { d } : {}, 6000);
+  if (!r.ok) return r.statut === 400 ? 'inconnu' : null;
+  return { autre: r.autre, age: r.age, change: r.v > v };
+}
+
 /** Même forme de réponses que l'autre serveur : les écrans ne voient pas la différence. */
 export async function apiWordpress(chemin: string, c: any): Promise<any> {
   try {

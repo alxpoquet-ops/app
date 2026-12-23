@@ -38,7 +38,7 @@ export interface Membre {
   bulles: number;
   /** Bons gagnés aux paliers, encore à gratter. Le premier est offert. */
   aGratter: number;
-  /** Vrai après une semaine gagnée : une demande personnelle à faire avant dimanche soir. */
+  /** Vrai après une semaine gagnée : le bon ultime, une demande personnelle à faire avant dimanche soir. */
   demande: boolean;
   serie: { jours: number; record: number; dernierJour: string };
   /** Nombre de fois que chaque tâche a été faite, par identifiant. */
@@ -60,6 +60,18 @@ export interface Entree {
   /** État de la tâche avant ce geste, pour pouvoir l'annuler. */
   avant?: Tache['dernier'];
   humeur?: Humeur;
+}
+
+/** Une tâche cochée, tant que l'autre ne l'a pas validée. Les points n'arrivent qu'après. */
+export interface Geste {
+  id: string;
+  quand: number;
+  membre: string;
+  nom: string;
+  points: number;
+  tacheId?: string;
+  /** État de la tâche avant ce geste, pour pouvoir revenir en arrière. */
+  avant?: Tache['dernier'];
 }
 
 export interface ModeleCarte {
@@ -86,6 +98,8 @@ export interface Reglages {
   plafond: number;
   nuitTranquille: boolean;
   rappelSoir: boolean;
+  /** Points à atteindre dans la semaine. Absent des parties commencées avant l'objectif. */
+  objectif?: number;
 }
 
 /** Carte du paquet du mois, avec son nombre d'exemplaires. */
@@ -94,8 +108,8 @@ export interface Lot extends ModeleCarte {
   nombre: number;
 }
 
-/** Une semaine terminée, désignée par son lundi. Deux gagnants en cas d'égalité. */
-export interface Semaine { debut: string; points: Record<string, number>; gagnants: string[] }
+/** Une semaine terminée, désignée par son lundi. Deux gagnants en cas d'égalité, aucun si personne n'a atteint l'objectif. */
+export interface Semaine { debut: string; points: Record<string, number>; gagnants: string[]; objectif?: number }
 
 /** La journée d'une personne dans le calendrier : tâches faites, points et bons gagnés. */
 export interface Journee { points: number; faits: string[]; bons: number }
@@ -106,12 +120,14 @@ export interface Etat {
   membres: Membre[];
   taches: Tache[];
   journal: Entree[];
+  /** Absent des parties commencées avant la validation des tâches. */
+  aConfirmer?: Geste[];
   cartes: Carte[];
   /** Le paquet tel que la famille l'a composé. */
   modele: Lot[];
   /** Ce qu'il reste dans la boîte ce mois-ci. */
   paquet: { mois: string; lots: Lot[] };
-  /** Le chemin de chacun : le total des points, jamais remis à zéro, et le nombre de paliers atteints. */
+  /** Le total des points, jamais remis à zéro, et le nombre de paliers atteints. */
   frise: { points: Record<string, number>; paliers: Record<string, number> };
   /** Le compteur de la semaine, remis à zéro le lundi. */
   semaine: { debut: string; points: Record<string, number> };
@@ -140,6 +156,7 @@ export type Action =
   | { type: 'tache.modifier'; id: string; nom: string; icone: Icone; points: number; rythme: number }
   | { type: 'tache.supprimer'; id: string }
   | { type: 'geste.annuler'; id: string }
+  | { type: 'geste.valider'; ids: string[]; oui: boolean }
   | { type: 'bon.gratter' }
   | { type: 'paquet.ajouter'; carte: ModeleCarte; nombre: number }
   | { type: 'paquet.nombre'; id: string; nombre: number }
@@ -159,11 +176,14 @@ export type Action =
 /** Ce qui vient de se passer, pour les animations et les notifications. */
 export type Evenement =
   | { type: 'gain'; membre: string; points: number; bulles: number; texte: string }
+  | { type: 'fait'; membre: string; texte: string; points: number }
+  | { type: 'confirme'; membre: string; a: string; noms: string[]; points: number; bulles: number; oui: boolean }
   | { type: 'niveau'; membre: string; niveau: number; habits: string[] }
   | { type: 'habit'; membre: string; id: string }
   | { type: 'habitOffert'; de: string; a: string; id: string }
   | { type: 'collection'; membre: string; id: string; tresor: string }
   | { type: 'palier'; membre: string; seuil: number; bons: number }
+  | { type: 'objectif'; membre: string; objectif: number }
   | { type: 'duel'; membre: string }
   | { type: 'carte'; membre: string; carte: Carte }
   | { type: 'accord'; membre: string; carte: Carte }

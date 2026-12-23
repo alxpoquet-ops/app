@@ -7,6 +7,7 @@ const TRACES = {
   maison: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   liste: '<path d="M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M4 20l1.5 1.5L8 19M12 6h8M12 13h8M12 20h8"/>',
   ticket: '<path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v1.5a2.5 2.5 0 0 0 0 5V16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1.5a2.5 2.5 0 0 0 0-5zM14.5 6.5v2M14.5 11v2M14.5 15.5v2"/>',
+  cible: '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   chemin: '<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.5"/>',
   cartes: '<rect x="8" y="4" width="12" height="16" rx="2.5"/><path d="M5 7.5L3.5 17A2 2 0 0 0 5 19"/>',
   duo: '<path d="M20 12a8 8 0 0 1-11.5 7.2L4 20l1-4A8 8 0 1 1 20 12z"/><path d="M12 15l-2.8-2.7a1.7 1.7 0 0 1 2.8-1.9 1.7 1.7 0 0 1 2.8 1.9z"/>',
@@ -41,6 +42,7 @@ const TRACES = {
   cloche: '<path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4"/>',
   telecharger: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
   partager: '<circle cx="6" cy="12" r="2.5"/><circle cx="17" cy="6" r="2.5"/><circle cx="17" cy="18" r="2.5"/><path d="M8.2 10.8l6.6-3.6M8.2 13.2l6.6 3.6"/>',
+  sablier: '<path d="M7 3.5h10M7 20.5h10M8 3.5c0 4.5 8 4.5 8 8.5s-8 4-8 8.5M16 3.5c0 4.5-8 4.5-8 8.5s8 4 8 8.5"/>',
   sac: '<path d="M5 8h14l1 12.5H4zM8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"/>',
   cintre: '<path d="M12 9.5V8a2.2 2.2 0 1 0-2.2-2.2M12 9.5l9 6.2c1 .8.5 2.3-.8 2.3H3.800c-1.300 0-1.800-1.500-.8-2.300z"/>',
   croix: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -126,7 +128,7 @@ const DECORS: Record<Scene, [string, string]> = {
 };
 
 export function CarteVue({ carte, m, note, grande }: {
-  carte: ModeleCarte | Carte; m: Membre; note?: string; grande?: boolean;
+  carte: ModeleCarte & Partial<Pick<Carte, 'origine'>>; m: Membre; note?: string; grande?: boolean;
 }) {
   const [fond, art] = DECORS[carte.scene];
   return (
@@ -141,7 +143,7 @@ export function CarteVue({ carte, m, note, grande }: {
           <span>{grande ? `${carte.detail}. ${note ?? ''}` : note ?? carte.detail}</span>
         </span>
       </span>
-      <span class="carte-rarete">{NOMS_RARETE[carte.rarete]}</span>
+      <span class="carte-rarete">{carte.origine === 'demande' ? 'Bon ultime' : NOMS_RARETE[carte.rarete]}</span>
     </span>
   );
 }

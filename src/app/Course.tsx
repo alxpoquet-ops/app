@@ -1,4 +1,4 @@
-import { autreDe, joursRestantsDeLaSemaine, pointsDe, totalDe } from '../partage/regles';
+import { autreDe, joursRestantsDeLaSemaine, objectifDe, pointsDe, totalDe } from '../partage/regles';
 import type { Vue } from '../partage/types';
 import { Portrait, Vignette } from './Bonhommes';
 import { Barre } from './outils';
@@ -36,7 +36,7 @@ export const Couronne = ({ t = 26 }: { t?: number }) => <Vignette id="couronne" 
 export function Classement({ vue }: { vue: Vue }) {
   const tete = enTete(vue);
   const rangs = [...vue.membres].sort((a, b) => pointsDe(vue, b.id) - pointsDe(vue, a.id));
-  const max = Math.max(100, pointsDe(vue, rangs[0].id));
+  const max = Math.max(objectifDe(vue), pointsDe(vue, rangs[0].id));
   return (
     <ol class="classement">
       {rangs.map((m) => (
@@ -63,7 +63,7 @@ export function Palmares({ vue }: { vue: Vue }) {
         {vue.palmares.map((p) => (
           <li key={p.debut}>
             <Couronne t={42} />
-            <span class="grandit"><b>{p.gagnants.length > 1 ? 'Égalité' : nom(p.gagnants[0])}</b><small>{vue.membres.map((m) => `${m.nom} ${p.points[m.id] ?? 0}`).join(', ')}</small></span>
+            <span class="grandit"><b>{!p.gagnants.length ? 'Objectif manqué' : p.gagnants.length > 1 ? 'Égalité' : nom(p.gagnants[0])}</b><small>{vue.membres.map((m) => `${m.nom} ${p.points[m.id] ?? 0}`).join(', ')}</small></span>
             <time>{jourCourt(p.debut)}</time>
           </li>
         ))}

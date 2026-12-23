@@ -70,22 +70,28 @@ try {
 
   await photo(B, '06-accueil-360');
   await A.locator('.tache').first().click();
-  await A.locator('.tache.faite').waitFor(); await photo(A, '07-accueil-fait');
-  await B.locator('.tache.faite', { hasText: `Fait par ${LUI}` }).waitFor();
-  etape('une tâche faite apparaît chez l’autre');
+  await A.locator('.tache.attend', { hasText: 'doit valider' }).waitFor(); await A.locator('.en-attente').waitFor(); await photo(A, '07-accueil-fait');
+  await B.locator('.tache.attend', { hasText: `Fait par ${LUI}` }).waitFor(); await B.locator('.bloc.valider', { hasText: `${LUI} a fait une tâche` }).waitFor(); await photo(B, '07b-a-valider');
+  assert.equal(await A.locator('.vers-objectif .titre').innerText(), '0/280');
+  etape('une tâche cochée apparaît chez l’autre, et ne compte pas encore');
+  await B.getByRole('button', { name: /^Pas faite : / }).click(); await A.locator('.message', { hasText: 'n’a pas validé' }).waitFor(); await A.locator('.tache.faite').waitFor({ state: 'detached' });
+  await A.locator('.tache').first().click(); await B.locator('.tache.attend').waitFor();
+  etape('pas validée, elle redevient à faire');
   await A.getByRole('button', { name: 'Annuler' }).click();
   await B.locator('.tache.faite').waitFor({ state: 'detached' });
   etape('et s’annule');
 
   await aller(A, '#/taches'); await A.waitForTimeout(600); await photo(A, '08-taches');
+  /** L'un coche, l'autre valide. */
+  const valider = (p, nom) => p.getByRole('button', { name: `Valider : ${nom}` }).click();
   const feter = async (p) => { await p.waitForTimeout(250); while (await p.locator('.fete').count()) { await p.getByRole('button', { name: 'Continuer' }).click(); await p.waitForTimeout(60); } };
-  await A.locator('.tache', { hasText: 'Travaux' }).click();
+  await A.locator('.tache', { hasText: 'Travaux' }).click(); await valider(B, 'Travaux');
   await A.locator('.fete', { hasText: 'Niveau' }).waitFor(); await photo(A, '09-niveau'); await feter(A);
-  await A.locator('.tache', { hasText: 'Comptabilité' }).click();
+  await A.locator('.tache', { hasText: 'Comptabilité' }).click(); await valider(B, 'Comptabilité');
   await A.locator('.fete', { hasText: '100 points' }).waitFor(); await photo(A, '10-palier'); await feter(A);
   await B.getByText(`${LUI} mène de 120 points`).waitFor(); assert.equal(await B.locator('.fete').count(), 0, 'le cadeau de l’un ne va pas à l’autre');
   await A.getByRole('button', { name: 'Autre chose' }).click(); await A.getByLabel('Quoi donc').fill('Réparer l’étagère'); await photo(A, '11-imprevu');
-  await A.getByRole('button', { name: 'C’est fait' }).click(); await A.locator('dialog').waitFor({ state: 'detached' });
+  await A.getByRole('button', { name: 'C’est fait' }).click(); await A.locator('dialog').waitFor({ state: 'detached' }); await valider(B, 'Réparer l’étagère');
   await A.getByRole('button', { name: 'Modifier', exact: true }).click(); await A.getByText('Ajouter une tâche').click();
   await A.getByLabel('Nom').fill('Arroser les plantes'); await photo(A, '12-editer'); await A.getByRole('button', { name: 'Enregistrer' }).click();
   await A.locator('.tache', { hasText: 'Arroser les plantes' }).waitFor();
@@ -123,14 +129,24 @@ try {
   etape('boîte modifiable, et un bon ne sert que si l’autre le valide');
 
   await aller(A, '#/calendrier'); await A.locator('.calendrier .cejour .portrait img').waitFor(); assert.equal(await A.locator('.calendrier .portrait').count(), 1);
-  await aller(B, '#/taches'); await B.locator('.tache', { hasText: 'Courrier' }).click(); await A.locator('.calendrier .cejour .portrait img').nth(1).waitFor(); await photo(A, '26b-calendrier');
+  await aller(B, '#/taches'); await B.locator('.tache', { hasText: 'Courrier' }).click(); await A.locator('.message').getByRole('button', { name: 'Valider' }).click(); await A.locator('.calendrier .cejour .portrait img').nth(1).waitFor(); await photo(A, '26b-calendrier');
   await A.locator('.jour-choisi', { hasText: 'Comptabilité' }).getByText(`${LUI} : +`).waitFor(); await A.locator('.jour-choisi', { hasText: 'bon gagné' }).waitFor();
   await aller(B, '#/calendrier'); await photo(B, '26c-calendrier-360');
   etape('le calendrier montre qui a fait quoi, et la tête de l’autre arrive en direct');
-  await aller(A, '#/demande'); await A.getByText('Elle est pour la personne').waitFor();
+  // Le direct : l'un tourne son personnage et essaie un habit, l'autre le voit sans rien toucher.
+  await aller(B, '#/autre'); await B.locator('.direct', { hasText: 'En direct' }).waitFor(); await B.waitForFunction(() => document.querySelector('.cabine canvas.pret'), undefined, { timeout: 25_000 });
+  await aller(A, '#/'); await A.waitForFunction(() => document.querySelector('.salon canvas.pret'), undefined, { timeout: 25_000 }); await A.evaluate(() => scrollTo(0, 0)); await A.waitForTimeout(1200);
+  const image = () => B.evaluate(() => document.querySelector('.cabine canvas').toDataURL()); const deFace = await image();
+  const s = await A.locator('.salon canvas').boundingBox(); await A.mouse.move(s.x + s.width * .3, s.y + s.height * .55); await A.mouse.down(); await A.mouse.move(s.x + s.width * .62, s.y + s.height * .55, { steps: 8 });
+  const t0 = Date.now(); while (await image() === deFace) { assert.ok(Date.now() - t0 < 4000, 'le personnage ne tourne pas chez l’autre'); await A.waitForTimeout(40); }
+  console.log(`   vu chez l’autre après ${Date.now() - t0} ms`); await A.waitForTimeout(900); await photo(B, '26d-tourne'); await A.mouse.up();
+  await aller(A, '#/boutique/tete'); await A.locator('.article').nth(3).click(); await B.locator('.valider', { hasText: 'essaie des habits' }).waitFor(); await B.locator('.porte-liste .bloc').first().waitFor(); await photo(B, '26d-essaie');
+  await aller(A, '#/taches'); await B.locator('.valider', { hasText: `${LUI} est là` }).waitFor();
+  etape('en direct : le personnage qui tourne et l’habit essayé se voient chez l’autre');
+  await aller(A, '#/demande'); await A.getByText('Il est pour la personne').waitFor();
   await aller(B, '#/duo'); await B.locator('.recompense').waitFor(); await photo(B, '40-nous-360');
-  etape('la demande personnelle reste fermée tant qu’on n’a pas gagné la semaine');
-  await aller(A, '#/chemin'); await photo(A, '27-chemin'); await aller(B, '#/chemin'); await photo(B, '28-chemin-360');
+  etape('le bon ultime reste fermé tant qu’on n’a pas gagné la semaine');
+  await aller(A, '#/objectif'); await photo(A, '27-objectif'); await aller(B, '#/objectif'); await photo(B, '28-objectif-360');
   await aller(A, '#/moi'); await photo(A, '29-moi');
   await A.getByRole('button', { name: 'Son allure' }).click(); await A.getByRole('button', { name: 'Cheveux' }).click(); await A.getByRole('button', { name: 'Bouclé' }).click(); await photo(A, '30-allure');
   await A.getByRole('button', { name: 'Garder' }).click(); await A.locator('.message', { hasText: 'allure' }).waitFor();
