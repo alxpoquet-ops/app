@@ -27,6 +27,7 @@ COMBUSTION_INTERVAL = 20 * 60     # au moins 20 min entre deux changements autom
 COMBUSTION_RESERVE = 10           # modifications du jour gardées pour vous, le programme et la puissance
 CONTEXT_STABLE = 30 * 60          # la situation (puissance mini ou non) doit durer 30 min avant de changer l'air
 AUTO_WRITES_PER_DAY = 8           # changements automatiques d'air / granulés au plus par jour
+LOW_KEEP = 20 * 60                # compteur gardé après un redémarrage de l'appli de moins de 20 min
 PURGES_PER_DAY = 2                # décrassages automatiques au plus par jour
 PURGE_RESERVE = 12                # modifications du jour qu'il doit rester pour lancer un décrassage
 PELLET_LOCK = 7 * 86400           # pas de baisse des granulés pendant 7 jours après une extinction du feu
@@ -56,7 +57,11 @@ class Combustion:
         self.pellet_cut_at = saved.get("pellet_cut_at")
         self.last_purge = saved.get("last_purge")
         self.feedback_info = saved.get("feedback")     # {"t", "kind", "text"}
-        self.low_time = 0.0                            # secondes à puissance mini depuis le dernier décrassage
+        # secondes à puissance mini depuis le dernier décrassage ; gardées si l'appli redémarre
+        # (mise à jour, téléphone) pendant que le poêle chauffe
+        low = saved.get("low") or {}
+        self.low_time = float(low.get("time", 0)) if time.time() - low.get("t", 0) < LOW_KEEP else 0.0
+        self.low_saved = time.time()
         self.high_time = 0.0
         self.last_tick = None
         self.purge = None                              # {"until", "power", "prev"}
@@ -80,8 +85,9 @@ class Combustion:
         self.auto.store.save("combustion", {
             "base": self.base, "written": self.written, "pellet_lock_until": self.pellet_lock_until,
             "pellet_cut_at": self.pellet_cut_at, "last_purge": self.last_purge, "feedback": self.feedback_info,
-            "day": self.day,
+            "day": self.day, "low": {"time": self.low_time, "t": time.time()},
         })
+        self.low_saved = time.time()
 
     def _today(self) -> dict:
         today = dt.date.today().isoformat()
@@ -134,6 +140,8 @@ class Combustion:
         if level <= pmin:
             self.low_time += gap
             self.high_time = 0.0
+            if now - self.low_saved >= 300:
+                self._save()
         elif level >= self.purge_power() and not self.purge:
             self.high_time += gap
             if self.high_time >= float(self.eco.get("purge_minutes", 15)) * 60:

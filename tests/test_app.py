@@ -909,3 +909,16 @@ def test_history_fine_and_obsolete_settings(service):
     raw["economy"]["early_stop"] = True
     store.save("settings", raw)
     assert "early_stop" not in store.settings()["economy"]
+
+
+def test_purge_counter_survives_app_restart(service):
+    """Le temps passé à puissance mini n'est pas perdu quand l'appli redémarre (sinon pas de décrassage)."""
+    from poele.combustion import Combustion
+    stove, thermometer, auto, store = service
+    auto.combustion.low_time = 7200
+    auto.combustion._save()
+    assert Combustion(auto).low_time == 7200
+    data = store.load("combustion")
+    data["low"]["t"] -= 3600                      # appli arrêtée depuis 1 h : le poêle a eu le temps de s'éteindre
+    store.save("combustion", data)
+    assert Combustion(auto).low_time == 0

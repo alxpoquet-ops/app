@@ -508,6 +508,19 @@ public class EcoTest {
     }
 
     @Test
+    public void purgeCounterSurvivesAppRestart() throws Exception {
+        Object[] o = combustion(false, 4, 21.2, 1);
+        Automation a = (Automation) o[1];
+        a.combustion.lowTime = 7200;
+        a.combustion.save();
+        assertEquals(7200, new Combustion(a).lowTime, 1e-9);
+        JSONObject data = store.object("combustion");
+        data.getJSONObject("low").put("t", now() - 3600);   // appli arrêtée depuis 1 h
+        store.save("combustion", data);
+        assertEquals(0, new Combustion(a).lowTime, 1e-9);
+    }
+
+    @Test
     public void purgeAfterHoursAtMinPower() throws Exception {
         Object[] o = combustion(false, 4, 21.2, 1);
         Stove s = (Stove) o[0];

@@ -18,8 +18,8 @@ android {
         applicationId 'fr.monpoele'
         minSdk 26
         targetSdk 35
-        versionCode 16
-        versionName '1.10.1'
+        versionCode 17
+        versionName '1.10.2'
     }
 
     // Clé de signature : décrite dans android/keystore.properties (jamais publiée sur GitHub).

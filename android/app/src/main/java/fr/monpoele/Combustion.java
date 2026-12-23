@@ -36,6 +36,8 @@ final class Combustion {
     volatile Double pelletLockUntil, pelletCutAt, lastPurge;
     volatile JSONObject feedbackInfo;
     volatile double lowTime, highTime;
+    volatile double lowSaved;
+    static final double LOW_KEEP = 20 * 60;  // compteur gardé après un redémarrage de l'appli de moins de 20 min
     private Double lastTick;
     volatile JSONObject purge;          // {"until", "power", "prev", "prev_target", "ctx"}
     volatile double lastWrite;
@@ -54,6 +56,10 @@ final class Combustion {
         pelletCutAt = Num.opt(s, "pellet_cut_at");
         lastPurge = Num.opt(s, "last_purge");
         feedbackInfo = s.optJSONObject("feedback");
+        // temps à puissance mini : gardé si l'appli redémarre (mise à jour, téléphone) pendant que le poêle chauffe
+        JSONObject low = s.optJSONObject("low");
+        if (low != null && now() - low.optDouble("t", 0) < LOW_KEEP) lowTime = low.optDouble("time", 0);
+        lowSaved = now();
     }
 
     static double now() {
@@ -74,7 +80,9 @@ final class Combustion {
                 auto.store.save("combustion", new JSONObject().put("base", base).put("written", written)
                     .put("pellet_lock_until", Num.json(pelletLockUntil)).put("pellet_cut_at", Num.json(pelletCutAt))
                     .put("last_purge", Num.json(lastPurge))
-                    .put("feedback", feedbackInfo == null ? JSONObject.NULL : feedbackInfo).put("day", day));
+                    .put("feedback", feedbackInfo == null ? JSONObject.NULL : feedbackInfo).put("day", day)
+                    .put("low", new JSONObject().put("time", lowTime).put("t", now())));
+                lowSaved = now();
             } catch (Exception ignored) {
             }
         }
@@ -195,6 +203,7 @@ final class Combustion {
         if (level <= pmin) {
             lowTime += gap;
             highTime = 0;
+            if (now - lowSaved >= 300) save();
         } else if (level >= purgePower() && purge == null) {
             highTime += gap;
             if (highTime >= eco().optDouble("purge_minutes", 15) * 60) lowTime = 0;  // déjà assez chauffé fort
