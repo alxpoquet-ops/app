@@ -1,0 +1,184 @@
+import { useEffect, useState } from 'preact/hooks';
+import type { Action, Evenement, Humeur, Teinte, Vue } from '../partage/types';
+
+/** Tout ce que l'écran a besoin de savoir, et la liaison avec la maison. */
+export interface Fete { type: 'niveau' | 'palier'; evt: Evenement }
+interface Magasin {
+  jeton: string | null;
+  vue: Vue | null;
+  enLigne: boolean;
+  fetes: Fete[];
+  message: { texte: string; erreur?: boolean; action?: { nom: string; faire: () => void } } | null;
+  slimoji: { humeur: Humeur; de: string } | null;
+  installer: (() => void) | null;
+}
+
+const CLE = 'slimenage.jeton';
+const onglet = crypto.randomUUID();
+const m: Magasin = { jeton: localStorage.getItem(CLE), vue: null, enLigne: true, fetes: [], message: null, slimoji: null, installer: null };
+const abonnes = new Set<() => void>();
+const changer = (p: Partial<Magasin>) => { Object.assign(m, p); abonnes.forEach((f) => f()); };
+
+export function useMagasin(): Magasin {
+  const [, refaire] = useState({});
+  useEffect(() => {
+    const f = () => refaire({});
+    abonnes.add(f);
+    f();
+    return () => { abonnes.delete(f); };
+  }, []);
+  return m;
+}
+
+// ---- Messages en bas d'écran
+let finMessage = 0;
+export function dire(texte: string, plus: { erreur?: boolean; action?: { nom: string; faire: () => void } } = {}) {
+  clearTimeout(finMessage);
+  changer({ message: { texte, ...plus } });
+  finMessage = window.setTimeout(() => changer({ message: null }), plus.action ? 6000 : 3500);
+}
+export const fermerMessage = () => changer({ message: null });
+export const finFete = () => changer({ fetes: m.fetes.slice(1) });
+
+// ---- Échanges
+type Reponse<T> = ({ ok: true } & T) | { ok: false; refus: string };
+export async function api<T = {}>(methode: string, chemin: string, corps?: unknown): Promise<Reponse<T>> {
+  try {
+    const r = await fetch(`/api/${chemin}`, {
+      method: methode,
+      headers: { 'Content-Type': 'application/json', ...(m.jeton ? { Authorization: `Bearer ${m.jeton}` } : {}) },
+      body: corps === undefined ? undefined : JSON.stringify(corps),
+    });
+    const j = (await r.json()) as Reponse<T>;
+    if (r.status === 401 && m.jeton) oublier();
+    return j;
+  } catch {
+    return { ok: false, refus: 'Pas de réseau. Réessaie dans un instant.' };
+  }
+}
+
+function recevoir(vue: Vue, evts: Evenement[]) {
+  // Une réponse lente ne doit pas effacer un état plus récent.
+  if (!m.vue || vue.maintenant >= m.vue.maintenant) changer({ vue });
+  const nom = (id: string) => vue.membres.find((x) => x.id === id)?.nom ?? '';
+  for (const e of evts) {
+    if (e.type === 'niveau' && e.membre === vue.moi) changer({ fetes: [...m.fetes, { type: 'niveau', evt: e }] });
+    if (e.type === 'palier') changer({ fetes: [...m.fetes, { type: 'palier', evt: e }] });
+    if (e.type === 'gain' && e.membre === vue.moi) {
+      const geste = vue.journal.find((x) => x.type === 'tache' && x.membre === vue.moi);
+      dire(e.points ? `+${e.points} pour ${e.texte.toLowerCase()}` : 'Plafond du jour atteint, bravo quand même', {
+        action: geste && { nom: 'Annuler', faire: () => void agir({ type: 'geste.annuler', id: geste.id }) },
+      });
+      navigator.vibrate?.(30);
+    }
+    if (e.type === 'gain' && e.membre !== vue.moi) dire(`${nom(e.membre)} : ${e.texte.toLowerCase()}, +${e.points}`);
+    if (e.type === 'defi') dire('Défi à deux réussi : 15 bulles chacun !');
+    if (e.type === 'slimoji' && e.de !== vue.moi) {
+      changer({ slimoji: { humeur: e.humeur, de: e.de } });
+      navigator.vibrate?.([40, 60, 40]);
+      setTimeout(() => changer({ slimoji: null }), 2600);
+    }
+    if (e.type === 'accord' && e.membre !== vue.moi) dire(`${nom(e.membre)} te demande : ${e.carte.titre}`);
+    if (e.type === 'reponse' && e.membre !== vue.moi) dire(e.oui ? `C’est oui pour ${e.carte.titre} !` : 'Pas cette fois, bulles rendues');
+    if (e.type === 'utilisee' && e.membre !== vue.moi) dire(`${nom(e.membre)} joue « ${e.carte.titre} »`);
+    if (e.type === 'offerte' && e.a === vue.moi) dire(`${nom(e.de)} t’offre « ${e.carte.titre} »`);
+    if (e.type === 'arrivee') dire(`${nom(e.membre)} a rejoint la maison`);
+  }
+}
+
+export async function agir(action: Action): Promise<Evenement[] | null> {
+  const r = await api<{ vue: Vue; evts: Evenement[] }>('POST', 'action', { action, onglet });
+  if (!r.ok) { dire(r.refus, { erreur: true }); return null; }
+  recevoir(r.vue, r.evts);
+  return r.evts;
+}
+export async function faireVoeu(texte: string): Promise<string | null> {
+  const r = await api<{ vue: Vue; id: string }>('POST', 'voeu', { texte });
+  if (!r.ok) { dire(r.refus, { erreur: true }); return null; }
+  recevoir(r.vue, []);
+  return r.id;
+}
+
+// ---- Direct : la prise se ferme quand l'appli passe en arrière-plan (les notifications prennent le relais)
+let prise: WebSocket | null = null;
+let essais = 0;
+let relance = 0;
+export function brancher() {
+  clearTimeout(relance);
+  if (!m.jeton || document.hidden || prise) return;
+  const url = new URL('/api/direct', location.href);
+  url.protocol = url.protocol.replace('http', 'ws');
+  const ws = new WebSocket(url, ['slimenage', m.jeton, onglet]);
+  prise = ws;
+  const pouls = window.setInterval(() => { if (ws.readyState === 1) ws.send('ping'); }, 40_000);
+  ws.onopen = () => { essais = 0; changer({ enLigne: true }); };
+  ws.onmessage = (e) => {
+    if (e.data === 'pong') return;
+    const { vue, evts } = JSON.parse(e.data as string);
+    recevoir(vue, evts);
+  };
+  ws.onclose = () => {
+    clearInterval(pouls);
+    if (prise === ws) prise = null;
+    if (document.hidden || !m.jeton) return;
+    if (++essais > 1) changer({ enLigne: false });
+    // Un jeton révoqué ne se voit pas sur la prise : on demande l'état, qui répond 401.
+    if (essais === 2) void api<{ vue: Vue }>('GET', 'etat').then((r) => r.ok && recevoir(r.vue, []));
+    relance = window.setTimeout(brancher, Math.min(20_000, 600 * 2 ** essais));
+  };
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { const p = prise; prise = null; p?.close(); } else { essais = 0; brancher(); }
+});
+window.addEventListener('online', () => { essais = 0; brancher(); });
+
+// ---- Entrée et sortie
+export function entrer(jeton: string) {
+  localStorage.setItem(CLE, jeton);
+  changer({ jeton, vue: null });
+  void navigator.storage?.persist?.();
+  location.hash = '#/';
+  brancher();
+}
+function oublier() {
+  localStorage.removeItem(CLE);
+  const p = prise; prise = null; p?.close();
+  changer({ jeton: null, vue: null });
+}
+export const creerMaison = (nom: string, teinte: Teinte) => api<{ jeton: string }>('POST', 'maison', { nom, teinte });
+
+// ---- Installation et notifications
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  const invite = e as Event & { prompt: () => Promise<unknown> };
+  changer({ installer: () => { void invite.prompt(); changer({ installer: null }); } });
+});
+export const notificationsPossibles = () => 'Notification' in window && 'PushManager' in window && 'serviceWorker' in navigator;
+export async function activerNotifications(): Promise<boolean> {
+  if ((await Notification.requestPermission()) !== 'granted') {
+    dire('Les notifications sont bloquées dans les réglages d’Android.', { erreur: true });
+    return false;
+  }
+  const c = await api<{ cle: string }>('GET', 'push');
+  if (!c.ok) { dire(c.refus, { erreur: true }); return false; }
+  try {
+    const sw = await navigator.serviceWorker.ready;
+    const abo = (await sw.pushManager.getSubscription()) ?? (await sw.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: c.cle }));
+    const r = await api('POST', 'push', { abonnement: abo.toJSON(), actif: true });
+    if (!r.ok) { dire(r.refus, { erreur: true }); return false; }
+    dire('Notifications activées');
+    return true;
+  } catch {
+    dire('Ce téléphone a refusé l’abonnement aux notifications.', { erreur: true });
+    return false;
+  }
+}
+export async function couperNotifications() {
+  const abo = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+  if (abo) { await api('POST', 'push', { abonnement: abo.toJSON(), actif: false }); await abo.unsubscribe(); }
+  dire('Notifications coupées');
+}
+export async function notificationsActives() {
+  if (!notificationsPossibles() || Notification.permission !== 'granted') return false;
+  return !!(await (await navigator.serviceWorker.ready).pushManager.getSubscription());
+}

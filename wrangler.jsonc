@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "slimenage",
+  "main": "src/serveur/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "MAISON", "class_name": "Maison" },
+      { "name": "REGISTRE", "class_name": "Registre" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Maison", "Registre"] }],
+  "vars": {
+    // Nombre de maisons autorisées. 1 = personne d'autre que vous ne peut s'inscrire.
+    "MAISONS_MAX": "1",
+    "MODELE_IA": "claude-opus-5-6"
+  },
+  "observability": { "enabled": true }
+}
