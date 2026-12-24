@@ -47,10 +47,8 @@ Etape 'Premier jour' {
   Exiger ((Devant) -eq 'Tanière') 'Tanière n''est pas devant'
 }
 Etape 'Chercher en tapant' {
-  Taper 'char'
-  Attendre 'la recherche' { Element 'Chercher sur internet : char' 'Button' } | Out-Null
-  Taper 'act'
-  Start-Sleep 1
+  # La fenêtre « wsl » de la machine peut prendre les lettres à la place de Tanière : on les retape alors, comme une personne.
+  Attendre 'la recherche' { Taper '{ESC}'; Taper 'char'; Taper 'act'; Start-Sleep 1; Element 'Chercher sur internet : charact' 'Button' } 60 | Out-Null
   Photo 'recherche'
   Taper '{ENTER}'
   # Sa fenêtre peut venir bien après : si l'on revient avant elle, elle passe par-dessus Tanière.
@@ -221,8 +219,9 @@ Etape 'Fichiers et photos' {
   Exiger (-not (Element 'Fermer la photo' 'Button')) 'le double-clic a ouvert le dossier, puis une photo'
 }
 Etape 'Glisser, jeter, annuler' {
-  $photos = [Environment]::GetFolderPath('MyPictures')
-  $ici = "$photos\Essai 1.jpg"; $la = "$photos\Vacances\Essai 1.jpg"
+  # Pas « $photos » : c'est déjà, à une majuscule près, le dossier où l'essai range ses captures.
+  $images = [Environment]::GetFolderPath('MyPictures')
+  $ici = "$images\Essai 1.jpg"; $la = "$images\Vacances\Essai 1.jpg"
   Cliquer 'Fichiers'
   Cliquer 'Photos'
   Glisser 'Essai 1.jpg' 'Vacances' 'glisser'
@@ -276,6 +275,18 @@ Etape 'Dossier partagé' {
   Attendre 'la copie' { Test-Path ([Environment]::GetFolderPath('MyDocuments') + '\bonjour.txt') } | Out-Null
   Photo 'copie'
 }
+Etape 'Calendrier et notifications' {
+  Cliquer 'Date et calendrier'
+  Attendre 'le mois' { Element 'Notifications' 'Button' } | Out-Null
+  Photo 'calendrier'
+  Cliquer 'Notifications'
+  Start-Sleep 2
+  "      Après « Notifications », devant : $(Devant)" | Out-Host
+  Photo 'notifications'
+  Touche 0x1B; Start-Sleep 1
+  Revenir
+  Exiger (-not (Element 'Notifications' 'Button')) 'le calendrier est resté ouvert'
+}
 Etape 'Alléger' {
   Cliquer 'Alléger'; Start-Sleep 1; Photo 'alleger-allumage'
   Cliquer 'En ce moment'; Attendre 'la liste' { Element 'Laissés tranquilles' } | Out-Null; Start-Sleep 1; Photo 'alleger-moment'
@@ -325,10 +336,10 @@ Etape 'Légèreté' {
   "      Devant : $(Poids) Mo, $([math]::Round($p.CPU - $avant, 2)) s de processeur en 20 s"
   # Le pire cas : des photos regardées juste avant de lancer un jeu.
   Cliquer 'Fichiers'; Start-Sleep 3; Cliquer 'Essai 1.jpg'; Start-Sleep 1; Taper '{ESC}'; Cliquer 'Accueil'
-  $photos = Poids
+  $charge = Poids
   Start-Process notepad; Start-Sleep 8
   $p.Refresh(); $avant = $p.CPU; Start-Sleep 30; $p.Refresh()
-  "      Après des photos : $photos Mo"
+  "      Après des photos : $charge Mo"
   "      Derrière : $(Poids) Mo ($([int]($p.PrivateMemorySize64/1MB)) réservés, $($p.Threads.Count) fils), $([math]::Round($p.CPU - $avant, 2)) s de processeur en 30 s"
   Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process
   Exiger ($p.PrivateMemorySize64 -lt 200MB) 'trop lourde'

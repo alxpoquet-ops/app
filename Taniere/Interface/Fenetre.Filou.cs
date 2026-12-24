@@ -323,6 +323,7 @@ namespace Taniere.Interface
             {
                 case "place": Actualiser(); if (ouverts.Any(o => o.Fenetres.Count > 0)) FaireDeLaPlace(null, 0); else Annoncer("Rien à fermer"); break;
                 case "chercher": Rechercher(""); break;
+                case "calendrier": MontrerCalendrier(); break;
                 case "ajouterjeu": Ajouter(true); break;
                 case "ajouteroutil": Ajouter(false); break;
                 case "installer": ProposerInstallation(); break;

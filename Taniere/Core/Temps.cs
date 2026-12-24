@@ -11,6 +11,24 @@ namespace Taniere.Core
 
         public static string Jour(DateTime d) => d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
+        /// <summary>« Vendredi 1er janvier 2027 ».</summary>
+        public static string EnToutesLettres(DateTime d) => Majuscule(d.ToString("dddd ", Fr) + (d.Day == 1 ? "1er" : d.Day.ToString()) + d.ToString(" MMMM yyyy", Fr));
+
+        /// <summary>« Janvier 2027 ».</summary>
+        public static string NomDuMois(DateTime d) => Majuscule(d.ToString("MMMM yyyy", Fr));
+
+        private static string Majuscule(string t) => char.ToUpper(t[0], Fr) + t.Substring(1);
+
+        /// <summary>Les jours à montrer pour ce mois, par semaines entières, du lundi au dimanche.</summary>
+        public static List<DateTime> Semaines(DateTime mois)
+        {
+            var d = new DateTime(mois.Year, mois.Month, 1);
+            var fin = d.AddMonths(1);
+            var r = new List<DateTime>();
+            for (d = d.AddDays(-(((int)d.DayOfWeek + 6) % 7)); d < fin || r.Count % 7 != 0; d = d.AddDays(1)) r.Add(d);
+            return r;
+        }
+
         public static string Duree(long secondes) =>
             secondes < 60 ? "" : secondes < 3600 ? secondes / 60 + " min de jeu" : secondes / 3600 + " h de jeu";
 
@@ -30,7 +48,7 @@ namespace Taniere.Core
         {
             var a = Duree(e.TempsSecondes);
             var b = Derniere(e.DernierJeu, maintenant);
-            return a.Length > 0 && b.Length > 0 ? a + " · " + b : a + (b.Length > 0 ? char.ToUpper(b[0], Fr) + b.Substring(1) : "");
+            return a.Length > 0 && b.Length > 0 ? a + " · " + b : a + (b.Length > 0 ? Majuscule(b) : "");
         }
     }
 

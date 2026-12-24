@@ -290,12 +290,17 @@ namespace Taniere.Interface
                 Petit(Reseau.Internet ? "wifi" : "sanswifi", Reseau.Internet ? "Internet : connecté" : "Internet : coupé", () => Vers(Logiciels.PageReseau), Reseau.Internet ? null : Alerte));
             if (Batterie.Lire(out var pile, out var branche))
             {
-                var b = Rangee(9, Pile(pile, branche), Texte(pile + " %", 17, Demi));
-                AutomationProperties.SetName(b, "Batterie : " + pile + " %" + (branche ? ", branché" : ""));
-                droite.Children.Add(Place(b, 10, 0, 6));
+                var b = Bouton(Rangee(9, Pile(pile, branche), Texte(pile + " %", 17, Demi)), Rien, 24, () => Vers("ms-settings:powersleep"), "Batterie : " + pile + " %" + (branche ? ", branché" : ""));
+                b.Height = 48;
+                b.Padding = new Thickness(8, 0, 8, 0);
+                droite.Children.Add(b);
             }
             droite.Children.Add(memoire);
-            droite.Children.Add(Place(Texte(DateTime.Now.ToString("HH:mm"), 19, Demi), 8, 0, 16));
+            var heure = Bouton(Texte(DateTime.Now.ToString("HH:mm"), 19, Demi), Rien, 24, MontrerCalendrier, "Date et calendrier");
+            heure.Height = 48;
+            heure.Padding = new Thickness(12, 0, 12, 0);
+            heure.ToolTip = Temps.EnToutesLettres(DateTime.Now);
+            droite.Children.Add(heure);
             // Deux bandeaux blancs : les onglets restent lisibles quelle que soit l'image du jeu derrière.
             haut.Children.Clear();
             haut.Children.Add(Place(Colonnes("a * a", new Plaque { Rayon = 32, Child = Place(Rangee(2, Pages.Select(Onglet).ToArray<UIElement>()), 7, 7, 7, 7) }, new Border(),

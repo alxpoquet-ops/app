@@ -448,7 +448,9 @@ namespace Taniere.Systeme
         }
 
         private static List<AppInstallee> Exemple() =>
-            new[] { "Ankama Launcher", "Bloc-notes", "Calculatrice", "Capture d’écran", "Discord", "Google Chrome", "League of Legends", "Minecraft Launcher", "Paint", "Petit Planet", "Spotify", "Steam", "VLC media player" }
-                .Select(n => new AppInstallee { Nom = n, Cible = "app:" + n }).ToList();
+            new[] { "Ankama Launcher", "Bloc-notes", "Calculatrice", "Capture d’écran", "Discord", "Google Chrome", "Minecraft Launcher", "Paint", "Spotify", "Steam", "VLC media player" }
+                .Select(n => new AppInstallee { Nom = n, Cible = "app:" + n })
+                .Concat(new[] { "League of Legends", "Petit Planet", "Rocket League", "Stardew Valley", "Terraria" }.Select(n => new AppInstallee { Nom = n, Cible = "app:" + n, Boutique = true }))
+                .OrderBy(a => a.Nom, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 }

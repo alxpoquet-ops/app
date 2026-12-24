@@ -124,6 +124,8 @@ namespace Taniere.Core
                 "C’est dans les comptes de Windows, « Options de connexion ». Ne donne jamais un mot de passe ici : je n’en ai pas besoin.", "windows:compte"),
             F("L’heure est fausse", "+heure +date +horloge +fuseau fausse regler",
                 "Dans les réglages de l’heure, allume « Régler l’heure automatiquement ».", "windows:heure"),
+            F("Quel jour sommes-nous ?", "+calendrier +date +jour +aujourd +mois +semaine sommes voir",
+                "Clique sur l’heure, en haut à droite : la date, le mois entier, et les notifications de Windows.", "faire:calendrier"),
             F("Le clavier écrit de travers", "+clavier +qwerty +azerty +touches +lettres +langue ecrit",
                 "Appuie sur Windows + Espace : le clavier est sûrement passé en anglais. Choisis « Français ».", "windows:clavier"),
             F("La souris est trop lente ou trop rapide", "!souris +curseur +pave +tactile +touchpad vitesse lente rapide",

@@ -37,7 +37,7 @@ namespace Taniere.Core
             G("windows:micro", "Autoriser le micro", "son"),
             G("faire:place", "Faire de la place", "plume"), G("faire:chercher", "Chercher", "loupe"), G("faire:ajouterjeu", "Ajouter un jeu", "plus"), G("faire:ajouteroutil", "Ajouter un outil", "plus"),
             G("faire:installer", "Installer une appli", "telecharger"), G("faire:bureau", "Aller au bureau de Windows", "ecran"), G("faire:gestionnaire", "Gestionnaire des tâches", "activite"),
-            G("faire:nuit", "Changer jour ou nuit", "lune"), G("faire:eteindre", "Éteindre le PC", "arret"), G("faire:redemarrer", "Redémarrer le PC", "tourner"), G("faire:claude", "En parler avec Claude", "bulle"), G("faire:capture", "Capturer l’écran", "appareil")
+            G("faire:nuit", "Changer jour ou nuit", "lune"), G("faire:calendrier", "Voir le calendrier", "horloge"), G("faire:eteindre", "Éteindre le PC", "arret"), G("faire:redemarrer", "Redémarrer le PC", "tourner"), G("faire:claude", "En parler avec Claude", "bulle"), G("faire:capture", "Capturer l’écran", "appareil")
         };
 
         private static Geste G(string code, string nom, string icone) => new Geste { Code = code, Nom = nom, Icone = icone };

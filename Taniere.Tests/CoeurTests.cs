@@ -398,6 +398,26 @@ public class CoeurTests
     }
 
     [Fact]
+    public void Le_mois_se_montre_par_semaines_entieres()
+    {
+        Assert.Equal("Jeudi 24 décembre 2026", Temps.EnToutesLettres(new DateTime(2026, 12, 24, 10, 50, 0)));
+        Assert.Equal("Vendredi 1er janvier 2027", Temps.EnToutesLettres(new DateTime(2027, 1, 1)));
+        Assert.Equal("Août 2027", Temps.NomDuMois(new DateTime(2027, 8, 15)));
+        var decembre = Temps.Semaines(new DateTime(2026, 12, 24));
+        Assert.Equal(35, decembre.Count);
+        Assert.Equal(new DateTime(2026, 11, 30), decembre[0]);
+        Assert.Equal(new DateTime(2027, 1, 3), decembre[34]);
+        // Un mois qui commence un lundi et finit un dimanche, puis un mois à cheval sur six semaines.
+        Assert.Equal(28, Temps.Semaines(new DateTime(2027, 2, 1)).Count);
+        Assert.Equal(42, Temps.Semaines(new DateTime(2026, 8, 31)).Count);
+        for (var m = new DateTime(2024, 1, 31); m.Year < 2030; m = m.AddMonths(1))
+        {
+            var s = Temps.Semaines(m);
+            Assert.True(s.Count % 7 == 0 && s[0].DayOfWeek == DayOfWeek.Monday && s.Count(d => d.Month == m.Month) == DateTime.DaysInMonth(m.Year, m.Month), m.ToString());
+        }
+    }
+
+    [Fact]
     public void Une_mise_en_veille_ne_compte_pas_comme_du_jeu()
     {
         var c = new Compteur();
@@ -697,6 +717,10 @@ public class CoeurTests
     [InlineData("ça chauffe", "Le PC chauffe ou fait du bruit")]
     [InlineData("comment retrouver le bureau windows", "Retrouver le Windows habituel")]
     [InlineData("j'ai un virus", "L’antivirus")]
+    [InlineData("quel jour on est aujourd'hui", "Quel jour sommes-nous ?")]
+    [InlineData("ouvrir le calendrier du mois", "Quel jour sommes-nous ?")]
+    [InlineData("mise à jour de windows", "Les mises à jour")]
+    [InlineData("l'heure du pc est fausse", "L’heure est fausse")]
     [InlineData("le clavier est en qwerty", "Le clavier écrit de travers")]
     [InlineData("comment faire une capture d'écran", "Faire une capture d’écran")]
     [InlineData("brancher la télé en hdmi", "Brancher une télé ou un deuxième écran")]

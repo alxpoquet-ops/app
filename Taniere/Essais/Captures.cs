@@ -78,6 +78,7 @@ namespace Taniere.Essais
                 Cliquer(p);
                 if (f.PageActuelle != p) throw new InvalidOperationException("Le clic ne mène pas à " + p);
             }
+            Cliquer("Date et calendrier"); Photo("calendrier"); Cliquer("Mois d’après"); Cliquer("Fermer");
             Cliquer("Minecraft");
             if (Chercher("Jouer à Minecraft") == null) throw new InvalidOperationException("Le clic ne choisit pas Minecraft");
             Cliquer("Ajouter un jeu"); Photo("ajouter-jeu"); Cliquer("Annuler");

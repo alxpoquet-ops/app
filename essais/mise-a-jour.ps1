@@ -91,6 +91,10 @@ function Rallumer {
   $sessions = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\SessionInfo'
   $marques = @(Get-ChildItem $sessions -Recurse -ErrorAction SilentlyContinue | Where-Object PSChildName -like '*HasBeenRun')
   $marques | Remove-Item -Recurse
+  # Personne n'a jamais ouvert cette machine : Windows y poserait ses questions du premier jour, et attendrait la réponse avant tout le reste.
+  $questions = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE'
+  New-Item $questions -Force | Out-Null
+  Set-ItemProperty $questions DisablePrivacyExperience 1 -Type DWord
   Start-Process userinit.exe
   $bureau = Attendre 'le bureau de Windows' { Get-Process explorer -ErrorAction SilentlyContinue | Select-Object -First 1 } 60
   try { $t = Attendre 'Tanière, ouverte par Windows' { Get-Process Taniere -ErrorAction SilentlyContinue | Select-Object -First 1 } 90 }
