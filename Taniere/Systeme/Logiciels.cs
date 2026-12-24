@@ -254,11 +254,15 @@ namespace Taniere.Systeme
         }
 
         /// <summary>Windows pose lui-même sa question de confirmation.</summary>
-        public static void EnAdministrateur(AppInstallee a)
+        public static void EnAdministrateur(AppInstallee a) =>
+            EnAdministrateur(a.Programme.Length > 0 ? a.Programme : a.Cible.StartsWith("app:") ? "shell:AppsFolder\\" + a.Cible.Substring(4) : a.Cible.Substring(a.Cible.IndexOf(':') + 1));
+
+        public static void EnAdministrateur(string programme) => Demander(programme, "runas");
+        public static void Imprimer(string fichier) => Demander(fichier, "print");
+
+        private static void Demander(string quoi, string verbe)
         {
-            var i = a.Cible.IndexOf(':');
-            var quoi = a.Programme.Length > 0 ? a.Programme : a.Cible.StartsWith("app:") ? "shell:AppsFolder\\" + a.Cible.Substring(4) : a.Cible.Substring(i + 1);
-            using (Process.Start(new ProcessStartInfo(quoi) { UseShellExecute = true, Verb = "runas" })) { }
+            using (Process.Start(new ProcessStartInfo(quoi) { UseShellExecute = true, Verb = verbe })) { }
         }
 
         private static string Navigateur(string nom)

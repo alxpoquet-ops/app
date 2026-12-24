@@ -72,6 +72,7 @@ namespace Taniere.Interface
             racine.Children.Add(cadreAnnonce);
             Content = racine;
 
+            SourceInitialized += (_, __) => HwndSource.FromHwnd(Poignee).AddHook(Entendre);
             SizeChanged += (_, __) => Agrandir();
             // Tanière ne travaille que lorsqu'on la regarde.
             Activated += (_, __) => { repos.Stop(); Actualiser(); horloge.Start(); manette.Chercher(); if (PageActuelle == "Fichiers") Relire(); };
@@ -79,11 +80,16 @@ namespace Taniere.Interface
             repos.Tick += (_, __) => { repos.Stop(); RendreLaMemoire(); };
             horloge.Tick += (_, __) => { Actualiser(); manette.Chercher(); };
             finAnnonce.Tick += (_, __) => Taire();
-            PreviewMouseDown += (_, __) => SetValue(AuxTouches, false);
+            PreviewMouseDown += (_, e) =>
+            {
+                SetValue(AuxTouches, false);
+                if (e.ChangedButton == MouseButton.XButton1) { e.Handled = true; Retour(); } // le bouton « précédent » de la souris
+            };
             PreviewKeyDown += (_, e) =>
             {
                 if (e.Key == Key.Tab || e.Key == Key.Enter || e.Key == Key.Space || (e.Key >= Key.Left && e.Key <= Key.Down)) SetValue(AuxTouches, true);
                 if (photo != null && (e.Key == Key.Left || e.Key == Key.Right)) { TournerPage(e.Key == Key.Left ? -1 : 1); e.Handled = true; }
+                else if (Raccourci(e.Key == Key.System ? e.SystemKey : e.Key, Keyboard.Modifiers)) e.Handled = true;
             };
             KeyDown += (_, e) => { if (e.Key == Key.Escape) Retour(); };
             // Taper une lettre suffit pour chercher, comme dans le menu Démarrer.
@@ -91,7 +97,13 @@ namespace Taniere.Interface
             {
                 if (questions.Children.Count > 0 || photo != null || Keyboard.FocusedElement is TextBox || e.Text.Length != 1 || !char.IsLetterOrDigit(e.Text[0])) return;
                 e.Handled = true;
-                Rechercher(e.Text);
+                if ((PageActuelle == "Fichiers" || PageActuelle == "Applis") && PremierChamp(page) is TextBox champ)
+                {
+                    champ.Focus();
+                    champ.AppendText(e.Text);
+                    champ.CaretIndex = champ.Text.Length;
+                }
+                else Rechercher(e.Text);
             };
             AppliquerTaille();
         }
@@ -212,6 +224,7 @@ namespace Taniere.Interface
             page.UpdateLayout();
             // Sans rien de choisi au clavier, la fenêtre garde la main pour entendre les touches.
             if (string.IsNullOrEmpty(repere) || !(Retrouver(page, repere)?.Focus() ?? false)) Focus();
+            else if (Keyboard.FocusedElement is TextBox t) t.CaretIndex = t.Text.Length; // on était en train d'écrire
         }
 
         public static ButtonBase Retrouver(DependencyObject o, string nom)
@@ -314,6 +327,44 @@ namespace Taniere.Interface
         // ---- Clavier et manette
 
         /// <summary>Échap, ou B sur la manette : ferme ce qui est devant, sinon revient en arrière.</summary>
+        /// <summary>Les raccourcis habituels de Windows, plus Ctrl + 1 à 6 pour les pages. Rend vrai si la touche a servi.</summary>
+        private bool Raccourci(Key k, ModifierKeys m)
+        {
+            if (k == Key.F1 && m == ModifierKeys.None) { MontrerAssistant(); return true; }
+            if (m == ModifierKeys.Alt && (k == Key.Left || (k == Key.Up && PageActuelle == "Fichiers"))) { Retour(); return true; }
+            if (questions.Children.Count > 0 || photo != null) return false;
+            if (m == ModifierKeys.Control && k >= Key.D1 && k < Key.D1 + Pages.Length) { Aller(Pages[k - Key.D1]); return true; }
+            if (m == ModifierKeys.Control && (k == Key.F || k == Key.E))
+            {
+                if (PageActuelle != "Accueil" && PremierChamp(page) is TextBox champ) { champ.Focus(); champ.SelectAll(); } else Rechercher("");
+                return true;
+            }
+            if (k == Key.F5 && m == ModifierKeys.None) { if (PageActuelle == "Fichiers") Naviguer(ici); else Aller(PageActuelle); return true; }
+            // Dans un champ, Ctrl + C ou Suppr parlent du texte.
+            return PageActuelle == "Fichiers" && !(Keyboard.FocusedElement is TextBox) && RaccourciFichiers(k, m);
+        }
+
+        private static TextBox PremierChamp(DependencyObject o)
+        {
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++)
+            {
+                var e = VisualTreeHelper.GetChild(o, i);
+                var t = e as TextBox ?? PremierChamp(e);
+                if (t != null) return t;
+            }
+            return null;
+        }
+
+        /// <summary>Windows prévient toutes les fenêtres quand une clé ou un disque arrive ou s'en va.</summary>
+        private IntPtr Entendre(IntPtr h, int message, IntPtr quoi, IntPtr details, ref bool traite)
+        {
+            const int Appareil = 0x219, Arrive = 0x8000, Parti = 0x8004, UnDisque = 2;
+            if (message != Appareil || (quoi.ToInt64() != Arrive && quoi.ToInt64() != Parti) || details == IntPtr.Zero || System.Runtime.InteropServices.Marshal.ReadInt32(details, 4) != UnDisque) return IntPtr.Zero;
+            if (quoi.ToInt64() == Arrive && IsActive) Annoncer("Clé ou disque branché : il est dans Fichiers");
+            if (PageActuelle == "Fichiers" && IsActive) LireDisques();
+            return IntPtr.Zero;
+        }
+
         private void Retour()
         {
             if (photo != null) FermerPhoto();

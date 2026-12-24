@@ -332,7 +332,7 @@ namespace Taniere.Essais
                 var avant = Stockage.Corbeille();
                 Exiger(Dossiers.Supprimer(IntPtr.Zero, new[] { Path.Combine(ici, "note.txt") }).Result && !File.Exists(Path.Combine(ici, "note.txt")), "suppression");
                 Exiger(Stockage.Corbeille() > avant, "pas dans la corbeille");
-                var l = Dossiers.Lire(ici, false).Result;
+                var l = Dossiers.Lire(ici, Tri.Nom).Result;
                 Exiger(l.Count == 2 && l[0].EstDossier && l[1].Genre == Genre.Photo && l[1].Octets > 0, string.Join(", ", l.Select(e => e.Nom)));
                 Exiger(Logiciels.Miniature(l[1].Chemin, 256, Genre.Photo, () => true).Result != null, "pas de vignette");
                 Exiger(((BitmapSource)Logiciels.Photo(l[1].Chemin, 1920).Result).PixelWidth == 64, "photo agrandie pour rien");
@@ -364,7 +364,7 @@ namespace Taniere.Essais
             {
                 Exiger(Dossiers.Connecter(IntPtr.Zero, partage + @"\Été").Result == 0, "connexion");
                 Exiger(Dossiers.Copier(IntPtr.Zero, new[] { Path.Combine(la, "chat.png") }, partage).Result, "copie");
-                var l = Dossiers.Lire(partage, true).Result;
+                var l = Dossiers.Lire(partage, Tri.Date).Result;
                 Exiger(l.Any(e => e.Nom == "chat.png") && l.Any(e => e.Nom == "bonjour.txt"), string.Join(", ", l.Select(e => e.Nom)));
                 Exiger(Logiciels.Miniature(Path.Combine(partage, "chat.png"), 256, Genre.Photo, () => true).Result != null, "pas de vignette");
                 Exiger(Dossiers.Renommer(IntPtr.Zero, Path.Combine(partage, "chat.png"), "chien.png").Result, "nom");
@@ -374,14 +374,14 @@ namespace Taniere.Essais
             Essai("Un NAS éteint", () =>
             {
                 var t = Stopwatch.StartNew();
-                try { Dossiers.Lire(@"\\10.255.255.1\photos", false).GetAwaiter().GetResult(); }
+                try { Dossiers.Lire(@"\\10.255.255.1\photos", Tri.Nom).GetAwaiter().GetResult(); }
                 catch (Exception e) when (e is TimeoutException || e is IOException) { Exiger(t.ElapsedMilliseconds < 15000, "trop long : " + t.ElapsedMilliseconds + " ms"); return e.GetType().Name + " en " + t.ElapsedMilliseconds + " ms"; }
                 throw new InvalidOperationException("il a répondu !");
             });
             Essai("Endroits et disques", () =>
             {
                 var h = Dossiers.Habituels(new Reglages());
-                Exiger(h.Count == 6 && h.All(e => Directory.Exists(e.Chemin)), string.Join(", ", h.Select(e => e.Nom + " " + e.Chemin)));
+                Exiger(h.Count >= 6 && h.All(e => Directory.Exists(e.Chemin)), string.Join(", ", h.Select(e => e.Nom + " " + e.Chemin)));
                 return string.Join(", ", h.Select(e => e.Nom)) + " ; " + string.Join(", ", Dossiers.Disques().Result.Select(e => e.Nom));
             });
         }

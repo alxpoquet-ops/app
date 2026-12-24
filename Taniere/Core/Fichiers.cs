@@ -15,6 +15,8 @@ namespace Taniere.Core
         public Genre Genre;
         public long Octets;
         public DateTime Date;
+        /// <summary>Le dossier où il se trouve (résultat d'une recherche) ou d'où il vient (corbeille). Vide dans un dossier ordinaire.</summary>
+        public string Ou = "";
         public bool EstDossier => Genre == Genre.Dossier;
         /// <summary>Sans l'extension, sauf pour un programme : « facture.pdf.exe » doit se voir.</summary>
         public string NomCourt => EstDossier || Genre == Genre.Programme || Genre == Genre.Autre ? Nom : Path.GetFileNameWithoutExtension(Nom);
@@ -43,12 +45,34 @@ namespace Taniere.Core
         public static bool ACacher(string nom, FileAttributes a) =>
             (a & (FileAttributes.Hidden | FileAttributes.System)) != 0 || nom.StartsWith(".") || nom.StartsWith("~$") || Caches.Contains(nom);
 
-        /// <summary>Les dossiers d'abord, par nom ; puis les fichiers, du plus récent au plus ancien ou par nom.</summary>
-        public static List<Element> Ranger(IEnumerable<Element> tout, bool parDate)
+        public static List<Element> Ranger(IEnumerable<Element> tout, bool parDate) => Ranger(tout, parDate ? Tri.Date : Tri.Nom);
+
+        /// <summary>Les dossiers d'abord, par nom ; puis les fichiers : par nom, du plus récent au plus ancien, du plus gros au plus petit, ou par genre.</summary>
+        public static List<Element> Ranger(IEnumerable<Element> tout, Tri tri)
         {
             var noms = Comparer<string>.Create(ComparerNoms);
             var e = tout.OrderBy(x => x.EstDossier ? 0 : 1);
-            return (parDate ? e.ThenByDescending(x => x.EstDossier ? DateTime.MaxValue : x.Date).ThenBy(x => x.Nom, noms) : e.ThenBy(x => x.Nom, noms)).ToList();
+            if (tri == Tri.Date) e = e.ThenByDescending(x => x.EstDossier ? DateTime.MaxValue : x.Date);
+            else if (tri == Tri.Taille) e = e.ThenByDescending(x => x.Octets);
+            else if (tri == Tri.Genre) e = e.ThenBy(x => (int)x.Genre).ThenBy(x => Path.GetExtension(x.Nom), StringComparer.OrdinalIgnoreCase);
+            return e.ThenBy(x => x.Nom, noms).ToList();
+        }
+
+        /// <summary>« Photo », « Document PDF », « Fichier XYZ » : ce que c'est, en un mot.</summary>
+        public static string Sorte(Element e)
+        {
+            var fin = Path.GetExtension(e.Nom).TrimStart('.').ToUpperInvariant();
+            switch (e.Genre)
+            {
+                case Genre.Dossier: return "Dossier";
+                case Genre.Photo: return "Photo";
+                case Genre.Video: return "Vidéo";
+                case Genre.Musique: return "Musique";
+                case Genre.Programme: return fin == "LNK" || fin == "URL" ? "Raccourci" : "Programme";
+                case Genre.Document: return "Document " + fin;
+                case Genre.Archive: return "Archive " + fin;
+                default: return fin.Length > 0 && fin.Length < 6 ? "Fichier " + fin : "Fichier";
+            }
         }
 
         /// <summary>« photo 2 » avant « photo 10 », sans tenir compte des accents ni des majuscules.</summary>
@@ -83,12 +107,15 @@ namespace Taniere.Core
         /// <summary>« 3 Mo · 12 mai », la date sans l'année quand c'est cette année.</summary>
         public static string Detail(Element e, DateTime maintenant)
         {
-            if (e.EstDossier) return "Dossier";
-            if (e.Genre == Genre.Programme) return "Programme";
-            var d = e.Date.Date == maintenant.Date ? "aujourd’hui" : e.Date.Date == maintenant.Date.AddDays(-1) ? "hier"
-                : (e.Date.Day == 1 ? "1er" : e.Date.Day.ToString()) + e.Date.ToString(e.Date.Year == maintenant.Year ? " MMM" : " MMM yyyy", Fr);
-            return (e.Octets < 1000 << 10 ? (e.Octets + 1023) / 1024 + " Ko" : Memoire.Taille(e.Octets)) + " · " + d;
+            // Une chose trouvée ailleurs : c'est où elle est qui compte.
+            if (e.Ou.Length > 0) return Path.GetFileName(e.Ou.TrimEnd('\\')) is string ou && ou.Length > 0 ? "Dans " + ou : e.Ou;
+            return e.EstDossier ? "Dossier" : e.Genre == Genre.Programme ? "Programme" : Poids(e.Octets) + " · " + Quand(e.Date, maintenant);
         }
+
+        public static string Poids(long octets) => octets < 1000 << 10 ? (octets + 1023) / 1024 + " Ko" : Memoire.Taille(octets);
+
+        public static string Quand(DateTime d, DateTime maintenant) => d.Date == maintenant.Date ? "aujourd’hui" : d.Date == maintenant.Date.AddDays(-1) ? "hier"
+            : (d.Day == 1 ? "1er" : d.Day.ToString()) + d.ToString(d.Year == maintenant.Year ? " MMM" : " MMM yyyy", Fr);
 
         /// <summary>Rend ce qui ne va pas dans un nom choisi à la main, ou null s'il est bon.</summary>
         public static string Refus(string nom)
@@ -102,6 +129,31 @@ namespace Taniere.Core
             if (base0 == "CON" || base0 == "PRN" || base0 == "AUX" || base0 == "NUL" || (base0.Length == 4 && (base0.StartsWith("COM") || base0.StartsWith("LPT")) && char.IsDigit(base0[3]))) return "Windows garde ce nom pour lui";
             return null;
         }
+
+        /// <summary>« photo.jpg » est déjà pris : « photo (2).jpg », puis « photo (3).jpg »…</summary>
+        public static string NomLibre(string nom, Func<string, bool> pris)
+        {
+            if (!pris(nom)) return nom;
+            var fin = Path.GetExtension(nom);
+            var debut = nom.Substring(0, nom.Length - fin.Length);
+            for (var i = 2; ; i++) if (!pris(debut + " (" + i + ")" + fin)) return debut + " (" + i + ")" + fin;
+        }
+
+        /// <summary>Le chemin parcouru depuis l'endroit choisi, sans le dossier affiché : Documents, puis Factures…</summary>
+        public static List<KeyValuePair<string, string>> Miettes(string nomEndroit, string endroit, string ici)
+        {
+            var l = new List<KeyValuePair<string, string>>();
+            for (var p = ici; !Contient(p, endroit) && Contient(endroit, p);)
+            {
+                p = Path.GetDirectoryName(p.TrimEnd('\\')) ?? endroit;
+                l.Insert(0, new KeyValuePair<string, string>(Contient(p, endroit) ? nomEndroit : Path.GetFileName(p.TrimEnd('\\')), p));
+            }
+            return l;
+        }
+
+        /// <summary>L'endroit de la colonne de gauche qui contient ce dossier, le plus précis d'abord. Null s'il n'y en a pas.</summary>
+        public static Endroit LePlusProche(IEnumerable<Endroit> endroits, string chemin) =>
+            endroits.Where(e => !Endroit.EstSpecial(e.Chemin) && Contient(e.Chemin, chemin)).OrderByDescending(e => e.Chemin.TrimEnd('\\').Length).FirstOrDefault();
 
         /// <summary>Vrai si « dedans » est ce dossier ou se trouve à l'intérieur : on ne copie pas un dossier dans lui-même.</summary>
         public static bool Contient(string dossier, string dedans)
@@ -117,7 +169,8 @@ namespace Taniere.Core
         /// </summary>
         public static string Adresse(string texte)
         {
-            var t = (texte ?? "").Trim().Trim('"').Replace('/', '\\');
+            // « %appdata% » marche aussi, comme dans l'Explorateur.
+            var t = Environment.ExpandEnvironmentVariables((texte ?? "").Trim().Trim('"')).Replace('/', '\\');
             if (t.StartsWith("smb:", StringComparison.OrdinalIgnoreCase)) t = t.Substring(4);
             if (t.Length == 0 || t.IndexOfAny("*?\"<>|".ToCharArray()) >= 0 || t.Any(char.IsControl)) return null;
             if (t.Length >= 2 && char.IsLetter(t[0]) && t[1] == ':')
@@ -130,6 +183,45 @@ namespace Taniere.Core
         public static bool EstReseau(string chemin) => chemin.StartsWith("\\\\") && !chemin.StartsWith("\\\\?\\");
     }
 
+    public enum Tri { Nom, Date, Taille, Genre }
+
+    /// <summary>
+    /// Ce que Windows note pour chaque chose jetée : un petit fichier « $I… » avec sa taille, sa date et d'où elle vient.
+    /// Le contenu est juste à côté, sous le même nom avec « $R… ».
+    /// </summary>
+    public static class Corbeille
+    {
+        /// <summary>Rend null si le fichier n'est pas une de ces notes.</summary>
+        public static Element Lire(string note, byte[] contenu, bool dossier)
+        {
+            const int Entete = 24;
+            if (contenu == null || contenu.Length < Entete + 4) return null;
+            var version = BitConverter.ToInt64(contenu, 0);
+            if (version != 1 && version != 2) return null;
+            // Depuis Windows 10, la longueur du chemin est écrite devant lui. Avant, il occupait toujours 260 lettres.
+            var debut = version == 2 ? Entete + 4 : Entete;
+            var lettres = version == 2 ? BitConverter.ToInt32(contenu, Entete) : 260;
+            if (lettres < 1 || lettres > 32768) return null;
+            var origine = System.Text.Encoding.Unicode.GetString(contenu, debut, Math.Min(lettres * 2, (contenu.Length - debut) / 2 * 2)).Split('\0')[0];
+            var nom = origine.Split('\\').Last();
+            if (nom.Length == 0 || origine.Length <= nom.Length) return null;
+            DateTime quand;
+            try { quand = DateTime.FromFileTime(BitConverter.ToInt64(contenu, 16)); }
+            catch (ArgumentOutOfRangeException) { return null; }
+            return new Element { Nom = nom, Ou = origine.Substring(0, origine.Length - nom.Length - 1), Chemin = Contenu(note), Octets = BitConverter.ToInt64(contenu, 8), Date = quand, Genre = dossier ? Genre.Dossier : Fichiers.GenreDe(nom) };
+        }
+
+        /// <summary>« C:\$Recycle.Bin\S-1\$IABC.txt » est la note de « …\$RABC.txt », et l'inverse.</summary>
+        public static string Contenu(string note) => Changer(note, "$I", "$R");
+        public static string Note(string contenu) => Changer(contenu, "$R", "$I");
+
+        private static string Changer(string chemin, string avant, string apres)
+        {
+            var i = chemin.LastIndexOf('\\') + 1;
+            return chemin.Substring(i).StartsWith(avant, StringComparison.OrdinalIgnoreCase) ? chemin.Substring(0, i) + apres + chemin.Substring(i + 2) : chemin;
+        }
+    }
+
     /// <summary>Un gros bouton de la page Fichiers : Photos, une clé USB, ou un dossier du NAS.</summary>
     [System.Runtime.Serialization.DataContract]
     public sealed class Endroit
@@ -140,5 +232,18 @@ namespace Taniere.Core
         /// <summary>Les photos se rangent par date, les papiers par nom.</summary>
         public bool ParDate { get; set; }
         public bool Ajoute { get; set; }
+        /// <summary>La place d'un disque, 0 si on ne la connaît pas.</summary>
+        public long Total { get; set; }
+        public long Libre { get; set; }
+        /// <summary>Une clé qu'il vaut mieux « retirer » avant de la débrancher.</summary>
+        public bool Amovible { get; set; }
+        /// <summary>Le disque où Windows est installé.</summary>
+        public bool Principal { get; set; }
+
+        /// <summary>Les endroits qui ne sont pas des dossiers.</summary>
+        public const string CePc = "pc:", LaCorbeille = "corbeille:", Recents = "recents:";
+        /// <summary>Un disque ouvert depuis « Ce PC » : revenir en arrière y ramène.</summary>
+        public bool DuPc { get; set; }
+        public static bool EstSpecial(string chemin) => chemin == CePc || chemin == LaCorbeille || chemin == Recents;
     }
 }

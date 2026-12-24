@@ -104,6 +104,12 @@ namespace Taniere.Essais
             Cliquer("Ajouter un endroit"); Photo("fichiers-ajouter"); Cliquer("Annuler");
             Cliquer("Coucher de soleil.jpg"); Photo("photo"); Cliquer("Photo suivante"); Passer(20); Cliquer("Fermer la photo");
             Cliquer("Documents"); Photo("fichiers-documents");
+            f.ActionsSurLePremier(); Photo("fichiers-clic-droit"); Cliquer("Propriétés"); Passer(20); Photo("fichiers-proprietes"); Cliquer("Fermer");
+            f.ActionsSurLePremier(); Cliquer("Couper"); Photo("fichiers-coller"); Cliquer("Annuler");
+            r.FichiersEnListe = true; Cliquer("Documents"); Photo("fichiers-liste"); r.FichiersEnListe = false;
+            Cliquer("Ce PC"); Photo("fichiers-ce-pc");
+            Cliquer("Récents"); Passer(40); Photo("fichiers-recents");
+            Cliquer("Corbeille"); Passer(40); Photo("fichiers-corbeille");
             Cliquer("Le Grenier"); Photo("grenier");
             Cliquer("Chez Mamie"); Passer(60); Photo("grenier-absent");
 

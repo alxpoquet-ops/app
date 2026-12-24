@@ -41,6 +41,9 @@ namespace Taniere.Interface
             { "ecran", "M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10a1 1 0 0 1 1 -1zM12 17v3.500M8.500 20.500h7" },
             { "cle", "M8 10h8v9a2 2 0 0 1 -2 2h-4a2 2 0 0 1 -2 -2zM9.500 10V4h5v6M11.400 7h.01M12.700 7h.01" },
             { "disque", "M4 6h16v12H4zM4 13.500h16M16.500 15.800h.01M7 15.800h4" },
+            { "nuage", "M7 18.500h10a4 4 0 0 0 .800 -7.900A6 6 0 0 0 6.300 9.700A4.450 4.450 0 0 0 7 18.500z" },
+            { "lien", "M10 14a4 4 0 0 0 5.700 0l3.300 -3.300a4 4 0 0 0 -5.700 -5.700l-1 1M14 10a4 4 0 0 0 -5.700 0L5 13.300A4 4 0 0 0 10.700 19l1 -1" },
+            { "epingle", "M9 4h6l-1 6l3.500 3v2h-11v-2l3.500 -3zM12 15v5.500" },
             { "grenier", "M3 11.500L12 4l9 7.500M5.500 9.800V20h13V9.800M5.500 15h13M12 12.300h.01M12 17.500h.01" },
             { "crayon", "M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.500 7l3.500 3.500" },
             { "coche", "M5 12.500l4.500 4.500L19 7.500" },
@@ -88,11 +91,23 @@ namespace Taniere.Interface
             return lus[nom] = g;
         }
 
-        public static FrameworkElement Creer(string nom, double taille, Brush couleur, double trait = 2)
+        public static FrameworkElement Creer(string nom, double taille, Brush couleur, double trait = 2) => new Trait(Lire(nom), Plume(couleur, trait), taille);
+
+        private static Pen Plume(Brush couleur, double trait)
         {
             var p = new Pen(couleur, trait) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
             p.Freeze();
-            return new Trait(Lire(nom), p, taille);
+            return p;
+        }
+
+        /// <summary>Le même dessin, posé directement dans celui d'un autre.</summary>
+        public static void Tracer(DrawingContext d, string nom, Rect ou, Brush couleur, double trait)
+        {
+            var t = new MatrixTransform(ou.Width / 24, 0, 0, ou.Height / 24, ou.X, ou.Y);
+            t.Freeze();
+            d.PushTransform(t);
+            d.DrawGeometry(null, Plume(couleur, trait), Lire(nom));
+            d.Pop();
         }
     }
 }

@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
@@ -17,13 +17,12 @@ using static Taniere.Interface.Style;
 namespace Taniere.Interface
 {
     /// <summary>
-    /// Les fichiers, en grand : ceux du PC, des clés USB et des dossiers du NAS. Rien ne tourne quand la page est fermée,
-    /// et seules les vignettes visibles sont lues.
+    /// Les fichiers, en grand : ceux du PC, des clés USB et des dossiers du NAS. Tout ce que fait l'Explorateur y est,
+    /// mais rien ne tourne quand la page est fermée, et seules les vignettes visibles sont lues.
     /// </summary>
     internal sealed partial class Fenetre
     {
-        private const double LargeurCarreau = 172, HauteurImage = 112, EcartCarreau = 12, LargeurLieux = 264;
-        private static double HauteurCarreau => HauteurImage + 21 + Math.Round(61 * Math.Max(1, Echelle));
+        private const double EcartCarreau = 12, LargeurLieux = 252, MargeFichiers = 44;
 
         private Endroit endroit;
         private string ici;
@@ -31,18 +30,28 @@ namespace Taniere.Interface
         private List<Endroit> disques = new List<Endroit>();
         private string souci;
         /// <summary>« lu » : le dossier affiché a déjà répondu. « lecture » : il fait attendre.</summary>
-        private bool lu, lecture, parDate, enChoix, motDePasse;
+        private bool lu, lecture, enChoix, motDePasse;
+        private Tri tri;
         private readonly HashSet<string> choix = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private int demande;
         private double hauteurFichiers, hauteurLieux;
         /// <summary>Le fichier à remettre sous les doigts après un retour en arrière.</summary>
         private string repereFichier;
+        /// <summary>Le contenu du dossier et la barre du bas, refaits sans toucher au reste de la page.</summary>
+        private Border zoneFichiers, barreFichiers;
 
-        private static string IconeDe(Genre g) =>
-            g == Genre.Dossier ? "dossier" : g == Genre.Photo ? "photo" : g == Genre.Video ? "video" : g == Genre.Musique ? "note" :
-            g == Genre.Document ? "papier" : g == Genre.Archive ? "archive" : g == Genre.Programme ? "grille" : "papier";
+        private string cherche = "";
+        private CancellationTokenSource arretRecherche;
+        private bool enRecherche;
 
-        // ---- Lire un dossier
+        private static readonly Endroit CePcEntier = new Endroit { Nom = "Ce PC", Icone = "ecran", Chemin = Endroit.CePc };
+        private static readonly Endroit LesRecents = new Endroit { Nom = "Récents", Icone = "horloge", Chemin = Endroit.Recents };
+        private static readonly Endroit LaCorbeille = new Endroit { Nom = "Corbeille", Icone = "corbeille", Chemin = Endroit.LaCorbeille };
+
+        private bool Special => Endroit.EstSpecial(ici);
+        private bool ToutEnHaut => endroit == null || Special || Fichiers.Contient(ici, endroit.Chemin);
+
+        // ---- Aller et venir
 
         /// <summary>Relit le dossier affiché : un fichier a pu arriver pendant qu'on regardait ailleurs.</summary>
         private void Relire()
@@ -51,16 +60,16 @@ namespace Taniere.Interface
             {
                 endroit = Dossiers.Habituels(Reglages).First();
                 ici = endroit.Chemin;
-                parDate = endroit.ParDate;
+                tri = endroit.ParDate ? Tri.Date : Tri.Nom;
             }
             LireDisques();
-            _ = Lire(!lu);
+            if (cherche.Length == 0) _ = Lire(!lu);
         }
 
         private async void LireDisques()
         {
             var lus = await Dossiers.Disques();
-            string Resume(IEnumerable<Endroit> l) => string.Join("|", l.Select(e => e.Nom + e.Chemin));
+            string Resume(IEnumerable<Endroit> l) => string.Join("|", l.Select(e => e.Nom + e.Chemin + (ici == Endroit.CePc ? (e.Libre >> 24).ToString() : "")));
             if (Resume(lus) == Resume(disques)) return;
             disques = lus;
             if (PageActuelle == "Fichiers") DessinerPage();
@@ -69,8 +78,25 @@ namespace Taniere.Interface
         public void Entrer(Endroit e)
         {
             endroit = e;
-            parDate = e.ParDate;
+            tri = e.ParDate ? Tri.Date : Tri.Nom;
             Naviguer(e.Chemin);
+        }
+
+        /// <summary>Ouvre n'importe quel dossier, en le rattachant à l'endroit de la colonne de gauche qui le contient.</summary>
+        private void AllerDans(string chemin, string repere = null)
+        {
+            var e = Fichiers.LePlusProche(Dossiers.Habituels(Reglages).Concat(disques), chemin);
+            if (e == null)
+            {
+                var racine = Path.GetPathRoot(chemin);
+                e = new Endroit { Nom = Path.GetFileName(racine.TrimEnd('\\')), Icone = "grenier", Chemin = racine };
+                if (e.Nom.Length == 0) e.Nom = racine;
+            }
+            endroit = e;
+            tri = e.ParDate ? Tri.Date : Tri.Nom;
+            repereFichier = repere;
+            if (PageActuelle != "Fichiers") { ici = chemin; Aller("Fichiers"); }
+            Naviguer(chemin);
         }
 
         private void Naviguer(string chemin)
@@ -82,13 +108,23 @@ namespace Taniere.Interface
             souci = null;
             lu = false;
             hauteurFichiers = 0;
+            cherche = "";
+            arretRecherche?.Cancel();
+            enRecherche = false;
             _ = Lire(true);
         }
 
         private async Task Lire(bool neuf)
         {
             var n = ++demande;
-            var tache = Dossiers.Lire(ici, parDate);
+            if (ici == Endroit.CePc)
+            {
+                lu = true;
+                lecture = false;
+                if (neuf && PageActuelle == "Fichiers") DessinerPage();
+                return;
+            }
+            var tache = Dossiers.Lire(ici, tri, Reglages.FichiersCaches);
             // Un dossier de ce PC répond tout de suite : inutile de faire clignoter un message d'attente.
             if (neuf && await Task.WhenAny(tache, Task.Delay(150)) != tache)
             {
@@ -106,7 +142,7 @@ namespace Taniere.Interface
                 lu = true;
                 choix.IntersectWith(lus.Select(e => e.Chemin));
             }
-            catch (Exception e) when (e is TimeoutException || e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException || e is System.Security.SecurityException)
+            catch (Exception e) when (e is TimeoutException || Dossiers.Refuse(e))
             {
                 if (n != demande) return;
                 elements = new List<Element>();
@@ -125,7 +161,7 @@ namespace Taniere.Interface
             var numero = e.HResult & 0xFFFF;
             motDePasse = Fichiers.EstReseau(ici) && (e is UnauthorizedAccessException || new[] { MotDePasseFaux, AccesRefuse, SessionRefusee, CompteInconnu, DejaAutreCompte, SansInvite }.Contains(numero));
             souci = motDePasse ? "« " + endroit.Nom + " » demande un mot de passe."
-                : Dossiers.EstReseau(ici) ? "« " + endroit.Nom + " » ne répond pas. L’appareil est peut-être éteint, ou tu n’es pas à la maison."
+                : !Special && Dossiers.EstReseau(ici) ? "« " + endroit.Nom + " » ne répond pas. L’appareil est peut-être éteint, ou tu n’es pas à la maison."
                 : e is UnauthorizedAccessException ? "Windows garde ce dossier pour lui."
                 : "Ce dossier n’est plus là. La clé ou le disque a peut-être été débranché.";
             Journal.Noter("Dossier illisible : " + ici, e);
@@ -139,14 +175,75 @@ namespace Taniere.Interface
             else if (code != Annule) { Journal.Noter("Connexion à " + ici + " refusée : " + code); Annoncer("La connexion n’a pas marché"); }
         }
 
-        /// <summary>Remonte d'un dossier, sans sortir de l'endroit choisi. Rend faux tout en haut.</summary>
+        /// <summary>Un pas en arrière : le choix, la recherche, puis le dossier du dessus. Rend faux tout en haut.</summary>
         private bool Remonter()
         {
             if (enChoix) { FinirChoix(); return true; }
-            if (endroit == null || Fichiers.Contient(ici, endroit.Chemin)) return false;
-            repereFichier = Path.GetFileName(ici.TrimEnd('\\'));
-            Naviguer(Path.GetDirectoryName(ici.TrimEnd('\\')) ?? endroit.Chemin);
+            if (cherche.Length > 0) { Naviguer(ici); return true; }
+            if (endroit == null) return false;
+            if (!ToutEnHaut)
+            {
+                repereFichier = Path.GetFileName(ici.TrimEnd('\\'));
+                Naviguer(Path.GetDirectoryName(ici.TrimEnd('\\')) ?? endroit.Chemin);
+                return true;
+            }
+            if (!endroit.Principal) return false;
+            Entrer(CePcEntier);
             return true;
+        }
+
+        // ---- Chercher dans le dossier et tout ce qu'il contient
+
+        private async void Fouiller(string texte)
+        {
+            arretRecherche?.Cancel();
+            texte = texte.Trim();
+            if (texte.Length < 2)
+            {
+                if (cherche.Length == 0) return;
+                cherche = "";
+                enRecherche = false;
+                elements = new List<Element>();
+                lu = false;
+                await Lire(false);
+                MontrerElements();
+                return;
+            }
+            var arret = arretRecherche = new CancellationTokenSource();
+            var n = ++demande;
+            cherche = texte;
+            enRecherche = true;
+            souci = null;
+            enChoix = false;
+            choix.Clear();
+            hauteurFichiers = 0;
+            void Recevoir(List<Element> l)
+            {
+                if (n != demande || arret.IsCancellationRequested) return;
+                elements = Fichiers.Ranger(l, tri);
+                MontrerElements();
+            }
+            elements = elements.Where(e => Recherche.DansLeNom(e.Nom, texte)).ToList();
+            MontrerElements();
+            List<Element> tous;
+            // Les récents et la corbeille sont des listes : il n'y a rien dedans à parcourir.
+            if (ici == Endroit.Recents || ici == Endroit.LaCorbeille) tous = (await Dossiers.Lire(ici, tri)).Where(e => Recherche.DansLeNom(e.Nom, texte)).ToList();
+            else tous = await Dossiers.Chercher(ici == Endroit.CePc ? Dossiers.Habituels(Reglages).Where(e => !e.Ajoute).Concat(disques.OrderBy(d => d.Principal ? 1 : 0)).Select(e => e.Chemin) : new[] { ici },
+                texte, Reglages.FichiersCaches, arret.Token, l => Dispatcher.BeginInvoke(new Action(() => Recevoir(l))));
+            if (n != demande || arret.IsCancellationRequested) return;
+            enRecherche = false;
+            Recevoir(tous);
+        }
+
+        /// <summary>Cherche des fichiers sur tout le PC, depuis la loupe de n'importe quelle page.</summary>
+        private void ChercherDesFichiers(string texte)
+        {
+            endroit = CePcEntier;
+            ici = Endroit.CePc;
+            lu = true;
+            cherche = texte;
+            Aller("Fichiers");
+            Fouiller(texte);
         }
 
         // ---- Dessiner
@@ -157,60 +254,120 @@ namespace Taniere.Interface
             var lieux = new StackPanel();
             void Lieu(Endroit e)
             {
-                var actif = endroit != null && e.Chemin == endroit.Chemin;
+                var actif = endroit != null && (e.Chemin == endroit.Chemin || e == CePcEntier && endroit.Principal);
                 var encre = actif ? Blanc : Encre;
-                var b = Bouton(Colonnes("44 *", Aligne(Icones.Creer(e.Icone, 26, encre)), Texte(e.Nom, 18, Demi, encre)), actif ? Bleu : Panneau, 16, () => Entrer(e), e.Nom);
-                b.Height = 54;
+                var b = Bouton(Colonnes("42 *", Aligne(Icones.Creer(e.Icone, 25, encre)), Texte(e.Nom, 17.5, Demi, encre)), actif ? Bleu : Rien, 17, () => Entrer(e), e.Nom);
+                b.Height = 50;
                 b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-                b.Padding = new Thickness(16, 0, 12, 0);
+                b.Padding = new Thickness(15, 0, 10, 0);
                 if (e.Ajoute) b.MouseRightButtonUp += (_, x) => { x.Handled = true; ModifierEndroit(e); };
-                lieux.Children.Add(Place(b, 4, 4, 6, 4));
+                if (e.Amovible) b.MouseRightButtonUp += (_, x) => { x.Handled = true; RetirerCle(e); };
+                lieux.Children.Add(Place(b, 4, 2, 6, 2));
             }
-            foreach (var e in Dossiers.Habituels(Reglages).Concat(disques)) Lieu(e);
-            var plus = Bouton(Colonnes("44 *", Aligne(Icones.Creer("plus", 24, Doux)), Texte("Ajouter un endroit", 17, Demi, Doux)), Rien, 12, () => ModifierEndroit(null), "Ajouter un endroit");
-            plus.Height = 54;
+            Lieu(CePcEntier);
+            Lieu(LesRecents);
+            foreach (var e in Dossiers.Habituels(Reglages).Concat(disques.Where(d => !d.Principal))) Lieu(e);
+            Lieu(LaCorbeille);
+            var plus = Bouton(Colonnes("42 *", Aligne(Icones.Creer("plus", 23, Doux)), Texte("Ajouter un endroit", 16.5, Demi, Doux)), Rien, 17, () => ModifierEndroit(null), "Ajouter un endroit");
+            plus.Height = 50;
             plus.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-            plus.Padding = new Thickness(16, 0, 12, 0);
-            lieux.Children.Add(Place(plus, 4, 4, 6, 4));
+            plus.Padding = new Thickness(15, 0, 10, 0);
+            lieux.Children.Add(Place(plus, 4, 2, 6, 6));
 
             var droite = new DockPanel();
-            var tete = Entete();
+            var tete = EnTeteFichiers();
             DockPanel.SetDock(tete, Dock.Top);
             droite.Children.Add(tete);
-            if (enChoix)
-            {
-                var bas = BarreChoix();
-                DockPanel.SetDock(bas, Dock.Bottom);
-                droite.Children.Add(bas);
-            }
-            droite.Children.Add(souci != null ? Probleme() : elements.Count > 0 ? Grille() : Message(lu ? "Ce dossier est vide." : lecture ? "Je regarde…" : ""));
-            return Place(Colonnes(LargeurLieux + " 22 *", Defilante(lieux, hauteurLieux, x => hauteurLieux = x), new Border(), droite), 48, 96, 36, 20);
+            DockPanel.SetDock(barreFichiers = new Border { Child = Barre() }, Dock.Bottom);
+            droite.Children.Add(barreFichiers);
+            droite.Children.Add(zoneFichiers = new Border { Child = Contenu() });
+            var colonne = new Plaque { Child = Place(Defilante(lieux, hauteurLieux, x => hauteurLieux = x), 4, 8, 2, 8), VerticalAlignment = VerticalAlignment.Top };
+            return Place(Colonnes(LargeurLieux + " 20 *", colonne, new Border(), droite), MargeFichiers, 98, 32, 16);
         }
 
         private static FrameworkElement Aligne(FrameworkElement e) { e.HorizontalAlignment = HorizontalAlignment.Left; return e; }
-        private static FrameworkElement Message(string t) => Place(Paragraphe(t, 20), 8, 24);
 
-        private FrameworkElement Entete()
+        private void MontrerElements()
+        {
+            if (PageActuelle == "Fichiers" && zoneFichiers != null) zoneFichiers.Child = Contenu();
+        }
+
+        private FrameworkElement Contenu()
+        {
+            if (souci != null) return Probleme();
+            if (cherche.Length == 0 && ici == Endroit.CePc) return CePcEnGrand();
+            if (elements.Count > 0) return Reglages.FichiersEnListe || ici == Endroit.LaCorbeille ? Liste() : Grille();
+            return Place(Paragraphe(cherche.Length > 0 ? enRecherche ? "Je cherche « " + cherche + " »…" : "Rien ne s’appelle « " + cherche + " » ici."
+                : !lu ? lecture ? "Je regarde…" : "" : ici == Endroit.LaCorbeille ? "La corbeille est vide." : ici == Endroit.Recents ? "Rien d’ouvert récemment." : "Ce dossier est vide.", 20), 8, 24);
+        }
+
+        private FrameworkElement EnTeteFichiers()
         {
             if (endroit == null) return new Border();
-            var enHaut = Fichiers.Contient(ici, endroit.Chemin);
-            var nom = enHaut ? endroit.Nom : Path.GetFileName(ici.TrimEnd('\\'));
-            var titre = Colonne(0, Texte(nom, 34, Gras));
-            if (!enHaut)
+            var titre = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            // Le chemin parcouru : chaque nom ramène dans son dossier.
+            if (!ToutEnHaut || endroit.Principal)
             {
-                var suite = Path.GetDirectoryName(ici.TrimEnd('\\')).Substring(Math.Min(endroit.Chemin.TrimEnd('\\').Length, Path.GetDirectoryName(ici.TrimEnd('\\')).Length)).Trim('\\').Replace("\\", " › ");
-                titre.Children.Insert(0, Texte(endroit.Nom + (suite.Length > 0 ? " › " + suite : ""), 15, Normal, Doux));
+                var miettes = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-8, 0, 0, -2) };
+                void Miette(string nom, Action clic)
+                {
+                    var b = Bouton(Texte(nom + "  ›", 15, Demi, Doux), Rien, 9, clic, "Aller dans " + nom);
+                    b.Height = 25;
+                    b.Padding = new Thickness(8, 0, 6, 0);
+                    b.Focusable = false;
+                    miettes.Children.Add(b);
+                }
+                if (endroit.Principal) Miette("Ce PC", () => Entrer(CePcEntier));
+                foreach (var m in ToutEnHaut ? new List<KeyValuePair<string, string>>() : Fichiers.Miettes(endroit.Nom, endroit.Chemin, ici))
+                    Miette(m.Key, () => { repereFichier = null; Naviguer(m.Value); });
+                titre.Children.Add(new ScrollViewer { Content = miettes, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false });
             }
-            titre.VerticalAlignment = VerticalAlignment.Center;
-            var retour = UneFois(Bouton(Icones.Creer("retour", 28, Encre), Panneau, 12, () => Remonter(), "Revenir au dossier d’avant"));
-            retour.Width = retour.Height = 54;
+            titre.Children.Add(Texte(ToutEnHaut ? endroit.Nom : Path.GetFileName(ici.TrimEnd('\\')), 31, Gras));
+
+            Button Rond(string icone, string nom, Action clic)
+            {
+                var b = Bouton(Icones.Creer(icone, 27, Encre, 2.3), Panneau, 18, clic, nom);
+                b.Width = 58;
+                b.Height = 56;
+                b.ToolTip = nom;
+                return b;
+            }
+            var retour = UneFois(Rond("retour", "Revenir au dossier d’avant", () => Remonter()));
             retour.Margin = new Thickness(0, 0, 18, 0);
-            retour.Visibility = enHaut ? Visibility.Collapsed : Visibility.Visible;
-            var choisir = BoutonTexte("Choisir", false, () => { enChoix = true; DessinerPage(); }, 54);
-            choisir.Visibility = enChoix || elements.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-            var plus = Bouton(Icones.Creer("points", 28, Encre, 3.4), Panneau, 12, AutresActions, "Autres actions");
-            plus.Width = plus.Height = 54;
-            return new Border { Height = 66, Child = Colonnes("a * a", retour, titre, Rangee(12, choisir, plus)), Margin = new Thickness(6, 0, 22, 12) };
+            retour.Visibility = ToutEnHaut && !endroit.Principal && cherche.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+            var droite = new StackPanel { Orientation = Orientation.Horizontal };
+            void Ajouter(FrameworkElement e) => droite.Children.Add(Place(e, 10));
+            var cadre = Champ(ici == Endroit.CePc ? "Chercher partout" : "Chercher ici", out var champ, 54);
+            cadre.Width = 224;
+            champ.Text = cherche;
+            AutomationProperties.SetName(champ, "Chercher un fichier");
+            var pause = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+            pause.Tick += (_, __) => { pause.Stop(); if (AdresseTapee(champ.Text) == null) Fouiller(champ.Text); };
+            champ.TextChanged += (_, __) => { pause.Stop(); pause.Start(); };
+            champ.Unloaded += (_, __) => pause.Stop();
+            champ.PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key == Key.Down && PremierBouton(zoneFichiers) is Button b) { e.Handled = true; b.Focus(); }
+                if (e.Key != Key.Enter) return;
+                e.Handled = true;
+                pause.Stop();
+                var a = AdresseTapee(champ.Text);
+                if (a == null) Fouiller(champ.Text); else AllerDans(a);
+            };
+            Ajouter(cadre);
+            if (endroit.Amovible) Ajouter(BoutonTexte("Retirer la clé", false, () => RetirerCle(endroit), 56));
+            if (ici == Endroit.LaCorbeille && elements.Count > 0) Ajouter(BoutonTexte("Vider", false, ViderLaCorbeille, 56));
+            if (ici != Endroit.CePc && elements.Count > 0) Ajouter(BoutonTexte(enChoix ? "Tout choisir" : "Choisir", false, enChoix ? (Action)ToutChoisir : () => { enChoix = true; DessinerPage(); }, 56));
+            if (!Special) Ajouter(Rond("points", "Autres actions", AutresActions));
+            return new Border { Height = 66, Child = Colonnes("a * a", retour, titre, droite), Margin = new Thickness(6, 0, 16, 12) };
+        }
+
+        /// <summary>« C:\Jeux », « \\grenier\photos » ou « %appdata% », tapé comme dans l'Explorateur.</summary>
+        private static string AdresseTapee(string t)
+        {
+            t = t.Trim();
+            return t.StartsWith("\\\\") || t.StartsWith("%") || (t.Length > 1 && t[1] == ':') ? Fichiers.Adresse(t) : null;
         }
 
         private FrameworkElement Probleme()
@@ -224,377 +381,108 @@ namespace Taniere.Interface
             return Place(Colonne(22, t, boutons), 8, 24);
         }
 
+        /// <summary>Tous les disques avec leur place, comme « Ce PC » dans l'Explorateur.</summary>
+        private FrameworkElement CePcEnGrand()
+        {
+            var c = new StackPanel();
+            void Deux(List<FrameworkElement> l)
+            {
+                for (var i = 0; i < l.Count; i += 2) c.Children.Add(Place(Egales(16, l[i], i + 1 < l.Count ? l[i + 1] : new Border()), 4, 0, 12, 14));
+            }
+            Deux(disques.Select(CarteDisque).ToList());
+            c.Children.Add(Place(Texte("Aller vite à", 20, Gras), 8, 10, 0, 12));
+            Deux(new List<FrameworkElement>
+            {
+                LienIllustre("telecharger", 0, "Téléchargements récents", "Ce qui vient d’internet", () => Entrer(Dossiers.Habituels(Reglages).First(e => e.Nom == "Téléchargements"))),
+                LienIllustre("horloge", 2, "Fichiers récents", "Ce que tu as ouvert en dernier", () => Entrer(LesRecents)),
+                LienIllustre("corbeille", 5, "La corbeille", "Retrouver ce qui a été jeté", () => Entrer(LaCorbeille)),
+                LienIllustre("grenier", 3, "Un dossier de la maison", "Un NAS ou un autre PC", () => ModifierEndroit(null))
+            });
+            return Defilante(c);
+        }
+
+        private FrameworkElement CarteDisque(Endroit d)
+        {
+            var plein = d.Total > 0 ? 1 - (double)d.Libre / d.Total : 0;
+            var i = Icones.Creer(d.Icone, 34, Encre, 1.8);
+            i.HorizontalAlignment = HorizontalAlignment.Center;
+            var carre = new Border { Width = 66, Height = 66, CornerRadius = new CornerRadius(20), Background = Palette(d.Amovible ? 2 : 0)[1], Child = i, HorizontalAlignment = HorizontalAlignment.Left };
+            var textes = Colonne(8, Texte(d.Nom, 19.5, Demi), Jauge(plein, 10, Leger, plein > .9 ? Alerte : Bleu),
+                Texte(d.Total > 0 ? "Il reste " + Memoire.Taille(d.Libre) + " sur " + Memoire.Taille(d.Total) : "", 15.5, Normal, plein > .9 ? Alerte : Doux));
+            textes.VerticalAlignment = VerticalAlignment.Center;
+            var b = Bouton(Colonnes("84 *", carre, textes), Panneau, 24, () => Entrer(d), d.Nom);
+            b.Height = 124;
+            b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            b.Padding = new Thickness(18, 0, 20, 0);
+            if (d.Amovible) b.MouseRightButtonUp += (_, x) => { x.Handled = true; RetirerCle(d); };
+            return UneFois(b);
+        }
+
+        private double LargeurListe
+        {
+            get
+            {
+                // La fenêtre est agrandie d'un bloc : on compte en largeur d'avant l'agrandissement.
+                var echelle = racine.LayoutTransform is ScaleTransform s ? s.ScaleX : 1;
+                return Math.Max(LargeurMin, ActualWidth / echelle) - MargeFichiers - LargeurLieux - 20 - 32 - 24;
+            }
+        }
+
         private FrameworkElement Grille()
         {
-            // La fenêtre est agrandie d'un bloc : on compte en largeur d'avant l'agrandissement.
-            var echelle = racine.LayoutTransform is ScaleTransform s ? s.ScaleX : 1;
-            var place = Math.Max(LargeurMin, ActualWidth / echelle) - 48 - LargeurLieux - 22 - 36 - 30;
-            var n = Math.Max(2, (int)((place + EcartCarreau) / (LargeurCarreau + EcartCarreau)));
+            var n = Math.Max(2, (int)((LargeurListe + EcartCarreau) / (TuileFichier.Largeur + EcartCarreau)));
             var rangees = new List<Func<FrameworkElement>>();
             for (var i = 0; i < elements.Count; i += n)
             {
                 var debut = i;
                 rangees.Add(() =>
                 {
-                    var r = new StackPanel { Orientation = Orientation.Horizontal, Height = HauteurCarreau + EcartCarreau };
-                    foreach (var e in elements.Skip(debut).Take(n)) r.Children.Add(Place(Carreau(e), 6, 6, 6, 6));
+                    var r = new StackPanel { Orientation = Orientation.Horizontal, Height = TuileFichier.Hauteur + EcartCarreau };
+                    foreach (var e in elements.Skip(debut).Take(n)) r.Children.Add(Place(Carreau(e, false), 6, 4, 6, 8));
                     return r;
                 });
             }
+            return ListeAuBonEndroit(rangees, TuileFichier.Hauteur + EcartCarreau, n);
+        }
+
+        private FrameworkElement Liste() =>
+            ListeAuBonEndroit(elements.Select(e => (Func<FrameworkElement>)(() => Place(Carreau(e, true), 6, 3, 16, 3))).ToList(), TuileFichier.HauteurLigne + 6, 1);
+
+        private FrameworkElement ListeAuBonEndroit(List<Func<FrameworkElement>> rangees, double hauteur, int parRangee)
+        {
+            var nom = repereFichier;
+            repereFichier = null;
+            if (nom != null) hauteurFichiers = Math.Max(0, elements.FindIndex(e => e.Nom == nom) / parRangee - 1) * hauteur;
             var liste = Virtuelle(rangees, hauteurFichiers, x => hauteurFichiers = x);
-            if (repereFichier != null)
-            {
-                var r = elements.FindIndex(e => e.Nom == repereFichier) / n;
-                var nom = repereFichier;
-                repereFichier = null;
-                hauteurFichiers = Math.Max(0, r - 1) * (HauteurCarreau + EcartCarreau);
-                liste = Virtuelle(rangees, hauteurFichiers, x => hauteurFichiers = x);
-                liste.Loaded += (_, __) => { if ((bool)GetValue(AuxTouches)) Retrouver(liste, nom)?.Focus(); };
-            }
+            if (nom != null) liste.Loaded += (_, __) => { if ((bool)GetValue(AuxTouches)) Retrouver(liste, nom)?.Focus(); };
             return liste;
         }
 
-        private Button Carreau(Element f)
+        private Button Carreau(Element f, bool ligne)
         {
+            var b = new TuileFichier(f, ligne) { ToolTip = f.Ou.Length > 0 ? f.Nom + "\n" + f.Ou : f.Nom };
             var choisi = choix.Contains(f.Chemin);
-            var cadre = new Border { Height = HauteurImage, CornerRadius = new CornerRadius(12, 12, 0, 0), Background = f.EstDossier ? Rien : Interface.Style.Ligne };
-            var icone = Icones.Creer(IconeDe(f.Genre), f.EstDossier ? 84 : 48, f.EstDossier ? Bleu : Doux, f.EstDossier ? 1.3 : 1.6);
-            icone.HorizontalAlignment = HorizontalAlignment.Center;
-            icone.VerticalAlignment = VerticalAlignment.Center;
-            var haut = new Grid();
-            haut.Children.Add(cadre);
-            haut.Children.Add(icone);
-            if (f.Genre == Genre.Video)
-            {
-                var lire = new Border { Width = 42, Height = 42, CornerRadius = new CornerRadius(21), Background = Ombre, Child = Aligne(Icones.Creer("jouer", 24, Blanc)), Padding = new Thickness(10, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-                haut.Children.Add(lire);
-                icone.Visibility = Visibility.Collapsed;
-            }
-            if (enChoix)
-                haut.Children.Add(new Border
-                {
-                    Width = 34, Height = 34, CornerRadius = new CornerRadius(17), Margin = new Thickness(8), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
-                    Background = choisi ? Bleu : Ombre, BorderBrush = Blanc, BorderThickness = new Thickness(2), Child = choisi ? Icones.Creer("coche", 20, Blanc, 3) : null
-                });
-            var nom = SurDeuxLignes(Texte(f.NomCourt, 16, Demi));
-            nom.VerticalAlignment = VerticalAlignment.Top;
-            var detail = Texte(Fichiers.Detail(f, DateTime.Now), 14, Normal, Doux);
-            DockPanel.SetDock(detail, Dock.Bottom);
-            var textes = new DockPanel { Margin = new Thickness(12, 12, 10, 9), Height = HauteurCarreau - HauteurImage - 21 };
-            textes.Children.Add(detail);
-            textes.Children.Add(nom);
-            var b = Bouton(Colonne(0, haut, textes), choisi ? Palette(0)[1] : Panneau, 18, () => { if (enChoix) Cocher(f); else OuvrirElement(f); }, f.Nom);
-            b.Width = LargeurCarreau;
-            b.Height = HauteurCarreau;
-            b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-            b.VerticalContentAlignment = VerticalAlignment.Top;
-            b.ToolTip = f.Nom;
+            if (enChoix) b.Marquer(true, choisi);
+            AutomationProperties.SetName(b, f.Nom);
             AutomationProperties.SetItemStatus(b, choisi ? "choisi" : "");
-            b.MouseRightButtonUp += (_, x) => { x.Handled = true; enChoix = true; choix.Add(f.Chemin); DessinerPage(); };
-            if (!f.EstDossier) Vignette(b, cadre, icone, f);
+            b.Click += (_, __) => CliquerElement(b);
+            b.MouseRightButtonUp += (_, x) => { x.Handled = true; ActionsSur(b); };
+            if (!f.EstDossier && ici != Endroit.LaCorbeille) Vignette(b, ligne ? 96 : 256);
             return UneFois(b);
         }
 
         private static int apercus;
 
-        private static async void Vignette(Button b, Border cadre, FrameworkElement icone, Element f)
+        private static async void Vignette(TuileFichier b, int taille)
         {
             var visible = new TaskCompletionSource<bool>();
             b.Loaded += (_, __) => visible.TrySetResult(true);
             await visible.Task;
-            var s = await Logiciels.Miniature(f.Chemin, 256, f.Genre, () => b.IsLoaded);
+            var s = await Logiciels.Miniature(b.Fichier.Chemin, taille, b.Fichier.Genre, () => b.IsLoaded);
             if (s == null || !b.IsLoaded) return;
-            // Une photo remplit le cadre ; une page ou une icône reste entière.
-            var plein = f.Genre == Genre.Photo || f.Genre == Genre.Video;
-            if (plein) cadre.Background = new ImageBrush(s) { Stretch = Stretch.UniformToFill };
-            else cadre.Child = new Image { Source = s, Margin = new Thickness(0, 12, 0, 12), Stretch = Stretch.Uniform };
-            icone.Visibility = Visibility.Collapsed;
+            b.Montrer(s, b.Fichier.Genre == Genre.Photo || b.Fichier.Genre == Genre.Video);
             // Ceux qui sont sortis de l'écran attendraient longtemps qu'on les lâche : un dossier de 3000 photos prendrait 500 Mo.
             if (++apercus % 64 == 0) _ = b.Dispatcher.InvokeAsync(RendreLaMemoire, DispatcherPriority.ContextIdle);
-        }
-
-        // ---- Ouvrir
-
-        private void OuvrirElement(Element f)
-        {
-            if (f.EstDossier) Naviguer(f.Chemin);
-            else if (f.Genre == Genre.Photo) MontrerPhoto(f);
-            else if (f.Genre == Genre.Programme)
-                Confirmer("Ouvrir ce programme ?", "« " + f.Nom + " » n’est pas un document : il va s’exécuter sur ce PC. Ouvre-le seulement si tu sais d’où il vient.", "Ouvrir", () => OuvrirAvecWindows(f));
-            else OuvrirAvecWindows(f);
-        }
-
-        private void OuvrirAvecWindows(Element f)
-        {
-            if (Ordinateur.Exemple || EnRoute(f.Chemin, f.NomCourt)) return;
-            Bureau.Remettre(); // les lecteurs de Windows en ont besoin
-            try
-            {
-                Logiciels.Demarrer(f.Chemin, null, Path.GetDirectoryName(f.Chemin));
-                lances[f.Chemin] = DateTime.Now;
-                Annoncer("Ouverture de " + f.NomCourt);
-            }
-            catch (Exception e) when (e is Win32Exception || e is IOException || e is InvalidOperationException)
-            {
-                Journal.Noter("Ouverture de " + f.Chemin, e);
-                Signaler("Ce fichier ne s’ouvre pas", "Aucun logiciel de ce PC ne sait lire « " + f.Nom + " », ou Windows a refusé.");
-            }
-        }
-
-        private void DansWindows(string chemin) => Tenter("Ouverture de " + chemin, () => { Bureau.Remettre(); Logiciels.Demarrer("explorer.exe", "\"" + chemin + "\""); });
-
-        // ---- Choisir, copier, renommer, supprimer
-
-        private void Cocher(Element f)
-        {
-            if (!choix.Remove(f.Chemin)) choix.Add(f.Chemin);
-            DessinerPage();
-        }
-
-        private void FinirChoix()
-        {
-            enChoix = false;
-            choix.Clear();
-            DessinerPage();
-        }
-
-        private FrameworkElement BarreChoix()
-        {
-            Button Action(string t, bool principal, Action a, bool possible)
-            {
-                var b = BoutonTexte(t, principal, a, 54);
-                b.IsEnabled = possible;
-                return b;
-            }
-            var tout = choix.Count == elements.Count;
-            var gauche = Rangee(16, Texte(choix.Count == 0 ? "Touche ce que tu veux choisir" : choix.Count + (choix.Count > 1 ? " choisis" : " choisi"), 19, Demi),
-                Action(tout ? "Rien" : "Tout", false, () => { if (tout) choix.Clear(); else choix.UnionWith(elements.Select(e => e.Chemin)); DessinerPage(); }, true));
-            return Place(Colonnes("* a", gauche, Rangee(10, Action("Supprimer", false, Supprimer, choix.Count > 0), Action("Renommer", false, Renommer, choix.Count == 1),
-                Action("Copier vers…", true, CopierVers, choix.Count > 0), Action("Terminé", false, FinirChoix, true))), 6, 12, 22);
-        }
-
-        private void CopierVers()
-        {
-            var quoi = choix.ToList();
-            var liste = new StackPanel();
-            foreach (var e in Dossiers.Habituels(Reglages).Concat(disques).Where(e => !(Fichiers.Contient(ici, e.Chemin) && Fichiers.Contient(e.Chemin, ici))))
-                liste.Children.Add(Resultat(Icones.Creer(e.Icone, 28, Encre), e.Nom, "", () => { FermerQuestion(); Copier(quoi, e.Chemin, e.Nom); }));
-            void Ailleurs()
-            {
-                var d = Dossiers.Choisir(Poignee, "Copier dans quel dossier ?");
-                if (d == null) return;
-                FermerQuestion();
-                Copier(quoi, d, Path.GetFileName(d.TrimEnd('\\')));
-            }
-            Demander("Copier vers", new Border { Child = Defilante(liste), MaxHeight = 440 }, 700, BoutonTexte("Un autre dossier", false, Ailleurs), null, new[] { BoutonTexte("Annuler", false, FermerQuestion) });
-        }
-
-        private async void Copier(List<string> quoi, string vers, string nom)
-        {
-            if (quoi.Any(q => Fichiers.Contient(q, vers))) { Signaler("Impossible", "Un dossier ne peut pas être copié à l’intérieur de lui-même."); return; }
-            Annoncer("Copie en cours…");
-            var ok = await Dossiers.Copier(Poignee, quoi, vers);
-            Annoncer(ok ? (quoi.Count > 1 ? quoi.Count + " éléments copiés" : "Copié") + (nom.Length > 0 ? " dans " + nom : "") : "La copie n’est pas complète");
-            if (ok) FinirChoix();
-            Relire();
-        }
-
-        private void Supprimer()
-        {
-            var quoi = choix.ToList();
-            // Un disque du réseau ou une clé n'a pas de corbeille.
-            var sansCorbeille = Fichiers.EstReseau(ici) || new DriveInfo(Path.GetPathRoot(ici)).DriveType != DriveType.Fixed;
-            var combien = quoi.Count > 1 ? quoi.Count + " éléments" : "« " + elements.First(e => e.Chemin == quoi[0]).NomCourt + " »";
-            Confirmer("Supprimer " + combien + " ?", sansCorbeille ? "Attention : ici, il n’y a pas de corbeille. Ce sera définitif." : "Tu pourras encore les retrouver dans la corbeille.", "Supprimer", async () =>
-            {
-                var ok = await Dossiers.Supprimer(Poignee, quoi);
-                Annoncer(ok ? "C’est supprimé" : "Rien n’a été supprimé, ou pas tout");
-                FinirChoix();
-                Relire();
-            });
-        }
-
-        private void Renommer()
-        {
-            var f = elements.First(e => e.Chemin == choix.First());
-            // L'extension cachée à l'écran est remise toute seule : sans elle, le fichier ne s'ouvrirait plus.
-            var fin = f.Nom.Substring(f.NomCourt.Length);
-            DemanderNom("Renommer", f.NomCourt, "Renommer", nom =>
-            {
-                if (nom == f.NomCourt) return;
-                Agir(() => Dossiers.Renommer(Poignee, f.Chemin, nom + fin), "C’est renommé", "Le nom n’a pas pu être changé");
-            });
-        }
-
-        private async void Agir(Func<Task<bool>> faire, string oui, string non)
-        {
-            var ok = await faire();
-            Annoncer(ok ? oui : non);
-            FinirChoix();
-            Relire();
-        }
-
-        private void DemanderNom(string titre, string depart, string valider, Action<string> faire)
-        {
-            var cadre = Champ("Nom", out var champ);
-            champ.Text = depart;
-            champ.MaxLength = 120;
-            var refus = Texte("", 17, Normal, Alerte);
-            void Valider()
-            {
-                var r = Fichiers.Refus(champ.Text);
-                if (r != null) { refus.Text = r; champ.Focus(); return; }
-                FermerQuestion();
-                faire(champ.Text.Trim());
-            }
-            champ.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; Valider(); } };
-            champ.GotKeyboardFocus += (_, __) => champ.SelectAll();
-            Demander(titre, Colonne(10, cadre, refus), 700, null, champ, new[] { BoutonTexte("Annuler", false, FermerQuestion), BoutonTexte(valider, true, Valider) });
-        }
-
-        private void AutresActions()
-        {
-            var liste = new StackPanel();
-            void Action(string icone, string nom, string detail, Action faire) => liste.Children.Add(Resultat(Icones.Creer(icone, 28, Encre), nom, detail, () => { FermerQuestion(); faire(); }));
-            if (souci == null)
-            {
-                Action("plus", "Nouveau dossier", "Ici", () => DemanderNom("Nouveau dossier", "", "Créer", nom => Tenter("Nouveau dossier", () =>
-                {
-                    var chemin = Path.Combine(ici, nom);
-                    if (Directory.Exists(chemin) || File.Exists(chemin)) { Annoncer("Ce nom existe déjà ici"); return; }
-                    Directory.CreateDirectory(chemin);
-                    Relire();
-                })));
-                Action("texte", parDate ? "Ranger par nom" : "Ranger par date", parDate ? "De A à Z" : "Le plus récent d’abord", () => { parDate = !parDate; hauteurFichiers = 0; _ = Lire(true); });
-            }
-            Action("ecran", "Ouvrir dans Windows", "L’Explorateur habituel", () => DansWindows(ici));
-            if (endroit.Ajoute) Action("crayon", "Modifier « " + endroit.Nom + " »", "Nom ou adresse", () => ModifierEndroit(endroit));
-            Demander("Ce dossier", liste, 700, BoutonTexte("Fermer", false, FermerQuestion));
-        }
-
-        // ---- Ajouter un endroit : un dossier du NAS, ou n'importe quel autre
-
-        private void ModifierEndroit(Endroit e)
-        {
-            var garde = e == null ? null : Reglages.Endroits.FirstOrDefault(x => x.Chemin == e.Chemin);
-            var cadreNom = Champ("Son nom, par exemple Le Grenier", out var nom);
-            var cadreChemin = Champ(@"Son adresse, par exemple \\grenier\photos", out var chemin);
-            nom.MaxLength = 30;
-            nom.Text = garde?.Nom ?? "";
-            chemin.Text = garde?.Chemin ?? "";
-            var refus = Texte("", 17, Normal, Alerte);
-            void Parcourir()
-            {
-                var d = Dossiers.Choisir(Poignee, "Quel dossier ajouter ?");
-                if (d == null) return;
-                chemin.Text = d;
-                if (nom.Text.Trim().Length == 0) nom.Text = Path.GetFileName(d.TrimEnd('\\'));
-            }
-            void Valider()
-            {
-                var a = Fichiers.Adresse(chemin.Text);
-                if (nom.Text.Trim().Length == 0) { refus.Text = "Donne-lui un nom"; nom.Focus(); return; }
-                if (a == null) { refus.Text = @"Il faut l’appareil et le dossier, par exemple \\grenier\photos"; chemin.Focus(); return; }
-                if (Reglages.Endroits.Any(x => x != garde && x.Chemin.Equals(a, StringComparison.OrdinalIgnoreCase))) { refus.Text = "Cet endroit est déjà dans la liste"; return; }
-                if (garde == null) Reglages.Endroits.Add(garde = new Endroit());
-                garde.Nom = nom.Text.Trim();
-                garde.Chemin = a;
-                Enregistrer();
-                FermerQuestion();
-                if (PageActuelle != "Fichiers") return;
-                Entrer(Dossiers.Habituels(Reglages).First(x => x.Ajoute && x.Chemin == a));
-            }
-            void Retirer()
-            {
-                Reglages.Endroits.Remove(garde);
-                Enregistrer();
-                FermerQuestion();
-                Annoncer(garde.Nom + " est retiré de la liste. Ses fichiers n’ont pas bougé.");
-                Entrer(Dossiers.Habituels(Reglages).First());
-            }
-            var parcourir = BoutonTexte("Parcourir", false, Parcourir, 58);
-            var gauche = garde == null ? null : BoutonTexte("Retirer", false, Retirer);
-            Demander(garde == null ? "Ajouter un endroit" : "Modifier cet endroit",
-                Colonne(14, Paragraphe("Un dossier de ton NAS, d’un autre PC de la maison ou de celui-ci. Il restera dans la colonne de gauche.", 18), cadreNom, Colonnes("* 12 a", cadreChemin, new Border(), parcourir), refus),
-                800, gauche, nom, new[] { BoutonTexte("Annuler", false, FermerQuestion), BoutonTexte(garde == null ? "Ajouter" : "Enregistrer", true, Valider) });
-        }
-
-        // ---- Regarder les photos
-
-        private Grid photo;
-        private Element vue;
-        private Image image;
-        private TextBlock legende;
-
-        private void MontrerPhoto(Element f)
-        {
-            photo = new Grid { Background = Brushes.Black };
-            image = new Image { Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly };
-            legende = Texte("", 17, Demi);
-            Button Rond(string icone, string nom, HorizontalAlignment ou, VerticalAlignment haut, Action clic)
-            {
-                var b = Bouton(Icones.Creer(icone, 30, Blanc), Ombre, 32, clic, nom);
-                b.Width = b.Height = 64;
-                b.HorizontalAlignment = ou;
-                b.VerticalAlignment = haut;
-                b.Margin = new Thickness(24);
-                return b;
-            }
-            photo.Children.Add(image);
-            photo.Children.Add(Rond("versgauche", "Photo précédente", HorizontalAlignment.Left, VerticalAlignment.Center, () => TournerPage(-1)));
-            photo.Children.Add(Rond("versdroite", "Photo suivante", HorizontalAlignment.Right, VerticalAlignment.Center, () => TournerPage(1)));
-            photo.Children.Add(Rond("croix", "Fermer la photo", HorizontalAlignment.Right, VerticalAlignment.Top, FermerPhoto));
-            var bas = new Border { Background = Voile, CornerRadius = new CornerRadius(12), Padding = new Thickness(18, 10, 18, 10), Child = legende, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(24) };
-            photo.Children.Add(bas);
-            racine.Children.Insert(racine.Children.IndexOf(questions), photo);
-            page.IsEnabled = haut.IsEnabled = false;
-            Focus();
-            Charger(f);
-        }
-
-        private bool enLecture;
-
-        /// <summary>Une seule photo lue à la fois : une flèche gardée enfoncée saute celles qu'on n'a pas le temps de voir.</summary>
-        private async void Charger(Element f)
-        {
-            vue = f;
-            var photos = elements.Where(e => e.Genre == Genre.Photo).ToList();
-            legende.Text = f.NomCourt + (photos.Count > 1 ? "   " + (photos.IndexOf(f) + 1) + " sur " + photos.Count : "");
-            if (enLecture) return;
-            enLecture = true;
-            try { for (Element lue = null; photo != null && lue != vue;) await Afficher(lue = vue); }
-            finally { enLecture = false; }
-        }
-
-        private async Task Afficher(Element f)
-        {
-            var largeur = (int)Math.Max(1024, ActualWidth * (PresentationSource.FromVisual(this)?.CompositionTarget.TransformToDevice.M11 ?? 1));
-            // Windows sait lire des formats que Tanière ne connaît pas : on prend son aperçu en secours.
-            var s = await Logiciels.Photo(f.Chemin, largeur) ?? await Logiciels.Miniature(f.Chemin, 1024, Genre.Photo, () => vue == f);
-            if (photo == null || s == null && vue != f) return;
-            image.Source = s;
-            if (s == null) legende.Text = f.NomCourt + " ne s’affiche pas";
-            // Une photo pèse 8 Mo ou plus : celle d'avant est lâchée dès que la nouvelle est à l'écran, au lieu de s'empiler.
-            await Dispatcher.InvokeAsync(RendreLaMemoire, DispatcherPriority.ContextIdle);
-        }
-
-        private void TournerPage(int pas)
-        {
-            var photos = elements.Where(e => e.Genre == Genre.Photo).ToList();
-            var i = photos.IndexOf(vue);
-            if (photos.Count > 0) Charger(photos[(i + pas + photos.Count) % photos.Count]);
-        }
-
-        private void FermerPhoto()
-        {
-            racine.Children.Remove(photo);
-            photo = null;
-            image = null;
-            legende = null; // elle tenait encore toute la photo
-            page.IsEnabled = haut.IsEnabled = true;
-            if (vue == null || !(Retrouver(page, vue.Nom)?.Focus() ?? false)) Focus();
-            vue = null;
-            _ = Dispatcher.InvokeAsync(RendreLaMemoire, DispatcherPriority.ContextIdle);
         }
     }
 }

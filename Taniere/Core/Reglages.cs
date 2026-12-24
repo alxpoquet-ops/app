@@ -56,8 +56,6 @@ namespace Taniere.Core
         [DataMember] public List<string> ConseilsVus { get; set; }
         /// <summary>Les fichiers en lignes plutôt qu'en grandes images.</summary>
         [DataMember] public bool FichiersEnListe { get; set; }
-        /// <summary>nom, date, taille ou genre.</summary>
-        [DataMember] public string TriFichiers { get; set; }
         [DataMember] public bool FichiersCaches { get; set; }
         /// <summary>Ce que la dernière mise à jour a déjà complété dans ce fichier. Absent avant la version 0.3.</summary>
         [DataMember] public int Etape { get; set; }
@@ -71,11 +69,8 @@ namespace Taniere.Core
             ConseilsVus = new List<string>();
             VerifierAvantJeu = PrevenirMemoire = CompterTemps = RouvrirApres = PleinePuissance = Assistant = AssistantEnLigne = true;
             Appareil = PuissanceAvant = "";
-            TriFichiers = "nom";
             TailleTexte = 1;
         }
-
-        public static readonly string[] Tris = { "nom", "date", "taille", "genre" };
 
         [OnDeserializing] private void Avant(StreamingContext c) => ParDefaut();
 
@@ -90,7 +85,6 @@ namespace Taniere.Core
             TailleTexte = Math.Max(0, Math.Min(2, TailleTexte));
             Appareil = Appareil ?? "";
             PuissanceAvant = PuissanceAvant ?? "";
-            if (!Tris.Contains(TriFichiers)) TriFichiers = Tris[0];
         }
 
         /// <summary>

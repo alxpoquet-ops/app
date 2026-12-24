@@ -10,7 +10,7 @@ using Taniere.Core;
 namespace Taniere.Systeme
 {
     /// <summary>Les fichiers de la personne, sur ce PC, une clé USB ou le NAS. Un NAS éteint ne bloque jamais l'écran.</summary>
-    internal static class Dossiers
+    internal static partial class Dossiers
     {
         /// <summary>Dossier d'essai des captures d'écran.</summary>
         public static readonly string Exemple = Path.Combine(Path.GetTempPath(), "taniere-exemple");
@@ -27,6 +27,8 @@ namespace Taniere.Systeme
                 new Endroit { Nom = "Téléchargements", Icone = "telecharger", Chemin = Telechargements(), ParDate = true },
                 new Endroit { Nom = "Bureau", Icone = "ecran", Chemin = C("Bureau", Environment.SpecialFolder.DesktopDirectory) }
             };
+            var nuage = Ordinateur.Exemple ? null : Environment.GetEnvironmentVariable("OneDrive");
+            if (!string.IsNullOrEmpty(nuage) && Directory.Exists(nuage)) l.Add(new Endroit { Nom = "OneDrive", Icone = "nuage", Chemin = nuage });
             l.RemoveAll(e => string.IsNullOrEmpty(e.Chemin));
             l.AddRange(r.Endroits.Select(e => new Endroit { Nom = e.Nom, Chemin = e.Chemin, Icone = "grenier", Ajoute = true }));
             return l;
@@ -38,19 +40,29 @@ namespace Taniere.Systeme
             return Natif.SHGetKnownFolderPath(new Guid("374DE290-123F-4565-9164-39C4925E467B"), 0, IntPtr.Zero, out var c) == 0 ? c : null;
         }
 
-        /// <summary>Clés USB, disques en plus et lecteurs du réseau.</summary>
+        /// <summary>Tous les disques, comme dans « Ce PC » : celui de Windows, les clés USB, les DVD et les lecteurs du réseau.</summary>
         public static async Task<List<Endroit>> Disques()
         {
-            if (Ordinateur.Exemple) return new List<Endroit> { new Endroit { Nom = "Clé USB (E:)", Icone = "cle", Chemin = Path.Combine(Exemple, "Clé") } };
+            if (Ordinateur.Exemple)
+                return new List<Endroit>
+                {
+                    new Endroit { Nom = "Disque de Windows (C:)", Icone = "disque", Chemin = Exemple, Principal = true, Total = 237L << 30, Libre = 96L << 30 },
+                    new Endroit { Nom = "Clé USB (E:)", Icone = "cle", Chemin = Path.Combine(Exemple, "Clé"), Amovible = true, Total = 29L << 30, Libre = 21L << 30 }
+                };
             var systeme = Path.GetPathRoot(Environment.SystemDirectory);
-            var lectures = DriveInfo.GetDrives().Where(d => d.Name != systeme && d.DriveType != DriveType.CDRom && d.DriveType != DriveType.NoRootDirectory).Select(d => Task.Run(() =>
+            var lectures = DriveInfo.GetDrives().Where(d => d.DriveType != DriveType.NoRootDirectory).Select(d => Task.Run(() =>
             {
                 try
                 {
                     if (!d.IsReady) return null;
                     var nom = d.VolumeLabel.Trim();
                     var usb = d.DriveType == DriveType.Removable;
-                    return new Endroit { Nom = (nom.Length > 0 ? nom : usb ? "Clé USB" : "Disque") + " (" + d.Name.TrimEnd('\\') + ")", Chemin = d.Name, Icone = usb ? "cle" : d.DriveType == DriveType.Network ? "grenier" : "disque" };
+                    var principal = d.Name.Equals(systeme, StringComparison.OrdinalIgnoreCase);
+                    return new Endroit
+                    {
+                        Nom = (nom.Length > 0 ? nom : principal ? "Disque de Windows" : usb ? "Clé USB" : d.DriveType == DriveType.CDRom ? "DVD" : "Disque") + " (" + d.Name.TrimEnd('\\') + ")", Chemin = d.Name,
+                        Icone = usb ? "cle" : d.DriveType == DriveType.Network ? "grenier" : "disque", Amovible = usb, Principal = principal, Total = d.TotalSize, Libre = d.AvailableFreeSpace
+                    };
                 }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return null; }
             })).ToList();
@@ -64,13 +76,10 @@ namespace Taniere.Systeme
             Fichiers.EstReseau(chemin) || (chemin.Length > 1 && chemin[1] == ':' && new DriveInfo(chemin.Substring(0, 2)).DriveType == DriveType.Network);
 
         /// <summary>Lève TimeoutException si l'endroit ne répond pas en dix secondes.</summary>
-        public static async Task<List<Element>> Lire(string chemin, bool parDate)
+        public static async Task<List<Element>> Lire(string chemin, Tri tri, bool caches = false)
         {
-            var lecture = Task.Run(() => Fichiers.Ranger(new DirectoryInfo(chemin).EnumerateFileSystemInfos().Where(f => !Fichiers.ACacher(f.Name, f.Attributes)).Select(f => new Element
-            {
-                Chemin = f.FullName, Nom = f.Name, Date = f.LastWriteTime, Octets = f is FileInfo x ? x.Length : 0,
-                Genre = f is DirectoryInfo ? Genre.Dossier : Fichiers.GenreDe(f.Name)
-            }), parDate));
+            var lecture = chemin == Endroit.LaCorbeille ? Task.Run(() => Jetes()) : chemin == Endroit.Recents ? SurSonFil(DerniersOuverts)
+                : Task.Run(() => Fichiers.Ranger(new DirectoryInfo(chemin).EnumerateFileSystemInfos().Where(f => caches || !Fichiers.ACacher(f.Name, f.Attributes)).Select(f => Decrire(f)), tri));
             if (await Task.WhenAny(lecture, Task.Delay(10000)) == lecture) return await lecture;
             _ = lecture.ContinueWith(t => t.Exception, TaskContinuationOptions.OnlyOnFaulted);
             throw new TimeoutException();
@@ -106,9 +115,10 @@ namespace Taniere.Systeme
 
         // ---- Copier, renommer, supprimer : Windows fait le travail, avec sa barre de progression et ses questions
 
-        private const uint SansQuestionDossier = 0x200, Annulable = 0x40, SansQuestion = 0x10, PrevenirSiDefinitif = 0x4000, VersCorbeille = 0x80000;
+        private const uint SansQuestionDossier = 0x200, Annulable = 0x40, SansQuestion = 0x10, NouveauNom = 0x8, PrevenirSiDefinitif = 0x4000, VersCorbeille = 0x80000;
 
-        public static Task<bool> Copier(IntPtr fenetre, IEnumerable<string> quoi, string vers) => Operer(fenetre, Annulable | SansQuestionDossier, o =>
+        /// <summary>Dans le même dossier, Windows donne un nouveau nom à la copie.</summary>
+        public static Task<bool> Copier(IntPtr fenetre, IEnumerable<string> quoi, string vers) => Operer(fenetre, Annulable | SansQuestionDossier | (quoi.Any(q => Fichiers.Contient(Path.GetDirectoryName(q.TrimEnd('\\')) ?? "", vers) && Fichiers.Contient(vers, Path.GetDirectoryName(q.TrimEnd('\\')) ?? "")) ? NouveauNom : 0), o =>
         {
             var la = Element(vers);
             foreach (var q in quoi) o.CopyItem(Element(q), la, null, IntPtr.Zero);

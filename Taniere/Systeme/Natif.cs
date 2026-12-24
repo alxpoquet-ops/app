@@ -107,6 +107,15 @@ namespace Taniere.Systeme
 
         [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern int SHGetKnownFolderPath([MarshalAs(UnmanagedType.LPStruct)] Guid id, uint options, IntPtr jeton, [MarshalAs(UnmanagedType.LPWStr)] out string chemin);
 
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern bool SHObjectProperties(IntPtr fenetre, uint sorte, string nom, string onglet);
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct OuvrirAvec { public string Fichier, Classe; public int Options; }
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern int SHOpenWithDialog(IntPtr fenetre, ref OuvrirAvec o);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        public static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(string nom, uint acces, uint partage, IntPtr securite, uint mode, uint options, IntPtr modele);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        public static extern bool DeviceIoControl(Microsoft.Win32.SafeHandles.SafeFileHandle h, uint code, IntPtr entree, int tailleEntree, IntPtr sortie, int tailleSortie, out int rendus, IntPtr attente);
+
         [ComImport, Guid("DC1C5A9C-E88A-4dde-A5A1-60F82A20AEF7")] public class ChoixFichier { }
 
         // L'ordre des méthodes est celui de Windows : ne rien déplacer.

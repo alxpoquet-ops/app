@@ -24,7 +24,7 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
-    <Reference Include="PresentationCore;PresentationFramework;WindowsBase;System.Xaml;System.Management;System.Runtime.Serialization;Microsoft.CSharp" />
+    <Reference Include="PresentationCore;PresentationFramework;WindowsBase;System.Xaml;System.Management;System.IO.Compression;System.IO.Compression.FileSystem;System.Net.Http;System.Runtime.Serialization;Microsoft.CSharp" />
     <EmbeddedResource Include="Polices/*.ttf" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

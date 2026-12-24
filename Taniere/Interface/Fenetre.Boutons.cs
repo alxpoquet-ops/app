@@ -98,12 +98,10 @@ namespace Taniere.Interface
                         b.Tag = e;
                         liste.Children.Add(b);
                     }
-                if (t.Length > 0 && PageActuelle == "Fichiers")
-                    foreach (var f in Recherche.Classer(elements, x => x.Nom, t).Take(8))
-                        liste.Children.Add(Resultat(Icones.Creer(IconeDe(f.Genre), 28, Encre), f.Nom, "Dans ce dossier", () => Aller2(() => OuvrirElement(f))));
                 foreach (var a in Recherche.Classer(apps.Where(x => !deja.Contains(x.Cible)), x => x.Nom, t).Take(t.Length == 0 ? 60 : 10))
                     liste.Children.Add(Resultat(DessinDe(a), a.Nom, "Ouvrir", () => Aller2(() => Ouvrir(Catalogue.Depuis(a, false, 0)))));
                 if (t.Length == 0) return;
+                if (t.Length > 1) liste.Children.Add(Resultat(Icones.Creer("dossier", 28, Encre), "Chercher dans mes fichiers : " + t, "Fichiers", () => Aller2(() => ChercherDesFichiers(t))));
                 if (Recherche.Adresse(t) is string adresse) liste.Children.Add(Resultat(Icones.Creer("globe", 28, Encre), "Aller sur " + t, "Site", () => Internet(adresse, false)));
                 var q = Uri.EscapeDataString(t);
                 liste.Children.Add(Resultat(Icones.Creer("bulle", 28, Encre), "Demander à Claude : " + t, "Question", () => Internet("https://claude.ai/new?q=" + q, true)));

@@ -24,6 +24,14 @@ namespace Taniere.Core
             return t.Split(Separateurs, StringSplitOptions.RemoveEmptyEntries).All(n.Contains) && t.IndexOf(' ') > 0 ? 4 : -1;
         }
 
+        /// <summary>Tous les mots tapés sont dans le nom du fichier, dans n'importe quel ordre. « *.pdf » marche comme dans l'Explorateur.</summary>
+        public static bool DansLeNom(string nom, string texte)
+        {
+            var n = Catalogue.Simplifier(nom);
+            var mots = Catalogue.Simplifier((texte ?? "").Replace('*', ' ')).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            return mots.Length > 0 && mots.All(n.Contains);
+        }
+
         public static List<T> Classer<T>(IEnumerable<T> choses, Func<T, string> nom, string texte) =>
             choses.Select(c => new { c, note = Catalogue.Note(nom(c), texte) }).Where(x => x.note >= 0)
                 .OrderBy(x => x.note).Select(x => x.c).ToList();

@@ -10,7 +10,7 @@ namespace Taniere.Interface
     /// Un bouton qui se dessine lui-même, d'un seul trait : le fond, la tranche du bas, le survol et le contour du clavier.
     /// Une page en contient des dizaines ; chacun ne pèse que deux morceaux au lieu de cinq.
     /// </summary>
-    internal sealed class Touche : Button
+    internal class Touche : Button
     {
         private static readonly ControlTemplate Gabarit = Creer();
 
@@ -63,6 +63,9 @@ namespace Taniere.Interface
             else if (e.Property == IsMouseOverProperty || e.Property == IsKeyboardFocusedProperty || (e.Property == Interface.Style.AuxTouches && IsKeyboardFocused)) InvalidateVisual();
         }
 
+        /// <summary>Ce que le bouton porte, pour ceux qui se dessinent en entier.</summary>
+        protected virtual void Dessiner(DrawingContext d, Rect face) { }
+
         protected override void OnRender(DrawingContext d)
         {
             double l = ActualWidth, h = ActualHeight - Relief;
@@ -71,6 +74,7 @@ namespace Taniere.Interface
             if (Relief > 0 && Tranche != null) d.DrawRoundedRectangle(Tranche, null, new Rect(0, Relief, l, h), r, r);
             var face = new Rect(0, Creux, l, h);
             d.DrawRoundedRectangle(Background ?? Interface.Style.Rien, null, face, r, r);
+            Dessiner(d, face);
             if ((IsMouseOver || IsPressed) && IsEnabled) d.DrawRoundedRectangle(Interface.Style.Survol, null, face, r, r);
             if (!IsKeyboardFocused || !(bool)GetValue(Interface.Style.AuxTouches)) return;
             var contour = new Pen(Interface.Style.Repere, 4);
