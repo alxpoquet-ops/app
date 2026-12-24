@@ -97,33 +97,46 @@ namespace Taniere.Essais
             // Après la pesée : cent pages dessinées de suite fausseraient le poids.
             f.WindowState = WindowState.Maximized;
             Passer(50);
-            Chronometrer(f, texte);
+            Chronometrer(f, texte, () => Passer(60));
             File.WriteAllText(fichier, texte.ToString(), Encoding.UTF8);
             // Une machine ARM traduit le programme au passage : il lui en faut deux fois plus qu'à un PC ordinaire.
             var arm = (Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER") ?? "").StartsWith("ARM");
             return vrai >> 20 < (arm ? 150 : 90) ? 0 : 1;
         }
 
-        /// <summary>Combien de temps la personne attend quand elle change de page ou choisit un jeu.</summary>
-        private static void Chronometrer(Fenetre f, StringBuilder texte)
+        /// <summary>
+        /// Combien de temps la personne attend quand elle change de page ou choisit un jeu : la première fois, puis les suivantes.
+        /// Une page qui met plus de 25 ms à revenir est détaillée : la construire, la mettre en place, l'afficher.
+        /// </summary>
+        private static void Chronometrer(Fenetre f, StringBuilder texte, Action laisserFaire)
         {
-            double Moyenne(int n, Action<int> faire)
+            var l = new List<string>();
+            var details = new List<string>();
+            void Temps(string quoi, int n, Action<int> faire, string format = "0")
             {
-                var t = Stopwatch.StartNew();
+                var tout = new List<double[]>();
                 for (var i = 0; i < n; i++)
                 {
+                    var t = Stopwatch.StartNew();
                     faire(i);
+                    var a = t.Elapsed.TotalMilliseconds;
                     f.UpdateLayout();
+                    var b = t.Elapsed.TotalMilliseconds;
                     f.Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded); // une fois l'image prête
+                    tout.Add(new[] { t.Elapsed.TotalMilliseconds, a, b - a, t.Elapsed.TotalMilliseconds - b });
+                    if (i == 0) laisserFaire(); // les icônes arrivent
                 }
-                return t.Elapsed.TotalMilliseconds / n;
+                var suite = tout.Skip(1).OrderBy(x => x[0]).ToList();
+                var milieu = suite[suite.Count / 2];
+                l.Add(quoi + " " + milieu[0].ToString(format) + " ms (la première fois " + tout[0][0].ToString("0") + ")");
+                if (milieu[0] > 25) details.Add("  " + quoi + " en détail : " + string.Join(" ; ", tout.Select(x => string.Join(" + ", x.Skip(1).Select(y => y.ToString("0"))))));
             }
-            var l = new List<string>();
-            foreach (var p in new[] { "Applis", "Ouvert", "Fichiers", "Alléger", "Réglages", "Accueil" }) l.Add(p + " " + Moyenne(12, i => f.Aller(p)).ToString("0") + " ms");
+            foreach (var p in new[] { "Applis", "Ouvert", "Fichiers", "Alléger", "Réglages", "Accueil" }) Temps(p, 12, i => f.Aller(p));
             var jeux = f.Reglages.Entrees.Where(e => e.EstJeu).ToList();
-            if (jeux.Count > 1) l.Add("choisir un jeu " + Moyenne(24, i => f.Choisir(jeux[i % jeux.Count])).ToString("0") + " ms");
-            l.Add("coup d’œil des 3 s " + Moyenne(24, i => f.Actualiser()).ToString("0.0") + " ms");
+            if (jeux.Count > 1) Temps("choisir un jeu", 24, i => f.Choisir(jeux[i % jeux.Count]));
+            Temps("coup d’œil des 3 s", 24, i => f.Actualiser(), "0.0");
             texte.AppendLine("Vitesse : " + string.Join(", ", l));
+            foreach (var d in details) texte.AppendLine(d);
         }
 
         private static void Retenir(List<WeakReference> vues, Fenetre f) =>

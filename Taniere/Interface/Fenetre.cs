@@ -10,6 +10,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Taniere.Core;
 using Taniere.Systeme;
@@ -474,16 +475,28 @@ namespace Taniere.Interface
 
         // ---- Images : gardées après la première lecture, pour qu'une page redessinée ne clignote pas
 
-        private static readonly Dictionary<string, Task<ImageSource>> images = new Dictionary<string, Task<ImageSource>>();
+        private sealed class Gardee { public Task<ImageSource> Lecture; public long Octets, Vue; }
+        private static readonly Dictionary<string, Gardee> images = new Dictionary<string, Gardee>();
+        private const long PlaceDesImages = 24 << 20;
+        private static long tour;
 
         private static async void Remplir(string cle, Func<Task<ImageSource>> lire, Action<ImageSource> montrer)
         {
-            if (!images.TryGetValue(cle, out var lecture))
+            if (!images.TryGetValue(cle, out var g)) images[cle] = g = new Gardee { Lecture = lire() };
+            g.Vue = ++tour;
+            var s = await g.Lecture;
+            if (g.Octets == 0)
             {
-                if (images.Count > 80) images.Clear();
-                images[cle] = lecture = lire();
+                g.Octets = s is BitmapSource b ? 4L * b.PixelWidth * b.PixelHeight : 64;
+                // Au-delà, les images vues il y a le plus longtemps s'en vont : une bibliothèque de cent jeux ne doit rien coûter de plus.
+                var place = images.Values.Sum(x => x.Octets);
+                foreach (var x in images.Where(x => x.Value != g && x.Value.Octets > 0).OrderBy(x => x.Value.Vue).ToList())
+                {
+                    if (place <= PlaceDesImages) break;
+                    place -= x.Value.Octets;
+                    images.Remove(x.Key);
+                }
             }
-            var s = await lecture;
             if (s != null) montrer(s);
         }
 

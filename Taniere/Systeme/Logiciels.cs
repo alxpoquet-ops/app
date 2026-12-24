@@ -6,6 +6,8 @@ using System.IO;
 using System.Linq;
 using System.Net.NetworkInformation;
 using System.Runtime.InteropServices;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
 using System.Security;
 using System.Threading;
 using System.Threading.Tasks;
@@ -44,6 +46,7 @@ namespace Taniere.Systeme
                     r.AddRange(menu.Where(a => connus.Add(Catalogue.Simplifier(a.Nom))));
                     dernieres = r.Where(a => !Catalogue.EstDesinstalleur(a.Nom)).OrderBy(a => a.Nom, StringComparer.CurrentCultureIgnoreCase).ToList();
                     lues = DateTime.Now;
+                    Retenir(dernieres);
                     fin.SetResult(dernieres);
                 }
                 catch (Exception e) { fin.SetException(e); }
@@ -51,6 +54,33 @@ namespace Taniere.Systeme
             t.SetApartmentState(ApartmentState.STA);
             t.Start();
             return fin.Task;
+        }
+
+        private static string Liste => Path.Combine(Journal.Dossier, "applis.json");
+        private static DataContractJsonSerializer Format => new DataContractJsonSerializer(typeof(List<AppInstallee>));
+
+        /// <summary>La liste de la dernière fois, pour montrer la page Applis sans attendre pendant qu'on la relit. Null au tout début.</summary>
+        public static List<AppInstallee> DejaLues()
+        {
+            if (dernieres != null || Ordinateur.Exemple || !File.Exists(Liste)) return dernieres;
+            try { using (var f = File.OpenRead(Liste)) return Format.ReadObject(f) as List<AppInstallee>; }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is SerializationException) { return null; }
+        }
+
+        private static void Retenir(List<AppInstallee> l)
+        {
+            using (var m = new MemoryStream())
+            {
+                Format.WriteObject(m, l);
+                var o = m.ToArray();
+                try
+                {
+                    if (File.Exists(Liste) && File.ReadAllBytes(Liste).SequenceEqual(o)) return;
+                    Directory.CreateDirectory(Journal.Dossier);
+                    File.WriteAllBytes(Liste, o);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Journal.Noter("Liste des applis non gardée", e); }
+            }
         }
 
         private static List<AppInstallee> MenuDemarrer()

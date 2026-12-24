@@ -149,8 +149,7 @@ namespace Taniere.Core
         /// <summary>Crée un bouton pour un logiciel choisi à la main, avec le bon dessin s'il est connu.</summary>
         public static Entree Depuis(AppInstallee app, bool jeu, int rang)
         {
-            var n = Simplifier(app.Nom);
-            var c = Connus.FirstOrDefault(r => r.Cherche.Contains(n));
+            var c = Reconnaitre(app.Nom);
             if (c != null)
             {
                 var e = Creer(c, app.Cible, app.Programme);

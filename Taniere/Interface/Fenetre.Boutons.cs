@@ -74,9 +74,10 @@ namespace Taniere.Interface
         {
             var cadre = Champ("Un jeu, un outil, un site ou une question", out var champ);
             var liste = new StackPanel();
+            // La liste de la dernière fois répond tout de suite ; elle est relue pendant ce temps.
+            var apps = applis ?? Logiciels.DejaLues() ?? new List<AppInstallee>();
             var lecture = LireInstallees();
-            Enchainer(champ, liste, lecture);
-            var apps = new List<AppInstallee>();
+            Enchainer(champ, liste, apps.Count > 0 ? null : lecture);
 
             void Aller2(Action faire) { FermerQuestion(); faire(); }
             void Internet(string adresse, bool aPart) => Aller2(() =>
@@ -110,7 +111,7 @@ namespace Taniere.Interface
                 if (apps.Count > 0)
                     foreach (var c in Catalogue.AInstaller(t, apps, null))
                         liste.Children.Add(Resultat(Icones.Creer(c.Icone, 28, Encre), "Installer " + c.Nom, "Site officiel", () => Internet(c.Site, false)));
-                if (!lecture.IsCompleted) liste.Children.Add(Place(Paragraphe("Je regarde aussi dans tes logiciels…", 17), 8, 8));
+                if (apps.Count == 0 && !lecture.IsCompleted) liste.Children.Add(Place(Paragraphe("Je regarde aussi dans tes logiciels…", 17), 8, 8));
             }
             champ.TextChanged += (_, __) => Montrer();
             champ.Text = debut;

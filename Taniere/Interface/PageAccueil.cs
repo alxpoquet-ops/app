@@ -199,7 +199,9 @@ namespace Taniere.Interface
                 fondu.Freeze();
                 var cote = new Border { Background = fondu, Visibility = Visibility.Collapsed };
                 g.Children.Add(cote);
-                Remplir("a" + visuel, () => Logiciels.Photo(visuel, 1920), s =>
+                // Pas plus fine que l'écran : sur un portable, elle pèse deux fois moins.
+                var large = Math.Max(1000, Math.Min(1920, (int)((ActualWidth > 0 ? ActualWidth : SystemParameters.PrimaryScreenWidth) * VisualTreeHelper.GetDpi(this).DpiScaleX)));
+                Remplir("a" + large + visuel, () => Logiciels.Photo(visuel, large), s =>
                 {
                     image.Source = s;
                     cote.Visibility = Visibility.Visible;

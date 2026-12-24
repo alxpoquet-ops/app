@@ -871,4 +871,18 @@ public class CoeurTests
         Assert.Equal("b2.txt,a.jpg,b10.txt", Noms(Tri.Taille));
         Assert.Equal("a.jpg,b2.txt,b10.txt", Noms(Tri.Genre));
     }
+
+    [Fact]
+    public void La_liste_des_applis_se_garde_et_se_relit()
+    {
+        var f = new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(List<AppInstallee>));
+        var l = new List<AppInstallee> { new AppInstallee { Nom = "Été d’essai", Cible = "app:Essai!App", Programme = @"C:\Essai\a.exe" }, new AppInstallee { Nom = "Jeu", Cible = "steam:440", Boutique = true, DernierLancement = 1760000000 } };
+        using (var m = new System.IO.MemoryStream())
+        {
+            f.WriteObject(m, l);
+            m.Position = 0;
+            var r = (List<AppInstallee>)f.ReadObject(m);
+            Assert.Equal(new[] { "Été d’essai|app:Essai!App|C:\\Essai\\a.exe|False|0", "Jeu|steam:440||True|1760000000" }, r.Select(a => a.Nom + "|" + a.Cible + "|" + a.Programme + "|" + a.EstJeu + "|" + a.DernierLancement));
+        }
+    }
 }

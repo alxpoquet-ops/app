@@ -43,8 +43,9 @@ namespace Taniere.Interface
 
         private UIElement PageApplis()
         {
-            // La liste est gardée deux minutes : une appli tout juste installée apparaît sans rien demander.
-            if (applis == null || !Ordinateur.Exemple) LireApplis();
+            // Celle de la dernière fois s'affiche tout de suite, puis elle est relue : une appli tout juste installée apparaît sans rien demander.
+            applis = applis ?? Logiciels.DejaLues();
+            LireApplis();
             var cadre = Champ("Chercher dans mes applis", out var champ);
             champ.Text = filtreApplis;
             var installer = BoutonTexte("Installer", true, ProposerInstallation, 58);

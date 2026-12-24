@@ -93,7 +93,10 @@ namespace Taniere.Systeme
             {
                 client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
                 client.DefaultRequestHeaders.Add("X-Taniere", cle);
-                client.DefaultRequestHeaders.UserAgent.ParseAdd("Taniere/" + Assembly.GetExecutingAssembly().GetName().Version.ToString(3));
+                client.DefaultRequestHeaders.ExpectContinue = false; // sinon chaque question commence par un aller-retour pour rien
+                // Le pare-feu de l'hébergeur veut savoir à qui il a affaire : le programme, sa version, son Windows.
+                var w = Environment.OSVersion.Version;
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("Taniere/" + Assembly.GetExecutingAssembly().GetName().Version.ToString(3) + " (Windows NT " + w.Major + "." + w.Minor + "; Win64; x64)");
             }
             try
             {
@@ -102,10 +105,14 @@ namespace Taniere.Systeme
                 using (var r = await client.PostAsync(adresse, corps, arret))
                 {
                     if ((int)r.StatusCode == 429) return Raté("J’ai beaucoup répondu aujourd’hui ! Reviens un peu plus tard, ou demande à Claude.");
-                    if (!r.IsSuccessStatusCode)
+                    // Une page web au lieu d'une réponse : ce n'est pas le site qui parle, mais le pare-feu de son hébergeur.
+                    var arrete = r.Content.Headers.ContentType?.MediaType == "text/html";
+                    if (arrete || !r.IsSuccessStatusCode)
                     {
-                        Journal.Noter("Filou : le site répond " + (int)r.StatusCode);
-                        return Raté(r.StatusCode == HttpStatusCode.Forbidden || r.StatusCode == HttpStatusCode.Unauthorized ? "Le site de la famille ne me reconnaît plus. Il faut sûrement une version plus récente de Tanière." : "Le site de la famille ne répond pas bien. Réessaie dans un moment.");
+                        Journal.Noter("Filou : le site répond " + (int)r.StatusCode + (arrete ? ", par la voix de son pare-feu (cPanel, Tiger Protect)" : ""));
+                        return Raté(arrete ? "Le pare-feu du site de la famille m’a pris pour un robot. Réessaie plus tard. Si ça recommence toujours, il faut autoriser ta box dans les réglages du site."
+                            : r.StatusCode == HttpStatusCode.Forbidden || r.StatusCode == HttpStatusCode.Unauthorized ? "Le site de la famille ne me reconnaît plus. Il faut sûrement une version plus récente de Tanière."
+                            : "Le site de la famille ne répond pas bien. Réessaie dans un moment.");
                     }
                     var lu = Lire(await r.Content.ReadAsByteArrayAsync());
                     if (lu == null || string.IsNullOrWhiteSpace(lu.Reponse)) return Raté("Je n’ai pas trouvé les mots. Pose ta question autrement ?");
