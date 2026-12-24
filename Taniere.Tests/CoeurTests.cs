@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Taniere.Core;
@@ -707,5 +708,167 @@ public class CoeurTests
     {
         Assert.Equal(new[] { "page:applis", "faire:place" }, Aide.GestesDe(new[] { "page:applis", "supprimer:tout", null, "faire:place", "page:applis" }).Select(g => g.Code));
         Assert.Empty(Aide.GestesDe(null));
+    }
+
+    // ---- Les jeux des autres éditeurs, tels que Windows les note
+
+    [Theory]
+    [InlineData("Riot Game league_of_legends.live", "League of Legends", "Riot Games, Inc", @"""C:\Riot Games\Riot Client\RiotClientServices.exe"" --uninstall-product=league_of_legends --uninstall-patchline=live", @"C:\ProgramData\Riot Games\Metadata\league_of_legends.live\league_of_legends.live.ico", "riot:league_of_legends:live")]
+    [InlineData("AmazonGames/Dead Cells", "Dead Cells", "", @"""C:\Users\a\AppData\Local\Amazon Games\App\Amazon Game Remover.exe"" -m Game -p 2a7b1f2c-1111", "", "amazon:2a7b1f2c-1111")]
+    [InlineData("{A1}", "Les Sims™ 4", "Electronic Arts, Inc.", "", @"C:\Program Files\EA Games\The Sims 4\Game\Bin\TS4_x64.exe,0", @"fichier:C:\Program Files\EA Games\The Sims 4\Game\Bin\TS4_x64.exe")]
+    [InlineData("Hearthstone", "Hearthstone", "Blizzard Entertainment", "", @"""C:\Program Files (x86)\Hearthstone\Hearthstone.exe""", @"fichier:C:\Program Files (x86)\Hearthstone\Hearthstone.exe")]
+    [InlineData("Diablo IV", "Diablo IV", "Blizzard Entertainment", "", @"C:/Program Files (x86)/Diablo IV/Diablo IV Launcher.exe", "")] // seul le menu Démarrer saura l'ouvrir
+    [InlineData("Crash", "Crash Bandicoot 4", "Activision", "", "", "")]
+    public void Les_jeux_des_editeurs_sont_reconnus(string cle, string nom, string editeur, string retrait, string dessin, string cible)
+    {
+        var j = Editeurs.Jeu(cle, nom, editeur, retrait, dessin);
+        Assert.True(j.Boutique);
+        Assert.Equal(cible, j.Cible);
+        Assert.DoesNotContain("™", j.Nom);
+    }
+
+    [Theory]
+    [InlineData("Riot Vanguard", "Riot Vanguard", "Riot Games, Inc.")]
+    [InlineData("Battle.net", "Battle.net", "Blizzard Entertainment")]
+    [InlineData("{B1}", "EA app", "Electronic Arts")]
+    [InlineData("{B2}", "Ubisoft Connect", "Ubisoft")]
+    [InlineData("{B3}", "Rockstar Games Launcher", "Rockstar Games")]
+    [InlineData("Steam App 440", "Team Fortress 2", "Ubisoft")] // déjà lu dans Steam
+    [InlineData("{B4}", "Focusrite Control", "Focusrite Audio Engineering Ltd.")]
+    [InlineData("{B5}", "Suite bureautique", "Un éditeur sérieux")]
+    [InlineData("{B6}", "", "Ubisoft")]
+    [InlineData(null, null, null)]
+    public void Un_lanceur_ou_un_logiciel_n_est_pas_un_jeu(string cle, string nom, string editeur) => Assert.Null(Editeurs.Jeu(cle, nom, editeur, null, null));
+
+    [Fact]
+    public void Un_jeu_du_Game_Pass_donne_son_nom_et_son_programme()
+    {
+        const string Debut = "<?xml version=\"1.0\" encoding=\"utf-8\"?><Game configVersion=\"1\">";
+        var j = Xbox.Jeu(Debut + "<ExecutableList><Executable Name=\"Bin/Jeu.exe\" Id=\"Game\"/></ExecutableList><ShellVisuals DefaultDisplayName=\"Un beau jeu\"/></Game>", @"C:\XboxGames\Beau jeu\Content\");
+        Assert.Equal(new[] { "Un beau jeu", @"C:\XboxGames\Beau jeu\Content\Bin\Jeu.exe", "" }, new[] { j.Nom, j.Programme, j.Cible });
+        // Le nom est parfois un renvoi vers un autre fichier : on prend celui du dossier.
+        Assert.Equal("Beau jeu", Xbox.Jeu(Debut + "<ShellVisuals DefaultDisplayName=\"ms-resource:Nom\"/></Game>", @"C:\XboxGames\Beau jeu\Content").Nom);
+        Assert.Null(Xbox.Jeu("abîmé", @"C:\XboxGames\X\Content"));
+    }
+
+    [Theory]
+    [InlineData(@"D:\Jeux\HollowKnight\hollow_knight.exe", "Hollow Knight", null, "Hollow Knight")]
+    [InlineData(@"D:\Jeux\MonJeu\MonJeuRigolo-Win64-Shipping.exe", "", "BootstrapPackagedGame", "Mon Jeu Rigolo")]
+    [InlineData(@"D:\Jeux\CrashBandicootNSaneTrilogy.exe", null, null, "Crash Bandicoot NSane Trilogy")]
+    [InlineData(@"C:\Program Files\Java\bin\javaw.exe", "Java", null, null)]
+    [InlineData(@"C:\Program Files (x86)\Steam\steam.exe", "Steam", null, null)]
+    [InlineData(@"D:\Jeux\UnityCrashHandler64.exe", null, null, null)]
+    [InlineData(@"D:\Jeux\lisez-moi.txt", null, null, null)]
+    [InlineData(null, null, null, null)]
+    public void Un_jeu_deja_vu_par_Windows_est_retrouve(string exe, string produit, string description, string attendu) => Assert.Equal(attendu, DejaJoues.Jeu(exe, produit, description)?.Nom);
+
+    [Fact]
+    public void Une_ancienne_version_gagne_Passer_par_Windows_et_les_couleurs_une_seule_fois()
+    {
+        var r = new Reglages { JeuxCherches = true };
+        r.Entrees.Add(new Entree { Nom = "League of Legends", EstJeu = true, Icone = "bouclier", Cible = "app:lol" });
+        r.Entrees.Add(new Entree { Nom = "Minecraft", EstJeu = true, Icone = "cube", Cible = "app:mc" });
+        r.Entrees.Add(new Entree { Nom = "Discord", Icone = "casque", Cible = "app:discord" });
+        Catalogue.MettreAJour(r);
+        Assert.Equal(new[] { true, false, false }, r.Entrees.Select(e => e.ParWindows));
+        Assert.Equal(2, r.Entrees[2].Couleur);
+        Assert.False(r.JeuxCherches);
+        r.Entrees[0].ParWindows = false; // choisi depuis par la personne
+        r.JeuxCherches = true;
+        Catalogue.MettreAJour(r);
+        Assert.False(r.Entrees[0].ParWindows);
+        Assert.True(r.JeuxCherches);
+    }
+
+    [Fact]
+    public void Un_jeu_qui_ne_s_ouvre_pas_est_remarque()
+    {
+        var t = new DateTime(2026, 12, 24, 18, 0, 0);
+        var s = new SuiviJeu(new Entree(), t);
+        Assert.False(s.Absent(false, true, t.AddSeconds(30)));  // trop tôt
+        Assert.False(s.Absent(true, true, t.AddSeconds(90)));   // son lanceur travaille
+        Assert.False(s.Absent(false, false, t.AddSeconds(90))); // autre chose est devant : peut-être lui
+        Assert.True(s.Absent(false, true, t.AddSeconds(90)));
+        s.Fini(true, false, false, t.AddSeconds(95));
+        Assert.False(s.Absent(false, true, t.AddSeconds(200))); // il a bien commencé
+    }
+
+    // ---- Fichiers, comme dans l'Explorateur
+
+    static byte[] Jete(long version, long taille, DateTime quand, string origine)
+    {
+        var nom = System.Text.Encoding.Unicode.GetBytes(origine + "\0");
+        var l = BitConverter.GetBytes(version).Concat(BitConverter.GetBytes(taille)).Concat(BitConverter.GetBytes(quand.ToFileTime()));
+        return (version == 2 ? l.Concat(BitConverter.GetBytes(origine.Length + 1)).Concat(nom) : l.Concat(nom).Concat(new byte[520 - nom.Length])).ToArray();
+    }
+
+    [Theory]
+    [InlineData(1L)] [InlineData(2L)]
+    public void La_corbeille_dit_ce_qu_elle_contient(long version)
+    {
+        var quand = new DateTime(2026, 12, 20, 10, 30, 0);
+        var e = Corbeille.Lire(@"C:\$Recycle.Bin\S-1-5\$IABC12.jpg", Jete(version, 2048, quand, @"C:\Users\a\Pictures\Été à la mer.jpg"), false);
+        Assert.Equal(new[] { "Été à la mer.jpg", @"C:\Users\a\Pictures", @"C:\$Recycle.Bin\S-1-5\$RABC12.jpg" }, new[] { e.Nom, e.Ou, e.Chemin });
+        Assert.Equal(quand, e.Date);
+        Assert.Equal(2048, e.Octets);
+        Assert.Equal(@"C:\$Recycle.Bin\S-1-5\$IABC12.jpg", Corbeille.Note(e.Chemin));
+    }
+
+    [Fact]
+    public void Une_note_de_corbeille_abimee_est_ignoree()
+    {
+        var bonne = Jete(2, 1, new DateTime(2026, 1, 1), @"C:\a\b.txt");
+        Assert.Null(Corbeille.Lire("$I1", null, false));
+        Assert.Null(Corbeille.Lire("$I1", bonne.Take(20).ToArray(), false));
+        Assert.Null(Corbeille.Lire("$I1", new byte[300], false));
+        BitConverter.GetBytes(int.MaxValue).CopyTo(bonne, 24);
+        Assert.Null(Corbeille.Lire("$I1", bonne, false));
+    }
+
+    [Fact]
+    public void Un_nom_deja_pris_en_trouve_un_autre()
+    {
+        var pris = new HashSet<string> { "photo.jpg", "photo (2).jpg", "Vacances" };
+        Assert.Equal("libre.jpg", Fichiers.NomLibre("libre.jpg", pris.Contains));
+        Assert.Equal("photo (3).jpg", Fichiers.NomLibre("photo.jpg", pris.Contains));
+        Assert.Equal("Vacances (2)", Fichiers.NomLibre("Vacances", pris.Contains));
+    }
+
+    [Fact]
+    public void Le_chemin_se_lit_depuis_l_endroit_choisi()
+    {
+        if (Path.DirectorySeparatorChar != '\\') return; // les chemins de Windows ne se lisent que sur Windows
+        var l = Fichiers.Miettes("Documents", @"C:\Users\a\Documents", @"C:\Users\a\Documents\Maison\Factures");
+        Assert.Equal(new[] { "Documents", "Maison" }, l.Select(x => x.Key));
+        Assert.Equal(@"C:\Users\a\Documents\Maison", l[1].Value);
+        Assert.Empty(Fichiers.Miettes("Documents", @"C:\Users\a\Documents", @"C:\Users\a\Documents"));
+        Assert.Equal(new[] { "Disque" }, Fichiers.Miettes("Disque", @"D:\", @"D:\Jeux").Select(x => x.Key));
+    }
+
+    [Fact]
+    public void Le_dossier_appartient_a_l_endroit_le_plus_precis()
+    {
+        var l = new[] { new Endroit { Nom = "Disque", Chemin = @"C:\" }, new Endroit { Nom = "Photos", Chemin = @"C:\Users\a\Pictures" }, new Endroit { Nom = "Corbeille", Chemin = Endroit.LaCorbeille } };
+        Assert.Equal("Photos", Fichiers.LePlusProche(l, @"C:\Users\a\Pictures\Été").Nom);
+        Assert.Equal("Disque", Fichiers.LePlusProche(l, @"C:\Jeux").Nom);
+        Assert.Null(Fichiers.LePlusProche(l, @"D:\Jeux"));
+    }
+
+    [Theory]
+    [InlineData("Facture EDF mars.pdf", "edf facture", true)] [InlineData("Facture EDF mars.pdf", "*.pdf", true)] [InlineData("Été.jpg", "ete", true)]
+    [InlineData("Facture.pdf", "facture avril", false)] [InlineData("Facture.pdf", " ", false)] [InlineData("Facture.pdf", null, false)]
+    public void Chercher_un_fichier_par_quelques_mots(string nom, string texte, bool attendu) => Assert.Equal(attendu, Recherche.DansLeNom(nom, texte));
+
+    [Fact]
+    public void Les_fichiers_se_rangent_de_quatre_facons()
+    {
+        Element E(string nom, long octets, int jour, Genre g) => new Element { Nom = nom, Octets = octets, Date = new DateTime(2026, 12, jour), Genre = g };
+        var tout = new[] { E("b10.txt", 5, 3, Genre.Document), E("b2.txt", 50, 1, Genre.Document), E("a.jpg", 20, 2, Genre.Photo), E("Dossier 2", 0, 9, Genre.Dossier), E("Dossier 1", 0, 1, Genre.Dossier) };
+        string Noms(Tri t) => string.Join(",", Fichiers.Ranger(tout, t).Skip(2).Select(e => e.Nom));
+        foreach (Tri t in Enum.GetValues(typeof(Tri))) Assert.Equal(new[] { "Dossier 1", "Dossier 2" }, Fichiers.Ranger(tout, t).Take(2).Select(e => e.Nom));
+        Assert.Equal("a.jpg,b2.txt,b10.txt", Noms(Tri.Nom));
+        Assert.Equal("b10.txt,a.jpg,b2.txt", Noms(Tri.Date));
+        Assert.Equal("b2.txt,a.jpg,b10.txt", Noms(Tri.Taille));
+        Assert.Equal("a.jpg,b2.txt,b10.txt", Noms(Tri.Genre));
     }
 }

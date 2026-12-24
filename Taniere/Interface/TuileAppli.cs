@@ -63,12 +63,11 @@ namespace Taniere.Interface
                     d.DrawText(initiale, new Point(cadre.X + (Cote - initiale.Width) / 2, cadre.Y + (Cote - initiale.Height) / 2));
                 }
             }
-            if (texte == null)
-            {
-                texte = Ecrire(nom, 16.5, FontWeights.SemiBold, Encre, r.Width - 20, 2);
-                texte.TextAlignment = TextAlignment.Center;
-            }
-            d.DrawText(texte, new Point(r.X + 10, cadre.Bottom + 12));
+            var large = r.Width - 20;
+            texte = texte ?? Ecrire(nom, 16.5, FontWeights.SemiBold, Encre, large, 2);
+            var coupe = texte.MaxTextWidth > 0;
+            if (coupe) texte.TextAlignment = TextAlignment.Center;
+            d.DrawText(texte, new Point(r.X + 10 + (coupe ? 0 : (large - texte.Width) / 2), cadre.Bottom + 12));
         }
     }
 }

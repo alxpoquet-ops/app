@@ -6,7 +6,9 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Taniere.Core;
@@ -27,6 +29,8 @@ namespace Taniere.Interface
         private Touche bulle;
         private Discussion discussion;
         private FrameworkElement panneau, conseil;
+        private readonly AdornerDecorator reperes;
+        private Anneau anneau;
 
         /// <summary>Refait la bulle, au départ et quand les couleurs changent.</summary>
         private void PoserFilou()
@@ -35,10 +39,10 @@ namespace Taniere.Interface
             filou?.Endormir();
             compagnon.Children.Clear();
             panneau = conseil = null;
-            filou = new Filou(84);
+            filou = new Filou(76);
             bulle = new Touche
             {
-                Content = filou, Background = Rien, Rayon = 42, Width = 84, Height = 84, Margin = new Thickness(0, 0, 28, 27),
+                Content = filou, Background = Rien, Rayon = 38, Width = 76, Height = 76, Margin = new Thickness(0, 0, 24, 19),
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, ToolTip = "Une question ? La touche F1 m’appelle aussi."
             };
             AutomationProperties.SetName(bulle, "Demander à " + Filou.SonNom);
@@ -88,7 +92,7 @@ namespace Taniere.Interface
                 contenu.Children.Add(discussion);
                 panneau = new Plaque
                 {
-                    Rayon = 28, Contour = Bord, Epaisseur = 2, Child = contenu, Width = 446, Height = 548, Margin = new Thickness(0, 0, 24, 122),
+                    Rayon = 28, Contour = Bord, Epaisseur = 2, Child = contenu, Width = 446, Height = 556, Margin = new Thickness(0, 0, 24, 114),
                     HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom
                 };
                 compagnon.Children.Add(panneau);
@@ -132,7 +136,7 @@ namespace Taniere.Interface
             var cadre = new Plaque { Rayon = 24, Relief = 0, Epaisseur = 2, Contour = Palette(2)[2], Child = Place(b, 2, 2, 2, 2) };
             cadre.HorizontalAlignment = HorizontalAlignment.Right;
             cadre.VerticalAlignment = VerticalAlignment.Bottom;
-            conseil = Place(cadre, 0, 0, 28, 126);
+            conseil = Place(cadre, 0, 0, 24, 116);
             compagnon.Children.Add(conseil);
             filou.Parler(texte);
             finConseil.Interval = TimeSpan.FromSeconds(secondes);
@@ -150,25 +154,36 @@ namespace Taniere.Interface
             Dire(t);
         }
 
-        /// <summary>Entoure un bouton quelques secondes : « c'est celui-là ».</summary>
+        /// <summary>Un trait autour d'un bouton. Il le suit si la page défile, et part avec lui.</summary>
+        private sealed class Anneau : Adorner
+        {
+            public Anneau(UIElement b) : base(b) { IsHitTestVisible = false; }
+
+            protected override void OnRender(DrawingContext d)
+            {
+                var trait = new Pen(Alerte, 5);
+                trait.Freeze();
+                var r = new Rect(AdornedElement.RenderSize);
+                r.Inflate(6, 6);
+                d.DrawRoundedRectangle(null, trait, r, 25, 25);
+            }
+        }
+
+        /// <summary>Entoure un bouton quelques secondes : « c'est celui-là ». Sans nom, retire l'anneau.</summary>
         private async void Entourer(string nom)
         {
+            if (anneau != null) reperes.AdornerLayer.Remove(anneau);
+            anneau = null;
+            if (nom == null) return;
             await Dispatcher.Yield(DispatcherPriority.ContextIdle); // la page vient seulement d'être dessinée
-            var b = Retrouver(page, nom) ?? Retrouver(haut, nom);
+            var b = Retrouver(reperes, nom);
             if (b == null) return;
             b.BringIntoView();
-            racine.UpdateLayout();
-            var r = b.TransformToAncestor(racine).TransformBounds(new Rect(b.RenderSize));
-            r.Inflate(8, 8);
-            var cadre = new Plaque
-            {
-                Fond = Rien, Relief = 0, Rayon = 28, Epaisseur = 5, Contour = Alerte, IsHitTestVisible = false, Width = r.Width, Height = r.Height, Margin = new Thickness(r.X, r.Y, 0, 0),
-                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top
-            };
-            compagnon.Children.Insert(0, cadre);
-            if (!Ordinateur.Exemple) cadre.BeginAnimation(OpacityProperty, new DoubleAnimation(1, .15, TimeSpan.FromMilliseconds(550)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(5) });
-            await Task.Delay(Ordinateur.Exemple ? 2500 : 5500);
-            compagnon.Children.Remove(cadre);
+            var a = anneau = new Anneau(b);
+            reperes.AdornerLayer.Add(a);
+            if (!Ordinateur.Exemple) a.BeginAnimation(OpacityProperty, new DoubleAnimation(1, .15, TimeSpan.FromMilliseconds(550)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(5) });
+            await Task.Delay(5500);
+            if (anneau == a) Entourer(null);
         }
 
         // ---- Répondre : d'abord ce qu'il sait, puis le site de la famille

@@ -43,7 +43,7 @@ namespace Taniere.Interface
                 Bas("Veille", () => Tenter("Mise en veille", Arret.Dormir)),
                 Bas("Redémarrer", () => Eteindre(true)),
                 Bas("Éteindre", () => Eteindre(false), true));
-            var cadre = new Border { Child = bas, Margin = new Thickness(4, 12, Reglages.Assistant ? 100 : 12, 0) };
+            var cadre = new Border { Child = bas, Margin = new Thickness(4, 12, Reglages.Assistant ? 88 : 12, 0) };
             return PageASegments("Réglages", Segments(segmentReglages, MontrerReglages, CePc, DeWindows, LaTaniere),
                 Defilante(Place(segmentReglages == CePc ? SegmentCePc() : segmentReglages == DeWindows ? SegmentWindows() : SegmentTaniere(), 4, 4, 12, 4), hauteurReglages, x => hauteurReglages = x), cadre);
         }
@@ -188,7 +188,7 @@ namespace Taniere.Interface
                 Egales(20, Choix("Couleurs de nuit", "Sombres, pour jouer le soir", Reglages.Nuit, () => { Reglages.Nuit = !Reglages.Nuit; Enregistrer(); Repeindre(); }),
                     Choix("Pleine puissance pendant un jeu", "Quand le PC est branché, puis tout revient comme avant", Reglages.PleinePuissance, () => { Reglages.PleinePuissance = !Reglages.PleinePuissance; Enregistrer(); })),
                 Egales(20, Choix("L’assistant " + Filou.SonNom, "La bulle en bas à droite, ou la touche F1", Reglages.Assistant, () => { Reglages.Assistant = !Reglages.Assistant; Enregistrer(); MontrerAssistant(); }),
-                    Choix("Réponses par internet", Filou.SonNom + " envoie ta question au site de la famille", Reglages.AssistantEnLigne, () => { Reglages.AssistantEnLigne = !Reglages.AssistantEnLigne; Enregistrer(); })),
+                    Choix("Réponses par internet", Filou.SonNom + " demande à l’IA du site de la famille", Reglages.AssistantEnLigne, () => { Reglages.AssistantEnLigne = !Reglages.AssistantEnLigne; Enregistrer(); })),
                 Egales(20, Choix("Compter le temps de jeu", "Reste sur ce PC, rien n’est envoyé", Reglages.CompterTemps, () => { Reglages.CompterTemps = !Reglages.CompterTemps; Enregistrer(); }),
                     Installation.Faite
                         ? LargeBouton("Désinstaller Tanière", "Remet aussi les réglages de Windows", Texte("Ouvrir", 17, Demi, Doux), () => { if (Tenter("Désinstallation", () => Logiciels.Demarrer(Installation.Exe, "--desinstaller"))) Application.Current.Shutdown(); }, "Désinstaller Tanière")

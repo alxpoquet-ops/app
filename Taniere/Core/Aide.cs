@@ -33,7 +33,7 @@ namespace Taniere.Core
             G("windows:wifi", "Choisir le Wi-Fi", "wifi"), G("windows:bluetooth", "Ouvrir Bluetooth", "casque"), G("windows:son", "Réglages du son", "son"), G("windows:ecran", "Réglages de l’écran", "ecran"),
             G("windows:imprimantes", "Voir les imprimantes", "imprimante"), G("windows:misesajour", "Voir les mises à jour", "tourner"), G("windows:souris", "Régler la souris", "souris"), G("windows:clavier", "Régler le clavier", "clavier"),
             G("windows:heure", "Régler l’heure", "horloge"), G("windows:compte", "Compte et code PIN", "personne"), G("windows:desinstaller", "Liste des logiciels", "grille"), G("windows:pardefaut", "Applis par défaut", "grille"),
-            G("windows:batterie", "Réglages de la batterie", "batterie"), G("windows:notifications", "Régler les notifications", "cloche"), G("windows:protection", "Sécurité de Windows", "bouclier"), G("windows:manettes", "Essayer la manette", "manette"),
+            G("windows:batterie", "Réglages de la batterie", "batterie"), G("windows:notifications", "Régler les notifications", "cloche"), G("windows:protection", "Sécurité de Windows", "confiance"), G("windows:manettes", "Essayer la manette", "manette"),
             G("windows:micro", "Autoriser le micro", "son"),
             G("faire:place", "Faire de la place", "plume"), G("faire:chercher", "Chercher", "loupe"), G("faire:ajouterjeu", "Ajouter un jeu", "plus"), G("faire:ajouteroutil", "Ajouter un outil", "plus"),
             G("faire:installer", "Installer une appli", "telecharger"), G("faire:bureau", "Aller au bureau de Windows", "ecran"), G("faire:gestionnaire", "Gestionnaire des tâches", "activite"),

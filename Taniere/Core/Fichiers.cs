@@ -242,8 +242,6 @@ namespace Taniere.Core
 
         /// <summary>Les endroits qui ne sont pas des dossiers.</summary>
         public const string CePc = "pc:", LaCorbeille = "corbeille:", Recents = "recents:";
-        /// <summary>Un disque ouvert depuis « Ce PC » : revenir en arrière y ramène.</summary>
-        public bool DuPc { get; set; }
         public static bool EstSpecial(string chemin) => chemin == CePc || chemin == LaCorbeille || chemin == Recents;
     }
 }

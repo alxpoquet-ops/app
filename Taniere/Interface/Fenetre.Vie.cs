@@ -64,7 +64,7 @@ namespace Taniere.Interface
                 Point(Icones.Creer("manette", 32, Encre, 1.9), 1, "Tes jeux et tes outils, en grand", "Un clic pour ouvrir. Un clic droit pour changer un bouton."),
                 Point(Icones.Creer("plume", 32, Encre, 1.9), 3, "Peu de choses derrière", "La page Alléger montre ce qui tourne et ce que ça coûte. C’est toi qui choisis quoi arrêter."),
                 Point(renard, 2, Filou.SonNom + " est là pour t’aider", "Le petit renard, en bas à droite. Pose-lui tes questions, il montre où cliquer."),
-                Point(Icones.Creer("bouclier", 32, Encre, 1.9), 0, "Rien de caché", "Pas de compte, pas de pub. Chaque réglage changé se remet comme avant."),
+                Point(Icones.Creer("confiance", 32, Encre, 1.9), 0, "Rien de caché", "Pas de compte, pas de pub. Chaque réglage changé se remet comme avant."),
                 allumage);
             void Fini() { Reglages.Accueilli = true; Enregistrer(); FermerQuestion(); Conseiller(); }
             if (installee) Proposer(titre, corps, 820, BoutonTexte("C’est parti", true, Fini));

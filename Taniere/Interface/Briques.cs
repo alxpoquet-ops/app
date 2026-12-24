@@ -21,7 +21,7 @@ namespace Taniere.Interface
         public Touche()
         {
             Template = Gabarit;
-            BorderThickness = new Thickness(0);
+            BorderThickness = Padding = new Thickness(0); // Windows met une marge de 1 à tous les boutons : elle rognait ce qui les remplit
             FocusVisualStyle = null;
             Cursor = Cursors.Hand;
             HorizontalContentAlignment = HorizontalAlignment.Center;
@@ -70,10 +70,12 @@ namespace Taniere.Interface
         /// <summary>Un texte prêt à dessiner, coupé par « … » s'il ne tient pas.</summary>
         protected FormattedText Ecrire(string t, double corps, FontWeight poids, Brush couleur, double largeur, int lignes = 1)
         {
-            var f = new FormattedText(t, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(Interface.Style.Police, FontStyles.Normal, poids, FontStretches.Normal), corps * Interface.Style.Echelle, couleur, null, TextFormattingMode.Ideal, VisualTreeHelper.GetDpi(this).PixelsPerDip)
-            {
-                MaxTextWidth = Math.Max(1, largeur), MaxLineCount = lignes, Trimming = TextTrimming.CharacterEllipsis
-            };
+            var f = new FormattedText(t, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(Interface.Style.Police, FontStyles.Normal, poids, FontStretches.Normal), corps * Interface.Style.Echelle, couleur, null, TextFormattingMode.Ideal, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+            // Le plus souvent, tout tient sur une ligne : sans coupure ni hauteur imposée, Windows la compose bien plus vite.
+            if (f.Width <= largeur) return f;
+            f.MaxTextWidth = Math.Max(1, largeur);
+            f.MaxLineCount = lignes;
+            f.Trimming = TextTrimming.CharacterEllipsis;
             if (lignes > 1) f.LineHeight = Math.Round(corps * Interface.Style.Echelle * 1.25);
             return f;
         }

@@ -141,6 +141,10 @@ namespace Taniere.Essais
             v.Discuter(true);
             Photo("volet-filou", (FrameworkElement)v.Content);
             v.Arreter();
+            Avis.Montrer("Mémoire presque pleine", "Il reste 0,6 Go. " + Volet.Touches + " pour voir ce qui est ouvert.", 30);
+            var avis = Application.Current.Windows.OfType<Avis>().Single();
+            Photo("avis", (FrameworkElement)avis.Content);
+            avis.Close();
             var b = new Boite { ShowActivated = false };
             b.Show();
             Photo("desinstaller", (FrameworkElement)b.Content);
@@ -196,7 +200,12 @@ namespace Taniere.Essais
         private static void Photo(string nom, FrameworkElement e = null)
         {
             Passer(45);
-            var image = new RenderTargetBitmap((int)taille.Width, (int)taille.Height, 96, 96, PixelFormats.Pbgra32);
+            // Le volet et les petits messages sont des fenêtres à part : leur fond n'est pas dans leur contenu.
+            var place = e == null ? taille : new Size(((FrameworkElement)e.Parent).ActualWidth, ((FrameworkElement)e.Parent).ActualHeight);
+            var fond = new DrawingVisual();
+            using (var d = fond.RenderOpen()) d.DrawRectangle(Interface.Style.Fond, null, new Rect(place));
+            var image = new RenderTargetBitmap((int)place.Width, (int)place.Height, 96, 96, PixelFormats.Pbgra32);
+            image.Render(fond);
             image.Render(e ?? (FrameworkElement)f.Content);
             var png = new PngBitmapEncoder();
             png.Frames.Add(BitmapFrame.Create(image));

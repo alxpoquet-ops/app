@@ -110,12 +110,13 @@ namespace Taniere.Systeme
         private static void EffacerDonnees(Action<string, Action> essayer)
         {
             var d = Journal.Dossier;
+            System.Runtime.ProfileOptimization.StartProfile(null); // sinon Windows réécrirait ses notes d'ouverture à la fermeture
             foreach (var n in new[] { "polices", "images" }.Select(n => Path.Combine(d, n)).Where(Directory.Exists))
             {
                 foreach (var f in Directory.GetFiles(n).Where(f => f.EndsWith(".ttf") || f.EndsWith(".jpg"))) essayer(f, () => File.Delete(f));
                 essayer(n, () => { if (!Directory.EnumerateFileSystemEntries(n).Any()) Directory.Delete(n); });
             }
-            foreach (var f in new[] { "reglages.json", "reglages.json.abime", "reglages.json.tmp", "journal.txt" }) essayer(f, () => File.Delete(Path.Combine(d, f)));
+            foreach (var f in new[] { "reglages.json", "reglages.json.abime", "reglages.json.tmp", "journal.txt", "ouverture" }) essayer(f, () => File.Delete(Path.Combine(d, f)));
             essayer(d, () => { if (Directory.Exists(d) && !Directory.EnumerateFileSystemEntries(d).Any()) Directory.Delete(d); });
         }
 

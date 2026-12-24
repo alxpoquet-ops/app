@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime;
 using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
@@ -62,6 +63,9 @@ namespace Taniere
 
         private static int Ouvrir(EventWaitHandle appel)
         {
+            // Windows note ce que l'ouverture utilise, et le prépare sur un autre cœur la fois d'après.
+            ProfileOptimization.SetProfileRoot(Journal.Dossier);
+            ProfileOptimization.StartProfile("ouverture");
             var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
             app.DispatcherUnhandledException += (_, e) =>
             {

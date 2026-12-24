@@ -125,7 +125,7 @@ namespace Taniere.Interface
                 Bulle(m.Texte, m.DeMoi);
                 foreach (var g in m.Gestes) Bouton2(g.Icone, g.Nom, () => faire(g, m));
                 foreach (var c in m.Choix) Choix(c);
-                if (m.DuSite) fil.Children.Add(Place(Texte("Réponse du site de la famille", 14, FontWeights.Normal, Doux), 6, 0, 0, 6));
+                if (m.DuSite) fil.Children.Add(Place(Texte("Réponse de l’IA du site. Elle peut se tromper.", 14, FontWeights.Normal, Doux), 6, 0, 0, 6));
                 if (m != l[l.Count - 1] || m.DeMoi || f.Conversation.Attend) continue;
                 var suite = new WrapPanel();
                 if (m.Relance != null) suite.Children.Add(Discret(m.Choix.Count > 0 ? "Rien de tout ça" : "Ce n’est pas ma question", () => f.DemanderAuSite(m.Relance)));

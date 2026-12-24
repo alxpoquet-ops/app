@@ -110,10 +110,20 @@ namespace Taniere.Core
         /// <summary>Ce nom, puis les autres noms du même logiciel : « P’tite Planète » est aussi « petit planet ».</summary>
         public static IEnumerable<string> Noms(string nom) => new[] { nom }.Concat(Reconnaitre(nom)?.Cherche ?? new string[0]);
 
+        private static Dictionary<string, Connu> parNom;
+
         private static Connu Reconnaitre(string nom)
         {
-            var s = Simplifier(nom);
-            return Connus.FirstOrDefault(c => Simplifier(c.Nom) == s || c.Cherche.Contains(s));
+            // Préparé une fois : la page Applis pose la question pour chaque tuile.
+            if (parNom == null)
+            {
+                var d = new Dictionary<string, Connu>();
+                foreach (var c in Connus)
+                    foreach (var n in c.Cherche.Concat(new[] { Simplifier(c.Nom) }))
+                        if (!d.ContainsKey(n)) d[n] = c;
+                parNom = d;
+            }
+            return parNom.TryGetValue(Simplifier(nom), out var r) ? r : null;
         }
 
         public static bool EstJeuConnu(string nom) => Reconnaitre(nom)?.Jeu == true;

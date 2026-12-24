@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -65,8 +66,10 @@ namespace Taniere.Interface
                 CornerRadius = new CornerRadius(26), Padding = new Thickness(28, 14, 28, 15), Child = annonce, IsHitTestVisible = false,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 98, 0, 0), Visibility = Visibility.Collapsed
             };
-            racine.Children.Add(page);
-            racine.Children.Add(haut);
+            var dessous = new Grid();
+            dessous.Children.Add(page);
+            dessous.Children.Add(haut);
+            racine.Children.Add(reperes = new AdornerDecorator { Child = dessous });
             racine.Children.Add(compagnon);
             racine.Children.Add(questions);
             racine.Children.Add(cadreAnnonce);
@@ -201,6 +204,7 @@ namespace Taniere.Interface
             PageActuelle = nom;
             empreinte = "";
             pageAccueil = null;
+            Entourer(null);
             if (nom == "Fichiers") Relire();
             if (nom != "Ouvert" && nom != "Accueil") DessinerPage();
             Actualiser();

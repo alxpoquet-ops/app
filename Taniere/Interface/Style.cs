@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -125,7 +126,8 @@ namespace Taniere.Interface
 
         public static TextBlock Paragraphe(string t, double taille, Brush couleur = null)
         {
-            var x = Texte(t, taille, FontWeights.Normal, couleur ?? Doux);
+            // Un guillemet ou un point d'interrogation ne passe jamais seul à la ligne.
+            var x = Texte(Regex.Replace(t, "(?<=«) | (?=[»?!:;])", "\u00A0"), taille, FontWeights.Normal, couleur ?? Doux);
             x.TextWrapping = TextWrapping.Wrap;
             x.LineHeight = x.FontSize * 1.45;
             return x;
