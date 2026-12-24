@@ -90,6 +90,8 @@ namespace Taniere.Essais
             }
             Balayer();
             Peser("  après un balayage");
+            Chronometrer(f, texte);
+            File.WriteAllText(fichier, texte.ToString(), Encoding.UTF8);
             f.WindowState = WindowState.Minimized;
             Passer(50);
             Balayer();
@@ -97,6 +99,28 @@ namespace Taniere.Essais
             // Une machine ARM traduit le programme au passage : il lui en faut deux fois plus qu'à un PC ordinaire.
             var arm = (Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER") ?? "").StartsWith("ARM");
             return vrai >> 20 < (arm ? 150 : 90) ? 0 : 1;
+        }
+
+        /// <summary>Combien de temps la personne attend quand elle change de page ou choisit un jeu.</summary>
+        private static void Chronometrer(Fenetre f, StringBuilder texte)
+        {
+            double Moyenne(int n, Action<int> faire)
+            {
+                var t = Stopwatch.StartNew();
+                for (var i = 0; i < n; i++)
+                {
+                    faire(i);
+                    f.UpdateLayout();
+                    f.Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded); // une fois l'image prête
+                }
+                return t.Elapsed.TotalMilliseconds / n;
+            }
+            var l = new List<string>();
+            foreach (var p in new[] { "Ouvert", "Fichiers", "Alléger", "Réglages", "Accueil" }) l.Add(p + " " + Moyenne(12, i => f.Aller(p)).ToString("0") + " ms");
+            var jeux = f.Reglages.Entrees.Where(e => e.EstJeu).ToList();
+            if (jeux.Count > 1) l.Add("choisir un jeu " + Moyenne(24, i => f.Choisir(jeux[i % jeux.Count])).ToString("0") + " ms");
+            l.Add("coup d’œil des 3 s " + Moyenne(24, i => f.Actualiser()).ToString("0.0") + " ms");
+            texte.AppendLine("Vitesse : " + string.Join(", ", l));
         }
 
         private static void Retenir(List<WeakReference> vues, Fenetre f) =>

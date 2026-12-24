@@ -173,6 +173,16 @@ Etape 'Installer' {
   Start-Sleep 2
   Photo 'installee'
 }
+Etape 'Ouvertures' {
+  foreach ($fois in 1..5) {
+    (Taniere)[0].CloseMainWindow() | Out-Null
+    Attendre 'la fermeture' { -not (Get-Process Taniere -ErrorAction SilentlyContinue) } | Out-Null
+    Start-Process $installee
+    Attendre 'son retour' { Element 'Essai Steam' 'Button' } 40 | Out-Null
+    Start-Sleep 1
+  }
+  Get-Content "$donnees\journal.txt" -Encoding UTF8 | Where-Object { $_ -match 'cran en ([\d,.]+) s, dont ([\d,.]+)' } | Select-Object -Last 5 | ForEach-Object { "      Ouverte en $($Matches[1]) s, dont $($Matches[2]) s avant de commencer" }
+}
 Etape 'Légèreté' {
   $p = (Taniere)[0]
   Start-Sleep 5; $p.Refresh(); $avant = $p.CPU
