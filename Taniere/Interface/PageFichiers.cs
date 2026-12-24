@@ -266,6 +266,8 @@ namespace Taniere.Interface
                 if (actif) choisi = b;
                 if (e.Ajoute) b.MouseRightButtonUp += (_, x) => { x.Handled = true; ModifierEndroit(e); };
                 if (e.Amovible) b.MouseRightButtonUp += (_, x) => { x.Handled = true; RetirerCle(e); };
+                if (e == LaCorbeille) RecevoirPourJeter(b);
+                else if (!Endroit.EstSpecial(e.Chemin)) RecevoirDans(b, e.Chemin, e.Nom);
                 lieux.Children.Add(Place(b, 4, 2, 6, 2));
             }
             Lieu(CePcEntier);
@@ -284,8 +286,11 @@ namespace Taniere.Interface
             droite.Children.Add(tete);
             DockPanel.SetDock(barreFichiers = new Border { Child = Barre() }, Dock.Bottom);
             droite.Children.Add(barreFichiers);
-            droite.Children.Add(zoneFichiers = new Border { Child = Contenu() });
+            droite.Children.Add(zoneFichiers = new Border { Child = Contenu(), Background = Rien });
+            if (!Special && souci == null) RecevoirDans(zoneFichiers, ici, ToutEnHaut ? endroit.Nom : Path.GetFileName(ici.TrimEnd('\\')));
+            DefilerAuBord(zoneFichiers);
             var colonne = new Plaque { Child = Place(Defilante(lieux, hauteurLieux, x => hauteurLieux = x), 4, 8, 2, 8), VerticalAlignment = VerticalAlignment.Top };
+            DefilerAuBord(colonne);
             // Le dernier endroit dépasse souvent du bas : une fois choisi, il se montre en entier.
             if (lieuNeuf) colonne.Loaded += (_, __) => choisi?.BringIntoView();
             lieuNeuf = false;
@@ -316,17 +321,18 @@ namespace Taniere.Interface
             if (!ToutEnHaut || endroit.Principal)
             {
                 var miettes = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(-8, 0, 0, -2) };
-                void Miette(string nom, Action clic)
+                void Miette(string nom, string vers, Action clic)
                 {
                     var b = Bouton(Texte(nom + "  ›", 15, Demi, Doux), Rien, 9, clic, "Aller dans " + nom);
                     b.Height = 25;
                     b.Padding = new Thickness(8, 0, 6, 0);
                     b.Focusable = false;
+                    if (vers != null) RecevoirDans(b, vers, nom);
                     miettes.Children.Add(b);
                 }
-                if (endroit.Principal) Miette("Ce PC", () => Entrer(CePcEntier));
+                if (endroit.Principal) Miette("Ce PC", null, () => Entrer(CePcEntier));
                 foreach (var m in ToutEnHaut ? new List<KeyValuePair<string, string>>() : Fichiers.Miettes(endroit.Nom, endroit.Chemin, ici))
-                    Miette(m.Key, () => { repereFichier = null; Naviguer(m.Value); });
+                    Miette(m.Key, m.Value, () => { repereFichier = null; Naviguer(m.Value); });
                 titre.Children.Add(new ScrollViewer { Content = miettes, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false });
             }
             titre.Children.Add(Texte(ToutEnHaut ? endroit.Nom : Path.GetFileName(ici.TrimEnd('\\')), 31, Gras));
@@ -422,6 +428,7 @@ namespace Taniere.Interface
             b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             b.Padding = new Thickness(18, 0, 20, 0);
             if (d.Amovible) b.MouseRightButtonUp += (_, x) => { x.Handled = true; RetirerCle(d); };
+            RecevoirDans(b, d.Chemin, d.Nom);
             return UneFois(b);
         }
 
@@ -474,7 +481,11 @@ namespace Taniere.Interface
             AutomationProperties.SetItemStatus(b, choisi ? "choisi" : "");
             b.Click += (_, __) => CliquerElement(b);
             b.MouseRightButtonUp += (_, x) => { x.Handled = true; ActionsSur(b); };
-            if (!f.EstDossier && ici != Endroit.LaCorbeille) Vignette(b, ligne ? 96 : 256);
+            if (ici != Endroit.LaCorbeille)
+            {
+                Attraper(b);
+                if (f.EstDossier) RecevoirDans(b, f.Chemin, f.Nom); else Vignette(b, ligne ? 96 : 256);
+            }
             return UneFois(b);
         }
 

@@ -29,7 +29,7 @@ namespace Taniere.Interface
         private readonly Grid racine = new Grid();
         private readonly Grid page = new Grid(), haut = new Grid(), questions = new Grid();
         private readonly TextBlock annonce = Texte("", 18, FontWeights.SemiBold);
-        private readonly Border cadreAnnonce;
+        private readonly Border cadreAnnonce, placeAnnuler = new Border();
         private readonly DispatcherTimer horloge = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         private readonly DispatcherTimer finAnnonce = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
         private readonly DispatcherTimer repos = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
@@ -65,7 +65,7 @@ namespace Taniere.Interface
 
             cadreAnnonce = new Border
             {
-                CornerRadius = new CornerRadius(26), Padding = new Thickness(28, 14, 28, 15), Child = annonce, IsHitTestVisible = false,
+                CornerRadius = new CornerRadius(26), Padding = new Thickness(28, 14, 28, 15), Child = Colonnes("* a", annonce, placeAnnuler), IsHitTestVisible = false,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 98, 0, 0), Visibility = Visibility.Collapsed
             };
             var dessous = new Grid();
@@ -77,6 +77,7 @@ namespace Taniere.Interface
             racine.Children.Add(cadreAnnonce);
             Content = racine;
             Colorer();
+            AccepterLesLachers();
 
             SourceInitialized += (_, __) => HwndSource.FromHwnd(Poignee).AddHook(Entendre);
             SizeChanged += (_, __) => Agrandir();
@@ -139,6 +140,8 @@ namespace Taniere.Interface
             annonce.Foreground = SurPrincipal;
             Habiller(Resources);
             PoserFilou();
+            if (etiquette != null) racine.Children.Remove(etiquette);
+            etiquette = null; // refaite avec les bonnes couleurs quand on prendra un fichier
         }
 
         /// <summary>Passe aux couleurs du jour ou de la nuit, tout de suite.</summary>
@@ -303,10 +306,24 @@ namespace Taniere.Interface
         private string TexteMemoire() => Memoire.Texte(Memoire.EnGo(utilise)) + " / " + Memoire.Installee(total) + " Go";
         private bool Presque => utilise > total * .88;
 
-        public void Annoncer(string t)
+        public void Annoncer(string t) => Annoncer(t, null);
+
+        /// <summary>Un petit message en haut. « annuler » lui ajoute un bouton, et le laisse plus longtemps.</summary>
+        private void Annoncer(string t, Action annuler)
         {
             annonce.Text = t;
+            placeAnnuler.Child = null;
+            if (annuler != null)
+            {
+                var b = Bouton(Texte("Annuler", 17, Gras, Principal), SurPrincipal, 19, annuler, "Annuler ce geste", plat: true);
+                b.Height = 38;
+                b.Padding = new Thickness(18, 0, 18, 0);
+                b.Focusable = false;
+                placeAnnuler.Child = Place(b, 22, -5, -14, -6);
+            }
+            cadreAnnonce.IsHitTestVisible = annuler != null;
             cadreAnnonce.Visibility = Visibility.Visible;
+            finAnnonce.Interval = TimeSpan.FromSeconds(annuler == null ? 6 : 12);
             finAnnonce.Stop();
             finAnnonce.Start();
         }
@@ -436,6 +453,7 @@ namespace Taniere.Interface
             if (corps is FrameworkElement f) f.Margin = new Thickness(0, 18, 0, 0);
             g.Children.Add(corps);
             if (questions.Children.Count == 0) avantQuestion = Keyboard.FocusedElement;
+            if (placeAnnuler.Child != null) Taire(); // la question a souvent son propre « Annuler »
             renoncer = null;
             questions.Children.Clear();
             questions.Background = Voile;

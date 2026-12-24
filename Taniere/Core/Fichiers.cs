@@ -163,6 +163,29 @@ namespace Taniere.Core
             return x.Equals(d, StringComparison.OrdinalIgnoreCase) || x.StartsWith(d + "\\", StringComparison.OrdinalIgnoreCase);
         }
 
+        /// <summary>Le dossier qui contient ce fichier. « C: » pour ce qui est à la racine d'un disque.</summary>
+        public static string Parent(string chemin)
+        {
+            var c = chemin.TrimEnd('\\');
+            var i = c.LastIndexOf('\\');
+            return i < 0 ? "" : c.Substring(0, i);
+        }
+
+        /// <summary>La lettre du disque. Sur le réseau, l'appareil et son dossier partagé.</summary>
+        private static string Disque(string chemin) => EstReseau(chemin) ? string.Join("\\", chemin.TrimStart('\\').Split('\\').Take(2)) : chemin.Substring(0, Math.Min(2, chemin.Length));
+
+        /// <summary>
+        /// Ce que devient un fichier lâché sur un dossier, comme dans l'Explorateur : sur le même disque il change de place, ailleurs il est copié.
+        /// Ctrl copie toujours, Maj déplace toujours.
+        /// </summary>
+        public static Lacher AuLacher(ICollection<string> quoi, string vers, bool ctrl, bool maj)
+        {
+            if (quoi.Count == 0 || quoi.Any(q => Contient(q, vers))) return Lacher.Rien; // jamais un dossier dans lui-même
+            if (ctrl && !maj) return Lacher.Copier;
+            if (quoi.All(q => Parent(q).Equals(vers.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))) return Lacher.Rien; // il y est déjà
+            return maj || quoi.All(q => Disque(q).Equals(Disque(vers), StringComparison.OrdinalIgnoreCase)) ? Lacher.Deplacer : Lacher.Copier;
+        }
+
         /// <summary>
         /// Remet d'aplomb une adresse tapée à la main : « grenier/photos » devient « \\grenier\photos ».
         /// Rend null si ce n'est ni un dossier de ce PC, ni un dossier partagé du réseau.
@@ -184,6 +207,7 @@ namespace Taniere.Core
     }
 
     public enum Tri { Nom, Date, Taille, Genre }
+    public enum Lacher { Rien, Copier, Deplacer }
 
     /// <summary>
     /// Ce que Windows note pour chaque chose jetée : un petit fichier « $I… » avec sa taille, sa date et d'où elle vient.

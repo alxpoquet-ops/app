@@ -78,6 +78,24 @@ function Cliquer($nom, $titre = 'Tanière', $genre = 'Button', [switch]$Droit, [
   if ($Double) { Start-Sleep -Milliseconds 250; [Essai.Win]::mouse_event($bas, 0, 0, 0, 0); Start-Sleep -Milliseconds 40; [Essai.Win]::mouse_event($haut, 0, 0, 0, 0) }
   Start-Sleep -Milliseconds 600
 }
+# Prendre un bouton à la souris, le porter jusqu'à un autre, et le lâcher. $photo : l'écran juste avant de lâcher.
+function Glisser($de, $vers, $photo) {
+  Revenir
+  $p = foreach ($n in $de, $vers) {
+    $r = Attendre "« $n » à l'écran" { $e = Element $n 'Button'; if ($e -and -not $e.Current.IsOffscreen) { $c = $e.Current.BoundingRectangle; if ($c.Width -gt 0) { $c } } }
+    , @([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
+  }
+  [Essai.Win]::SetCursorPos($p[0][0], $p[0][1]) | Out-Null; Start-Sleep -Milliseconds 120
+  [Essai.Win]::mouse_event(2, 0, 0, 0, 0); Start-Sleep -Milliseconds 120
+  foreach ($i in 1..15) {
+    [Essai.Win]::SetCursorPos([int]($p[0][0] + ($p[1][0] - $p[0][0]) * $i / 15), [int]($p[0][1] + ($p[1][1] - $p[0][1]) * $i / 15)) | Out-Null
+    [Essai.Win]::mouse_event(1, 0, 0, 0, 0) # un geste de rien, pour que Windows prévienne la fenêtre survolée
+    Start-Sleep -Milliseconds 40
+  }
+  Start-Sleep -Milliseconds 500
+  if ($photo) { Photo $photo }
+  [Essai.Win]::mouse_event(4, 0, 0, 0, 0); Start-Sleep -Milliseconds 600
+}
 function Taper($t) { Revenir; [Windows.Forms.SendKeys]::SendWait($t); Start-Sleep -Milliseconds 500 }
 function Touche($t) { [Essai.Win]::keybd_event($t, 0, 0, 0); [Essai.Win]::keybd_event($t, 0, 2, 0) }
 # Ctrl + Alt + T, depuis n'importe quel logiciel.

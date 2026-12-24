@@ -611,6 +611,41 @@ public class CoeurTests
     }
 
     [Theory]
+    // Sur le même disque, un fichier change de place. Ailleurs, il est copié.
+    [InlineData(@"C:\Photos\a.jpg", @"C:\Photos\Été", false, false, Lacher.Deplacer)]
+    [InlineData(@"c:\a.jpg", @"C:\Photos", false, false, Lacher.Deplacer)]
+    [InlineData(@"C:\Photos\a.jpg", @"E:\", false, false, Lacher.Copier)]
+    [InlineData(@"C:\Photos\a.jpg", @"\\grenier\photos", false, false, Lacher.Copier)]
+    [InlineData(@"\\grenier\photos\a.jpg", @"\\grenier\photos\Été", false, false, Lacher.Deplacer)]
+    [InlineData(@"\\grenier\photos\a.jpg", @"\\grenier\films", false, false, Lacher.Copier)]
+    // Ctrl copie toujours, Maj déplace toujours.
+    [InlineData(@"C:\Photos\a.jpg", @"C:\Photos\Été", true, false, Lacher.Copier)]
+    [InlineData(@"C:\Photos\a.jpg", @"E:\", false, true, Lacher.Deplacer)]
+    // Il y est déjà, sauf si on en veut une copie.
+    [InlineData(@"C:\Photos\a.jpg", @"C:\Photos", false, false, Lacher.Rien)]
+    [InlineData(@"C:\Photos\a.jpg", @"C:\photos\", false, true, Lacher.Rien)]
+    [InlineData(@"E:\a.jpg", @"E:\", false, false, Lacher.Rien)]
+    [InlineData(@"C:\Photos\a.jpg", @"C:\Photos", true, false, Lacher.Copier)]
+    // Un dossier ne va jamais dans lui-même.
+    [InlineData(@"C:\Photos", @"C:\Photos\Été", false, false, Lacher.Rien)]
+    [InlineData(@"C:\Photos", @"C:\Photos", true, false, Lacher.Rien)]
+    [InlineData(@"C:\Photos", @"C:\Photos 2", false, false, Lacher.Deplacer)]
+    public void Un_fichier_lache_va_ou_l_explorateur_le_mettrait(string quoi, string vers, bool ctrl, bool maj, Lacher attendu) =>
+        Assert.Equal(attendu, Fichiers.AuLacher(new[] { quoi }, vers, ctrl, maj));
+
+    [Fact]
+    public void Plusieurs_fichiers_laches_ensemble()
+    {
+        Assert.Equal(Lacher.Rien, Fichiers.AuLacher(new string[0], @"C:\Photos", false, false));
+        // Venus de deux disques : on copie, rien ne disparaît d'où que ce soit.
+        Assert.Equal(Lacher.Copier, Fichiers.AuLacher(new[] { @"C:\a.jpg", @"E:\b.jpg" }, @"C:\Photos", false, false));
+        Assert.Equal(Lacher.Deplacer, Fichiers.AuLacher(new[] { @"C:\Photos\a.jpg", @"C:\b.jpg" }, @"C:\Photos", false, false));
+        Assert.Equal(Lacher.Rien, Fichiers.AuLacher(new[] { @"C:\a.jpg", @"C:\Photos" }, @"C:\Photos\Été", false, false));
+        Assert.Equal("C:", Fichiers.Parent(@"C:\a.jpg"));
+        Assert.Equal(@"\\grenier\photos", Fichiers.Parent(@"\\grenier\photos\Été\"));
+    }
+
+    [Theory]
     [InlineData(8, 1, 2, false, 100, "place libre")] [InlineData(8, 2, 2, false, 100, "navigateur")] [InlineData(8, 1, 2, true, 5, "SSD")] [InlineData(16, 2, 2, false, 5, "Ménage")] [InlineData(16, 2, 2, false, 100, "Rien à changer")]
     public void Un_seul_conseil_le_plus_utile(int go, int barrettes, int places, bool plateau, double libre, string attendu) => Assert.Contains(attendu, Conseils.Pour(go, barrettes, places, plateau, libre));
 

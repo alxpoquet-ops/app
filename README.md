@@ -7,7 +7,7 @@ Un accueil simple et léger posé sur Windows 11, pour redonner vie à un vieux 
 - **Accueil** : jeux de Steam, Epic, GOG, Ubisoft, HoYoPlay, Riot, EA, Battle.net, Rockstar, Amazon et Xbox reconnus, ainsi que ceux que Windows a déjà vus tourner ; outils, recherche en tapant, manette, temps de jeu. Un jeu qui veut le bureau habituel « passe par Windows » : Tanière s'efface, puis revient à la fin.
 - **Applis** : tout ce qui est installé, comme dans le menu Démarrer, en grandes tuiles.
 - **Ouvert** : ce qui est ouvert et la mémoire que ça prend, avec un bouton pour faire de la place.
-- **Fichiers** : ce que fait l'Explorateur, en plus grand : disques, récents, corbeille, copier, couper, coller, renommer, zip, clés USB, et dossiers partagés du réseau, comme ceux d'un NAS.
+- **Fichiers** : ce que fait l'Explorateur, en plus grand : disques, récents, corbeille, copier, couper, coller, glisser-déposer, annuler, renommer, zip, clés USB, et dossiers partagés du réseau, comme ceux d'un NAS.
 - **Alléger** : ce qui démarre avec Windows, ce qui tourne derrière, ce qui se ferme avant un jeu, le ménage du disque.
 - **Volet** : Ctrl + Alt + T pendant un jeu.
 - **Filou** : un petit renard dans une bulle, qui se cache d'un clic. Il répond seul aux questions courantes et montre le bouton à utiliser. Le reste est demandé à l'IA du site de la famille.

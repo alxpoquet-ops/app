@@ -83,6 +83,7 @@ namespace Taniere.Interface
             if (m == ModifierKeys.Control && (k == Key.C || k == Key.X) && v.Count > 0 && ordinaire) { Garder(v, k == Key.X); return true; }
             if (m == ModifierKeys.Control && k == Key.V && !Special) { Coller(ici); return true; }
             if (m == (ModifierKeys.Control | ModifierKeys.Shift) && k == Key.N && !Special) { NouveauDossier(); return true; }
+            if (m == ModifierKeys.Control && k == Key.Z) { Defaire(); return true; }
             if (m == ModifierKeys.None && k == Key.F2 && v.Count == 1 && ordinaire) { Renommer(v[0]); return true; }
             if (m == ModifierKeys.None && k == Key.Delete && v.Count > 0 && ordinaire) { Supprimer(v); return true; }
             if (m == ModifierKeys.Alt && k == Key.Enter && v.Count == 1 && ordinaire) { Proprietes(v[0]); return true; }
@@ -155,19 +156,30 @@ namespace Taniere.Interface
                 if (seul && Path.GetExtension(f.Nom).Equals(".zip", StringComparison.OrdinalIgnoreCase)) A("archive", "Extraire ici", () => Extraire(f));
                 else A("archive", "Compresser en zip", () => Compresser(v));
                 if (seul && !f.EstDossier && !Ordinateur.Exemple && Dossiers.SImprime(f.Chemin)) A("imprimante", "Imprimer", () => Tenter("Impression de " + f.Nom, () => Logiciels.Imprimer(f.Chemin)));
-                if (seul && Path.GetExtension(f.Nom).Equals(".exe", StringComparison.OrdinalIgnoreCase))
-                {
-                    A("bouclier", "Ouvrir en administrateur", () => Tenter("Ouverture en administrateur de " + f.Nom, () => Logiciels.EnAdministrateur(f.Chemin)));
-                    A("manette", "Mettre sur l’accueil", () => MettreSurLAccueil(new AppInstallee { Nom = Path.GetFileNameWithoutExtension(f.Nom), Cible = "fichier:" + f.Chemin, Programme = f.Chemin }, false));
-                }
+                if (seul && Path.GetExtension(f.Nom).Equals(".exe", StringComparison.OrdinalIgnoreCase)) A("bouclier", "Ouvrir en administrateur", () => Tenter("Ouverture en administrateur de " + f.Nom, () => Logiciels.EnAdministrateur(f.Chemin)));
+                if (seul) A("grenier", "Mettre sur l’accueil", () => PoserSurLAccueil(f));
                 if (seul && f.EstDossier && Reglages.Endroits.All(e => !e.Chemin.Equals(f.Chemin, StringComparison.OrdinalIgnoreCase))) A("epingle", "Garder à gauche", () => GarderAGauche(f));
                 if (seul) A("lien", "Copier son adresse", () => Annoncer(Dossiers.RetenirTexte(f.Chemin) ? "Adresse copiée" : "La copie n’a pas marché"));
                 if (!enChoix) A("coche", "Choisir plusieurs", () => { enChoix = true; choix.Add(f.Chemin); DessinerPage(); });
+                // Le vrai Explorateur, avec ce fichier choisi : ce que d'autres logiciels ajoutent au clic droit de Windows s'y trouve.
+                if (seul) A("ecran", "Montrer dans Windows", () => Tenter("Montrer " + f.Nom, () => { Bureau.Remettre(); Logiciels.Demarrer("explorer.exe", "/select,\"" + f.Chemin + "\""); }));
                 if (seul) A("info", "Propriétés", () => Proprietes(f));
             }
             var c = new StackPanel();
-            for (var i = 0; i < l.Count; i += 2) c.Children.Add(Place(Egales(12, l[i], i + 1 < l.Count ? l[i + 1] : new Border()), 4, 4, 12, 4));
-            Demander(seul ? f.Nom : v.Count + " éléments", new Border { MaxHeight = 470, Child = Defilante(c) }, 800, BoutonTexte("Fermer", false, FermerQuestion));
+            const int ParRangee = 3;
+            for (var i = 0; i < l.Count; i += ParRangee) c.Children.Add(Place(Egales(12, Enumerable.Range(i, ParRangee).Select(n => n < l.Count ? l[n] : new Border()).ToArray()), 4, 4, 12, 4));
+            Demander(seul ? f.Nom : v.Count + " éléments", new Border { MaxHeight = 470, Child = Defilante(c) }, 1080, BoutonTexte("Fermer", false, FermerQuestion));
+        }
+
+        /// <summary>Un programme, un dossier ou un document devient un gros bouton de l'accueil.</summary>
+        private void PoserSurLAccueil(Element f)
+        {
+            var cible = (f.EstDossier ? "dossier:" : "fichier:") + f.Chemin;
+            if (Reglages.Entrees.Any(e => e.Cible.Equals(cible, StringComparison.OrdinalIgnoreCase))) { Annoncer("Il est déjà sur l’accueil"); return; }
+            if (f.Genre == Genre.Programme) { MettreSurLAccueil(new AppInstallee { Nom = Path.GetFileNameWithoutExtension(f.Nom), Cible = cible, Programme = f.Chemin }, false); return; }
+            Reglages.Entrees.Add(new Entree { Nom = f.NomCourt.Length > 40 ? f.NomCourt.Substring(0, 40) : f.NomCourt, Cible = cible, Icone = TuileFichier.IconeDe(f.Genre), Couleur = TuileFichier.CouleurDe(f.Genre) });
+            Enregistrer();
+            Annoncer("« " + f.NomCourt + " » est sur l’accueil");
         }
 
         /// <summary>Un bouton d'une liste d'actions : son dessin, puis ce qu'il fait.</summary>
@@ -228,7 +240,7 @@ namespace Taniere.Interface
             if (!Dossiers.Retenir(v.Select(e => e.Chemin), couper)) { Annoncer("La copie n’a pas marché. Essaie encore."); return; }
             aColler = v.Select(e => e.Chemin).ToList();
             aDeplacer = couper;
-            Annoncer("Maintenant, ouvre le bon dossier puis « Coller ici »");
+            Annoncer(couper ? "Maintenant, ouvre le bon dossier puis « Coller ici »" : "Copié. Colle dans un dossier, ou avec Ctrl + V dans Discord ou un mail");
             FinirChoix();
         }
 
@@ -264,9 +276,22 @@ namespace Taniere.Interface
             if (quoi.Any(q => Fichiers.Contient(q, vers))) { Signaler("Impossible", "Un dossier ne peut pas être mis à l’intérieur de lui-même."); return false; }
             if (deplacer && quoi.All(q => string.Equals(Path.GetDirectoryName(q.TrimEnd('\\')), vers.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))) { Annoncer("C’est déjà ici"); return true; }
             Annoncer(deplacer ? "Déplacement en cours…" : "Copie en cours…");
+            string Arrivee(string q) => Path.Combine(vers, Path.GetFileName(q.TrimEnd('\\')));
+            // Ce qui portait déjà ce nom à l'arrivée n'est pas à nous : « Annuler » n'y touchera pas.
+            var neufs = await Task.Run(() => quoi.Where(q => !Dossiers.Existe(Arrivee(q))).ToList());
             var ok = deplacer ? await Dossiers.Deplacer(Poignee, quoi, vers) : await Dossiers.Copier(Poignee, quoi, vers);
+            var faits = await Task.Run(() => neufs.Where(q => Dossiers.Existe(Arrivee(q)) && (!deplacer || !Dossiers.Existe(q))).ToList());
             var fait = deplacer ? "déplacé" : "copié";
-            Annoncer(ok ? (quoi.Count > 1 ? quoi.Count + " éléments " + fait + "s" : char.ToUpper(fait[0]) + fait.Substring(1)) + (nom.Length > 0 ? " dans " + nom : "") : "Tout n’a pas pu être " + fait);
+            var dit = ok ? (quoi.Count > 1 ? quoi.Count + " éléments " + fait + "s" : char.ToUpper(fait[0]) + fait.Substring(1)) + (nom.Length > 0 ? " dans " + nom : "") : "Tout n’a pas pu être " + fait;
+            if (faits.Count == 0) Annoncer(dit);
+            else if (!deplacer) PouvoirDefaire(dit, "copie", () => Dossiers.Supprimer(Poignee, faits.Select(Arrivee)));
+            else PouvoirDefaire(dit, "déplacement", async () =>
+            {
+                var tout = true;
+                foreach (var g in faits.GroupBy(Fichiers.Parent)) tout &= await Dossiers.Deplacer(Poignee, g.Select(Arrivee), g.Key + "\\");
+                return tout;
+            });
+            if (faits.Count > 0 && vers == ici && cherche.Length == 0) repereFichier = Path.GetFileName(faits[0].TrimEnd('\\'));
             if (ok && enChoix) FinirChoix();
             Rafraichir(deplacer ? quoi : null);
             return ok;
@@ -284,16 +309,18 @@ namespace Taniere.Interface
             Relire();
         }
 
-        private void Supprimer(List<Element> v)
+        private void Supprimer(List<Element> v) => Supprimer(v.Select(e => e.Chemin).ToList(), v[0].NomCourt);
+
+        private void Supprimer(List<string> quoi, string nom = null)
         {
-            var quoi = v.Select(e => e.Chemin).ToList();
             // Un disque du réseau ou une clé n'a pas de corbeille.
             var sansCorbeille = quoi.Any(q => Fichiers.EstReseau(q) || new DriveInfo(Path.GetPathRoot(q)).DriveType != DriveType.Fixed);
-            var combien = quoi.Count > 1 ? quoi.Count + " éléments" : "« " + v[0].NomCourt + " »";
+            var combien = quoi.Count > 1 ? quoi.Count + " éléments" : "« " + (nom ?? Path.GetFileName(quoi[0].TrimEnd('\\'))) + " »";
             Confirmer("Supprimer " + combien + " ?", sansCorbeille ? "Attention : ici, il n’y a pas de corbeille. Ce sera définitif." : "Tu pourras encore les retrouver dans la corbeille.", "Supprimer", async () =>
             {
                 var ok = await Dossiers.Supprimer(Poignee, quoi);
-                Annoncer(ok ? sansCorbeille ? "C’est supprimé" : "C’est dans la corbeille" : "Rien n’a été supprimé, ou pas tout");
+                if (ok && !sansCorbeille) PouvoirDefaire("C’est dans la corbeille", "suppression", () => Dossiers.Rattraper(quoi));
+                else Annoncer(ok ? "C’est supprimé" : "Rien n’a été supprimé, ou pas tout");
                 if (enChoix) FinirChoix();
                 Rafraichir(quoi);
             });
@@ -321,20 +348,19 @@ namespace Taniere.Interface
         {
             // L'extension cachée à l'écran est remise toute seule : sans elle, le fichier ne s'ouvrirait plus.
             var fin = f.Nom.Substring(f.NomCourt.Length);
-            DemanderNom("Renommer", f.NomCourt, "Renommer", nom =>
+            DemanderNom("Renommer", f.NomCourt, "Renommer", async nom =>
             {
                 if (nom == f.NomCourt) return;
-                Agir(() => Dossiers.Renommer(Poignee, f.Chemin, nom + fin), "C’est renommé", "Le nom n’a pas pu être changé", nom + fin);
+                var neuf = Path.Combine(Fichiers.Parent(f.Chemin) + "\\", nom + fin);
+                // Si ce nom est déjà pris, Windows en donne un autre : on ne saurait plus lequel remettre.
+                var libre = neuf.Equals(f.Chemin, StringComparison.OrdinalIgnoreCase) || !Dossiers.Existe(neuf);
+                var ok = await Dossiers.Renommer(Poignee, f.Chemin, nom + fin);
+                if (ok && libre) PouvoirDefaire("C’est renommé", "nouveau nom", () => Dossiers.Renommer(Poignee, neuf, f.Nom));
+                else Annoncer(ok ? "C’est renommé" : "Le nom n’a pas pu être changé");
+                if (ok) repereFichier = nom + fin;
+                if (enChoix) FinirChoix();
+                if (cherche.Length > 0) Fouiller(cherche); else Relire();
             });
-        }
-
-        private async void Agir(Func<Task<bool>> faire, string oui, string non, string repere = null)
-        {
-            var ok = await faire();
-            Annoncer(ok ? oui : non);
-            if (ok) repereFichier = repere;
-            if (enChoix) FinirChoix();
-            if (cherche.Length > 0) Fouiller(cherche); else Relire();
         }
 
         private async void Compresser(List<Element> v)
@@ -343,6 +369,7 @@ namespace Taniere.Interface
             Annoncer("Compression en cours…");
             var nom = await Dossiers.Compresser(v.Select(e => e.Chemin).ToList(), ou);
             Annoncer(nom == null ? "La compression n’a pas marché" : "« " + nom + " » est prêt");
+            if (ou == ici && cherche.Length == 0) repereFichier = nom;
             if (enChoix) FinirChoix();
             Relire();
         }
@@ -352,6 +379,7 @@ namespace Taniere.Interface
             Annoncer("Extraction en cours…");
             var nom = await Dossiers.Extraire(f.Chemin);
             Annoncer(nom == null ? "Ce zip est abîmé ou protégé" : "Tout est dans le dossier « " + nom + " »");
+            if (cherche.Length == 0) repereFichier = nom;
             Relire();
         }
 
@@ -360,6 +388,8 @@ namespace Taniere.Interface
             var chemin = Path.Combine(ici, nom);
             if (Directory.Exists(chemin) || File.Exists(chemin)) { Annoncer("Ce nom existe déjà ici"); return; }
             Directory.CreateDirectory(chemin);
+            PouvoirDefaire(null, "nouveau dossier", () => Dossiers.Supprimer(Poignee, new[] { chemin }));
+            repereFichier = nom;
             Relire();
         }));
 
@@ -368,6 +398,8 @@ namespace Taniere.Interface
             var chemin = Path.Combine(ici, nom + ".txt");
             if (Directory.Exists(chemin) || File.Exists(chemin)) { Annoncer("Ce nom existe déjà ici"); return; }
             File.WriteAllText(chemin, "");
+            PouvoirDefaire(null, "nouveau document", () => Dossiers.Supprimer(Poignee, new[] { chemin }));
+            repereFichier = nom + ".txt";
             Relire();
             OuvrirAvecWindows(new Element { Nom = nom + ".txt", Chemin = chemin, Genre = Genre.Document });
         }));
@@ -405,6 +437,7 @@ namespace Taniere.Interface
                 A("info", "Propriétés", () => Proprietes(new Element { Nom = Path.GetFileName(ici.TrimEnd('\\')) is string n && n.Length > 0 ? n : endroit.Nom, Chemin = ici, Genre = Genre.Dossier }));
             }
             A("ecran", "Ouvrir dans Windows", () => DansWindows(ici));
+            if (gestes.Count > 0) A("retour", "Annuler : " + gestes.Peek().Nom, Defaire);
             if (endroit.Ajoute) A("crayon", "Modifier « " + endroit.Nom + " »", () => ModifierEndroit(endroit));
             else if (!ToutEnHaut) A("epingle", "Garder à gauche", () => GarderAGauche(new Element { Nom = Path.GetFileName(ici.TrimEnd('\\')), Chemin = ici, Genre = Genre.Dossier }));
             for (var i = 0; i < l.Count; i += 2) corps.Children.Add(Place(Egales(12, l[i], i + 1 < l.Count ? l[i + 1] : new Border()), 0, 4, 0, 4));

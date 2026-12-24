@@ -220,6 +220,32 @@ Etape 'Fichiers et photos' {
   Photo 'double-clic'
   Exiger (-not (Element 'Fermer la photo' 'Button')) 'le double-clic a ouvert le dossier, puis une photo'
 }
+Etape 'Glisser, jeter, annuler' {
+  $photos = [Environment]::GetFolderPath('MyPictures')
+  $ici = "$photos\Essai 1.jpg"; $la = "$photos\Vacances\Essai 1.jpg"
+  Cliquer 'Fichiers'
+  Cliquer 'Photos'
+  Glisser 'Essai 1.jpg' 'Vacances' 'glisser'
+  Attendre 'la photo dans le dossier' { (Test-Path $la) -and -not (Test-Path $ici) } | Out-Null
+  Attendre 'le bouton pour annuler' { Element 'Annuler ce geste' 'Button' } | Out-Null
+  Photo 'glisse'
+  Exiger (-not (Element 'Fermer la photo' 'Button')) 'glisser la photo l''a aussi ouverte'
+  Taper '^z'
+  Attendre 'la photo revenue' { (Test-Path $ici) -and -not (Test-Path $la) } | Out-Null
+  Cliquer 'Essai 1.jpg' -Droit
+  Photo 'clic-droit'
+  Cliquer 'Supprimer'
+  Cliquer 'Supprimer'
+  Attendre 'la photo jetée' { -not (Test-Path $ici) } | Out-Null
+  Cliquer 'Annuler ce geste'
+  Attendre 'la photo ressortie de la corbeille' { Test-Path $ici } | Out-Null
+  Attendre 'la photo à l''écran' { Element 'Essai 1.jpg' 'Button' } | Out-Null
+  # Sur la corbeille, le lâcher pose la même question que le bouton « Supprimer ».
+  Glisser 'Essai 1.jpg' 'Corbeille'
+  Attendre 'la question' { Element 'Supprimer' 'Button' } | Out-Null
+  Cliquer 'Annuler'
+  Exiger (Test-Path $ici) 'la photo est partie sans attendre la réponse'
+}
 Etape 'Dossier partagé' {
   Cliquer 'Fichiers'
   Cliquer 'Ajouter un endroit'
@@ -325,8 +351,9 @@ Etape 'Désinstaller' {
   Exiger ($reste.Count -eq 0) "il reste : $($reste.FullName -join ', ')"
 }
 Get-Process Taniere -ErrorAction SilentlyContinue | Stop-Process
-Stop-Job $site
-"      Reçu par le faux site : $(@(Receive-Job $site) -join ' | ')"
+# Le faux site attend toujours une demande : l'arrêter peut traîner, et cela ne dit rien de Tanière.
+"      Reçu par le faux site : $(@(Receive-Job $site -ErrorAction SilentlyContinue) -join ' | ')"
+Stop-Job $site -ErrorAction SilentlyContinue
 # Windows redonne vite le numéro d'un programme fermé à un autre : on suit donc les numéros dans l'ordre des lancements.
 $departs = @(foreach ($e in (Get-Event -SourceIdentifier Departs | Sort-Object { [long]$_.SourceEventArgs.NewEvent.TIME_CREATED })) {
   $d = $e.SourceEventArgs.NewEvent

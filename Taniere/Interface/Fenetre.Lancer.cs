@@ -20,6 +20,7 @@ namespace Taniere.Interface
         {
             if (enPreparation) return;
             if (e.Cible == "dossier:") { Aller("Fichiers"); return; }
+            if (e.Cible.StartsWith("dossier:")) { AllerDans(e.Cible.Substring(8)); return; }
             Actualiser();
             var deja = Memoire.Trouver(e, ouverts);
             if (deja != null) { Ordinateur.Afficher(deja); return; }

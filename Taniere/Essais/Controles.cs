@@ -398,13 +398,16 @@ namespace Taniere.Essais
                 var avant = Stockage.Corbeille();
                 Exiger(Dossiers.Supprimer(IntPtr.Zero, new[] { Path.Combine(ici, "note.txt") }).Result && !File.Exists(Path.Combine(ici, "note.txt")), "suppression");
                 Exiger(Stockage.Corbeille() > avant, "pas dans la corbeille");
+                var note = Path.Combine(ici, "note.txt");
+                Exiger(Dossiers.Rattraper(new[] { note }).Result && File.ReadAllText(note) == "bonjour" && !Dossiers.Rattraper(new[] { note }).Result, "pas ressorti de la corbeille, ou deux fois");
+                File.Delete(note);
                 var l = Dossiers.Lire(ici, Tri.Nom).Result;
                 Exiger(l.Count == 2 && l[0].EstDossier && l[1].Genre == Genre.Photo && l[1].Octets > 0, string.Join(", ", l.Select(e => e.Nom)));
                 Exiger(Logiciels.Miniature(l[1].Chemin, 256, Genre.Photo, () => true).Result != null, "pas de vignette");
                 Exiger(((BitmapSource)Logiciels.Photo(l[1].Chemin, 1920).Result).PixelWidth == 64, "photo agrandie pour rien");
                 var debout = Logiciels.Photo(Path.Combine(essais, "debout.jpg"), 1920).Result;
                 Exiger(debout.Height > debout.Width, "photo de téléphone couchée");
-                return "copié, renommé, supprimé, vignette lue";
+                return "copié, renommé, supprimé, rattrapé, vignette lue";
             });
             Essai("Photos abîmées", () =>
             {

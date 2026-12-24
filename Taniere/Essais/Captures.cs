@@ -105,6 +105,8 @@ namespace Taniere.Essais
             f.Aller("Fichiers"); Photo("fichiers");
             Cliquer("Vacances"); Photo("fichiers-dossier");
             Cliquer("Revenir au dossier d’avant"); Passer(20);
+            f.MontrerTenu("Forêt.jpg", "Vacances"); Photo("fichiers-glisser"); f.LacherTout();
+            f.MontrerAnnuler(); Photo("fichiers-annuler"); Cliquer("Annuler ce geste");
             Cliquer("Choisir"); Cliquer("Coucher de soleil.jpg"); Cliquer("Forêt.jpg"); Photo("fichiers-choix");
             Cliquer("Copier vers…"); Photo("fichiers-copier"); Cliquer("Annuler");
             Cliquer("Terminé");

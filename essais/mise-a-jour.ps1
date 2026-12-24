@@ -89,7 +89,7 @@ function Rallumer {
   Get-Process explorer -ErrorAction SilentlyContinue | Stop-Process -Force
   Attendre 'le bureau parti' { -not (Get-Process explorer -ErrorAction SilentlyContinue) } | Out-Null
   $sessions = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\SessionInfo'
-  $marques = @(Get-ChildItem $sessions -Recurse -ErrorAction SilentlyContinue | Where-Object PSChildName -eq 'StartupHasBeenRun')
+  $marques = @(Get-ChildItem $sessions -Recurse -ErrorAction SilentlyContinue | Where-Object PSChildName -like '*HasBeenRun')
   $marques | Remove-Item -Recurse
   Start-Process userinit.exe
   $bureau = Attendre 'le bureau de Windows' { Get-Process explorer -ErrorAction SilentlyContinue | Select-Object -First 1 } 60

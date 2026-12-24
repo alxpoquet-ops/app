@@ -17,6 +17,19 @@ namespace Taniere.Interface
 
         public double Rayon = 16, Relief;
         public Brush Tranche;
+        private bool vise;
+
+        /// <summary>Un fichier tenu à la souris est juste au-dessus : lâché, il ira ici.</summary>
+        public bool Vise
+        {
+            get => vise;
+            set
+            {
+                if (vise == value) return;
+                vise = value;
+                InvalidateVisual();
+            }
+        }
 
         public Touche()
         {
@@ -92,7 +105,7 @@ namespace Taniere.Interface
             d.DrawRoundedRectangle(Background ?? Interface.Style.Rien, null, face, r, r);
             Dessiner(d, face);
             if ((IsMouseOver || IsPressed) && IsEnabled) d.DrawRoundedRectangle(Interface.Style.Survol, null, face, r, r);
-            if (!IsKeyboardFocused || !(bool)GetValue(Interface.Style.AuxTouches)) return;
+            if (!vise && (!IsKeyboardFocused || !(bool)GetValue(Interface.Style.AuxTouches))) return;
             var contour = new Pen(Interface.Style.Repere, 4);
             contour.Freeze();
             d.DrawRoundedRectangle(null, contour, new Rect(-3, -3, l + 6, ActualHeight + 6), r + 3, r + 3);

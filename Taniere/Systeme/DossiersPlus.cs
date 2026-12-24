@@ -23,7 +23,7 @@ namespace Taniere.Systeme
         public static bool Refuse(Exception e) =>
             e is IOException || e is UnauthorizedAccessException || e is SecurityException || e is ArgumentException || e is NotSupportedException || e is InvalidDataException;
 
-        private static bool Existe(string chemin) => File.Exists(chemin) || Directory.Exists(chemin);
+        public static bool Existe(string chemin) => File.Exists(chemin) || Directory.Exists(chemin);
 
         // ---- Corbeille
 
@@ -68,6 +68,19 @@ namespace Taniere.Systeme
             }
             catch (Exception x) when (Refuse(x)) { Journal.Noter("Remise en place de " + e.Nom, x); return false; }
         });
+
+        /// <summary>Ressort de la corbeille ce qu'on vient d'y mettre. Rend faux s'il en manque.</summary>
+        public static async Task<bool> Rattraper(IEnumerable<string> chemins)
+        {
+            var jetes = await Task.Run(() => Jetes()); // du plus récent au plus ancien : c'est bien le dernier jeté qui revient
+            var tout = true;
+            foreach (var c in chemins)
+            {
+                var e = jetes.FirstOrDefault(x => Path.Combine(x.Ou, x.Nom).Equals(c.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase));
+                tout &= e != null && await Restaurer(e);
+            }
+            return tout;
+        }
 
         // ---- Récents : la liste que Windows tient déjà
 
