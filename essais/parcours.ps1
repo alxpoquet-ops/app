@@ -104,7 +104,7 @@ function Montrer($nom) {
   foreach ($fois in 1..6) {
     $c = (Attendre "« $nom »" { Element $nom 'Button' }).Current.BoundingRectangle
     if ($c.Width -gt 0 -and $c.Left -ge 0 -and $c.Right -le $large) { return }
-    Cliquer 'Jeux suivants'
+    Cliquer $(if ($c.Left -lt 0) { "Jeux d$([char]0x2019)avant" } else { 'Jeux suivants' })
   }
   throw "« $nom » reste hors de l'écran"
 }
@@ -148,6 +148,35 @@ Etape 'Un jeu lent, et un clic de trop' {
   Exiger ((Devant) -like '*Tanière*') 'le jeu repasse devant'
   Get-Process VieuxJeu | ForEach-Object { $_.CloseMainWindow() } | Out-Null
   Attendre 'le jeu fermé' { -not (Get-Process VieuxJeu -ErrorAction SilentlyContinue) } | Out-Null
+}
+# Le vrai chemin de Dofus : son lanceur se montre, et le jeu ne vient que douze secondes après.
+Etape 'Un lanceur, puis son jeu' {
+  Montrer 'Dofus'
+  Verrou 200000
+  try {
+    Cliquer 'Dofus' -Double
+    Attendre 'le lanceur devant' { Reduire-Intrus -Laisser; (Devant) -eq 'Ankama Launcher' } 40 | Out-Null
+    Start-Sleep 1
+    # La personne range le lanceur, qui prépare encore le jeu. Elle revoit Tanière : c'est là que le jeu doit arriver.
+    [Essai.Win]::ShowWindowAsync([Essai.Win]::GetForegroundWindow(), 6) | Out-Null
+    Attendre 'Tanière, une fois le lanceur rangé' { Reduire-Intrus; (Devant) -eq 'Tanière' } | Out-Null
+    Attendre 'le jeu devant Tanière' { Reduire-Intrus; (Devant) -eq 'Dofus' } 40 | Out-Null
+  }
+  finally { Verrou 0 }
+  Photo 'lanceur-puis-jeu'
+  Start-Sleep 11 # Tanière regarde ce qui tourne toutes les dix secondes : elle a vu la partie commencer
+  Get-Process Dofus | ForEach-Object { $_.CloseMainWindow() } | Out-Null
+  Attendre 'le jeu fermé' { -not (Get-Process Dofus -ErrorAction SilentlyContinue) } | Out-Null
+  # Le lanceur est resté ouvert : la fois d'après, c'est une nouvelle partie, à préparer comme la première.
+  Relancer
+  Montrer 'Dofus'
+  Cliquer 'Dofus'
+  Photo 'lanceur-reste'
+  Exiger (-not (Element 'Reprendre' 'Text')) 'le lanceur resté ouvert passe pour le jeu'
+  Cliquer 'Jouer à Dofus'
+  Attendre 'la nouvelle partie' { Element 'Ouverture de Dofus' 'Text' } 5 | Out-Null
+  Attendre 'le lanceur, de nouveau devant' { Reduire-Intrus -Laisser; (Devant) -eq 'Ankama Launcher' } | Out-Null
+  Get-Process 'Ankama Launcher' | ForEach-Object { $_.CloseMainWindow() } | Out-Null
 }
 Etape 'Passer par Windows' {
   Montrer $lent
@@ -418,7 +447,7 @@ Etape 'Rien lancé en cachette' {
   $repris = @($departs | Where-Object { $_.Parent -notlike 'Taniere*' -and $noms[$_.De] -like 'Taniere*' })
   foreach ($r in $repris) { "      $($r.Heure) $($r.Nom), lancé par $($r.Parent) dont le numéro $($r.De) a ensuite été donné à Tanière" }
   $departs | Where-Object Nom -eq 'wsl.exe' | Group-Object Parent | ForEach-Object { "      wsl.exe x$($_.Count) : lancé par $($_.Name)" }
-  $surprise = @($elle | Where-Object Nom -notin 'Taniere.exe', 'charmap.exe', 'chrome.exe', 'msedge.exe', 'jeu-essai.exe', 'VieuxJeu.exe', 'notepad.exe')
+  $surprise = @($elle | Where-Object { $_.Nom -notlike 'Ankama Launch*' -and $_.Nom -notin 'Taniere.exe', 'charmap.exe', 'chrome.exe', 'msedge.exe', 'jeu-essai.exe', 'VieuxJeu.exe', 'notepad.exe' })
   foreach ($x in $surprise) { "      $($x.Heure) $($x.Nom) n° $($x.Numero), lancé par $($x.Parent) n° $($x.De)" }
   Exiger ($surprise.Count -eq 0) "inattendu : $($surprise.Nom -join ', ')"
   Exiger (@($elle | Where-Object Nom -eq 'notepad.exe').Count -le 1) 'le double-clic a ouvert le fichier deux fois'

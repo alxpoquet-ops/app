@@ -66,22 +66,25 @@ function Fiche($cle, $valeurs) {
 }
 $xbox = 'C:\XboxGames\Essai Xbox\Content'
 $vieux = 'C:\Vieux jeu' # loin des autres : un jeu rangé chez un jeu connu n'est pas montré deux fois
-New-Item -ItemType Directory -Force "$d\riot", "$d\ea", $xbox, $vieux, "$env:ProgramData\Riot Games" | Out-Null
-foreach ($copie in "$d\riot\RiotClientServices.exe", "$d\ea\EssaiEA.exe", "$xbox\EssaiXbox.exe", "$vieux\VieuxJeu.exe") { Copy-Item "$d\jeu-essai.exe" $copie }
+New-Item -ItemType Directory -Force "$d\riot", "$d\ea", "$d\ankama", $xbox, $vieux, "$env:ProgramData\Riot Games" | Out-Null
+foreach ($copie in "$d\riot\RiotClientServices.exe", "$d\ea\EssaiEA.exe", "$d\ankama\Ankama Launcher.exe", "$d\ankama\Dofus.exe", "$xbox\EssaiXbox.exe", "$vieux\VieuxJeu.exe") { Copy-Item "$d\jeu-essai.exe" $copie }
 @{ rc_default = "$d\riot\RiotClientServices.exe".Replace('\', '/') } | ConvertTo-Json | Set-Content "$env:ProgramData\Riot Games\RiotClientInstalls.json" -Encoding UTF8
 Fiche 'Riot Game essai.live' @{ DisplayName = 'Essai Riot'; Publisher = 'Riot Games, Inc' }
 Fiche 'AmazonGames/Essai Amazon' @{ DisplayName = 'Essai Amazon'; Publisher = 'Amazon.com Services LLC'; UninstallString = '"C:\Amazon Games\Amazon Game Remover.exe" -m Game -p essai-1' }
 Fiche 'Essai EA' @{ DisplayName = 'Essai EA'; Publisher = 'Electronic Arts'; DisplayIcon = "$d\ea\EssaiEA.exe,0" }
 Fiche 'Lanceur EA' @{ DisplayName = 'EA app'; Publisher = 'Electronic Arts'; DisplayIcon = "$d\ea\EssaiEA.exe,0" }
 Set-Content "$xbox\MicrosoftGame.config" '<?xml version="1.0" encoding="utf-8"?><Game configVersion="1"><Identity Name="Essai.Xbox"/><ExecutableList><Executable Name="EssaiXbox.exe" Id="Game"/></ExecutableList><ShellVisuals DefaultDisplayName="Essai Xbox"/></Game>'
-$r = (New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Programs') + '\Essai Xbox.lnk')
-$r.TargetPath = "$xbox\EssaiXbox.exe"
-$r.Save()
+$raccourcis = @{ 'Essai Xbox' = "$xbox\EssaiXbox.exe"; 'Ankama Launcher' = "$d\ankama\Ankama Launcher.exe" }
+foreach ($n in $raccourcis.Keys) {
+  $r = (New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Programs') + "\$n.lnk")
+  $r.TargetPath = $raccourcis[$n]
+  $r.Save()
+}
 New-Item -Force 'HKCU:\System\GameConfigStore\Children\{0e55a1e5-0000-4000-8000-000000000001}' | Set-ItemProperty -Name MatchedExeFullPath -Value "$vieux\VieuxJeu.exe"
 # Le menu Démarrer met un moment à voir un nouveau raccourci.
 $menu = (New-Object -ComObject Shell.Application).NameSpace('shell:AppsFolder')
 $fin = (Get-Date).AddSeconds(60)
-while (-not ($menu.Items() | Where-Object Name -eq 'Essai Xbox')) { if ((Get-Date) -gt $fin) { throw 'Le menu Démarrer ne voit pas « Essai Xbox »' }; Start-Sleep 1 }
+while (@($menu.Items() | Where-Object Name -in $raccourcis.Keys).Count -lt $raccourcis.Count) { if ((Get-Date) -gt $fin) { throw 'Le menu Démarrer ne voit pas les nouveaux raccourcis' }; Start-Sleep 1 }
 
 # Un dossier partagé, comme celui du futur NAS
 Set-Content "$d\partage\bonjour.txt" 'bonjour'

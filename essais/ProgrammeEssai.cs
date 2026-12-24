@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Threading;
@@ -9,6 +10,7 @@ using System.Windows.Forms;
 /// <summary>
 /// Compilé une fois par preparer.ps1 puis copié sous plusieurs noms : son nom décide de son comportement.
 /// fond : se cache quand on le ferme, comme Discord. refuse : ne se ferme jamais seul. muet : aucune fenêtre. VieuxJeu : met cinq secondes à montrer la sienne. jeu : une fenêtre ordinaire.
+/// Ankama Launcher : se montre, puis ouvre Dofus douze secondes après, comme un lanceur qui met d'abord le jeu à jour.
 /// </summary>
 static class ProgrammeEssai
 {
@@ -28,6 +30,12 @@ static class ProgrammeEssai
             else File.AppendAllText(trace, "rangé" + Environment.NewLine);
         };
         if (Array.IndexOf(options, "--discret") >= 0) f.Shown += (s, e) => f.Hide();
+        if (nom == "Ankama Launcher")
+        {
+            var attente = new System.Windows.Forms.Timer { Interval = 12000 };
+            attente.Tick += (s, e) => { attente.Stop(); Process.Start(new ProcessStartInfo(Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "Dofus.exe")) { UseShellExecute = false }); };
+            attente.Start();
+        }
         Application.Run(f);
     }
 }
