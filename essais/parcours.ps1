@@ -225,22 +225,6 @@ Etape 'Passer par Windows' {
   Start-Sleep 1
   Photo 'revenue'
 }
-# Ouvert depuis Windows, puis repris d'ici : Tanière le suit comme s'il venait d'elle, et revient quand il se ferme.
-Etape 'Reprendre un jeu ouvert depuis Windows' {
-  Start-Process 'C:\Vieux jeu\VieuxJeu.exe'
-  Attendre 'la fenêtre du jeu' { Get-Process VieuxJeu -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 } 40 | Out-Null
-  Start-Sleep 1
-  Relancer
-  Montrer $lent
-  $t = (Taniere)[0].MainWindowHandle
-  Cliquer $lent -Double
-  Attendre 'Tanière qui s''efface' { [Essai.Win]::IsIconic($t) } 40 | Out-Null
-  Attendre 'le jeu devant' { Reduire-Intrus -Laisser; (Devant) -eq 'VieuxJeu' } | Out-Null
-  Exiger (@(Get-Process VieuxJeu).Count -eq 1) 'le jeu est ouvert deux fois'
-  Start-Sleep 12 # Tanière regarde ce qui tourne toutes les dix secondes
-  Get-Process VieuxJeu | ForEach-Object { $_.CloseMainWindow() } | Out-Null
-  Attendre 'Tanière qui revient' { Reduire-Intrus -Laisser; (Devant) -eq 'Tanière' } 40 | Out-Null
-}
 Etape 'Applis' {
   Cliquer 'Applis'
   Attendre 'les applis' { Element 'Installer une appli' 'Button' } | Out-Null
@@ -379,6 +363,23 @@ Etape 'Alléger' {
   Cliquer 'En ce moment'; Attendre 'la liste' { Element 'Laissés tranquilles' } | Out-Null; Start-Sleep 1; Photo 'alleger-moment'
   Cliquer 'Avant un jeu'; Start-Sleep 2; Photo 'alleger-jeu'
   Cliquer 'Ménage'; Attendre 'le bilan' { Element 'Nettoyer' 'Button' } 60 | Out-Null; Photo 'alleger-menage'
+}
+# Ouvert depuis Windows, puis repris d'ici : Tanière le suit comme s'il venait d'elle, et revient quand il se ferme.
+# Bien après « Passer par Windows » : elle suit encore un jeu quarante-cinq secondes après sa fermeture, et l'essai ne prouverait rien.
+Etape 'Reprendre un jeu ouvert depuis Windows' {
+  Start-Process 'C:\Vieux jeu\VieuxJeu.exe'
+  Attendre 'la fenêtre du jeu' { Get-Process VieuxJeu -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 } 40 | Out-Null
+  Start-Sleep 1
+  Relancer
+  Montrer $lent
+  $t = (Taniere)[0].MainWindowHandle
+  Cliquer $lent -Double
+  Attendre 'Tanière qui s''efface' { [Essai.Win]::IsIconic($t) } 40 | Out-Null
+  Attendre 'le jeu devant' { Reduire-Intrus -Laisser; (Devant) -eq 'VieuxJeu' } | Out-Null
+  Exiger (@(Get-Process VieuxJeu).Count -eq 1) 'le jeu est ouvert deux fois'
+  Start-Sleep 12 # Tanière regarde ce qui tourne toutes les dix secondes
+  Get-Process VieuxJeu | ForEach-Object { $_.CloseMainWindow() } | Out-Null
+  Attendre 'Tanière qui revient' { Reduire-Intrus -Laisser; (Devant) -eq 'Tanière' } 40 | Out-Null
 }
 Etape 'Réglages' {
   Cliquer 'Réglages'; Start-Sleep 4; Photo 'reglages-pc'
