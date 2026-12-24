@@ -27,9 +27,11 @@ namespace Taniere.Interface
         {
             if (lectureApplis) return;
             lectureApplis = true;
+            var avant = applis;
             try { applis = await LireInstallees() ?? applis ?? new List<AppInstallee>(); }
             finally { lectureApplis = false; }
-            if (PageActuelle == "Applis") DessinerPage();
+            // Seulement si la liste a changé : redessiner relit la liste, qui redessinerait sans fin.
+            if (PageActuelle == "Applis" && (avant == null || !avant.Select(a => a.Cible).SequenceEqual(applis.Select(a => a.Cible)))) DessinerPage();
         }
 
         public void MontrerApplis(string segment)
