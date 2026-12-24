@@ -225,7 +225,7 @@ function tirelire_claude(string $route, array $d): array {
             $b = tirelire_lire('banque');
             try { tirelire_banque_appel($b, 'GET', '/application', null, [], $b['app'] ?? wp_generate_uuid4()); $eb = 'accepté'; } catch (Tirelire_Refus $e) { $eb = $e->getMessage(); }
             $r = wp_remote_get(TIRELIRE_CONSO . 'consommation_quotidienne', ['timeout' => 20, 'redirection' => 0]);
-            return ['cert' => openssl_x509_parse($b['cert'])['subject'] ?? null, 'enable_banking' => $eb, 'conso_api' => is_wp_error($r) ? $r->get_error_message() : wp_remote_retrieve_response_code($r)];
+            return ['cert' => openssl_x509_parse($b['cert'])['subject'] ?? null, 'pem' => $b['cert'], 'enable_banking' => $eb, 'conso_api' => is_wp_error($r) ? $r->get_error_message() : wp_remote_retrieve_response_code($r)];
     }
     throw new Tirelire_Refus('Demande inconnue.', 404);
 }
