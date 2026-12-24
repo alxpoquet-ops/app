@@ -168,7 +168,7 @@ function tirelire_claude(string $route, array $d): array {
                 }
                 return ['contrats' => count($m['contrats'] ?? [])];
             });
-        case 'conseils': // remplace la liste ; le statut choisi dans l'appli est gardé pour un même id
+        case 'conseils': // remplace la liste, ou la complète avec « garder » ; le statut choisi dans l'appli est gardé pour un même id
             return tirelire_changer('maison', function (&$m) use ($d, $id) {
                 $avant = array_column($m['conseils'] ?? [], null, 'id');
                 $l = [];
@@ -182,7 +182,7 @@ function tirelire_claude(string $route, array $d): array {
                     ];
                 }
                 // Ce qui a été fait ou refusé reste en mémoire, même si Claude ne le renvoie pas.
-                foreach ($avant as $i => $c) if ($c['statut'] !== 'a_faire' && !in_array($i, array_column($l, 'id'), true)) $l[] = $c;
+                foreach ($avant as $i => $c) if (($c['statut'] !== 'a_faire' || !empty($d['garder'])) && !in_array($i, array_column($l, 'id'), true)) $l[] = $c;
                 $m['conseils'] = $l;
                 $m['conseils_le'] = tirelire_aujourdhui();
                 return ['conseils' => count($l)];
