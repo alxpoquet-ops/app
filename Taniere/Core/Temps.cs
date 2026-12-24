@@ -50,6 +50,9 @@ namespace Taniere.Core
         /// <summary>Vrai dès que le jeu lui-même a été vu, pas seulement son lanceur.</summary>
         public bool Commence { get; private set; }
 
+        /// <summary>Lancé depuis un bon moment, sans lanceur au travail, et la personne attend dans Tanière : il ne s'est sûrement pas ouvert.</summary>
+        public bool Absent(bool lanceurOuvert, bool revenu, DateTime maintenant) => !Commence && revenu && !lanceurOuvert && maintenant - Depart >= TimeSpan.FromSeconds(75);
+
         /// <summary>
         /// Rend vrai une fois le jeu terminé. S'il n'a jamais été reconnu, on attend longtemps,
         /// puis que la personne soit revenue dans Tanière : mieux vaut trop tard qu'en pleine partie.

@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using Taniere.Core;
 using Taniere.Systeme;
 using static Taniere.Interface.Style;
@@ -43,21 +44,28 @@ namespace Taniere.Interface
                 default: corps = SegmentDemarrage(out bas); break;
             }
             return PageASegments("Alléger", Segments(segmentAlleger, MontrerAlleger, AuDemarrage, EnCeMoment, AvantUnJeu, LeMenage),
-                Defilante(corps, hauteurAlleger, x => hauteurAlleger = x), Paragraphe(bas, 17));
+                Defilante(corps, hauteurAlleger, x => hauteurAlleger = x), PiedDePage(bas));
         }
 
         private static UIElement PageASegments(string titre, FrameworkElement segments, FrameworkElement corps, FrameworkElement bas)
         {
-            var g = new DockPanel { Margin = new Thickness(56, 96, 44, 28) };
+            var g = new DockPanel { Margin = new Thickness(56, 102, 44, 24) };
             segments.VerticalAlignment = VerticalAlignment.Center;
             var tete = Place(Colonnes("* a", Texte(titre, 52, Gras), segments), 0, 0, 12, 16);
             DockPanel.SetDock(tete, Dock.Top);
             DockPanel.SetDock(bas, Dock.Bottom);
-            bas.Margin = new Thickness(4, 14, 12, 0);
             g.Children.Add(tete);
             g.Children.Add(bas);
             g.Children.Add(corps);
             return g;
+        }
+
+        /// <summary>La phrase du bas. Elle garde sa place à droite pour l'assistant, que la liste ne passe jamais dessous.</summary>
+        private FrameworkElement PiedDePage(string t, Brush couleur = null)
+        {
+            var p = Paragraphe(t, 17, couleur);
+            p.LineHeight = Math.Round(p.FontSize * 1.35);
+            return new Border { MinHeight = Reglages.Assistant ? 58 : 0, Margin = new Thickness(4, 12, Reglages.Assistant ? 100 : 12, 0), Child = p };
         }
 
         private static StackPanel Titree(string titre, params FrameworkElement[] e)
@@ -137,8 +145,7 @@ namespace Taniere.Interface
             var gauche = Titree(libres.Count == 0 ? "Rien à arrêter" : libres.Count + (libres.Count > 1 ? " programmes" : " programme") + ", " + Memoire.Taille(libres.Sum(p => p.Octets)));
             foreach (var p in libres)
             {
-                var arreter = BoutonTexte("Arrêter", false, () => Confirmer("Arrêter " + p.Nom + " ?", "Il rend " + Memoire.Taille(p.Octets) + " de mémoire. S’il télécharge ou s’il attend un message, laisse-le plutôt.", "Arrêter", () => { Arreter(p.Famille, p.Nom); derriere = null; }), 48);
-                arreter.Background = Gris;
+                var arreter = BoutonTexte("Arrêter", false, () => Confirmer("Arrêter " + p.Nom + " ?", "Il rend " + Memoire.Taille(p.Octets) + " de mémoire. S’il télécharge ou s’il attend un message, laisse-le plutôt.", "Arrêter", () => { Arreter(p.Famille, p.Nom); derriere = null; }), 50, true);
                 AutomationProperties.SetName(arreter, "Arrêter " + p.Nom);
                 gauche.Children.Add(Place(Fiche(p.Nom, auDemarrage.Contains(p.Famille) ? "Revient à chaque allumage" : "", Memoire.Taille(p.Octets), arreter), 4, 4, 4, 8));
             }
@@ -155,14 +162,14 @@ namespace Taniere.Interface
         }
 
         /// <summary>Une ligne d'information, avec ou sans bouton à droite.</summary>
-        private static Border Fiche(string titre, string detail, string valeur, Button action)
+        private static FrameworkElement Fiche(string titre, string detail, string valeur, Button action)
         {
             var textes = Colonne(3, Texte(titre, 20, Demi));
             if (detail.Length > 0) textes.Children.Add(Texte(detail, 16, Normal, Doux));
             textes.VerticalAlignment = VerticalAlignment.Center;
             var v = Texte(valeur, 19, Demi);
             v.Margin = new Thickness(14, 0, action == null ? 0 : 18, 0);
-            return new Border { Background = Panneau, CornerRadius = new CornerRadius(14), Height = 78, Padding = new Thickness(24, 0, action == null ? 24 : 15, 0), Child = Colonnes("* a a", textes, v, action ?? (UIElement)new Border()) };
+            return new Plaque { Height = 82, Child = Place(Colonnes("* a a", textes, v, action ?? (UIElement)new Border()), 24, 0, action == null ? 24 : 15) };
         }
 
         // ---- Avant un jeu
@@ -226,12 +233,12 @@ namespace Taniere.Interface
             bas = "Les fichiers provisoires de moins de deux jours sont gardés : une installation peut encore s’en servir. Tes documents et tes photos ne sont jamais touchés.";
             Stockage.Lire(out var taille, out var libre);
             var peu = libre < 20L << 30;
-            var disque = new Border
+            var disque = new Plaque
             {
-                Background = Panneau, CornerRadius = new CornerRadius(14), Padding = new Thickness(24, 20, 24, 24),
                 Child = Colonne(16, Colonnes("* a", Texte(Math.Round(Memoire.EnGo(libre)) + " Go libres", 26, Gras), Texte("sur " + Math.Round(Memoire.EnGo(taille)) + " Go", 18, Normal, Doux)),
                     Jauge(1 - (double)libre / taille, 14, Interface.Style.Ligne, peu ? Alerte : Bleu))
             };
+            Place((FrameworkElement)disque.Child, 24, 20, 24, 24);
             var droite = Titree("Pour aller plus loin",
                 LienWindows("Désinstaller des logiciels", "Ceux qui ne servent plus prennent de la place", "ms-settings:appsfeatures"),
                 LienWindows("Nettoyage par Windows", "Peut se faire tout seul chaque mois", "ms-settings:storagesense"));
@@ -287,7 +294,7 @@ namespace Taniere.Interface
             var c = new CheckBox
             {
                 Content = Colonnes("* a", Texte(nom, 20, Demi), Texte(detail, 18, Normal, Doux)), IsChecked = coche,
-                Height = 52, VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Stretch, Foreground = Blanc,
+                Height = 52, VerticalContentAlignment = VerticalAlignment.Center, HorizontalContentAlignment = HorizontalAlignment.Stretch, Foreground = Encre,
                 Cursor = Cursors.Hand, FocusVisualStyle = null, Template = GabaritCase()
             };
             AutomationProperties.SetName(c, nom);
@@ -309,8 +316,8 @@ namespace Taniere.Interface
             var textes = Colonne(3, Texte(t, 20, Demi), Texte(d, 16, Normal, Doux));
             textes.VerticalAlignment = VerticalAlignment.Center;
             textes.Margin = new Thickness(0, 0, 14, 0);
-            var b = Bouton(Colonnes("* a", textes, droite), Panneau, 14, clic, lu);
-            b.Height = 78;
+            var b = Bouton(Colonnes("* a", textes, droite), Panneau, 22, clic, lu);
+            b.Height = 82;
             b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             b.Padding = new Thickness(24, 0, 24, 0);
             return UneFois(b);

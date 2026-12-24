@@ -20,11 +20,11 @@ namespace Taniere.Interface
     internal sealed partial class Fenetre : Window
     {
         private const double LargeurMin = 1366, HauteurMin = 768;
-        private static readonly string[] Pages = { "Accueil", "Ouvert", "Fichiers", "Alléger", "Réglages" };
+        private static readonly string[] Pages = { "Accueil", "Applis", "Ouvert", "Fichiers", "Alléger", "Réglages" };
         private static readonly FontWeight Normal = FontWeights.Normal, Demi = FontWeights.SemiBold, Gras = FontWeights.ExtraBold;
 
         private readonly string fichier;
-        private readonly Grid racine = new Grid { Background = Fond };
+        private readonly Grid racine = new Grid();
         private readonly Grid page = new Grid(), haut = new Grid(), questions = new Grid();
         private readonly TextBlock annonce = Texte("", 18, FontWeights.SemiBold);
         private readonly Border cadreAnnonce;
@@ -48,24 +48,24 @@ namespace Taniere.Interface
             this.fichier = fichier;
             Reglages = reglages;
             Partie = new Partie(reglages, Enregistrer, Annoncer);
+            Partie.Finie += ApresLeJeu;
+            Partie.PasOuvert += JeuPasOuvert;
             manette = new Manette(Toucher);
             Title = "Tanière";
             FontFamily = Police;
-            Background = Fond;
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
             UseLayoutRounding = true;
             FocusVisualStyle = null;
             TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
-            Habiller(Resources);
             UnCoupALaFois(this);
 
             cadreAnnonce = new Border
             {
-                Background = Blanc, CornerRadius = new CornerRadius(12), Padding = new Thickness(24, 14, 24, 14), Child = annonce, IsHitTestVisible = false,
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 82, 0, 0), Visibility = Visibility.Collapsed
+                CornerRadius = new CornerRadius(26), Padding = new Thickness(28, 14, 28, 15), Child = annonce, IsHitTestVisible = false,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 98, 0, 0), Visibility = Visibility.Collapsed
             };
-            annonce.Foreground = Fond;
+            Colorer();
             racine.Children.Add(page);
             racine.Children.Add(haut);
             racine.Children.Add(questions);
@@ -108,6 +108,23 @@ namespace Taniere.Interface
         {
             var e = Math.Min(ActualWidth / LargeurMin, ActualHeight / HauteurMin);
             if (e > 0) racine.LayoutTransform = new ScaleTransform(e, e);
+        }
+
+        /// <summary>Ce qui reste en place quand une page est redessinée : le fond, les bulles d'aide et le petit message.</summary>
+        private void Colorer()
+        {
+            Background = racine.Background = Fond;
+            cadreAnnonce.Background = Principal;
+            annonce.Foreground = SurPrincipal;
+            Habiller(Resources);
+        }
+
+        /// <summary>Passe aux couleurs du jour ou de la nuit, tout de suite.</summary>
+        public void Repeindre()
+        {
+            Peindre(Reglages.Nuit);
+            Colorer();
+            Redessiner();
         }
 
         private void AppliquerTaille() => Echelle = new[] { .92, 1, 1.12 }[Reglages.TailleTexte];
@@ -190,7 +207,7 @@ namespace Taniere.Interface
         {
             var repere = Keyboard.FocusedElement is FrameworkElement f ? AutomationProperties.GetName(f) : null;
             page.Children.Clear();
-            page.Children.Add(PageActuelle == "Ouvert" ? PageOuvert() : PageActuelle == "Fichiers" ? PageFichiers() : PageActuelle == "Alléger" ? PageAlleger() : PageActuelle == "Réglages" ? PageReglages() : PageAccueil());
+            page.Children.Add(PageActuelle == "Applis" ? PageApplis() : PageActuelle == "Ouvert" ? PageOuvert() : PageActuelle == "Fichiers" ? PageFichiers() : PageActuelle == "Alléger" ? PageAlleger() : PageActuelle == "Réglages" ? PageReglages() : PageAccueil());
             if (questions.Children.Count > 0) return;
             page.UpdateLayout();
             // Sans rien de choisi au clavier, la fenêtre garde la main pour entendre les touches.
@@ -224,20 +241,20 @@ namespace Taniere.Interface
             {
                 var ici = PageActuelle == cible;
                 var t = cible == "Ouvert" && ouverts.Count > 0 ? "Ouvert (" + ouverts.Count + ")" : cible;
-                var b = Bouton(Texte(t, 18, Demi, ici ? Fond : Blanc), ici ? Blanc : Rien, 10, () => Aller(cible), t);
+                var b = Bouton(Texte(t, 18, Demi, ici ? SurPrincipal : Encre), ici ? Principal : Rien, 24, () => Aller(cible), t, plat: true);
                 b.Height = 48;
-                b.Padding = new Thickness(18, 0, 18, 0);
+                b.Padding = new Thickness(17, 0, 17, 0);
                 return b;
             }
             Button Petit(string icone, string nom, Action clic, Brush couleur = null)
             {
-                var b = Bouton(Icones.Creer(icone, 25, couleur ?? Blanc), Rien, 10, clic, nom);
+                var b = Bouton(Icones.Creer(icone, 26, couleur ?? Encre), Rien, 24, clic, nom);
                 b.Width = b.Height = 48;
                 return b;
             }
-            var jauge = Jauge((double)utilise / total, 8, new SolidColorBrush(Color.FromArgb(72, 255, 255, 255)), Presque ? Alerte : Blanc);
-            jauge.Width = 96;
-            var memoire = Bouton(Rangee(12, jauge, Texte(TexteMemoire(), 17, Demi)), Rien, 10, () => Aller("Ouvert"), "Mémoire utilisée : " + TexteMemoire());
+            var jauge = Jauge((double)utilise / total, 10, Interface.Style.Ligne, Presque ? Alerte : Bleu);
+            jauge.Width = 84;
+            var memoire = Bouton(Rangee(12, jauge, Texte(TexteMemoire(), 17, Demi)), Rien, 24, () => Aller("Ouvert"), "Mémoire utilisée : " + TexteMemoire());
             memoire.Height = 48;
             memoire.Padding = new Thickness(12, 0, 12, 0);
             var droite = Rangee(4, Petit("loupe", "Chercher", () => Rechercher("")),
@@ -249,9 +266,11 @@ namespace Taniere.Interface
                 droite.Children.Add(Place(b, 10, 0, 6));
             }
             droite.Children.Add(memoire);
-            droite.Children.Add(Place(Texte(DateTime.Now.ToString("HH:mm"), 19, Demi), 8));
+            droite.Children.Add(Place(Texte(DateTime.Now.ToString("HH:mm"), 19, Demi), 8, 0, 16));
+            // Deux bandeaux blancs : les onglets restent lisibles quelle que soit l'image du jeu derrière.
             haut.Children.Clear();
-            haut.Children.Add(Place(Colonnes("a * a", Rangee(2, Pages.Select(Onglet).ToArray<UIElement>()), new Border(), droite), 38, 24, 56));
+            haut.Children.Add(Place(Colonnes("a * a", new Plaque { Rayon = 32, Child = Place(Rangee(2, Pages.Select(Onglet).ToArray<UIElement>()), 7, 7, 7, 7) }, new Border(),
+                new Plaque { Rayon = 32, Child = Place(droite, 7, 7, 7, 7) }), 40, 18, 40));
             haut.VerticalAlignment = VerticalAlignment.Top;
         }
 
@@ -272,8 +291,13 @@ namespace Taniere.Interface
             cadreAnnonce.Visibility = Visibility.Collapsed;
         }
 
-        /// <summary>Ouvre une page des réglages de Windows.</summary>
-        private void Vers(string adresse) => Tenter("Ouverture de " + adresse, () => { Bureau.Remettre(); Logiciels.Demarrer(adresse, null); });
+        /// <summary>Ouvre une page des réglages de Windows, ou un de ses outils (« programme|option »).</summary>
+        private void Vers(string adresse) => Tenter("Ouverture de " + adresse, () =>
+        {
+            Bureau.Remettre();
+            var p = adresse.Split('|');
+            Logiciels.Demarrer(p[0], p.Length > 1 ? p[1] : null);
+        });
 
         /// <summary>Fait quelque chose que Windows peut refuser, et le dit simplement si c'est le cas.</summary>
         private bool Tenter(string quoi, Action faire)
@@ -352,7 +376,7 @@ namespace Taniere.Interface
             page.IsEnabled = haut.IsEnabled = false;
             questions.Children.Add(new Border
             {
-                Width = largeur, MaxHeight = 690, Background = Fond, BorderBrush = Gris, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(18),
+                Width = largeur, MaxHeight = 700, Background = Fond, BorderBrush = Bord, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(30),
                 Padding = new Thickness(36, 32, 36, 32), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = g
             });
             // Tout de suite, pour que la lettre tapée juste après arrive au bon endroit.

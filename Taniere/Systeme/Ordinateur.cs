@@ -16,6 +16,23 @@ namespace Taniere.Systeme
         /// <summary>Remplace les vraies données par un exemple, pour les captures d'écran.</summary>
         public static bool Exemple { get; set; }
 
+        /// <summary>Rend à Windows la mémoire que Tanière n'utilise pas en ce moment. Elle revient toute seule quand on la regarde de nouveau.</summary>
+        public static void SeFairePetit()
+        {
+            GC.Collect();
+            using (var p = Process.GetCurrentProcess()) Natif.SetProcessWorkingSetSize(p.Handle, new IntPtr(-1), new IntPtr(-1));
+        }
+
+        /// <summary>Vrai quand la personne regarde le bureau de Windows, sans aucun logiciel devant.</summary>
+        public static bool BureauDevant
+        {
+            get
+            {
+                var h = Natif.GetForegroundWindow();
+                return h == IntPtr.Zero || new[] { "Progman", "WorkerW", "Shell_TrayWnd" }.Contains(Classe(h));
+            }
+        }
+
         // Lu et complété aussi bien par l'écran que par les recherches faites derrière.
         private static readonly ConcurrentDictionary<string, string> Noms = new ConcurrentDictionary<string, string>(new Dictionary<string, string>
         {

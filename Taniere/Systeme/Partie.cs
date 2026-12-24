@@ -29,7 +29,12 @@ namespace Taniere.Systeme
         private SuiviJeu suivi;
         private List<LogicielOuvert> avant = new List<LogicielOuvert>();
         private string pressenti;
-        private bool aEcrire, bureauEssaye;
+        private bool aEcrire, bureauEssaye, absenceDite;
+
+        /// <summary>Le jeu lancé d'ici est terminé.</summary>
+        public event Action<Entree> Finie;
+        /// <summary>Le jeu lancé d'ici ne s'est pas ouvert.</summary>
+        public event Action<Entree> PasOuvert;
         private DateTime ecrit = DateTime.Now;
 
         public Partie(Reglages r, Action enregistre, Action<string> annonce)
@@ -106,7 +111,7 @@ namespace Taniere.Systeme
             suivi = new SuiviJeu(jeu, DateTime.Now);
             avant = ouverts;
             pressenti = null;
-            bureauEssaye = false;
+            bureauEssaye = absenceDite = false;
         }
 
         /// <summary>À appeler toutes les dix secondes. « revenu » : la personne regarde Tanière.</summary>
@@ -126,9 +131,20 @@ namespace Taniere.Systeme
                 var jeu = suivi.Jeu;
                 var installe = suivi.Commence;
                 var ouvert = EnJeu(jeu) || (Memoire.EstLanceur(jeu) && Memoire.Trouver(jeu, ouverts) != null);
-                if (suivi.Fini(ouvert, ouverts.Any(Memoire.EstLanceur), revenu, maintenant)) Terminer();
+                var lanceur = ouverts.Any(Memoire.EstLanceur);
+                if (suivi.Fini(ouvert, lanceur, revenu, maintenant)) { Terminer(); return; }
+                if (!installe && suivi.Commence)
+                {
+                    if (Puissance.Monter(reglages)) enregistrer();
+                    Ordinateur.SeFairePetit(); // le jeu est là : Tanière lui laisse la mémoire et le processeur
+                }
+                if (!absenceDite && suivi.Absent(lanceur, revenu, maintenant))
+                {
+                    absenceDite = true;
+                    PasOuvert?.Invoke(jeu);
+                }
                 // Au deuxième passage seulement : le jeu est bien là, son lanceur n'a plus besoin du bureau.
-                else if (installe && reglages.CouperBureau && !bureauEssaye && !jeu.EstDuStore && !Memoire.EstLanceur(jeu))
+                else if (installe && reglages.CouperBureau && !bureauEssaye && !jeu.EstDuStore && !jeu.ParWindows && !Memoire.EstLanceur(jeu))
                 {
                     bureauEssaye = true;
                     if (!await Bureau.Couper()) Journal.Noter("Le bureau est resté : un dossier est ouvert, ou Windows a tardé");
@@ -153,10 +169,12 @@ namespace Taniere.Systeme
 
         private void Terminer()
         {
+            var jeu = suivi.Jeu;
             suivi = null;
-            if (aEcrire) Ecrire();
+            if (Puissance.Rendre(reglages) || aEcrire) Ecrire();
             Bureau.Remettre();
             if (deCote.Count > 0 && reglages.RouvrirApres) Rouvrir();
+            Finie?.Invoke(jeu);
         }
 
         private void Ecrire()
@@ -197,7 +215,7 @@ namespace Taniere.Systeme
         /// <summary>Tanière se ferme : on garde le temps de jeu et on remet le bureau.</summary>
         public void Quitter()
         {
-            if (aEcrire) Ecrire();
+            if (Puissance.Rendre(reglages) || aEcrire) Ecrire();
             Bureau.Remettre();
         }
     }

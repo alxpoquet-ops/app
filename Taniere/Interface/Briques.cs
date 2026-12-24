@@ -1,0 +1,139 @@
+using System;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace Taniere.Interface
+{
+    /// <summary>
+    /// Un bouton qui se dessine lui-même, d'un seul trait : le fond, la tranche du bas, le survol et le contour du clavier.
+    /// Une page en contient des dizaines ; chacun ne pèse que deux morceaux au lieu de cinq.
+    /// </summary>
+    internal sealed class Touche : Button
+    {
+        private static readonly ControlTemplate Gabarit = Creer();
+
+        public double Rayon = 16, Relief;
+        public Brush Tranche;
+
+        public Touche()
+        {
+            Template = Gabarit;
+            BorderThickness = new Thickness(0);
+            FocusVisualStyle = null;
+            Cursor = Cursors.Hand;
+            HorizontalContentAlignment = HorizontalAlignment.Center;
+            VerticalContentAlignment = VerticalAlignment.Center;
+        }
+
+        private static ControlTemplate Creer()
+        {
+            var c = new FrameworkElementFactory(typeof(ContentPresenter));
+            c.SetValue(MarginProperty, new TemplateBindingExtension(PaddingProperty));
+            c.SetValue(HorizontalAlignmentProperty, new TemplateBindingExtension(HorizontalContentAlignmentProperty));
+            c.SetValue(VerticalAlignmentProperty, new TemplateBindingExtension(VerticalContentAlignmentProperty));
+            var t = new ControlTemplate(typeof(Button)) { VisualTree = c };
+            var eteint = new Trigger { Property = IsEnabledProperty, Value = false };
+            eteint.Setters.Add(new Setter(OpacityProperty, .45));
+            t.Triggers.Add(eteint);
+            t.Seal();
+            return t;
+        }
+
+        /// <summary>De combien le bouton est enfoncé en ce moment.</summary>
+        private double Creux => IsPressed && Relief > 0 ? Relief - 1 : 0;
+
+        protected override Size MeasureOverride(Size place)
+        {
+            var t = base.MeasureOverride(new Size(place.Width, Math.Max(0, place.Height - Relief)));
+            return new Size(t.Width, t.Height + Relief);
+        }
+
+        protected override Size ArrangeOverride(Size place)
+        {
+            if (VisualChildrenCount > 0 && GetVisualChild(0) is UIElement e) e.Arrange(new Rect(0, Creux, place.Width, Math.Max(0, place.Height - Relief)));
+            return place;
+        }
+
+        protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+        {
+            base.OnPropertyChanged(e);
+            if (e.Property == IsPressedProperty) { if (Relief > 0) InvalidateArrange(); InvalidateVisual(); }
+            else if (e.Property == IsMouseOverProperty || e.Property == IsKeyboardFocusedProperty || (e.Property == Interface.Style.AuxTouches && IsKeyboardFocused)) InvalidateVisual();
+        }
+
+        protected override void OnRender(DrawingContext d)
+        {
+            double l = ActualWidth, h = ActualHeight - Relief;
+            if (l <= 0 || h <= 0) return;
+            var r = Math.Min(Rayon, Math.Min(l, h) / 2);
+            if (Relief > 0 && Tranche != null) d.DrawRoundedRectangle(Tranche, null, new Rect(0, Relief, l, h), r, r);
+            var face = new Rect(0, Creux, l, h);
+            d.DrawRoundedRectangle(Background ?? Interface.Style.Rien, null, face, r, r);
+            if ((IsMouseOver || IsPressed) && IsEnabled) d.DrawRoundedRectangle(Interface.Style.Survol, null, face, r, r);
+            if (!IsKeyboardFocused || !(bool)GetValue(Interface.Style.AuxTouches)) return;
+            var contour = new Pen(Interface.Style.Repere, 4);
+            contour.Freeze();
+            d.DrawRoundedRectangle(null, contour, new Rect(-3, -3, l + 6, ActualHeight + 6), r + 3, r + 3);
+        }
+    }
+
+    /// <summary>Un panneau posé sur la page, avec la même tranche que les boutons. Un seul morceau, sans ombre floue : rien à recalculer.</summary>
+    internal sealed class Plaque : Decorator
+    {
+        public double Rayon = 22, Relief = 4, Epaisseur = 4;
+        public Brush Fond = Interface.Style.Panneau, Tranche = Interface.Style.Bord, Contour;
+
+        protected override Size MeasureOverride(Size place)
+        {
+            if (Child == null) return new Size(0, Relief);
+            Child.Measure(new Size(place.Width, Math.Max(0, place.Height - Relief)));
+            return new Size(Child.DesiredSize.Width, Child.DesiredSize.Height + Relief);
+        }
+
+        protected override Size ArrangeOverride(Size place)
+        {
+            Child?.Arrange(new Rect(0, 0, place.Width, Math.Max(0, place.Height - Relief)));
+            return place;
+        }
+
+        protected override void OnRender(DrawingContext d)
+        {
+            double l = ActualWidth, h = ActualHeight - Relief;
+            if (l <= 0 || h <= 0) return;
+            var r = Math.Min(Rayon, Math.Min(l, h) / 2);
+            if (Relief > 0 && Tranche != null) d.DrawRoundedRectangle(Tranche, null, new Rect(0, Relief, l, h), r, r);
+            d.DrawRoundedRectangle(Fond, null, new Rect(0, 0, l, h), r, r);
+            if (Contour == null) return;
+            var p = new Pen(Contour, Epaisseur);
+            p.Freeze();
+            var m = Epaisseur / 2;
+            d.DrawRoundedRectangle(null, p, new Rect(m, m, l - Epaisseur, h - Epaisseur), r - m, r - m);
+        }
+    }
+
+    /// <summary>Un dessin au trait, en un seul morceau.</summary>
+    internal sealed class Trait : FrameworkElement
+    {
+        private readonly Geometry dessin;
+        private readonly Pen plume;
+
+        public Trait(Geometry dessin, Pen plume, double taille)
+        {
+            this.dessin = dessin;
+            this.plume = plume;
+            Width = Height = taille;
+            IsHitTestVisible = false;
+        }
+
+        protected override void OnRender(DrawingContext d)
+        {
+            var e = new ScaleTransform(Width / 24, Height / 24);
+            e.Freeze();
+            d.PushTransform(e);
+            d.DrawGeometry(null, plume, dessin);
+            d.Pop();
+        }
+    }
+}

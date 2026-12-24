@@ -65,10 +65,16 @@ namespace Taniere.Core
                 case "steamwebhelper": return "steam";
                 case "leagueclientux": case "leagueclientuxrender": return "leagueclient";
                 case "epicwebhelper": return "epicgameslauncher";
+                case "riotclientservices": case "riotclientux": case "riotclientuxrender": case "riotclientcrashhandler": return "riot client";
+                case "ubisoftconnect": case "uplaywebcore": case "ubisoftgamelauncher": return "upc";
+                case "ealauncher": return "eadesktop";
+                case "battle.net helper": return "battle.net";
+                case "galaxyclient helper": return "galaxyclient";
+                case "amazon games": case "amazon games services": return "amazon games ui";
                 case "widgetboard": case "widgetservice": return "widgets";
                 case "filecoauth": case "microsoft.sharepoint": case "onedrive.sync.service": return "onedrive";
                 // Beaucoup de jeux passent par un petit programme qui ouvre le vrai : « jeu » puis « jeu-win64-shipping ».
-                default: return p.EndsWith("-win64-shipping", StringComparison.Ordinal) ? p.Substring(0, p.Length - 15) : p;
+                default: return p.EndsWith("-win64-shipping", StringComparison.Ordinal) ? p.Substring(0, p.Length - 15) : p.EndsWith("-wingdk-shipping", StringComparison.Ordinal) ? p.Substring(0, p.Length - 16) : p;
             }
         }
 
@@ -192,7 +198,9 @@ namespace Taniere.Core
         /// <summary>Le bouton qui correspond à un logiciel ouvert, ou null.</summary>
         public static Entree BoutonDe(LogicielOuvert o, IEnumerable<Entree> boutons) => boutons.FirstOrDefault(e => Trouver(e, new[] { o }) != null);
 
-        private static readonly HashSet<string> Lanceurs = new HashSet<string> { "steam", "epicgameslauncher", "ankama launcher", "minecraftlauncher", "hyp", "riot client", "upc", "eadesktop", "battle.net", "galaxyclient" };
+        private static readonly HashSet<string> Lanceurs = new HashSet<string> { "steam", "epicgameslauncher", "ankama launcher", "minecraftlauncher", "hyp", "riot client", "upc", "eadesktop", "ealauncher", "battle.net", "galaxyclient", "amazon games ui", "xboxpcapp", "geforcenow" };
+
+        public static bool EstUnLanceur(string famille) => Lanceurs.Contains(famille);
 
         /// <summary>
         /// Un jeu ouvert porte le nom de son bouton : Windows ne connaît parfois que celui de son moteur.
@@ -222,7 +230,7 @@ namespace Taniere.Core
 
         /// <summary>Le lanceur dont ce jeu a besoin pour marcher, ou null.</summary>
         public static string LanceurDe(Entree e) =>
-            e.Cible.StartsWith("steam:") ? "steam" : e.Cible.StartsWith("epic:") ? "epicgameslauncher" : e.Cible.StartsWith("ubisoft:") ? "upc" :
+            e.Cible.StartsWith("steam:") ? "steam" : e.Cible.StartsWith("epic:") ? "epicgameslauncher" : e.Cible.StartsWith("ubisoft:") ? "upc" : e.Cible.StartsWith("riot:") ? "riot client" : e.Cible.StartsWith("amazon:") ? "amazon games ui" :
             e.Processus.Select(Famille).Any(p => p == "leagueclient") ? "riot client" : null;
 
         /// <summary>

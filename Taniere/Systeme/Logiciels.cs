@@ -34,9 +34,14 @@ namespace Taniere.Systeme
             {
                 try
                 {
+                    var menu = MenuDemarrer();
                     var r = JeuxDesBoutiques();
+                    // Certains éditeurs ne disent pas comment ouvrir leur jeu : le menu Démarrer, lui, le sait.
+                    foreach (var j in r.Where(j => j.Cible.Length == 0)) j.Cible = menu.FirstOrDefault(m => Catalogue.Simplifier(m.Nom) == Catalogue.Simplifier(j.Nom))?.Cible ?? "";
+                    r.RemoveAll(j => j.Cible.Length == 0);
+                    r.AddRange(JeuxDejaJoues(r));
                     var connus = new HashSet<string>(r.Select(a => Catalogue.Simplifier(a.Nom)));
-                    r.AddRange(MenuDemarrer().Where(a => connus.Add(Catalogue.Simplifier(a.Nom))));
+                    r.AddRange(menu.Where(a => connus.Add(Catalogue.Simplifier(a.Nom))));
                     dernieres = r.Where(a => !Catalogue.EstDesinstalleur(a.Nom)).OrderBy(a => a.Nom, StringComparer.CurrentCultureIgnoreCase).ToList();
                     lues = DateTime.Now;
                     fin.SetResult(dernieres);
@@ -71,7 +76,7 @@ namespace Taniere.Systeme
         private static List<AppInstallee> JeuxDesBoutiques()
         {
             var r = new List<AppInstallee>();
-            foreach (var lire in new Func<IEnumerable<AppInstallee>>[] { JeuxSteam, JeuxEpic, JeuxGog, JeuxUbisoft, JeuxHoyo })
+            foreach (var lire in new Func<IEnumerable<AppInstallee>>[] { JeuxSteam, JeuxEpic, JeuxGog, JeuxUbisoft, JeuxHoyo, JeuxEditeurs, JeuxXbox })
                 try { r.AddRange(lire()); }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is SecurityException) { Journal.Noter("Boutique illisible : " + lire.Method.Name, e); }
             return r.GroupBy(j => Catalogue.Simplifier(j.Nom)).Select(g => g.First()).ToList();
@@ -135,6 +140,61 @@ namespace Taniere.Systeme
                 .Select(d => Hoyo.Jeu(d, Directory.GetFiles(d, "*.exe").Select(Path.GetFileNameWithoutExtension), Directory.GetDirectories(d).Select(Path.GetFileName))).Where(j => j != null).ToList();
         }
 
+        /// <summary>Riot, EA, Blizzard, Rockstar, Amazon… : dans les « Applications installées » de Windows.</summary>
+        private static IEnumerable<AppInstallee> JeuxEditeurs()
+        {
+            const string Liste = @"Microsoft\Windows\CurrentVersion\Uninstall";
+            var r = new List<AppInstallee>();
+            foreach (var (racine, chemin) in new[] { (Registry.CurrentUser, @"Software\" + Liste), (Registry.LocalMachine, @"SOFTWARE\" + Liste), (Registry.LocalMachine, @"SOFTWARE\WOW6432Node\" + Liste) })
+                foreach (var k in SousCles(racine, chemin))
+                    using (k)
+                    {
+                        string V(string nom) => k.GetValue(nom) as string;
+                        if (V("DisplayName") == null || k.GetValue("SystemComponent") as int? == 1) continue;
+                        var j = Editeurs.Jeu(k.Name.Split('\\').Last(), V("DisplayName"), V("Publisher"), V("UninstallString"), V("DisplayIcon"));
+                        if (j == null) continue;
+                        if (j.Programme.Length > 0 && !File.Exists(j.Programme)) { j.Programme = ""; j.Cible = ""; }
+                        r.Add(j);
+                    }
+            return r;
+        }
+
+        private static IEnumerable<AppInstallee> JeuxXbox() =>
+            DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).Select(d => Path.Combine(d.Name, "XboxGames")).Where(Directory.Exists).SelectMany(Directory.GetDirectories)
+                .Select(d => Path.Combine(d, "Content")).Where(d => File.Exists(Path.Combine(d, "MicrosoftGame.config")))
+                .Select(d => Xbox.Jeu(File.ReadAllText(Path.Combine(d, "MicrosoftGame.config")), d)).Where(j => j != null).ToList();
+
+        /// <summary>Les jeux que Windows a déjà vus tourner sur ce PC, sauf ceux qu'une boutique vient de donner.</summary>
+        private static List<AppInstallee> JeuxDejaJoues(List<AppInstallee> connus)
+        {
+            var r = new List<AppInstallee>();
+            var chez = connus.Where(j => j.Programme.Length > 0).Select(j => Path.GetDirectoryName(j.Programme) + "\\").ToList();
+            var ailleurs = new[] { "\\steamapps\\", "\\windowsapps\\", "\\xboxgames\\", "\\riot games\\", "\\windows\\" };
+            try
+            {
+                foreach (var k in SousCles(Registry.CurrentUser, @"System\GameConfigStore\Children"))
+                    using (k)
+                    {
+                        if (!(k.GetValue("MatchedExeFullPath") is string exe) || !File.Exists(exe)) continue;
+                        if (chez.Any(d => exe.StartsWith(d, StringComparison.OrdinalIgnoreCase)) || ailleurs.Any(a => exe.IndexOf(a, StringComparison.OrdinalIgnoreCase) >= 0)) continue;
+                        var v = FileVersionInfo.GetVersionInfo(exe);
+                        var j = DejaJoues.Jeu(exe, v.ProductName, v.FileDescription);
+                        if (j != null) r.Add(j);
+                    }
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is SecurityException) { Journal.Noter("Jeux déjà joués", e); }
+            var noms = new HashSet<string>(connus.Select(j => Catalogue.Simplifier(j.Nom)));
+            return r.Where(j => noms.Add(Catalogue.Simplifier(j.Nom))).ToList();
+        }
+
+        /// <summary>Le programme de Riot qui ouvre League of Legends et Valorant. Riot note lui-même où il est.</summary>
+        private static string ClientRiot()
+        {
+            var note = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Riot Games", "RiotClientInstalls.json");
+            var lu = File.Exists(note) ? System.Text.RegularExpressions.Regex.Match(File.ReadAllText(note), "\"rc_(?:default|live)\"\\s*:\\s*\"([^\"]+)\"").Groups[1].Value.Replace("\\\\", "\\").Replace('/', '\\') : "";
+            return File.Exists(lu) ? lu : @"C:\Riot Games\Riot Client\RiotClientServices.exe";
+        }
+
         private static IEnumerable<RegistryKey> SousCles(RegistryKey racine, string chemin)
         {
             using (var k = chemin == null ? null : racine.OpenSubKey(chemin))
@@ -157,13 +217,19 @@ namespace Taniere.Systeme
             var genre = i < 0 ? "" : e.Cible.Substring(0, i);
             var quoi = e.Cible.Substring(i + 1);
             // Les applis du Store et les dossiers sont montrés par le bureau Windows : on le remet s'il a été coupé pour un jeu.
-            if (e.EstDuStore || genre == "dossier") Bureau.Remettre();
+            if (e.EstDuStore || e.ParWindows || genre == "dossier") Bureau.Remettre();
             switch (genre)
             {
                 case "app": Demarrer("shell:AppsFolder\\" + quoi, null); break;
                 case "steam": Demarrer("steam://rungameid/" + quoi, null); break;
                 case "epic": Demarrer(Epic.Adresse(quoi), null); break;
                 case "ubisoft": Demarrer("uplay://launch/" + quoi + "/0", null); break;
+                case "amazon": Demarrer("amazon-games://play/" + quoi, null); break;
+                case "riot":
+                    var riot = quoi.Split(':');
+                    var client = ClientRiot();
+                    Demarrer(client, "--launch-product=" + riot[0] + " --launch-patchline=" + (riot.Length > 1 ? riot[1] : "live"), Path.GetDirectoryName(client));
+                    break;
                 case "fichier": Demarrer(quoi, null, Path.GetDirectoryName(quoi)); break;
                 case "dossier": Demarrer("explorer.exe", quoi.Length == 0 ? "shell:Personal" : "\"" + quoi + "\""); break;
                 case "web": Site(quoi, e.Processus.Count == 0); break;
@@ -185,6 +251,14 @@ namespace Taniere.Systeme
         public static void Demarrer(string quoi, string options, string dossier = null)
         {
             using (Process.Start(new ProcessStartInfo(quoi, options ?? "") { UseShellExecute = true, WorkingDirectory = dossier ?? "" })) { }
+        }
+
+        /// <summary>Windows pose lui-même sa question de confirmation.</summary>
+        public static void EnAdministrateur(AppInstallee a)
+        {
+            var i = a.Cible.IndexOf(':');
+            var quoi = a.Programme.Length > 0 ? a.Programme : a.Cible.StartsWith("app:") ? "shell:AppsFolder\\" + a.Cible.Substring(4) : a.Cible.Substring(i + 1);
+            using (Process.Start(new ProcessStartInfo(quoi) { UseShellExecute = true, Verb = "runas" })) { }
         }
 
         private static string Navigateur(string nom)
@@ -262,7 +336,7 @@ namespace Taniere.Systeme
             {
                 if (e.Image.Length > 0) return File.Exists(e.Image) ? e.Image : null;
                 return !e.Cible.StartsWith("steam:") ? null
-                    : Steam.Image(DossierSteam, e.Cible.Substring(6), grand ? new[] { "library_hero.jpg" } : new[] { "library_600x900.jpg", "library_capsule.jpg", "header.jpg" });
+                    : Steam.Image(DossierSteam, e.Cible.Substring(6), grand ? new[] { "library_hero.jpg" } : new[] { "header.jpg", "library_header.jpg", "library_600x900.jpg", "library_capsule.jpg" });
             }
             catch (Exception x) when (x is IOException || x is UnauthorizedAccessException) { return null; }
         }

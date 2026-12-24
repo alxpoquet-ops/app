@@ -74,7 +74,11 @@ namespace Taniere
             Interface.Style.ChargerPolice();
             var fichier = Path.Combine(Journal.Dossier, "reglages.json");
             var lus = LireReglages(fichier);
-            var f = new Fenetre(fichier, lus ?? new Reglages());
+            var reglages = lus ?? new Reglages { Etape = 1 };
+            Catalogue.MettreAJour(reglages);
+            Interface.Style.Peindre(reglages.Nuit);
+            var f = new Fenetre(fichier, reglages);
+            if (Puissance.Rendre(reglages)) f.Enregistrer(); // le PC s'était éteint au milieu d'un jeu
             Registre.Preparer(f.Reglages, f.Enregistrer);
             app.MainWindow = f;
             f.WindowState = WindowState.Maximized;

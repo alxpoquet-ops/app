@@ -42,6 +42,10 @@ namespace Taniere.Essais
                 var grand = Exemple();
                 grand.TailleTexte = 2;
                 TresGrand(grand);
+                var nuit = Exemple();
+                nuit.Nuit = true;
+                Ouvrir(nuit);
+                foreach (var p in new[] { "Accueil", "Applis", "Ouvert", "Fichiers", "Alléger", "Réglages" }) { f.Aller(p); Photo("nuit-" + p.ToLowerInvariant().Replace("é", "e")); }
                 Ouvrir(new Reglages());
                 f.Aller("Accueil"); Photo("accueil-vide");
                 f.Accueillir("Bienvenue dans Tanière", "Juste essayer", "Installer sur ce PC"); Photo("bienvenue");
@@ -68,7 +72,7 @@ namespace Taniere.Essais
         {
             Ouvrir(r);
             f.Aller("Accueil"); Photo("accueil");
-            foreach (var p in new[] { "Fichiers", "Alléger", "Réglages", "Accueil" })
+            foreach (var p in new[] { "Applis", "Fichiers", "Alléger", "Réglages", "Accueil" })
             {
                 Cliquer(p);
                 if (f.PageActuelle != p) throw new InvalidOperationException("Le clic ne mène pas à " + p);
@@ -86,6 +90,9 @@ namespace Taniere.Essais
             f.Ouvrir(r.Entrees.First(e => e.EstJeu && e.MemoireConseillee > 2)); Photo("place"); Cliquer("Annuler");
 
             f.Aller("Ouvert"); Photo("ouvert");
+
+            f.Aller("Applis"); Photo("applis");
+            Cliquer("Installer une appli"); Photo("applis-installer"); Cliquer("Fermer");
 
             f.Aller("Fichiers"); Photo("fichiers");
             Cliquer("Vacances"); Photo("fichiers-dossier");
@@ -105,6 +112,7 @@ namespace Taniere.Essais
             f.MontrerAlleger("Avant un jeu"); Photo("alleger-jeu");
             f.MontrerAlleger("Ménage"); Photo("alleger-menage");
             f.Aller("Réglages"); Photo("reglages-pc");
+            f.MontrerReglages("Windows"); Photo("reglages-windows");
             f.MontrerReglages("Tanière"); Photo("reglages-taniere");
 
             var v = new Volet(f) { Left = 0, Top = 0, Width = 400, Height = 768, ShowActivated = false };
@@ -136,6 +144,7 @@ namespace Taniere.Essais
         private static void Ouvrir(Reglages r)
         {
             f?.Close();
+            Interface.Style.Peindre(r.Nuit);
             f = new Fenetre(null, r) { Left = 0, Top = 0, ShowActivated = false };
             f.SourceInitialized += (_, __) => HwndSource.FromHwnd(new WindowInteropHelper(f).Handle).AddHook(PlusGrandQueLEcran);
             f.Show();

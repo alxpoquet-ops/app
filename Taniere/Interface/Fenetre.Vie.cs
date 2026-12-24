@@ -50,7 +50,7 @@ namespace Taniere.Interface
         {
             UIElement Point(string icone, string nom, string detail)
             {
-                var i = Icones.Creer(icone, 30, Blanc);
+                var i = Icones.Creer(icone, 30, Encre);
                 i.HorizontalAlignment = HorizontalAlignment.Center;
                 var rond = new Border { Width = 60, Height = 60, CornerRadius = new CornerRadius(30), Background = Bleu, Child = i, VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left };
                 return Colonnes("84 *", rond, Colonne(3, Texte(nom, 21, Demi), Paragraphe(detail, 17)));

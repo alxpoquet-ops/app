@@ -158,8 +158,8 @@ namespace Taniere.Interface
             void Lieu(Endroit e)
             {
                 var actif = endroit != null && e.Chemin == endroit.Chemin;
-                var encre = actif ? Fond : Blanc;
-                var b = Bouton(Colonnes("44 *", Aligne(Icones.Creer(e.Icone, 26, encre)), Texte(e.Nom, 18, Demi, encre)), actif ? Blanc : Panneau, 12, () => Entrer(e), e.Nom);
+                var encre = actif ? Blanc : Encre;
+                var b = Bouton(Colonnes("44 *", Aligne(Icones.Creer(e.Icone, 26, encre)), Texte(e.Nom, 18, Demi, encre)), actif ? Bleu : Panneau, 16, () => Entrer(e), e.Nom);
                 b.Height = 54;
                 b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
                 b.Padding = new Thickness(16, 0, 12, 0);
@@ -202,13 +202,13 @@ namespace Taniere.Interface
                 titre.Children.Insert(0, Texte(endroit.Nom + (suite.Length > 0 ? " › " + suite : ""), 15, Normal, Doux));
             }
             titre.VerticalAlignment = VerticalAlignment.Center;
-            var retour = UneFois(Bouton(Icones.Creer("retour", 28, Blanc), Panneau, 12, () => Remonter(), "Revenir au dossier d’avant"));
+            var retour = UneFois(Bouton(Icones.Creer("retour", 28, Encre), Panneau, 12, () => Remonter(), "Revenir au dossier d’avant"));
             retour.Width = retour.Height = 54;
             retour.Margin = new Thickness(0, 0, 18, 0);
             retour.Visibility = enHaut ? Visibility.Collapsed : Visibility.Visible;
             var choisir = BoutonTexte("Choisir", false, () => { enChoix = true; DessinerPage(); }, 54);
             choisir.Visibility = enChoix || elements.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-            var plus = Bouton(Icones.Creer("points", 28, Blanc, 3.4), Panneau, 12, AutresActions, "Autres actions");
+            var plus = Bouton(Icones.Creer("points", 28, Encre, 3.4), Panneau, 12, AutresActions, "Autres actions");
             plus.Width = plus.Height = 54;
             return new Border { Height = 66, Child = Colonnes("a * a", retour, titre, Rangee(12, choisir, plus)), Margin = new Thickness(6, 0, 22, 12) };
         }
@@ -218,7 +218,7 @@ namespace Taniere.Interface
             var boutons = Rangee(12, BoutonTexte("Réessayer", !motDePasse, () => Naviguer(ici)));
             if (motDePasse) boutons.Children.Insert(0, Place(BoutonTexte("Se connecter", true, Connecter), 0, 0, 12));
             boutons.Children.Add(Place(BoutonTexte("Ouvrir dans Windows", false, () => DansWindows(ici)), 12));
-            var t = Paragraphe(souci, 22, Blanc);
+            var t = Paragraphe(souci, 22, Encre);
             t.MaxWidth = 700;
             t.HorizontalAlignment = HorizontalAlignment.Left;
             return Place(Colonne(22, t, boutons), 8, 24);
@@ -266,7 +266,7 @@ namespace Taniere.Interface
             haut.Children.Add(icone);
             if (f.Genre == Genre.Video)
             {
-                var lire = new Border { Width = 42, Height = 42, CornerRadius = new CornerRadius(21), Background = Voile, Child = Aligne(Icones.Creer("jouer", 24, Blanc)), Padding = new Thickness(10, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                var lire = new Border { Width = 42, Height = 42, CornerRadius = new CornerRadius(21), Background = Ombre, Child = Aligne(Icones.Creer("jouer", 24, Blanc)), Padding = new Thickness(10, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
                 haut.Children.Add(lire);
                 icone.Visibility = Visibility.Collapsed;
             }
@@ -274,7 +274,7 @@ namespace Taniere.Interface
                 haut.Children.Add(new Border
                 {
                     Width = 34, Height = 34, CornerRadius = new CornerRadius(17), Margin = new Thickness(8), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
-                    Background = choisi ? Bleu : Voile, BorderBrush = Blanc, BorderThickness = new Thickness(2), Child = choisi ? Icones.Creer("coche", 20, Blanc, 3) : null
+                    Background = choisi ? Bleu : Ombre, BorderBrush = Blanc, BorderThickness = new Thickness(2), Child = choisi ? Icones.Creer("coche", 20, Blanc, 3) : null
                 });
             var nom = SurDeuxLignes(Texte(f.NomCourt, 16, Demi));
             nom.VerticalAlignment = VerticalAlignment.Top;
@@ -283,7 +283,7 @@ namespace Taniere.Interface
             var textes = new DockPanel { Margin = new Thickness(12, 12, 10, 9), Height = HauteurCarreau - HauteurImage - 21 };
             textes.Children.Add(detail);
             textes.Children.Add(nom);
-            var b = Bouton(Colonne(0, haut, textes), choisi ? Gris : Panneau, 12, () => { if (enChoix) Cocher(f); else OuvrirElement(f); }, f.Nom);
+            var b = Bouton(Colonne(0, haut, textes), choisi ? Palette(0)[1] : Panneau, 18, () => { if (enChoix) Cocher(f); else OuvrirElement(f); }, f.Nom);
             b.Width = LargeurCarreau;
             b.Height = HauteurCarreau;
             b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
@@ -378,7 +378,7 @@ namespace Taniere.Interface
             var quoi = choix.ToList();
             var liste = new StackPanel();
             foreach (var e in Dossiers.Habituels(Reglages).Concat(disques).Where(e => !(Fichiers.Contient(ici, e.Chemin) && Fichiers.Contient(e.Chemin, ici))))
-                liste.Children.Add(Resultat(Icones.Creer(e.Icone, 28, Blanc), e.Nom, "", () => { FermerQuestion(); Copier(quoi, e.Chemin, e.Nom); }));
+                liste.Children.Add(Resultat(Icones.Creer(e.Icone, 28, Encre), e.Nom, "", () => { FermerQuestion(); Copier(quoi, e.Chemin, e.Nom); }));
             void Ailleurs()
             {
                 var d = Dossiers.Choisir(Poignee, "Copier dans quel dossier ?");
@@ -455,7 +455,7 @@ namespace Taniere.Interface
         private void AutresActions()
         {
             var liste = new StackPanel();
-            void Action(string icone, string nom, string detail, Action faire) => liste.Children.Add(Resultat(Icones.Creer(icone, 28, Blanc), nom, detail, () => { FermerQuestion(); faire(); }));
+            void Action(string icone, string nom, string detail, Action faire) => liste.Children.Add(Resultat(Icones.Creer(icone, 28, Encre), nom, detail, () => { FermerQuestion(); faire(); }));
             if (souci == null)
             {
                 Action("plus", "Nouveau dossier", "Ici", () => DemanderNom("Nouveau dossier", "", "Créer", nom => Tenter("Nouveau dossier", () =>
@@ -533,7 +533,7 @@ namespace Taniere.Interface
             legende = Texte("", 17, Demi);
             Button Rond(string icone, string nom, HorizontalAlignment ou, VerticalAlignment haut, Action clic)
             {
-                var b = Bouton(Icones.Creer(icone, 30, Blanc), Voile, 32, clic, nom);
+                var b = Bouton(Icones.Creer(icone, 30, Blanc), Ombre, 32, clic, nom);
                 b.Width = b.Height = 64;
                 b.HorizontalAlignment = ou;
                 b.VerticalAlignment = haut;

@@ -124,6 +124,12 @@ namespace Taniere.Systeme
         public static void Eteindre() => Commander("/s /t 0");
         public static void Redemarrer() => Commander("/r /t 0");
 
+        /// <summary>Comme Windows + L : tout reste ouvert, il faut le mot de passe pour revenir.</summary>
+        public static void Verrouiller()
+        {
+            if (!Natif.LockWorkStation()) throw new System.ComponentModel.Win32Exception();
+        }
+
         private static void Commander(string options)
         {
             using (Process.Start(new ProcessStartInfo("shutdown.exe", options) { UseShellExecute = false, CreateNoWindow = true })) { }

@@ -1,8 +1,6 @@
 using System.Collections.Generic;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Shapes;
 
 namespace Taniere.Interface
 {
@@ -54,19 +52,47 @@ namespace Taniere.Interface
             { "plume", "M20 4c-7 0-13 4-13 11v5M7 15c5 0 11-3 13-11M7 15l6-6" },
             { "pause", "M8.500 5v14M15.500 5v14" },
             { "archive", "M4 4h16v5H4zM5.500 9v11h13V9M10 13h4" },
+            { "souris", "M12 3a6 6 0 0 1 6 6v6a6 6 0 0 1 -12 0v-6a6 6 0 0 1 6 -6zM12 7v3.500" },
+            { "clavier", "M3 6.500h18v11H3zM6.500 10h.01M10.200 10h.01M13.800 10h.01M17.500 10h.01M8 14h8" },
+            { "imprimante", "M7 8V4h10v4M7 16H5a2 2 0 0 1 -2 -2v-4a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v4a2 2 0 0 1 -2 2h-2M7 13h10v7H7z" },
+            { "batterie", "M3 8h15v8H3zM21 11v2M6.500 11v2M10 11v2" },
+            { "personne", "M8.500 8a3.500 3.500 0 1 0 7 0a3.500 3.500 0 1 0 -7 0zM5 20c0-4 3-6.500 7-6.500s7 2.500 7 6.500" },
+            { "horloge", "M3.500 12a8.500 8.500 0 1 0 17 0a8.500 8.500 0 1 0 -17 0zM12 7v5l3.500 2" },
+            { "cadenas", "M5.500 11h13v9h-13zM8.500 11V8a3.500 3.500 0 0 1 7 0v3M12 14.500v2" },
+            { "cloche", "M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15zM10 20.800h4" },
+            { "tourner", "M4.500 11.500a7.500 7.500 0 0 1 13 -4.500l2 2M19.500 4.500V9H15M19.500 12.500a7.500 7.500 0 0 1 -13 4.500l-2 -2M4.500 19.500V15H9" },
+            { "activite", "M3 12h4l2.500-6.500 5 13 2.500-6.500h4" },
+            { "puce", "M7 7h10v10H7zM10 3.500V7M14 3.500V7M10 17v3.500M14 17v3.500M3.500 10H7M3.500 14H7M17 10h3.500M17 14h3.500" },
+            { "lune", "M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z" },
+            { "ciseaux", "M4 6.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0 -5 0zM4 17.500a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0 -5 0zM8.500 8L20 18.500M8.500 16L20 5.500" },
+            { "coller", "M8.500 5H5.500v15.500h13V5h-3M8.500 3.500h7v3.500h-7zM9 12h6M9 16h6" },
+            { "info", "M3.500 12a8.500 8.500 0 1 0 17 0a8.500 8.500 0 1 0 -17 0zM12 11v5.500M12 7.800h.01" },
+            { "liste", "M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01" },
+            { "tri", "M7 5v14M4 16l3 3 3-3M13 7h7M13 12h5M13 17h3" },
+            { "ejecter", "M5 14l7-8 7 8zM5 18.500h14" },
+            { "appareil", "M4 8h3.500L9 5.500h6L16.500 8H20v11H4zM9 13.200a3 3 0 1 0 6 0a3 3 0 1 0 -6 0z" },
+            { "oeil", "M2.500 12C5 7.500 8.500 5.500 12 5.500s7 2 9.500 6.500c-2.500 4.500-6 6.500-9.500 6.500S5 16.500 2.500 12zM9.500 12a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0 -5 0z" },
+            { "envoyer", "M4 11.500L20 4l-5.500 16-3.500-6.500zM11 13.500L20 4" },
             { "reglages", "M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0zM6 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z" },
         };
 
+        private static readonly Dictionary<string, Geometry> lus = new Dictionary<string, Geometry>();
+
+        /// <summary>Chaque dessin n'est lu qu'une fois, puis partagé par tous les boutons qui le montrent.</summary>
+        private static Geometry Lire(string nom)
+        {
+            if (!Traces.ContainsKey(nom ?? "")) nom = "grille";
+            if (lus.TryGetValue(nom, out var g)) return g;
+            g = Geometry.Parse(Traces[nom]);
+            g.Freeze();
+            return lus[nom] = g;
+        }
+
         public static FrameworkElement Creer(string nom, double taille, Brush couleur, double trait = 2)
         {
-            if (!Traces.TryGetValue(nom ?? "", out var d)) d = Traces["grille"];
-            var toile = new Canvas { Width = 24, Height = 24 };
-            toile.Children.Add(new Path
-            {
-                Data = Geometry.Parse(d), Stroke = couleur, StrokeThickness = trait,
-                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round
-            });
-            return new Viewbox { Width = taille, Height = taille, Child = toile, IsHitTestVisible = false };
+            var p = new Pen(couleur, trait) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
+            p.Freeze();
+            return new Trait(Lire(nom), p, taille);
         }
     }
 }

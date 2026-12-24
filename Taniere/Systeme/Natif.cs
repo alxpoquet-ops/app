@@ -22,6 +22,7 @@ namespace Taniere.Systeme
         [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr parent, SurFenetre f, IntPtr l);
         [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
         [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
+        [DllImport("user32.dll", SetLastError = true)] public static extern bool LockWorkStation();
         [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
         [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr h, uint quoi);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int max);
@@ -31,6 +32,7 @@ namespace Taniere.Systeme
         [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr h, int i, int v);
         [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int c);
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+        [DllImport("kernel32.dll")] public static extern bool SetProcessWorkingSetSize(IntPtr processus, IntPtr min, IntPtr max);
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
         [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
         [DllImport("user32.dll", SetLastError = true)] public static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint touche);

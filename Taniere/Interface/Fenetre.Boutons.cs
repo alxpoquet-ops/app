@@ -100,18 +100,18 @@ namespace Taniere.Interface
                     }
                 if (t.Length > 0 && PageActuelle == "Fichiers")
                     foreach (var f in Recherche.Classer(elements, x => x.Nom, t).Take(8))
-                        liste.Children.Add(Resultat(Icones.Creer(IconeDe(f.Genre), 28, Blanc), f.Nom, "Dans ce dossier", () => Aller2(() => OuvrirElement(f))));
+                        liste.Children.Add(Resultat(Icones.Creer(IconeDe(f.Genre), 28, Encre), f.Nom, "Dans ce dossier", () => Aller2(() => OuvrirElement(f))));
                 foreach (var a in Recherche.Classer(apps.Where(x => !deja.Contains(x.Cible)), x => x.Nom, t).Take(t.Length == 0 ? 60 : 10))
                     liste.Children.Add(Resultat(DessinDe(a), a.Nom, "Ouvrir", () => Aller2(() => Ouvrir(Catalogue.Depuis(a, false, 0)))));
                 if (t.Length == 0) return;
-                if (Recherche.Adresse(t) is string adresse) liste.Children.Add(Resultat(Icones.Creer("globe", 28, Blanc), "Aller sur " + t, "Site", () => Internet(adresse, false)));
+                if (Recherche.Adresse(t) is string adresse) liste.Children.Add(Resultat(Icones.Creer("globe", 28, Encre), "Aller sur " + t, "Site", () => Internet(adresse, false)));
                 var q = Uri.EscapeDataString(t);
-                liste.Children.Add(Resultat(Icones.Creer("bulle", 28, Blanc), "Demander à Claude : " + t, "Question", () => Internet("https://claude.ai/new?q=" + q, true)));
-                liste.Children.Add(Resultat(Icones.Creer("photo", 28, Blanc), "Voir des images : " + t, "Images", () => Internet("https://www.google.com/search?udm=2&q=" + q, false)));
-                liste.Children.Add(Resultat(Icones.Creer("loupe", 28, Blanc), "Chercher sur internet : " + t, "Google", () => Internet("https://www.google.com/search?q=" + q, false)));
+                liste.Children.Add(Resultat(Icones.Creer("bulle", 28, Encre), "Demander à Claude : " + t, "Question", () => Internet("https://claude.ai/new?q=" + q, true)));
+                liste.Children.Add(Resultat(Icones.Creer("photo", 28, Encre), "Voir des images : " + t, "Images", () => Internet("https://www.google.com/search?udm=2&q=" + q, false)));
+                liste.Children.Add(Resultat(Icones.Creer("loupe", 28, Encre), "Chercher sur internet : " + t, "Google", () => Internet("https://www.google.com/search?q=" + q, false)));
                 if (apps.Count > 0)
                     foreach (var c in Catalogue.AInstaller(t, apps, null))
-                        liste.Children.Add(Resultat(Icones.Creer(c.Icone, 28, Blanc), "Installer " + c.Nom, "Site officiel", () => Internet(c.Site, false)));
+                        liste.Children.Add(Resultat(Icones.Creer(c.Icone, 28, Encre), "Installer " + c.Nom, "Site officiel", () => Internet(c.Site, false)));
                 if (!lecture.IsCompleted) liste.Children.Add(Place(Paragraphe("Je regarde aussi dans tes logiciels…", 17), 8, 8));
             }
             champ.TextChanged += (_, __) => Montrer();
@@ -165,12 +165,12 @@ namespace Taniere.Interface
                 {
                     var nom = Recherche.NomDuSite(adresse);
                     if (nom.Length > 0) nom = char.ToUpper(nom[0]) + nom.Substring(1);
-                    liste.Children.Add(Resultat(Icones.Creer("globe", 28, Blanc), "Le site " + t, "Ajouter", () => Poser(new Entree { Nom = nom, Icone = "globe", Cible = "web:" + adresse })));
+                    liste.Children.Add(Resultat(Icones.Creer("globe", 28, Encre), "Le site " + t, "Ajouter", () => Poser(new Entree { Nom = nom, Icone = "globe", Cible = "web:" + adresse })));
                 }
-                var trouves = Recherche.Classer(jeu && t.Length == 0 ? apps.OrderByDescending(a => a.Boutique) : (IEnumerable<AppInstallee>)apps, a => a.Nom, t);
-                foreach (var a in trouves.Take(60)) liste.Children.Add(Resultat(DessinDe(a), a.Nom, a.Boutique ? "Jeu installé" : "", () => Choisie(a)));
+                var trouves = Recherche.Classer(jeu && t.Length == 0 ? apps.OrderByDescending(a => a.EstJeu) : (IEnumerable<AppInstallee>)apps, a => a.Nom, t);
+                foreach (var a in trouves.Take(60)) liste.Children.Add(Resultat(DessinDe(a), a.Nom, a.Boutique ? "Jeu installé" : a.DejaJoue ? "Déjà joué sur ce PC" : "", () => Choisie(a)));
                 foreach (var c in Catalogue.AInstaller(t, apps, jeu))
-                    liste.Children.Add(Resultat(Icones.Creer(c.Icone, 28, Blanc), c.Nom + " n’est pas installé", "Aller sur le site officiel", () => { FermerQuestion(); Tenter("Site de " + c.Nom, () => Logiciels.Site(c.Site, false)); }));
+                    liste.Children.Add(Resultat(Icones.Creer(c.Icone, 28, Encre), c.Nom + " n’est pas installé", "Aller sur le site officiel", () => { FermerQuestion(); Tenter("Site de " + c.Nom, () => Logiciels.Site(c.Site, false)); }));
                 if (liste.Children.Count == 0) liste.Children.Add(Place(Paragraphe("Rien à ce nom. Tu peux aussi choisir un fichier.", 18), 6, 6));
             }
             champ.TextChanged += (_, __) => Montrer();
@@ -183,6 +183,7 @@ namespace Taniere.Interface
         {
             var voisins = Reglages.Entrees.Where(x => x.EstJeu == e.EstJeu).ToList();
             int place = voisins.IndexOf(e), couleur = e.Couleur;
+            var parWindows = e.ParWindows;
             string image = e.Image, neuve = null;
             var cadre = Champ("Nom du bouton", out var nom);
             nom.Text = e.Nom;
@@ -196,24 +197,31 @@ namespace Taniere.Interface
             void Dessiner()
             {
                 lignes.Children.Clear();
-                if (e.EstJeu)
                 {
                     var ronds = new StackPanel { Orientation = Orientation.Horizontal };
-                    for (var i = 0; i < Palettes.Length; i++)
+                    for (var i = 0; i < Couleurs; i++)
                     {
                         var n = i;
-                        var b = Bouton(n == couleur % Palettes.Length ? Icones.Creer("coche", 24, Blanc, 3) : (UIElement)new Border(), Palettes[n][2], 24, () => { couleur = n; Dessiner(); }, "Couleur " + (n + 1));
+                        var b = Bouton(n == couleur % Couleurs ? Icones.Creer("coche", 24, Encre, 3) : (UIElement)new Border(), Palette(n)[2], 24, () => { couleur = n; Dessiner(); }, "Couleur " + (n + 1));
                         b.Width = b.Height = 48;
                         ronds.Children.Add(Place(b, 0, 0, 12));
                     }
                     lignes.Children.Add(Ligne2("Couleur", ronds));
+                }
+                if (e.EstJeu)
+                {
                     var enlever = BoutonTexte("Enlever", false, () => { image = ""; Dessiner(); }, 48);
                     enlever.Visibility = image.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
                     lignes.Children.Add(Ligne2("Image", Rangee(12, BoutonTexte(image.Length > 0 ? "Changer l’image" : "Choisir une image", false, ChoisirImage, 48), enlever)));
                 }
+                if (e.EstJeu && !e.EstWeb)
+                {
+                    var par = Interrupteur("Passer par Windows", "Rend le bureau habituel au jeu. Tanière revient quand il se ferme.", parWindows, () => { parWindows = !parWindows; Dessiner(); });
+                    lignes.Children.Add(Place(par, 0, 18));
+                }
                 Button Pas(string icone, int d, string lu)
                 {
-                    var b = Bouton(Icones.Creer(icone, 22, Blanc), Panneau, 10, () => { place += d; Dessiner(); }, lu);
+                    var b = Bouton(Icones.Creer(icone, 22, Encre), Panneau, 18, () => { place += d; Dessiner(); }, lu);
                     b.Width = b.Height = 48;
                     b.IsEnabled = place + d >= 0 && place + d < voisins.Count;
                     return b;
@@ -237,6 +245,7 @@ namespace Taniere.Interface
             {
                 if (nom.Text.Trim().Length > 0) e.Nom = nom.Text.Trim();
                 e.Couleur = couleur;
+                e.ParWindows = parWindows;
                 if (image != e.Image) { Logiciels.OublierImage(e.Image); if (image != neuve) Logiciels.OublierImage(neuve); e.Image = image; }
                 voisins.Remove(e);
                 voisins.Insert(place, e);

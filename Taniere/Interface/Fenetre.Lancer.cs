@@ -66,8 +66,9 @@ namespace Taniere.Interface
                 var avant = e.EstWeb ? DejaLa() : null;
                 Logiciels.Lancer(e);
                 lances[e.Cible] = DateTime.Now;
-                Annoncer("Ouverture de " + e.Nom);
+                Annoncer(e.ParWindows ? e.Nom + " passe par Windows. Tanière revient à la fin du jeu." : "Ouverture de " + e.Nom);
                 if (e.EstJeu) Partie.Commencer(e, ouverts);
+                if (e.ParWindows) SEffacer();
                 if (e.EstWeb && e.Processus.Count == 0) SuivreFenetre(e.Cible, avant);
             }
             catch (Exception x) when (x is System.ComponentModel.Win32Exception || x is System.IO.IOException || x is InvalidOperationException)
@@ -75,6 +76,31 @@ namespace Taniere.Interface
                 Journal.Noter("Lancement de " + e.Nom + " (" + e.Cible + ")", x);
                 Signaler(e.Nom + " ne s’ouvre pas", "Le logiciel a peut-être été déplacé ou désinstallé. Retire son bouton avec un clic droit, puis ajoute-le de nouveau.");
             }
+        }
+
+        /// <summary>Laisse la place au bureau habituel de Windows, après le temps de lire le message.</summary>
+        private async void SEffacer()
+        {
+            if (Ordinateur.Exemple) return;
+            await Task.Delay(1500);
+            if (questions.Children.Count == 0) WindowState = WindowState.Minimized;
+        }
+
+        /// <summary>Un jeu passé par Windows est fini : Tanière revient, sauf si la personne est déjà occupée à autre chose.</summary>
+        private void ApresLeJeu(Entree e)
+        {
+            if (e.ParWindows && WindowState == WindowState.Minimized && Ordinateur.BureauDevant) Revenir();
+        }
+
+        /// <summary>Un jeu lancé il y a plus d'une minute n'est toujours pas là. On ne le demande qu'une fois par jeu.</summary>
+        private void JeuPasOuvert(Entree e)
+        {
+            if (e.ParWindows || questions.Children.Count > 0 || Reglages.ConseilsVus.Contains("par:" + e.Cible)) return;
+            Reglages.ConseilsVus.Add("par:" + e.Cible);
+            Enregistrer();
+            Proposer(e.Nom + " ne s’est pas ouvert ?", Paragraphe("Certains jeux veulent le bureau habituel de Windows. Tanière peut le leur rendre, s’effacer, puis revenir quand tu fermes le jeu. Ce choix se change avec un clic droit sur le jeu.", 19), 700,
+                BoutonTexte("Il est ouvert", false, FermerQuestion),
+                BoutonTexte("Passer par Windows", true, () => { FermerQuestion(); e.ParWindows = true; Enregistrer(); lances.Remove(e.Cible); Lancer(e); }));
         }
 
         private static HashSet<IntPtr> DejaLa() => new HashSet<IntPtr>(Ordinateur.FenetresDesNavigateurs().Select(f => f.Poignee));

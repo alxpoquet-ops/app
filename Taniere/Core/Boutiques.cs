@@ -137,4 +137,80 @@ namespace Taniere.Core
         public static string Adresse(string cible) =>
             "com.epicgames.launcher://apps/" + cible.Replace(":", "%3A") + "?action=launch&silent=true";
     }
+
+    /// <summary>
+    /// Riot, EA, Blizzard, Rockstar, Amazon… ne tiennent pas de liste lisible de leurs jeux.
+    /// Windows, lui, les connaît tous : ils sont dans ses « Applications installées », avec le nom de leur éditeur.
+    /// </summary>
+    public static class Editeurs
+    {
+        private static readonly Regex DeJeux = new Regex(@"^(riot games|electronic arts|ea swiss|blizzard|activision|rockstar|ankama|mojang|bethesda|zenimax|2k\b|take-two|square enix|bandai namco|cd projekt|ubisoft|capcom|sega\b|konami|warner bros|thq|focus|paradox|gaijin|wargaming|krafton|nexon|ncsoft|pearl abyss|smilegate|kakao games|gameforge|grinding gear|digital extremes|hi-rez|psyonix|facepunch|innersloth|supercell|cognosphere|mihoyo|hoyoverse|kuro games|hypergryph|level infinite|garena|roblox|microsoft studios|xbox game studios|devolver|annapurna|larian|re-logic|concernedape|hello games|studio wildcard|bohemia|tinybuild|motion twin|dontnod|asobo|nacon|amplitude|quantic dream|arkane)", RegexOptions.IgnoreCase);
+        private static readonly Regex Annexe = new Regex(@"launcher|vanguard|riot client|redistribut|prerequisite|social club|online services|game center|anti-?cheat|desinstall|uninstall|updat|overlay|\bsdk\b|\bagent\b|^ea( app| desktop)?$|^battle\.net$|^origin$|connect$|galaxy$|crash|report|editor|dedicated server|soundtrack|setup|installer|helper", RegexOptions.IgnoreCase);
+        private static readonly Regex Amazon = new Regex(@"Amazon Game Remover.*\s-p\s+""?([A-Za-z0-9.\-]+)", RegexOptions.IgnoreCase);
+        private static readonly Regex Riot = new Regex(@"^Riot Game ([a-z0-9_]+)\.([a-z0-9_]+)$", RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// Une ligne de la liste de Windows. Rend null si ce n'est pas un jeu.
+        /// La cible reste vide quand seul le menu Démarrer saura l'ouvrir.
+        /// </summary>
+        public static AppInstallee Jeu(string cle, string nom, string editeur, string desinstalle, string dessin)
+        {
+            nom = Regex.Replace(nom ?? "", @"[\u2122\u00AE\u00A9]", "").Trim();
+            if (nom.Length == 0 || EstAnnexe(nom)) return null;
+            var amazon = Amazon.Match(desinstalle ?? "");
+            if (amazon.Success) return new AppInstallee { Nom = nom, Cible = "amazon:" + amazon.Groups[1].Value, Boutique = true };
+            var riot = Riot.Match(cle ?? "");
+            if (riot.Success) return new AppInstallee { Nom = nom, Cible = "riot:" + riot.Groups[1].Value.ToLowerInvariant() + ":" + riot.Groups[2].Value.ToLowerInvariant(), Boutique = true };
+            // Ceux de Steam sont déjà lus dans Steam, avec leurs images.
+            if ((cle ?? "").StartsWith("Steam App ", StringComparison.OrdinalIgnoreCase) || !DeJeux.IsMatch(editeur ?? "")) return null;
+            var exe = Regex.Replace((dessin ?? "").Trim(), @",\s*-?\d+$", "").Trim('"').Replace('/', '\\');
+            var bon = exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && !Annexe.IsMatch(exe.Split('\\').Last());
+            return new AppInstallee { Nom = nom, Cible = bon ? "fichier:" + exe : "", Programme = bon ? exe : "", Boutique = true };
+        }
+
+        /// <summary>Un lanceur, un correctif, un outil : pas un jeu.</summary>
+        public static bool EstAnnexe(string nom) => Annexe.IsMatch(Catalogue.Simplifier(nom));
+    }
+
+    /// <summary>Les jeux du Game Pass : chacun a une fiche « MicrosoftGame.config » à côté de lui.</summary>
+    public static class Xbox
+    {
+        /// <summary>Le nom et le programme du jeu, ou null. Le nom est parfois un renvoi : celui du dossier le remplace.</summary>
+        public static AppInstallee Jeu(string config, string dossier)
+        {
+            System.Xml.Linq.XDocument x;
+            try { x = System.Xml.Linq.XDocument.Parse(config); }
+            catch (System.Xml.XmlException) { return null; }
+            System.Xml.Linq.XElement Un(string balise) => x.Descendants().FirstOrDefault(e => e.Name.LocalName == balise);
+            var exe = ((string)Un("Executable")?.Attribute("Name") ?? "").Replace('/', '\\').TrimStart('\\');
+            var nom = ((string)Un("ShellVisuals")?.Attribute("DefaultDisplayName") ?? "").Trim();
+            dossier = dossier.TrimEnd('\\', '/');
+            if (nom.Length == 0 || nom.StartsWith("ms-resource", StringComparison.OrdinalIgnoreCase))
+            {
+                var morceaux = dossier.Split('\\', '/');
+                nom = morceaux.Last().Equals("Content", StringComparison.OrdinalIgnoreCase) && morceaux.Length > 1 ? morceaux[morceaux.Length - 2] : morceaux.Last();
+            }
+            return nom.Length == 0 ? null : new AppInstallee { Nom = nom, Cible = "", Programme = exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? dossier + "\\" + exe : "", Boutique = true };
+        }
+    }
+
+    /// <summary>Windows retient chaque jeu qu'il a reconnu en marche, d'où qu'il vienne : jeu sans boutique, vieux CD, jeu copié.</summary>
+    public static class DejaJoues
+    {
+        private static readonly HashSet<string> Autres = new HashSet<string> { "javaw", "java", "chrome", "msedge", "firefox", "opera", "brave", "discord", "explorer", "applicationframehost", "taniere", "obs64", "vlc", "spotify" };
+
+        /// <summary>« produit » et « description » viennent du programme lui-même. Rend null si ce n'est pas un jeu à montrer.</summary>
+        public static AppInstallee Jeu(string exe, string produit, string description)
+        {
+            exe = (exe ?? "").Trim().Replace('/', '\\');
+            if (!exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return null;
+            var fichier = exe.Split('\\').Last();
+            fichier = fichier.Substring(0, fichier.Length - 4);
+            if (Autres.Contains(fichier.ToLowerInvariant()) || Editeurs.EstAnnexe(fichier) || Memoire.EstUnLanceur(Memoire.Famille(fichier))) return null;
+            // Un jeu dit souvent son vrai nom. Sinon, son fichier : « HollowKnight » devient « Hollow Knight ».
+            var nom = new[] { produit, description }.Select(n => (n ?? "").Trim()).FirstOrDefault(n => n.Length > 1 && n.Length < 60 && !Regex.IsMatch(n, "unity|unreal|bootstrap|game ?maker|electron|application|^game$", RegexOptions.IgnoreCase) && !Editeurs.EstAnnexe(n))
+                ?? Regex.Replace(Regex.Replace(fichier, @"[-_ ]*(win(32|64|gdk)?|x64|x86|dx1[12]|shipping|final|release|vulkan)\b", "", RegexOptions.IgnoreCase), "(?<=[a-z])(?=[A-Z])", " ").Replace('_', ' ').Trim(' ', '-');
+            return nom.Length < 2 ? null : new AppInstallee { Nom = nom, Cible = "fichier:" + exe, Programme = exe, DejaJoue = true };
+        }
+    }
 }

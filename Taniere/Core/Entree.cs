@@ -11,7 +11,7 @@ namespace Taniere.Core
 
         [DataMember] public string Nom { get; set; }
         [DataMember] public bool EstJeu { get; set; }
-        /// <summary>app:ID, steam:ID, epic:ID, ubisoft:ID, web:URL, dossier:CHEMIN ou fichier:CHEMIN.</summary>
+        /// <summary>app:ID, steam:ID, epic:ID, ubisoft:ID, riot:PRODUIT:BRANCHE, amazon:ID, web:URL, dossier:CHEMIN ou fichier:CHEMIN.</summary>
         [DataMember] public string Cible { get; set; }
         /// <summary>Nom d'une icône dessinée, ou vide pour l'icône d'origine du logiciel.</summary>
         [DataMember] public string Icone { get; set; }
@@ -27,6 +27,8 @@ namespace Taniere.Core
         [DataMember] public long TempsSecondes { get; set; }
         /// <summary>Dernier jour de jeu, au format 2026-12-22, ou vide.</summary>
         [DataMember] public string DernierJeu { get; set; }
+        /// <summary>« Passer par Windows » : ce jeu a besoin du bureau habituel, Tanière le lui rend et s'efface.</summary>
+        [DataMember] public bool ParWindows { get; set; }
 
         public bool EstWeb => Cible.StartsWith("web:");
         /// <summary>Les applis du Microsoft Store ont un « ! » dans leur identifiant. Elles ont besoin du bureau Windows.</summary>
@@ -61,8 +63,11 @@ namespace Taniere.Core
         public string Cible = "";
         /// <summary>Date du dernier lancement selon la boutique, en secondes Unix (0 : inconnue).</summary>
         public long DernierLancement;
-        /// <summary>Vrai pour un jeu trouvé dans une boutique (Steam, Epic, GOG, Ubisoft, HoYoPlay).</summary>
+        /// <summary>Vrai pour un jeu trouvé dans une boutique ou chez un éditeur de jeux.</summary>
         public bool Boutique;
+        /// <summary>Vrai pour un programme que Windows a déjà vu tourner comme un jeu.</summary>
+        public bool DejaJoue;
+        public bool EstJeu => Boutique || DejaJoue;
         /// <summary>Chemin du .exe quand la boutique le donne.</summary>
         public string Programme = "";
     }

@@ -90,12 +90,15 @@ namespace Taniere.Essais
             }
             Balayer();
             Peser("  après un balayage");
-            Chronometrer(f, texte);
-            File.WriteAllText(fichier, texte.ToString(), Encoding.UTF8);
             f.WindowState = WindowState.Minimized;
             Passer(50);
             Balayer();
             Peser("Réduite, après un balayage");
+            // Après la pesée : cent pages dessinées de suite fausseraient le poids.
+            f.WindowState = WindowState.Maximized;
+            Passer(50);
+            Chronometrer(f, texte);
+            File.WriteAllText(fichier, texte.ToString(), Encoding.UTF8);
             // Une machine ARM traduit le programme au passage : il lui en faut deux fois plus qu'à un PC ordinaire.
             var arm = (Environment.GetEnvironmentVariable("PROCESSOR_IDENTIFIER") ?? "").StartsWith("ARM");
             return vrai >> 20 < (arm ? 150 : 90) ? 0 : 1;
@@ -116,7 +119,7 @@ namespace Taniere.Essais
                 return t.Elapsed.TotalMilliseconds / n;
             }
             var l = new List<string>();
-            foreach (var p in new[] { "Ouvert", "Fichiers", "Alléger", "Réglages", "Accueil" }) l.Add(p + " " + Moyenne(12, i => f.Aller(p)).ToString("0") + " ms");
+            foreach (var p in new[] { "Applis", "Ouvert", "Fichiers", "Alléger", "Réglages", "Accueil" }) l.Add(p + " " + Moyenne(12, i => f.Aller(p)).ToString("0") + " ms");
             var jeux = f.Reglages.Entrees.Where(e => e.EstJeu).ToList();
             if (jeux.Count > 1) l.Add("choisir un jeu " + Moyenne(24, i => f.Choisir(jeux[i % jeux.Count])).ToString("0") + " ms");
             l.Add("coup d’œil des 3 s " + Moyenne(24, i => f.Actualiser()).ToString("0.0") + " ms");

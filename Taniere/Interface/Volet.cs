@@ -150,7 +150,7 @@ namespace Taniere.Interface
                 // Fermer un jeu par erreur ferait perdre une partie : il faut appuyer deux fois.
                 var cle = o.Processus + o.Cible;
                 var sur = aConfirmer == cle;
-                var fermer = UneFois(Bouton(sur ? (object)Texte("Fermer ?", 16, FontWeights.Bold, Fond) : Icones.Creer("croix", 20, Doux), sur ? Alerte : Rien, 12, () =>
+                var fermer = UneFois(Bouton(sur ? (object)Texte("Fermer ?", 16, FontWeights.Bold, SurAlerte) : Icones.Creer("croix", 20, Doux), sur ? Alerte : Rien, 12, () =>
                 {
                     if (entree.EstJeu && !sur) { aConfirmer = cle; Dessiner(); }
                     else Fermer(o);
@@ -185,7 +185,7 @@ namespace Taniere.Interface
         {
             Button Pas(string signe, int pas)
             {
-                var b = Bouton(Icones.Creer(signe, 20, Blanc, 2.6), Panneau, 10, () =>
+                var b = Bouton(Icones.Creer(signe, 20, Encre, 2.6), Panneau, 10, () =>
                 {
                     try { regler(valeur + pas); }
                     catch (Exception e) when (e is System.Management.ManagementException || e is System.Runtime.InteropServices.COMException || Registre.EstRefus(e)) { Journal.Noter("Réglage : " + nom, e); }
@@ -194,9 +194,9 @@ namespace Taniere.Interface
                 b.Width = b.Height = 46;
                 return b;
             }
-            var jauge = Jauge(valeur / 100.0, 10, Ligne, Blanc);
+            var jauge = Jauge(valeur / 100.0, 10, Ligne, Encre);
             jauge.Margin = new Thickness(14, 0, 14, 0);
-            return Place(Colonnes("40 a * a", Icones.Creer(icone, 26, Blanc), Pas("moins", -10), jauge, Pas("plus", 10)), 0, 0, 0, 8);
+            return Place(Colonnes("40 a * a", Icones.Creer(icone, 26, Encre), Pas("moins", -10), jauge, Pas("plus", 10)), 0, 0, 0, 8);
         }
 
         private async void Fermer(LogicielOuvert o)
@@ -245,7 +245,7 @@ namespace Taniere.Interface
             FontFamily = Police;
             SizeToContent = SizeToContent.WidthAndHeight;
             Left = Top = 24;
-            var c = Colonne(4, Texte(titre, 19, FontWeights.ExtraBold, detail.Length > 0 ? Alerte : Blanc));
+            var c = Colonne(4, Texte(titre, 19, FontWeights.ExtraBold, detail.Length > 0 ? Alerte : Encre));
             if (detail.Length > 0) c.Children.Add(Place(Texte(detail, 16, FontWeights.Normal), 0, 4));
             Content = Place(c, 24, 18, 24, 18);
             SourceInitialized += (_, __) =>

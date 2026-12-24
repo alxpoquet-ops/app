@@ -40,6 +40,27 @@ namespace Taniere.Core
         /// <summary>Dossiers ajoutés à la page Fichiers, comme ceux du NAS.</summary>
         [DataMember] public List<Endroit> Endroits { get; set; }
         [DataMember] public List<Changement> Changements { get; set; }
+        /// <summary>Les couleurs sombres au lieu des couleurs pastel.</summary>
+        [DataMember] public bool Nuit { get; set; }
+        /// <summary>Pendant un jeu, l'ordinateur branché tourne à pleine puissance.</summary>
+        [DataMember] public bool PleinePuissance { get; set; }
+        /// <summary>La puissance d'avant le jeu en cours, ou vide. Encore là au départ : le PC s'est éteint au milieu d'une partie.</summary>
+        [DataMember] public string PuissanceAvant { get; set; }
+        /// <summary>La bulle de l'assistant, en bas à droite.</summary>
+        [DataMember] public bool Assistant { get; set; }
+        /// <summary>Faux : l'assistant ne répond qu'avec ce qu'il sait déjà, sans rien envoyer.</summary>
+        [DataMember] public bool AssistantEnLigne { get; set; }
+        /// <summary>Un numéro tiré au hasard, qui sert seulement à compter les questions de ce PC.</summary>
+        [DataMember] public string Appareil { get; set; }
+        /// <summary>Les conseils déjà montrés, pour ne jamais les répéter.</summary>
+        [DataMember] public List<string> ConseilsVus { get; set; }
+        /// <summary>Les fichiers en lignes plutôt qu'en grandes images.</summary>
+        [DataMember] public bool FichiersEnListe { get; set; }
+        /// <summary>nom, date, taille ou genre.</summary>
+        [DataMember] public string TriFichiers { get; set; }
+        [DataMember] public bool FichiersCaches { get; set; }
+        /// <summary>Ce que la dernière mise à jour a déjà complété dans ce fichier. Absent avant la version 0.3.</summary>
+        [DataMember] public int Etape { get; set; }
 
         private void ParDefaut()
         {
@@ -47,9 +68,14 @@ namespace Taniere.Core
             ArreterAvantJeu = new List<string>();
             Endroits = new List<Endroit>();
             Changements = new List<Changement>();
-            VerifierAvantJeu = PrevenirMemoire = CompterTemps = RouvrirApres = true;
+            ConseilsVus = new List<string>();
+            VerifierAvantJeu = PrevenirMemoire = CompterTemps = RouvrirApres = PleinePuissance = Assistant = AssistantEnLigne = true;
+            Appareil = PuissanceAvant = "";
+            TriFichiers = "nom";
             TailleTexte = 1;
         }
+
+        public static readonly string[] Tris = { "nom", "date", "taille", "genre" };
 
         [OnDeserializing] private void Avant(StreamingContext c) => ParDefaut();
 
@@ -60,7 +86,11 @@ namespace Taniere.Core
             ArreterAvantJeu = (ArreterAvantJeu ?? new List<string>()).Where(p => !string.IsNullOrEmpty(p)).ToList();
             Endroits = (Endroits ?? new List<Endroit>()).Where(x => x != null && !string.IsNullOrEmpty(x.Chemin) && !string.IsNullOrEmpty(x.Nom)).ToList();
             Changements = (Changements ?? new List<Changement>()).Where(x => x != null && !string.IsNullOrEmpty(x.Cle) && x.Valeur != null).ToList();
+            ConseilsVus = (ConseilsVus ?? new List<string>()).Where(x => !string.IsNullOrEmpty(x)).Distinct().ToList();
             TailleTexte = Math.Max(0, Math.Min(2, TailleTexte));
+            Appareil = Appareil ?? "";
+            PuissanceAvant = PuissanceAvant ?? "";
+            if (!Tris.Contains(TriFichiers)) TriFichiers = Tris[0];
         }
 
         /// <summary>
