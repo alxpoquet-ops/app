@@ -159,7 +159,11 @@ namespace Taniere.Interface
         public async void Reprendre(LogicielOuvert o, Entree e = null)
         {
             Ordinateur.Afficher(o);
-            if (Ordinateur.Exemple || !(e ?? EntreeDe(o)).ParWindows) return;
+            if (Ordinateur.Exemple) return;
+            e = e ?? EntreeDe(o);
+            // Un jeu ouvert depuis Windows, ou avant Tanière : elle le suit comme s'il venait d'ici.
+            if (e.EstJeu && !Partie.Suit(e) && Memoire.EnJeu(e, ouverts) && Reglages.Entrees.Contains(e)) Partie.Commencer(e, ouverts, true);
+            if (!e.ParWindows) return;
             await Task.Delay(400); // sa fenêtre d'abord : sinon Windows en choisirait une autre
             WindowState = WindowState.Minimized;
         }

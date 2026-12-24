@@ -122,12 +122,15 @@ namespace Taniere.Systeme
             return d.Boutons.Count > 0 ? d : null;
         }
 
-        public void Commencer(Entree jeu, List<LogicielOuvert> ouverts)
+        /// <summary>« dejaOuvert » : le jeu tourne déjà, il n'y a pas à se demander s'il va s'ouvrir.</summary>
+        public void Commencer(Entree jeu, List<LogicielOuvert> ouverts, bool dejaOuvert = false)
         {
             suivi = new SuiviJeu(jeu, DateTime.Now);
             avant = ouverts;
             pressenti = null;
-            bureauEssaye = absenceDite = departDit = false;
+            bureauEssaye = departDit = false;
+            absenceDite = dejaOuvert;
+            if (jeu.ParWindows) Bureau.Remettre(); // un autre jeu a pu le couper
         }
 
         /// <summary>À appeler toutes les dix secondes. « revenu » : la personne regarde Tanière.</summary>
