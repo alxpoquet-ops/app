@@ -141,6 +141,8 @@ function tirelire_claude(string $route, array $d): array {
         case 'point':
             $e = tirelire_etat(['id' => '', 'nom' => 'Claude', 'role' => 'membre']);
             unset($e['moi'], $e['membres'], $e['elec']['pdl']);
+            $k = tirelire_lire('conso');
+            $e['elec']['par_jour'] = array_map(fn($d, $wh) => [$d, round($wh / 1000, 1), isset($k['pmax'][$d]) ? round($k['pmax'][$d] / 1000, 1) : null], array_keys($k['jours'] ?? []), $k['jours'] ?? []);
             foreach ($e['contrats'] as $i => $c) unset($e['contrats'][$i]['histo'], $e['contrats'][$i]['motifs']);
             $e['total_mensuel'] = round(array_sum(array_column(array_filter($e['contrats'], fn($c) => in_array($c['statut'], ['actif', 'nouveau'], true)), 'mensuel')), 2);
             $e['offres_elec'] = tirelire_lire('maison')['offres_elec'] ?? [];

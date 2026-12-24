@@ -105,6 +105,8 @@ function tirelire_linky_vue(array $offres): array {
     $conseil = null;
     // 10 % de marge au-dessus du plus haut pic jamais vu.
     if ($max) foreach (TIRELIRE_KVA as $k) if ($k >= $max * 1.1) { $conseil = $k; break; }
+    $pics = [];
+    foreach ($c['pmax'] ?? [] as $d => $va) { $k = substr($d, 0, 7); $pics[$k] = max($pics[$k] ?? 0, round($va / 1000, 1)); }
     $kva = $c['kva'] ?? null;
     $comparaison = [];
     if ($an && $kva) foreach ($offres as $o) {
@@ -113,6 +115,6 @@ function tirelire_linky_vue(array $offres): array {
     }
     usort($comparaison, fn($a, $b) => $a['an'] <=> $b['an']);
     return ['pdl' => isset($c['pdl']) ? $c['pdl'] : null, 'lie' => !empty($c['jeton']), 'dernier' => $c['dernier'] ?? null, 'erreur' => $c['erreur'] ?? null, 'kva' => $kva, 'option' => $c['option'] ?? null,
-        'mois' => array_map(fn($k, $v) => [$k, round($v)], array_keys($mois), $mois), 'jours' => $n, 'kwh_an' => $an, 'max' => $max, 'max_le' => !empty($c['pmax']) ? array_search(max($c['pmax']), $c['pmax'], true) : null,
+        'mois' => array_map(fn($k, $v) => [$k, round($v)], array_keys($mois), $mois), 'pics' => array_map(fn($k, $v) => [$k, $v], array_keys($pics), $pics), 'jours' => $n, 'kwh_an' => $an, 'max' => $max, 'max_le' => !empty($c['pmax']) ? array_search(max($c['pmax']), $c['pmax'], true) : null,
         'hiver' => (bool) $hiver, 'conseil_kva' => $conseil, 'saisie' => ['kwh_an' => $c['kwh_an'] ?? null, 'max_kva' => $c['max_kva'] ?? null], 'comparaison' => $comparaison];
 }
