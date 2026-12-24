@@ -59,9 +59,10 @@ Etape 'Chercher en tapant' {
   Exiger ((Taniere).Count -eq 1) 'deux Tanière à la fois'
 }
 Etape 'Ouvert et fermer' {
-  Cliquer (Attendre 'onglet Ouvert' { Bouton '^Ouvert \(' }).Current.Name
+  # La fenêtre « wsl » de la machine peut surgir juste au moment du clic, et le prendre pour elle : on clique alors de nouveau.
+  $croix = Attendre 'la croix' { Cliquer (Attendre 'onglet Ouvert' { Bouton '^Ouvert \(' }).Current.Name; Bouton '^Fermer (Character Map|Table des)' } 60
   Photo 'ouvert'
-  Cliquer (Attendre 'la croix' { Bouton '^Fermer (Character Map|Table des)' }).Current.Name
+  Cliquer $croix.Current.Name
   Attendre 'la fermeture' { -not (Get-Process charmap -ErrorAction SilentlyContinue) } | Out-Null
 }
 Etape 'Un outil web' {
@@ -143,6 +144,7 @@ Etape 'Un jeu lent, et un clic de trop' {
   Photo 'jeu-lent-devant'
   Exiger (@(Get-Process VieuxJeu).Count -eq 1) 'le jeu est ouvert deux fois'
   # Revenue dans Tanière, la personne y reste : le jeu ne repasse pas devant tout seul.
+  Start-Sleep 1 # elle l'a vu arriver avant d'en revenir
   Relancer
   Start-Sleep 4
   Exiger ((Devant) -like '*Tanière*') 'le jeu repasse devant'
@@ -222,6 +224,22 @@ Etape 'Passer par Windows' {
   finally { Verrou 0; Get-Process charmap -ErrorAction SilentlyContinue | Stop-Process }
   Start-Sleep 1
   Photo 'revenue'
+}
+# Ouvert depuis Windows, puis repris d'ici : Tanière le suit comme s'il venait d'elle, et revient quand il se ferme.
+Etape 'Reprendre un jeu ouvert depuis Windows' {
+  Start-Process 'C:\Vieux jeu\VieuxJeu.exe'
+  Attendre 'la fenêtre du jeu' { Get-Process VieuxJeu -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 } 40 | Out-Null
+  Start-Sleep 1
+  Relancer
+  Montrer $lent
+  $t = (Taniere)[0].MainWindowHandle
+  Cliquer $lent -Double
+  Attendre 'Tanière qui s''efface' { [Essai.Win]::IsIconic($t) } 40 | Out-Null
+  Attendre 'le jeu devant' { Reduire-Intrus -Laisser; (Devant) -eq 'VieuxJeu' } | Out-Null
+  Exiger (@(Get-Process VieuxJeu).Count -eq 1) 'le jeu est ouvert deux fois'
+  Start-Sleep 12 # Tanière regarde ce qui tourne toutes les dix secondes
+  Get-Process VieuxJeu | ForEach-Object { $_.CloseMainWindow() } | Out-Null
+  Attendre 'Tanière qui revient' { Reduire-Intrus -Laisser; (Devant) -eq 'Tanière' } 40 | Out-Null
 }
 Etape 'Applis' {
   Cliquer 'Applis'

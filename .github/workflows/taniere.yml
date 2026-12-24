@@ -91,8 +91,17 @@ jobs:
         shell: pwsh
         run: |
           $m = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
-          if (Test-Path $m) { & $m -Scan -ScanType 3 -File "$env:RUNNER_TEMP\avec-lien\Taniere.exe" -DisableRemediation; "Code : $LASTEXITCODE" } else { 'Absent ici' }
-          exit 0
+          if (-not (Test-Path $m)) { 'Absent ici'; exit 0 }
+          # Sur ces machines, l'antivirus est parfois arrêté : sans réponse de lui, rien n'est vérifié.
+          foreach ($essai in 1..6) {
+            $dit = & $m -Scan -ScanType 3 -File "$env:RUNNER_TEMP\avec-lien\Taniere.exe" -DisableRemediation | Out-String
+            $dit
+            if ($dit -match 'found no threats') { exit 0 }
+            if ($dit -match 'found \d+ threat') { throw 'Une menace est vue dans le programme' }
+            Start-Service WinDefend -ErrorAction SilentlyContinue
+            Start-Sleep 10
+          }
+          throw 'Antivirus muet : programme non vérifié'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
