@@ -210,7 +210,7 @@ function lettre(c) {
   const zone = h('textarea.lettre', { id: 'lettre', 'aria-label': 'Lettre de résiliation' }, debut + corps + fin);
   feuille('Résilier ' + c.nom, [astuce && h('.alerte.fort', null, ico('conseils'), h('span', null, astuce)), t !== 'energie' && [zone, h('p.petit', null, 'Complète les crochets. Garde une preuve d’envoi : lettre recommandée ou espace client.'), h('.boutons', null, h('button.bouton', { onclick: () => copier(zone.value) }, 'Copier la lettre'))]], t);
 }
-async function copier(t) { try { await navigator.clipboard.writeText(t); toast('Copié'); } catch { toast('Copie impossible ici. Sélectionne le texte.'); } }
+async function copier(t) { try { if (window.TirelireAndroid) { TirelireAndroid.copier(t); return toast('Copié'); } await navigator.clipboard.writeText(t); toast('Copié'); } catch { toast('Copie impossible ici. Sélectionne le texte.'); } }
 
 /* ---- calendrier ---- */
 function calendrier() {
@@ -314,7 +314,7 @@ function reglages() {
     h('div', null,
       h('section', null, h('h2', null, 'Qui a accès'), h('.feuillet', null, E.membres.map(m => h('.ligne', null, h('span.nom', null, h('b', null, m.nom), h('span.petit', null, m.role === 'titulaire' ? 'Titulaire' : 'Voit tout, sans toucher à la banque')), chef && m.id !== E.moi.id && h('button.lien', { onclick: e => confirm(`Retirer l’accès de ${m.nom} ?`) && agir(e.target, 'membre_retirer', { id: m.id }) }, 'Retirer')))), chef && h('button.bouton.doux', { onclick: inviter }, 'Inviter quelqu’un')),
       caches.length > 0 && h('section', null, h('details', null, h('summary', null, `Arrêtés ou ignorés (${caches.length})`), h('.feuillet', null, caches.map(c => h('button.ligne', { onclick: () => fiche(c) }, h('span.nom', null, h('b', null, c.nom), h('span.petit', null, c.statut === 'ignore' ? 'Ignoré' : 'Arrêté')), h('span.prix.num', null, eur(c.mensuel))))))),
-      h('section', null, h('h2', null, 'L’appli sur le téléphone'), !/iPhone|iPad/.test(navigator.userAgent) && h('a.bouton.doux', { href: `tirelire.apk?v=${E.version}` }, 'Télécharger l’appli Android'), /iPhone|iPad/.test(navigator.userAgent) ? h('p', null, 'Bouton Partager, puis «\u00a0Sur l’écran d’accueil\u00a0».') : h('p.petit', null, 'Ouvre le fichier reçu et autorise l’installation. Sur iPhone : bouton Partager, puis «\u00a0Sur l’écran d’accueil\u00a0».')),
+      !window.TirelireAndroid && h('section', null, h('h2', null, 'L’appli sur le téléphone'), !/iPhone|iPad/.test(navigator.userAgent) && h('a.bouton.doux', { href: `tirelire.apk?v=${E.version}` }, 'Télécharger l’appli Android'), /iPhone|iPad/.test(navigator.userAgent) ? h('p', null, 'Bouton Partager, puis «\u00a0Sur l’écran d’accueil\u00a0».') : h('p.petit', null, 'Ouvre le fichier reçu et autorise l’installation. Sur iPhone : bouton Partager, puis «\u00a0Sur l’écran d’accueil\u00a0».')),
       h('section', null, h('h2', null, 'Mes données'), h('.boutons', null, h('button.bouton.doux', { onclick: exporter }, 'Télécharger'), h('button.bouton.doux', { onclick: e => agir(e.target, 'deconnexion', {}, () => { E = null; pageConnexion(); }) }, 'Me déconnecter'), chef && h('button.bouton.danger', { onclick: effacer }, 'Tout effacer')), h('p.petit', null, `Tirelire ${E.version}`))))];
 }
 const copie = (nom, v) => h('.copie', null, h('span', null, h('small', null, nom), v), h('button', { onclick: () => copier(v) }, 'Copier'));
@@ -349,10 +349,12 @@ function relever(e) { toast('Je lis tes comptes, ça peut prendre une minute.');
 function inviter() {
   feuille('Inviter quelqu’un', formulaire([h('p', null, 'Cette personne verra tout, pourra répondre et corriger un abonnement. Elle ne pourra pas toucher à la banque.'), h('label', null, 'Prénom', h('input', { name: 'nom', id: 'i-nom', required: true, maxlength: 40 }))], 'Créer le lien', async d => {
     const r = await demander('inviter', d);
-    feuille(`Le lien de ${r.nom}`, [h('p', null, 'Il marche une seule fois, pendant 7 jours. Envoie-le seulement à cette personne.'), copie('Lien', r.lien), navigator.share && h('button.bouton', { onclick: () => navigator.share({ title: 'Tirelire', url: r.lien }).catch(() => {}) }, 'Envoyer')]);
+    feuille(`Le lien de ${r.nom}`, [h('p', null, 'Il marche une seule fois, pendant 7 jours. Envoie-le seulement à cette personne.'), copie('Lien', r.lien), (navigator.share || window.TirelireAndroid) && h('button.bouton', { onclick: () => window.TirelireAndroid ? TirelireAndroid.partager(r.lien) : navigator.share({ title: 'Tirelire', url: r.lien }).catch(() => {}) }, 'Envoyer')]);
   }));
 }
-function fichier(nom, contenu, type) { const u = URL.createObjectURL(new Blob([contenu], { type })); h('a', { href: u, download: nom }).click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
+function fichier(nom, contenu, type) {
+  if (window.TirelireAndroid) { if (TirelireAndroid.enregistrer(nom, type, contenu)) toast('Enregistré dans Téléchargements'); return; }
+  const u = URL.createObjectURL(new Blob([contenu], { type })); h('a', { href: u, download: nom }).click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
 function exporter() { fichier(`tirelire-${E.jour}.json`, JSON.stringify({ contrats: E.contrats, conseils: E.conseils, questions: E.questions, paies: E.paies, electricite: E.elec }, null, 2), 'application/json'); }
 function effacer() {
   feuille('Tout effacer', formulaire([h('p', null, 'L’accès à la banque est coupé, puis les abonnements, les conseils et le compteur sont effacés. C’est définitif.'), h('label', null, 'Écris EFFACER', h('input', { name: 'confirmation', id: 'conf', autocomplete: 'off', required: true }))], 'Tout effacer', async d => { await demander('tout_effacer', d); fermer(); aller('accueil'); toast('Tout est effacé'); }));

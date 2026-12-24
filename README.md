@@ -18,7 +18,7 @@ Ce dépôt est public : aucune donnée personnelle ici. Elles sont chiffrées da
 | `inc/alertes.php` | hausses, fins de promo, doublons |
 | `inc/api.php`, `inc/page.php` | les portes et la page |
 | `appli/` | l'interface, sans étape de construction |
-| `android/` | l’appli Android : la page en plein écran (Trusted Web Activity) |
+| `android/` | l’appli Android : la page dans son propre écran, sans bibliothèque |
 
 ## Tests
 

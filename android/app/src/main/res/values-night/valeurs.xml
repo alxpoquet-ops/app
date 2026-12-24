@@ -1,2 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources><color name="fond">#3B2138</color></resources>
+<resources>
+    <color name="fond">#3B2138</color>
+    <color name="bas">#29254A</color>
+    <style name="Tirelire" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/fond</item>
+        <item name="android:statusBarColor">@color/fond</item>
+        <item name="android:navigationBarColor">@color/bas</item>
+    </style>
+</resources>

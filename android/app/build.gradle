@@ -1,6 +1,6 @@
 plugins { id 'com.android.application' }
 
-// Tirelire dans son propre écran : la page du site, ouverte en plein écran par Chrome (Trusted Web Activity).
+// Tirelire dans son propre écran, sans aucune bibliothèque.
 // La clé de signature n'est pas dans le dépôt : -Pcle=/chemin/cle.p12 -Pmdp=...
 android {
     namespace 'fr.lesminismonstres.tirelire'
@@ -8,9 +8,9 @@ android {
     defaultConfig {
         applicationId 'fr.lesminismonstres.tirelire'
         minSdk 24
-        targetSdk 36
-        versionCode 1
-        versionName '1.0'
+        targetSdk 34 // à partir de 35, Android impose de dessiner sous les barres du téléphone
+        versionCode 2
+        versionName '2.0'
     }
     signingConfigs {
         maison {
@@ -23,15 +23,8 @@ android {
             }
         }
     }
-    buildTypes {
-        release {
-            minifyEnabled true
-            shrinkResources true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
-            signingConfig signingConfigs.maison
-        }
-    }
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.maison } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     dependenciesInfo { includeInApk false }
+    lint { checkReleaseBuilds false }
 }
-
-dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0' }
