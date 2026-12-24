@@ -30,7 +30,6 @@ namespace Taniere.Interface
 
         private UIElement PageReglages()
         {
-            const string Travail = "Enregistre d’abord ton travail : tout ce qui est ouvert va se fermer.";
             Button Bas(string t, Action clic, bool principal = false)
             {
                 var b = BoutonTexte(t, principal, clic, 64);
@@ -38,15 +37,28 @@ namespace Taniere.Interface
                 return b;
             }
             var bas = Egales(12,
-                Bas("Windows normal", () => { Bureau.Remettre(); WindowState = WindowState.Minimized; }),
+                Bas("Windows normal", AuBureau),
                 Bas("Quitter", () => Application.Current.Shutdown()),
                 Bas("Verrouiller", () => Tenter("Verrouillage", Arret.Verrouiller)),
                 Bas("Veille", () => Tenter("Mise en veille", Arret.Dormir)),
-                Bas("Redémarrer", () => Confirmer("Redémarrer le PC ?", Travail, "Redémarrer", Arret.Redemarrer)),
-                Bas("Éteindre", () => Confirmer("Éteindre le PC ?", Travail, "Éteindre", Arret.Eteindre), true));
+                Bas("Redémarrer", () => Eteindre(true)),
+                Bas("Éteindre", () => Eteindre(false), true));
             var cadre = new Border { Child = bas, Margin = new Thickness(4, 12, Reglages.Assistant ? 100 : 12, 0) };
             return PageASegments("Réglages", Segments(segmentReglages, MontrerReglages, CePc, DeWindows, LaTaniere),
                 Defilante(Place(segmentReglages == CePc ? SegmentCePc() : segmentReglages == DeWindows ? SegmentWindows() : SegmentTaniere(), 4, 4, 12, 4), hauteurReglages, x => hauteurReglages = x), cadre);
+        }
+
+        private void AuBureau()
+        {
+            Bureau.Remettre();
+            WindowState = WindowState.Minimized;
+        }
+
+        private void Eteindre(bool redemarrer)
+        {
+            const string Travail = "Enregistre d’abord ton travail : tout ce qui est ouvert va se fermer.";
+            if (redemarrer) Confirmer("Redémarrer le PC ?", Travail, "Redémarrer", Arret.Redemarrer);
+            else Confirmer("Éteindre le PC ?", Travail, "Éteindre", Arret.Eteindre);
         }
 
         // ---- Ce PC

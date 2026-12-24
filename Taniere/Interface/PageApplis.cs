@@ -68,7 +68,7 @@ namespace Taniere.Interface
                 for (var i = 0; i < l.Count; i += ApplisParRangee)
                 {
                     var morceau = l.Skip(i).Take(ApplisParRangee).ToList();
-                    rangees.Add(() => Egales(14, Enumerable.Range(0, ApplisParRangee).Select(n => n < morceau.Count ? TuileAppli(morceau[n]) : (FrameworkElement)new Border()).ToArray()));
+                    rangees.Add(() => Egales(14, Enumerable.Range(0, ApplisParRangee).Select(n => n < morceau.Count ? Carreau(morceau[n]) : (FrameworkElement)new Border()).ToArray()));
                 }
                 // Une dernière rangée vide : la bulle de l'assistant ne cache alors aucune appli.
                 if (Reglages.Assistant) rangees.Add(() => new Border { Height = 74 });
@@ -105,20 +105,14 @@ namespace Taniere.Interface
             return null;
         }
 
-        private FrameworkElement TuileAppli(AppInstallee a)
+        private FrameworkElement Carreau(AppInstallee a)
         {
-            var i = new Image { Width = 48, Height = 48, HorizontalAlignment = HorizontalAlignment.Center };
-            RemplirIcone(i, a.Cible, a.Programme, 96);
-            var nom = SurDeuxLignes(Texte(a.Nom, 16.5, Demi));
-            nom.TextAlignment = TextAlignment.Center;
-            nom.HorizontalAlignment = HorizontalAlignment.Center;
-            var haut = new Grid { Height = 74 };
-            haut.Children.Add(i);
-            var b = Bouton(Colonne(0, haut, nom), Panneau, 22, () => OuvrirAppli(a), a.Nom);
-            b.Height = 146;
-            b.VerticalContentAlignment = VerticalAlignment.Top;
-            b.Padding = new Thickness(10, 6, 10, 0);
-            b.ToolTip = a.Nom;
+            var b = new TuileAppli(a, EntreeDe(a)) { ToolTip = a.Nom };
+            AutomationProperties.SetName(b, a.Nom);
+            // Sur un petit écran, une petite icône suffit : quatre fois moins à garder en mémoire.
+            var pixels = ActualHeight > 1000 ? 96 : 48;
+            Remplir(pixels + a.Cible + a.Programme, () => Logiciels.Icone(a.Cible, a.Programme, pixels), b.Montrer);
+            b.Click += (_, __) => OuvrirAppli(a);
             b.MouseRightButtonUp += (_, x) => { x.Handled = true; ActionsAppli(a); };
             return Place(b, 0, 6, 0, 8);
         }

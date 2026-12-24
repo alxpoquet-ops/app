@@ -26,5 +26,6 @@
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <Reference Include="PresentationCore;PresentationFramework;WindowsBase;System.Xaml;System.Management;System.IO.Compression;System.IO.Compression.FileSystem;System.Net.Http;System.Runtime.Serialization;Microsoft.CSharp" />
     <EmbeddedResource Include="Polices/*.ttf" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Filou/*.png" LogicalName="filou-%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

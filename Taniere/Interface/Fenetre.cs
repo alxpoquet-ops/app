@@ -65,21 +65,24 @@ namespace Taniere.Interface
                 CornerRadius = new CornerRadius(26), Padding = new Thickness(28, 14, 28, 15), Child = annonce, IsHitTestVisible = false,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 98, 0, 0), Visibility = Visibility.Collapsed
             };
-            Colorer();
             racine.Children.Add(page);
             racine.Children.Add(haut);
+            racine.Children.Add(compagnon);
             racine.Children.Add(questions);
             racine.Children.Add(cadreAnnonce);
             Content = racine;
+            Colorer();
 
             SourceInitialized += (_, __) => HwndSource.FromHwnd(Poignee).AddHook(Entendre);
             SizeChanged += (_, __) => Agrandir();
             // Tanière ne travaille que lorsqu'on la regarde.
-            Activated += (_, __) => { repos.Stop(); Actualiser(); horloge.Start(); manette.Chercher(); if (PageActuelle == "Fichiers") Relire(); };
-            Deactivated += (_, __) => { horloge.Stop(); manette.Reposer(); repos.Start(); };
+            Activated += (_, __) => { repos.Stop(); Actualiser(); horloge.Start(); manette.Chercher(); if (PageActuelle == "Fichiers") Relire(); MontrerAssistant(); };
+            Deactivated += (_, __) => { horloge.Stop(); manette.Reposer(); repos.Start(); filou.Endormir(); };
             repos.Tick += (_, __) => { repos.Stop(); RendreLaMemoire(); };
             horloge.Tick += (_, __) => { Actualiser(); manette.Chercher(); };
             finAnnonce.Tick += (_, __) => Taire();
+            finConseil.Tick += (_, __) => FermerConseil();
+            PreviewMouseMove += (_, e) => { if (filou.IsVisible) filou.Regarder(e.GetPosition(filou)); };
             PreviewMouseDown += (_, e) =>
             {
                 SetValue(AuxTouches, false);
@@ -97,7 +100,8 @@ namespace Taniere.Interface
             {
                 if (questions.Children.Count > 0 || photo != null || Keyboard.FocusedElement is TextBox || e.Text.Length != 1 || !char.IsLetterOrDigit(e.Text[0])) return;
                 e.Handled = true;
-                if ((PageActuelle == "Fichiers" || PageActuelle == "Applis") && PremierChamp(page) is TextBox champ)
+                if (panneau != null) discussion.Ecrire(e.Text);
+                else if ((PageActuelle == "Fichiers" || PageActuelle == "Applis") && PremierChamp(page) is TextBox champ)
                 {
                     champ.Focus();
                     champ.AppendText(e.Text);
@@ -129,6 +133,7 @@ namespace Taniere.Interface
             cadreAnnonce.Background = Principal;
             annonce.Foreground = SurPrincipal;
             Habiller(Resources);
+            PoserFilou();
         }
 
         /// <summary>Passe aux couleurs du jour ou de la nuit, tout de suite.</summary>
@@ -199,6 +204,7 @@ namespace Taniere.Interface
             if (nom == "Fichiers") Relire();
             if (nom != "Ouvert" && nom != "Accueil") DessinerPage();
             Actualiser();
+            Conseiller();
         }
 
         private bool enDessin, aRefaire;
@@ -220,7 +226,8 @@ namespace Taniere.Interface
             var repere = Keyboard.FocusedElement is FrameworkElement f ? AutomationProperties.GetName(f) : null;
             page.Children.Clear();
             page.Children.Add(PageActuelle == "Applis" ? PageApplis() : PageActuelle == "Ouvert" ? PageOuvert() : PageActuelle == "Fichiers" ? PageFichiers() : PageActuelle == "Alléger" ? PageAlleger() : PageActuelle == "Réglages" ? PageReglages() : PageAccueil());
-            if (questions.Children.Count > 0) return;
+            // Une question, ou une phrase en train d'être écrite à Filou, garde le clavier.
+            if (questions.Children.Count > 0 || compagnon.IsKeyboardFocusWithin) return;
             page.UpdateLayout();
             // Sans rien de choisi au clavier, la fenêtre garde la main pour entendre les touches.
             if (string.IsNullOrEmpty(repere) || !(Retrouver(page, repere)?.Focus() ?? false)) Focus();
@@ -326,11 +333,10 @@ namespace Taniere.Interface
 
         // ---- Clavier et manette
 
-        /// <summary>Échap, ou B sur la manette : ferme ce qui est devant, sinon revient en arrière.</summary>
         /// <summary>Les raccourcis habituels de Windows, plus Ctrl + 1 à 6 pour les pages. Rend vrai si la touche a servi.</summary>
         private bool Raccourci(Key k, ModifierKeys m)
         {
-            if (k == Key.F1 && m == ModifierKeys.None) { MontrerAssistant(); return true; }
+            if (k == Key.F1 && m == ModifierKeys.None) { if (questions.Children.Count == 0 && photo == null) MontrerDiscussion(panneau == null); return true; }
             if (m == ModifierKeys.Alt && (k == Key.Left || (k == Key.Up && PageActuelle == "Fichiers"))) { Retour(); return true; }
             if (questions.Children.Count > 0 || photo != null) return false;
             if (m == ModifierKeys.Control && k >= Key.D1 && k < Key.D1 + Pages.Length) { Aller(Pages[k - Key.D1]); return true; }
@@ -365,10 +371,12 @@ namespace Taniere.Interface
             return IntPtr.Zero;
         }
 
+        /// <summary>Échap, ou B sur la manette : ferme ce qui est devant, sinon revient en arrière.</summary>
         private void Retour()
         {
             if (photo != null) FermerPhoto();
             else if (questions.Children.Count > 0) (renoncer ?? FermerQuestion)();
+            else if (panneau != null) MontrerDiscussion(false);
             else if (PageActuelle == "Fichiers" && Remonter()) { }
             else if (PageActuelle != "Accueil") Aller("Accueil");
         }
@@ -424,7 +432,7 @@ namespace Taniere.Interface
             renoncer = null;
             questions.Children.Clear();
             questions.Background = Voile;
-            page.IsEnabled = haut.IsEnabled = false;
+            page.IsEnabled = haut.IsEnabled = compagnon.IsEnabled = false;
             questions.Children.Add(new Border
             {
                 Width = largeur, MaxHeight = 700, Background = Fond, BorderBrush = Bord, BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(30),
@@ -448,7 +456,7 @@ namespace Taniere.Interface
         {
             questions.Children.Clear();
             questions.Background = null;
-            page.IsEnabled = haut.IsEnabled = true;
+            page.IsEnabled = haut.IsEnabled = compagnon.IsEnabled = true;
             if (!(avantQuestion is FrameworkElement f) || !(f.IsVisible && f.Focus())) Focus();
         }
 

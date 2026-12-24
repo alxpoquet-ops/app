@@ -38,6 +38,16 @@ namespace Taniere.Systeme
         [DllImport("user32.dll", SetLastError = true)] public static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint touche);
         [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int id);
         [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int v, int taille);
+        [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int taille);
+
+        /// <summary>Demande à Windows 11 des coins ronds, avec son ombre à lui. Ailleurs, rien ne se passe.</summary>
+        public static void Arrondir(IntPtr h)
+        {
+            const int Coins = 33;
+            var ronds = 2;
+            DwmSetWindowAttribute(h, Coins, ref ronds, 4);
+        }
+
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string classe, string titre);
         [DllImport("user32.dll", SetLastError = true)] public static extern bool SystemParametersInfo(uint action, uint p, out int valeur, uint options);
         [DllImport("user32.dll", SetLastError = true)] public static extern bool SystemParametersInfo(uint action, uint p, IntPtr valeur, uint options);

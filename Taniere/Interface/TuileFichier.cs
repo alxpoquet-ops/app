@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -58,16 +57,6 @@ namespace Taniere.Interface
 
         /// <summary>Le jaune des dossiers de Windows, puis une couleur par genre : on s'y retrouve sans lire.</summary>
         public static int CouleurDe(Genre g) => g == Genre.Dossier ? 3 : g == Genre.Photo ? 1 : g == Genre.Video ? 5 : g == Genre.Musique ? 2 : g == Genre.Document ? 0 : 4;
-
-        private FormattedText Ecrire(string t, double corps, FontWeight poids, Brush couleur, double largeur, int lignes = 1)
-        {
-            var f = new FormattedText(t, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(Police, FontStyles.Normal, poids, FontStretches.Normal), corps * Echelle, couleur, null, TextFormattingMode.Ideal, VisualTreeHelper.GetDpi(this).PixelsPerDip)
-            {
-                MaxTextWidth = Math.Max(1, largeur), MaxLineCount = lignes, Trimming = TextTrimming.CharacterEllipsis
-            };
-            if (lignes > 1) f.LineHeight = Math.Round(corps * Echelle * 1.25);
-            return f;
-        }
 
         protected override void OnRenderSizeChanged(SizeChangedInfo s)
         {

@@ -617,4 +617,95 @@ public class CoeurTests
     [InlineData("C:photos", null)]
     [InlineData("a|b/c", null)]
     public void L_adresse_d_un_dossier_est_remise_d_aplomb(string tapee, string attendue) => Assert.Equal(attendue, Fichiers.Adresse(tapee));
+
+    // ---- Filou
+
+    [Theory]
+    [InlineData("comment j'ajoute un jeu", "Comment ajouter un jeu ?")]
+    [InlineData("mon jeu ne se lance pas", "Un jeu ne s’ouvre pas")]
+    [InlineData("le jeu veut pas s'ouvrir", "Un jeu ne s’ouvre pas")]
+    [InlineData("je peux pas jouer à lol", "League of Legends ne marche pas")]
+    [InlineData("valorant ça marche pas", "League of Legends ne marche pas")]
+    [InlineData("ça lag trop", "Mon jeu rame")]
+    [InlineData("mon jeu rame", "Mon jeu rame")]
+    [InlineData("comment je reviens sur tanière quand je suis dans un jeu", "Comment revenir dans Tanière pendant un jeu ?")]
+    [InlineData("la manette n'est pas reconnue", "La manette ne marche pas")]
+    [InlineData("j'ai plus de son", "Je n’ai plus de son")]
+    [InlineData("le son ne marche plus", "Je n’ai plus de son")]
+    [InlineData("on m'entend pas sur discord mon micro marche pas", "Mon micro ne marche pas")]
+    [InlineData("le wifi marche pas", "Le Wi-Fi ne marche pas")]
+    [InlineData("je n'ai plus internet", "Le Wi-Fi ne marche pas")]
+    [InlineData("comment installer un logiciel", "Comment installer une appli ?")]
+    [InlineData("désinstaller un programme", "Comment désinstaller une appli ?")]
+    [InlineData("où sont mes téléchargements", "Où sont mes téléchargements ?")]
+    [InlineData("j'ai supprimé une photo par erreur", "Comment récupérer un fichier supprimé ?")]
+    [InlineData("copier des photos sur une clé usb", "Comment copier un fichier ?|Une clé USB")]
+    [InlineData("comment retirer la clé usb", "Une clé USB")]
+    [InlineData("ouvrir un fichier zip", "Ouvrir ou créer un zip")]
+    [InlineData("imprimer un document", "Imprimer")]
+    [InlineData("mon pc est lent", "Mon PC est lent")]
+    [InlineData("la mémoire est pleine", "La mémoire est pleine")]
+    [InlineData("je peux rajouter de la ram ?", "Ajouter de la mémoire au PC")]
+    [InlineData("disque plein", "Le disque est plein")]
+    [InlineData("un programme est bloqué", "Un programme est bloqué")]
+    [InlineData("ça chauffe", "Le PC chauffe ou fait du bruit")]
+    [InlineData("comment retrouver le bureau windows", "Retrouver le Windows habituel")]
+    [InlineData("j'ai un virus", "L’antivirus")]
+    [InlineData("le clavier est en qwerty", "Le clavier écrit de travers")]
+    [InlineData("comment faire une capture d'écran", "Faire une capture d’écran")]
+    [InlineData("brancher la télé en hdmi", "Brancher une télé ou un deuxième écran")]
+    [InlineData("agrandir le texte", "Comment agrandir le texte ?")]
+    [InlineData("mode nuit", "Mettre les couleurs de nuit")]
+    [InlineData("éteindre l'ordinateur", "Éteindre le PC")]
+    [InlineData("comment te cacher filou", "Cacher ou revoir Filou")]
+    [InlineData("tu sers à quoi", "Que sais-tu faire ?")]
+    [InlineData("est-ce que c'est dangereux de couper", "Est-ce que je peux tout couper ?")]
+    [InlineData("changer l'image d'un bouton", "Comment changer un bouton ?")]
+    [InlineData("je retrouve pas mon document", "Je ne retrouve pas un fichier")]
+    [InlineData("ouvrir un pdf", "Ouvrir un document Word ou PDF")]
+    public void Filou_reconnait_les_questions_courantes(string question, string attendues)
+    {
+        var l = Aide.Trouver(question);
+        Assert.True(l.Count > 0, "rien");
+        Assert.True(attendues.Split('|').Contains(l[0].Question), string.Join(" | ", l.Select(f => f.Question)));
+    }
+
+    [Theory]
+    [InlineData("quelle est la capitale du Pérou")]
+    [InlineData("raconte-moi une blague sur les poules")]
+    [InlineData("combien font 12 fois 8")]
+    [InlineData("à quelle heure se couche le soleil en Norvège au mois de mars")]
+    [InlineData("comment on obtient un dofus émeraude")]
+    [InlineData("pourquoi le ciel est bleu")]
+    [InlineData("quels sont les meilleurs jeux de gestion pour un enfant de dix ans")]
+    public void Filou_laisse_passer_ce_qu_il_ne_sait_pas(string question) => Assert.Empty(Aide.Trouver(question).Select(f => f.Question));
+
+    [Fact]
+    public void Chaque_fiche_a_des_gestes_connus_et_se_retrouve_par_sa_question()
+    {
+        foreach (var f in Aide.Fiches)
+        {
+            Assert.All(f.Actions, a => Assert.Contains(Aide.Gestes, g => g.Code == a));
+            Assert.True(f.Actions.Length <= 3 && f.Reponse.Length < 300, f.Question + " : " + f.Reponse.Length);
+            Assert.True(Aide.Trouver(f.Question).Any(x => x == f), f.Question + " donne " + string.Join(" | ", Aide.Trouver(f.Question).Select(x => x.Question)));
+        }
+        foreach (var p in new[] { "Accueil", "Applis", "Ouvert", "Fichiers", "Alléger", "Réglages" }) { Assert.Equal(3, Aide.Idees(p).Count); Assert.NotNull(Aide.Conseil(p)); }
+        Assert.Equal(Aide.Gestes.Length, Aide.Gestes.Select(g => g.Code).Distinct().Count());
+    }
+
+    [Theory]
+    [InlineData("ouvre Minecraft", "minecraft")]
+    [InlineData("Lance le jeu Dofus !", "dofus")]
+    [InlineData("tu peux ouvrir discord ?", "discord")]
+    [InlineData("je veux jouer à petit planet", "petit planet")]
+    [InlineData("mon jeu ne se lance pas", null)]
+    [InlineData("ouvre", null)]
+    public void Filou_comprend_ouvre_quelque_chose(string question, string attendu) => Assert.Equal(attendu, Aide.AOuvrir(question));
+
+    [Fact]
+    public void Un_geste_inconnu_est_oublie()
+    {
+        Assert.Equal(new[] { "page:applis", "faire:place" }, Aide.GestesDe(new[] { "page:applis", "supprimer:tout", null, "faire:place", "page:applis" }).Select(g => g.Code));
+        Assert.Empty(Aide.GestesDe(null));
+    }
 }

@@ -217,7 +217,7 @@ Etape 'Désinstaller' {
 }
 Get-Process Taniere -ErrorAction SilentlyContinue | Stop-Process
 # Windows redonne vite le numéro d'un programme fermé à un autre : on suit donc les numéros dans l'ordre des lancements.
-$departs = @(foreach ($e in Get-Event -SourceIdentifier Departs) {
+$departs = @(foreach ($e in (Get-Event -SourceIdentifier Departs | Sort-Object { [long]$_.SourceEventArgs.NewEvent.TIME_CREATED })) {
   $d = $e.SourceEventArgs.NewEvent
   [pscustomobject]@{ Nom = $d.ProcessName; Numero = [int]$d.ProcessID; De = [int]$d.ParentProcessID; Parent = [string]$noms[[int]$d.ParentProcessID]; Heure = [DateTime]::FromFileTime([long]$d.TIME_CREATED).ToString('HH:mm:ss.fff') }
   $noms[[int]$d.ProcessID] = $d.ProcessName

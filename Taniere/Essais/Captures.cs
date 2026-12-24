@@ -46,6 +46,7 @@ namespace Taniere.Essais
                 nuit.Nuit = true;
                 Ouvrir(nuit);
                 foreach (var p in new[] { "Accueil", "Applis", "Ouvert", "Fichiers", "Alléger", "Réglages" }) { f.Aller(p); Photo("nuit-" + p.ToLowerInvariant().Replace("é", "e")); }
+                Cliquer("Demander à Filou"); Cliquer("Je n’ai plus de son"); Photo("nuit-filou");
                 Ouvrir(new Reglages());
                 f.Aller("Accueil"); Photo("accueil-vide");
                 f.Accueillir("Bienvenue dans Tanière", "Juste essayer", "Installer sur ce PC"); Photo("bienvenue");
@@ -121,10 +122,24 @@ namespace Taniere.Essais
             f.MontrerReglages("Windows"); Photo("reglages-windows");
             f.MontrerReglages("Tanière"); Photo("reglages-taniere");
 
+            f.Aller("Accueil");
+            f.Dire("Je suis Filou. Clique sur moi si tu cherches quelque chose !"); Photo("filou-conseil");
+            Cliquer("Demander à Filou"); Photo("filou");
+            Cliquer("Comment ajouter un jeu ?"); Photo("filou-reponse");
+            Cliquer("Recommencer");
+            f.Poser("mon jeu rame"); f.Poser("la clé usb"); f.Poser("quelle est la capitale du Pérou ?"); Photo("filou-suite");
+            Cliquer("Recommencer");
+            f.Poser("je n'entends plus rien, y'a pas de son"); Cliquer("Son, lumière, texte"); Photo("filou-montre");
+            f.Aller("Accueil");
+            Cliquer("Demander à Filou"); Cliquer("Cacher Filou"); Photo("filou-cache");
+            r.Assistant = true;
+
             var v = new Volet(f) { Left = 0, Top = 0, Width = 400, Height = 768, ShowActivated = false };
             v.Content = v.Contenu();
             v.Show();
             Photo("volet", (FrameworkElement)v.Content);
+            v.Discuter(true);
+            Photo("volet-filou", (FrameworkElement)v.Content);
             v.Arreter();
             var b = new Boite { ShowActivated = false };
             b.Show();
