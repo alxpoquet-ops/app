@@ -108,6 +108,7 @@ function tirelire_linky_vue(array $offres): array {
     $pics = [];
     foreach ($c['pmax'] ?? [] as $d => $va) { $k = substr($d, 0, 7); $pics[$k] = max($pics[$k] ?? 0, round($va / 1000, 1)); }
     $kva = $c['kva'] ?? null;
+    if ($kva && $conseil && $max <= $kva) $conseil = min($conseil, $kva); // le pic tient déjà : jamais plus haut
     $comparaison = [];
     if ($an && $kva) foreach ($offres as $o) {
         $abo = $o['abo'][$kva] ?? null;

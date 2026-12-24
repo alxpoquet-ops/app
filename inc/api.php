@@ -141,8 +141,8 @@ function tirelire_claude(string $route, array $d): array {
         case 'point':
             $e = tirelire_etat(['id' => '', 'nom' => 'Claude', 'role' => 'membre']);
             unset($e['moi'], $e['membres'], $e['elec']['pdl']);
-            $k = tirelire_lire('conso');
-            $e['elec']['par_jour'] = array_map(fn($d, $wh) => [$d, round($wh / 1000, 1), isset($k['pmax'][$d]) ? round($k['pmax'][$d] / 1000, 1) : null], array_keys($k['jours'] ?? []), $k['jours'] ?? []);
+            $k = empty($d['detail']) ? [] : tirelire_lire('conso');
+            if ($k) $e['elec']['par_jour'] = array_map(fn($d, $wh) => [$d, round($wh / 1000, 1), isset($k['pmax'][$d]) ? round($k['pmax'][$d] / 1000, 1) : null], array_keys($k['jours'] ?? []), $k['jours'] ?? []);
             foreach ($e['contrats'] as $i => $c) unset($e['contrats'][$i]['histo'], $e['contrats'][$i]['motifs']);
             $e['total_mensuel'] = round(array_sum(array_column(array_filter($e['contrats'], fn($c) => in_array($c['statut'], ['actif', 'nouveau'], true)), 'mensuel')), 2);
             $e['offres_elec'] = tirelire_lire('maison')['offres_elec'] ?? [];
@@ -209,6 +209,8 @@ function tirelire_claude(string $route, array $d): array {
             if (!$l) throw new Tirelire_Refus('Aucune offre lisible.');
             return tirelire_changer('maison', function (&$m) use ($l) { $m['offres_elec'] = $l; return ['offres' => count($l)]; });
         case 'profil': // les rentrées d'argent, pour le calendrier
+            if (in_array((int) ($d['kva'] ?? 0), TIRELIRE_KVA, true)) tirelire_changer('conso', function (&$c) use ($d) { $c['kva'] = (int) $d['kva']; });
+            if (!isset($d['paies'])) return ['kva' => tirelire_lire('conso')['kva'] ?? null];
             return tirelire_changer('maison', function (&$m) use ($d) {
                 $m['paies'] = array_map(fn($p) => ['nom' => tirelire_texte($p['nom'] ?? '', 40), 'jour' => min(31, max(1, (int) ($p['jour'] ?? 1))), 'montant' => round(max(0, (float) ($p['montant'] ?? 0)), 2)], array_slice((array) ($d['paies'] ?? []), 0, 6));
                 return ['paies' => count($m['paies'])];
