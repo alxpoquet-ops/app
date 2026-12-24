@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 /// <summary>
 /// Compilé une fois par preparer.ps1 puis copié sous plusieurs noms : son nom décide de son comportement.
-/// fond : se cache quand on le ferme, comme Discord. refuse : ne se ferme jamais seul. muet : aucune fenêtre. jeu : une fenêtre ordinaire.
+/// fond : se cache quand on le ferme, comme Discord. refuse : ne se ferme jamais seul. muet : aucune fenêtre. VieuxJeu : met cinq secondes à montrer la sienne. jeu : une fenêtre ordinaire.
 /// </summary>
 static class ProgrammeEssai
 {
@@ -19,6 +19,7 @@ static class ProgrammeEssai
         var trace = Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), nom + ".txt");
         File.AppendAllText(trace, "lancé " + string.Join(" ", options) + Environment.NewLine);
         if (nom.StartsWith("muet")) { Thread.Sleep(600000); return; }
+        if (nom == "VieuxJeu") Thread.Sleep(5000);
         var f = new Form { Text = nom, Width = 640, Height = 400 };
         f.FormClosing += (s, e) =>
         {

@@ -111,8 +111,12 @@ function Montrer($nom) {
 Etape 'Un jeu, d''un double-clic' {
   Montrer 'Essai GOG'
   Photo 'rangee'
-  Cliquer 'Essai GOG' -Double
-  Attendre 'le jeu' { Get-Process jeu-essai -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 } 40 | Out-Null
+  Verrou 200000
+  try {
+    Cliquer 'Essai GOG' -Double
+    Attendre 'le jeu devant Tanière' { Reduire-Intrus -Laisser; (Devant) -eq 'jeu-essai' } 40 | Out-Null
+  }
+  finally { Verrou 0 }
   Start-Sleep 1
   Exiger (@(Get-Process jeu-essai).Count -eq 1) 'le jeu est ouvert deux fois'
   # Une partie ne doit pas se perdre pour un clic de trop.
@@ -124,33 +128,69 @@ Etape 'Un jeu, d''un double-clic' {
   foreach ($fois in 1, 2) { if (Get-Process jeu-essai -ErrorAction SilentlyContinue) { Cliquer-Croix; Start-Sleep 2 } }
   Exiger (-not (Get-Process jeu-essai -ErrorAction SilentlyContinue)) 'le jeu ne se ferme pas'
 }
+$lent = "Programme d$([char]0x2019)essai" # le bouton de VieuxJeu.exe, qui met cinq secondes à montrer sa fenêtre
+Etape 'Un jeu lent, et un clic de trop' {
+  Montrer $lent
+  Verrou 200000
+  try {
+    Cliquer $lent
+    Start-Sleep 1
+    Cliquer $lent # la personne s'impatiente : Windows ne laisse alors plus le jeu passer devant de lui-même
+    Photo 'jeu-lent'
+    Attendre 'le jeu devant Tanière' { Reduire-Intrus -Laisser; (Devant) -eq 'VieuxJeu' } 60 | Out-Null
+  }
+  finally { Verrou 0 }
+  Photo 'jeu-lent-devant'
+  Exiger (@(Get-Process VieuxJeu).Count -eq 1) 'le jeu est ouvert deux fois'
+  # Revenue dans Tanière, la personne y reste : le jeu ne repasse pas devant tout seul.
+  Relancer
+  Start-Sleep 4
+  Exiger ((Devant) -like '*Tanière*') 'le jeu repasse devant'
+  Get-Process VieuxJeu | ForEach-Object { $_.CloseMainWindow() } | Out-Null
+  Attendre 'le jeu fermé' { -not (Get-Process VieuxJeu -ErrorAction SilentlyContinue) } | Out-Null
+}
 Etape 'Passer par Windows' {
-  Montrer 'Essai GOG'
-  Cliquer 'Essai GOG' -Droit
+  Montrer $lent
+  Cliquer $lent -Droit
   Cliquer 'Passer par Windows'
   Photo 'passer-par-windows'
   Cliquer 'Enregistrer'
-  Montrer 'Essai GOG'
-  Cliquer 'Essai GOG' -Double
-  Attendre 'le jeu' { Get-Process jeu-essai -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 } 40 | Out-Null
+  Montrer $lent
   $t = (Taniere)[0].MainWindowHandle
-  Attendre 'Tanière qui s''efface' { [Essai.Win]::IsIconic($t) } | Out-Null
-  Start-Sleep 2
+  Verrou 200000
+  try {
+    Cliquer $lent -Double
+    Attendre 'Tanière qui s''efface' { [Essai.Win]::IsIconic($t) } 40 | Out-Null
+    # Elle attend le jeu avant de s'effacer : sinon Windows mettrait une autre fenêtre devant, et le jeu derrière.
+    Attendre 'le jeu devant' { Reduire-Intrus -Laisser; (Devant) -eq 'VieuxJeu' } | Out-Null
+  }
+  finally { Verrou 0 }
+  Start-Sleep 1
   Photo 'par-windows'
-  # Le jeu reste ouvert assez longtemps pour être vu, puis se ferme comme d'habitude : par un clic sur sa croix.
+  # Pendant le jeu, la personne va voir autre chose un moment, puis revient jouer.
+  $jeu = (Get-Process VieuxJeu).MainWindowHandle
+  Start-Process charmap
+  $autre = (Attendre 'autre chose' { Get-Process charmap -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 } 40).MainWindowHandle
+  [Essai.Win]::SetForegroundWindow($autre) | Out-Null
+  Start-Sleep 12
+  "      Pendant le jeu, devant : $(Devant)"
+  [Essai.Win]::SetForegroundWindow($jeu) | Out-Null
   Start-Sleep 12
   Reduire-Intrus -Laisser
   Verrou 200000
   try {
-    $r = (Fenetre (Get-Process jeu-essai).MainWindowTitle).Current.BoundingRectangle
+    # Le jeu se ferme comme d'habitude : par un clic sur sa croix.
+    $r = (Fenetre 'VieuxJeu').Current.BoundingRectangle
     [Essai.Win]::SetCursorPos([int]$r.Right - 24, [int]$r.Top + 16) | Out-Null
     [Essai.Win]::mouse_event(2, 0, 0, 0, 0); Start-Sleep -Milliseconds 40; [Essai.Win]::mouse_event(4, 0, 0, 0, 0)
-    Attendre 'le jeu fermé' { -not (Get-Process jeu-essai -ErrorAction SilentlyContinue) } | Out-Null
+    Attendre 'le jeu fermé' { -not (Get-Process VieuxJeu -ErrorAction SilentlyContinue) } | Out-Null
     $fin = Get-Date
+    Start-Sleep 1
+    "      Le jeu fermé, devant : $(Devant)"
     Attendre 'Tanière qui revient' { Reduire-Intrus -Laisser; (Devant) -eq 'Tanière' } 90 | Out-Null
     "      Revenue $([int]((Get-Date) - $fin).TotalSeconds) s après la fin du jeu"
   }
-  finally { Verrou 0 }
+  finally { Verrou 0; Get-Process charmap -ErrorAction SilentlyContinue | Stop-Process }
   Start-Sleep 1
   Photo 'revenue'
 }
@@ -378,7 +418,7 @@ Etape 'Rien lancé en cachette' {
   $repris = @($departs | Where-Object { $_.Parent -notlike 'Taniere*' -and $noms[$_.De] -like 'Taniere*' })
   foreach ($r in $repris) { "      $($r.Heure) $($r.Nom), lancé par $($r.Parent) dont le numéro $($r.De) a ensuite été donné à Tanière" }
   $departs | Where-Object Nom -eq 'wsl.exe' | Group-Object Parent | ForEach-Object { "      wsl.exe x$($_.Count) : lancé par $($_.Name)" }
-  $surprise = @($elle | Where-Object Nom -notin 'Taniere.exe', 'charmap.exe', 'chrome.exe', 'msedge.exe', 'jeu-essai.exe', 'notepad.exe')
+  $surprise = @($elle | Where-Object Nom -notin 'Taniere.exe', 'charmap.exe', 'chrome.exe', 'msedge.exe', 'jeu-essai.exe', 'VieuxJeu.exe', 'notepad.exe')
   foreach ($x in $surprise) { "      $($x.Heure) $($x.Nom) n° $($x.Numero), lancé par $($x.Parent) n° $($x.De)" }
   Exiger ($surprise.Count -eq 0) "inattendu : $($surprise.Nom -join ', ')"
   Exiger (@($elle | Where-Object Nom -eq 'notepad.exe').Count -le 1) 'le double-clic a ouvert le fichier deux fois'
