@@ -162,7 +162,7 @@ namespace Taniere.Interface
                 if (seul) A("lien", "Copier son adresse", () => Annoncer(Dossiers.RetenirTexte(f.Chemin) ? "Adresse copiée" : "La copie n’a pas marché"));
                 if (!enChoix) A("coche", "Choisir plusieurs", () => { enChoix = true; choix.Add(f.Chemin); DessinerPage(); });
                 // Le vrai Explorateur, avec ce fichier choisi : ce que d'autres logiciels ajoutent au clic droit de Windows s'y trouve.
-                if (seul) A("ecran", "Montrer dans Windows", () => Tenter("Montrer " + f.Nom, () => { Bureau.Remettre(); Logiciels.Demarrer("explorer.exe", "/select,\"" + f.Chemin + "\""); }));
+                if (seul) A("ecran", "Montrer dans Windows", () => OuvrirDevant("Montrer " + f.Nom, () => { Bureau.Remettre(); Logiciels.Demarrer("explorer.exe", "/select,\"" + f.Chemin + "\""); }));
                 if (seul) A("info", "Propriétés", () => Proprietes(f));
             }
             var c = new StackPanel();
@@ -209,11 +209,12 @@ namespace Taniere.Interface
         {
             if (Ordinateur.Exemple || EnRoute(f.Chemin, f.NomCourt)) return;
             Bureau.Remettre(); // les lecteurs de Windows en ont besoin
+            var a = Guetter(null, f.Nom);
             try
             {
                 Logiciels.Demarrer(f.Chemin, null, Path.GetDirectoryName(f.Chemin));
                 lances[f.Chemin] = DateTime.Now;
-                Annoncer("Ouverture de " + f.NomCourt);
+                Accompagner(a, "Ouverture de " + f.NomCourt);
             }
             catch (Win32Exception) when (f.Genre != Genre.Programme && !f.EstDossier)
             {
@@ -227,7 +228,7 @@ namespace Taniere.Interface
             }
         }
 
-        private void DansWindows(string chemin) => Tenter("Ouverture de " + chemin, () =>
+        private void DansWindows(string chemin) => OuvrirDevant("Ouverture de " + chemin, () =>
         {
             Bureau.Remettre();
             Logiciels.Demarrer("explorer.exe", chemin == Endroit.CePc ? "shell:MyComputerFolder" : chemin.StartsWith("shell:") ? chemin : "\"" + chemin + "\"");

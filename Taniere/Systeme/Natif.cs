@@ -34,6 +34,10 @@ namespace Taniere.Systeme
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
         [DllImport("kernel32.dll")] public static extern bool SetProcessWorkingSetSize(IntPtr processus, IntPtr min, IntPtr max);
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+        [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int processus);
+
+        /// <summary>Laisse n'importe quel programme passer devant, jusqu'au prochain geste de la personne. Sans effet si Tanière n'est pas devant.</summary>
+        public static void CederLaPlace() => AllowSetForegroundWindow(-1);
 
         [StructLayout(LayoutKind.Sequential, Size = 40)] private struct Geste { public int Sorte; }
         [DllImport("user32.dll")] private static extern uint SendInput(uint combien, Geste[] gestes, int taille);

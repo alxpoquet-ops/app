@@ -4,7 +4,7 @@ Un accueil simple et léger posé sur Windows 11, pour redonner vie à un vieux 
 
 ## Ce qu'elle fait
 
-- **Accueil** : jeux de Steam, Epic, GOG, Ubisoft, HoYoPlay, Riot, EA, Battle.net, Rockstar, Amazon et Xbox reconnus, ainsi que ceux que Windows a déjà vus tourner ; outils, recherche en tapant, manette, temps de jeu. Un jeu qui veut le bureau habituel « passe par Windows » : Tanière s'efface, puis revient à la fin. L'heure ouvre le calendrier et les notifications.
+- **Accueil** : jeux de Steam, Epic, GOG, Ubisoft, HoYoPlay, Riot, EA, Battle.net, Rockstar, Amazon et Xbox reconnus, ainsi que ceux que Windows a déjà vus tourner ; outils, recherche en tapant, manette, temps de jeu. Ce qu'on ouvre arrive toujours devant, même sur un PC lent. Un jeu qui veut le bureau habituel « passe par Windows » : Tanière s'efface, puis revient à la fin. L'heure ouvre le calendrier et les notifications.
 - **Applis** : tout ce qui est installé, comme dans le menu Démarrer, en grandes tuiles.
 - **Ouvert** : ce qui est ouvert et la mémoire que ça prend, avec un bouton pour faire de la place.
 - **Fichiers** : ce que fait l'Explorateur, en plus grand : disques, récents, corbeille, copier, couper, coller, glisser-déposer, annuler, renommer, zip, clés USB, et dossiers partagés du réseau, comme ceux d'un NAS.

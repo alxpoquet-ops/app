@@ -30,7 +30,8 @@ namespace Taniere.Systeme
         private List<LogicielOuvert> avant = new List<LogicielOuvert>();
         private string pressenti;
         private bool aEcrire, bureauEssaye, absenceDite, departDit;
-        private readonly HashSet<string> cartes = new HashSet<string>(), regardes = new HashSet<string>();
+        private readonly HashSet<string> cartes = new HashSet<string>();
+        private readonly Regard regard = new Regard();
 
         /// <summary>La personne vient de quitter le jeu lancé d'ici.</summary>
         public event Action<Entree> Quittee;
@@ -49,11 +50,14 @@ namespace Taniere.Systeme
 
         public string NomsDeCote => string.Join(", ", deCote.Select(d => d.Nom));
 
-        /// <summary>
-        /// Le jeu est fini, et la personne regarde un logiciel dont elle se servait déjà pendant la partie.
-        /// Une fenêtre que Windows montre seulement parce que le jeu s'est fermé ne compte pas.
-        /// </summary>
-        public bool AutreChoseDevant => regardes.Contains(Ordinateur.Devant(Ordinateur.Ouverts()) ?? "");
+        /// <summary>Vrai tant que ce jeu, lancé d'ici, n'a pas encore été vu ouvert.</summary>
+        public bool Attend(Entree jeu) => suivi != null && suivi.Jeu == jeu && !suivi.Commence;
+
+        /// <summary>Ce jeu s'est fermé, et la personne se sert déjà d'autre chose.</summary>
+        public bool Ailleurs(Entree jeu) => regard.Ailleurs(AutreDevant(jeu, Ordinateur.Ouverts()), Natif.GetForegroundWindow());
+
+        private static string AutreDevant(Entree jeu, IEnumerable<LogicielOuvert> ouverts) =>
+            Ordinateur.Devant(ouverts.Where(o => !Memoire.EstLanceur(o) && !Memoire.ProgrammesDe(jeu).Contains(o.Processus)));
 
         /// <summary>
         /// Ferme les programmes choisis dans « Avant un jeu », sauf ceux dont ce jeu a besoin.
@@ -121,7 +125,6 @@ namespace Taniere.Systeme
             avant = ouverts;
             pressenti = null;
             bureauEssaye = absenceDite = departDit = false;
-            regardes.Clear();
         }
 
         /// <summary>À appeler toutes les dix secondes. « revenu » : la personne regarde Tanière.</summary>
@@ -146,8 +149,7 @@ namespace Taniere.Systeme
                 if (ouvert)
                 {
                     departDit = false;
-                    var devant = Ordinateur.Devant(ouverts.Where(o => !Memoire.EstLanceur(o) && !Memoire.ProgrammesDe(jeu).Contains(o.Processus)));
-                    if (devant != null) regardes.Add(devant);
+                    regard.Noter(AutreDevant(jeu, ouverts), ouverts.SelectMany(o => o.Fenetres).Select(f => f.Poignee));
                 }
                 else if (!departDit && suivi.Quitte(maintenant))
                 {

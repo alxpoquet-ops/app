@@ -83,7 +83,7 @@ namespace Taniere.Interface
             void Internet(string adresse, bool aPart) => Aller2(() =>
             {
                 var avant = DejaLa();
-                if (!Tenter("Ouverture d’un site", () => Logiciels.Site(adresse, aPart))) return;
+                if (!OuvrirDevant("Ouverture d’un site", () => Logiciels.Site(adresse, aPart))) return;
                 Annoncer("Ouverture d’internet");
                 if (aPart) SuivreFenetre(null, avant);
             });
@@ -169,7 +169,7 @@ namespace Taniere.Interface
                 var trouves = Recherche.Classer(jeu && t.Length == 0 ? apps.OrderByDescending(a => a.EstJeu) : (IEnumerable<AppInstallee>)apps, a => a.Nom, t);
                 foreach (var a in trouves.Take(60)) liste.Children.Add(Resultat(DessinDe(a), a.Nom, a.Boutique ? "Jeu installé" : a.DejaJoue ? "Déjà joué sur ce PC" : "", () => Choisie(a)));
                 foreach (var c in Catalogue.AInstaller(t, apps, jeu))
-                    liste.Children.Add(Resultat(Icones.Creer(c.Icone, 28, Encre), c.Nom + " n’est pas installé", "Aller sur le site officiel", () => { FermerQuestion(); Tenter("Site de " + c.Nom, () => Logiciels.Site(c.Site, false)); }));
+                    liste.Children.Add(Resultat(Icones.Creer(c.Icone, 28, Encre), c.Nom + " n’est pas installé", "Aller sur le site officiel", () => { FermerQuestion(); OuvrirDevant("Site de " + c.Nom, () => Logiciels.Site(c.Site, false)); }));
                 if (liste.Children.Count == 0) liste.Children.Add(Place(Paragraphe("Rien à ce nom. Tu peux aussi choisir un fichier.", 18), 6, 6));
             }
             champ.TextChanged += (_, __) => Montrer();

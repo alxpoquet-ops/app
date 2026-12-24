@@ -144,8 +144,8 @@ namespace Taniere.Interface
                 Action("grille", "Mettre sur l’accueil, avec les outils", "", () => MettreSurLAccueil(a, false));
             }
             else Action("crayon", "Modifier son bouton de l’accueil", "", () => Modifier(EntreeDe(a)));
-            if (a.Programme.Length > 0) Action("dossier", "Voir où elle est rangée", "", () => Tenter("Dossier de " + a.Nom, () => Logiciels.Demarrer("explorer.exe", "/select,\"" + a.Programme + "\"")));
-            Action("bouclier", "Ouvrir en administrateur", "Windows demande confirmation", () => Tenter("Ouverture en administrateur de " + a.Nom, () => Logiciels.EnAdministrateur(a)));
+            if (a.Programme.Length > 0) Action("dossier", "Voir où elle est rangée", "", () => OuvrirDevant("Dossier de " + a.Nom, () => Logiciels.Demarrer("explorer.exe", "/select,\"" + a.Programme + "\"")));
+            Action("bouclier", "Ouvrir en administrateur", "Windows demande confirmation", () => OuvrirDevant("Ouverture en administrateur de " + a.Nom, () => Logiciels.EnAdministrateur(a)));
             Action("corbeille", "Désinstaller", "Dans la liste de Windows", () => Vers("ms-settings:appsfeatures"));
             Demander(a.Nom, Place(liste, 0, 0, 0, 0), 720, BoutonTexte("Fermer", false, FermerQuestion));
         }
@@ -165,7 +165,7 @@ namespace Taniere.Interface
             var liste = new StackPanel();
             liste.Children.Add(Resultat(Icones.Creer("grille", 28, Encre), "Microsoft Store", "Le magasin de Windows", () => { FermerQuestion(); Vers("ms-windows-store://home"); }));
             foreach (var c in Catalogue.AInstaller("", applis ?? new List<AppInstallee>(), null).OrderBy(c => c.Jeu ? 1 : 0))
-                liste.Children.Add(Resultat(Icones.Creer(c.Icone, 28, Encre), c.Nom, c.Jeu ? "Jeux, site officiel" : "Site officiel", () => { FermerQuestion(); Tenter("Site de " + c.Nom, () => Logiciels.Site(c.Site, false)); }));
+                liste.Children.Add(Resultat(Icones.Creer(c.Icone, 28, Encre), c.Nom, c.Jeu ? "Jeux, site officiel" : "Site officiel", () => { FermerQuestion(); OuvrirDevant("Site de " + c.Nom, () => Logiciels.Site(c.Site, false)); }));
             var corps = new DockPanel { Height = 440 };
             var intro = Paragraphe("Choisis : le site officiel s’ouvre. Télécharge, puis ouvre le fichier depuis Fichiers, Téléchargements.", 18);
             DockPanel.SetDock(intro, Dock.Top);

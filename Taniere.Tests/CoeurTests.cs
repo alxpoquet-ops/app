@@ -470,6 +470,92 @@ public class CoeurTests
         Assert.True(new SuiviJeu(new Entree(), t).Fini(false, true, true, t.AddMinutes(16)));
     }
 
+    // ---- Ce qui s'ouvre doit arriver devant
+
+    private const int Moi = 10;
+    private static ProcessusVu Ne(int id, string nom, int parent, long naissance) => new ProcessusVu { Id = id, Nom = nom, Parent = parent, Naissance = naissance };
+    private static FenetreVue Vitre(int poignee, int processus, string titre = "Fenêtre") => new FenetreVue { Poignee = new IntPtr(poignee), Processus = processus, Titre = titre };
+
+    /// <summary>À l'instant 1000 : Tanière, le bureau, Windows, Steam et Discord marchent déjà.</summary>
+    private static readonly ProcessusVu[] Avant1000 =
+    {
+        Ne(2, "explorer.exe", 1, 10), Ne(3, "svchost.exe", 1, 5), Ne(Moi, "Taniere.exe", 2, 100), Ne(20, "steam.exe", 2, 200), Ne(21, "steamwebhelper.exe", 20, 210), Ne(30, "Discord.exe", 2, 900),
+    };
+
+    private static int[] Siennes(Arrivee a, FenetreVue[] fenetres, params ProcessusVu[] nes) =>
+        a.Siennes(fenetres, () => Avant1000.Concat(nes)).Select(f => f.Poignee.ToInt32()).ToArray();
+
+    [Fact]
+    public void Seule_la_fenetre_de_ce_qu_on_a_ouvert_passe_devant()
+    {
+        var a = new Arrivee(new Entree { Nom = "Vieux jeu", EstJeu = true, Cible = @"fichier:C:\Jeux\depart.exe" }, null, new[] { Vitre(1, 30) }, Moi, 1000);
+        Assert.Empty(Siennes(a, new[] { Vitre(1, 30) }));
+        // Le PC vient de s'allumer : Discord et Steam ouvrent leur fenêtre au même moment.
+        Assert.Empty(Siennes(a, new[] { Vitre(5, 30, "Discord"), Vitre(6, 21, "Steam"), Vitre(7, 40, "Mise à jour") }, Ne(40, "maj.exe", 2, 1010)));
+        Assert.False(a.Vue);
+        // Le jeu est lancé par un petit programme, lui-même lancé par Tanière.
+        Assert.Equal(new[] { 8 }, Siennes(a, new[] { Vitre(5, 30, "Discord"), Vitre(8, 51) }, Ne(50, "depart.exe", Moi, 1001), Ne(51, "moteur.exe", 50, 1005)));
+        Assert.True(a.Vue);
+        Assert.True(a.PremiereFois(new IntPtr(8)));
+        Assert.False(a.PremiereFois(new IntPtr(8)));
+    }
+
+    [Fact]
+    public void Un_numero_deja_servi_ne_trompe_pas()
+    {
+        var a = new Arrivee(new Entree { Nom = "Vieux jeu", Cible = @"fichier:C:\Jeux\depart.exe" }, null, new FenetreVue[0], Moi, 1000);
+        // Le parent est mort, et son numéro 60 a été donné à un enfant de Tanière né après lui.
+        Assert.Empty(Siennes(a, new[] { Vitre(9, 61) }, Ne(61, "autre.exe", 60, 1005), Ne(60, "depart.exe", Moi, 1009)));
+        // Lancé par Tanière, mais avant : ce n'est pas ce qu'on vient de demander.
+        Assert.Empty(Siennes(a, new[] { Vitre(9, 62) }, Ne(62, "autre.exe", Moi, 999)));
+    }
+
+    [Fact]
+    public void Un_jeu_vient_de_sa_boutique()
+    {
+        var steam = new Arrivee(new Entree { Nom = "Stardew Valley", EstJeu = true, Cible = "steam:413150" }, null, new FenetreVue[0], Moi, 1000);
+        Assert.Equal(new[] { 6 }, Siennes(steam, new[] { Vitre(6, 21, "Steam"), Vitre(5, 30, "Discord") })); // Steam demande quelque chose
+        Assert.Equal(new[] { 7 }, Siennes(steam, new[] { Vitre(7, 70, "Ferme") }, Ne(70, "ferme.exe", 20, 1200)));
+        // Son programme n'est relié à rien, mais sa fenêtre porte le nom du bouton.
+        Assert.Equal(new[] { 8 }, Siennes(steam, new[] { Vitre(8, 71, "Stardew Valley") }, Ne(71, "inconnu.exe", 999, 1200)));
+        // Un lanceur déjà ouvert, connu du bouton, montre son jeu.
+        var dofus = new Arrivee(new Entree { Nom = "Dofus", EstJeu = true, Cible = @"fichier:C:\Ankama\Ankama Launcher.exe", Processus = { "dofus", "ankama launcher" } }, null, new FenetreVue[0], Moi, 1000);
+        Assert.Equal(new[] { 9 }, Siennes(dofus, new[] { Vitre(9, 81, "Une page") }, Ne(80, "Ankama Launcher.exe", 2, 300), Ne(81, "zaap-page.exe", 80, 1300)));
+    }
+
+    [Fact]
+    public void Une_appli_du_Store_et_un_document_passent_par_Windows()
+    {
+        var calculatrice = Ne(90, "CalculatorApp.exe", 3, 1100);
+        Assert.Equal(new[] { 4 }, Siennes(new Arrivee(new Entree { Nom = "Calcul", Cible = "app:Microsoft.Calc_8we!App" }, null, new FenetreVue[0], Moi, 1000), new[] { Vitre(4, 90) }, calculatrice));
+        Assert.Empty(Siennes(new Arrivee(new Entree { Nom = "Autre", Cible = @"fichier:C:\a.exe" }, null, new FenetreVue[0], Moi, 1000), new[] { Vitre(4, 90) }, calculatrice));
+        Assert.Equal(new[] { 4 }, Siennes(new Arrivee(null, null, new FenetreVue[0], Moi, 1000), new[] { Vitre(4, 90) }, calculatrice));
+
+        // Un logiciel déjà ouvert montre le document dans sa fenêtre : seul son titre change.
+        var deja = new[] { Vitre(1, 30, "Vacances - Navigateur"), Vitre(2, 30, "Accueil - Navigateur") };
+        var a = new Arrivee(null, "Vacances.pdf", deja, Moi, 1000);
+        Assert.Empty(Siennes(a, deja));
+        Assert.Equal(new[] { 2 }, Siennes(a, new[] { deja[0], Vitre(2, 30, "vacances.pdf - Navigateur") }));
+        // Un nom trop court se trouverait partout : il faut alors le nom entier.
+        var court = new Arrivee(null, "a.txt", deja, Moi, 1000);
+        Assert.Empty(Siennes(court, new[] { deja[0], Vitre(2, 30, "Cartes - Navigateur") }));
+        Assert.Equal(new[] { 2 }, Siennes(court, new[] { deja[0], Vitre(2, 30, "a.txt - Bloc-notes") }));
+    }
+
+    [Fact]
+    public void Taniere_revient_apres_le_jeu_sauf_si_on_fait_deja_autre_chose()
+    {
+        IntPtr jeu = new IntPtr(1), discord = new IntPtr(2), neuve = new IntPtr(3);
+        var r = new Regard();
+        r.Noter("discord", new[] { jeu, discord });            // un coup d'œil à Discord pendant la partie…
+        r.Noter(null, new[] { jeu, discord });                 // … puis le jeu de nouveau
+        Assert.False(r.Ailleurs("discord", discord));          // le jeu se ferme : Windows montre Discord, personne ne l'a demandé
+        Assert.False(r.Ailleurs(null, IntPtr.Zero));           // le bureau, ou le lanceur du jeu
+        Assert.True(r.Ailleurs("chrome", neuve));              // une fenêtre ouverte depuis la fin
+        r.Noter("discord", new[] { jeu, discord });
+        Assert.True(r.Ailleurs("discord", discord));           // elle lisait Discord quand le jeu s'est fermé
+    }
+
     // ---- Arrière-plan
 
     [Theory]

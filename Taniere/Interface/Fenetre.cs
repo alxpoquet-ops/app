@@ -42,6 +42,7 @@ namespace Taniere.Interface
         private long total = 1, utilise;
         private string empreinte = "", pageAccueil;
         private IInputElement avantQuestion;
+        private DateTime frappe;
         /// <summary>Ce que fait Échap dans la question affichée, si ce n'est pas seulement la fermer.</summary>
         private Action renoncer;
 
@@ -96,6 +97,7 @@ namespace Taniere.Interface
             };
             PreviewKeyDown += (_, e) =>
             {
+                frappe = DateTime.Now;
                 if (e.Key == Key.Tab || e.Key == Key.Enter || e.Key == Key.Space || (e.Key >= Key.Left && e.Key <= Key.Down)) SetValue(AuxTouches, true);
                 if (photo != null && (e.Key == Key.Left || e.Key == Key.Right)) { TournerPage(e.Key == Key.Left ? -1 : 1); e.Handled = true; }
                 else if (Raccourci(e.Key == Key.System ? e.SystemKey : e.Key, Keyboard.Modifiers)) e.Handled = true;
@@ -340,7 +342,7 @@ namespace Taniere.Interface
         }
 
         /// <summary>Ouvre une page des réglages de Windows, ou un de ses outils (« programme|option »).</summary>
-        private void Vers(string adresse) => Tenter("Ouverture de " + adresse, () =>
+        private void Vers(string adresse) => OuvrirDevant("Ouverture de " + adresse, () =>
         {
             Bureau.Remettre();
             var p = adresse.Split('|');

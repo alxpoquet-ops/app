@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Taniere.Core;
 using Taniere.Systeme;
 using static Taniere.Interface.Style;
@@ -14,6 +16,8 @@ namespace Taniere.Interface
     internal sealed partial class Fenetre
     {
         private readonly Dictionary<string, DateTime> lances = new Dictionary<string, DateTime>();
+        /// <summary>Ce qu'on vient d'ouvrir. Une seule à la fois : la dernière demande l'emporte.</summary>
+        private Arrivee arrivee;
         private bool enPreparation;
 
         public async void Ouvrir(Entree e)
@@ -23,7 +27,7 @@ namespace Taniere.Interface
             if (e.Cible.StartsWith("dossier:")) { AllerDans(e.Cible.Substring(8)); return; }
             Actualiser();
             var deja = Memoire.Trouver(e, ouverts);
-            if (deja != null) { Ordinateur.Afficher(deja); return; }
+            if (deja != null) { Reprendre(deja, e); return; }
             if (EnRoute(e.Cible, e.Nom)) return;
             if (e.EstJeu && Reglages.ArreterAvantJeu.Count > 0 && !Ordinateur.Exemple)
             {
@@ -46,7 +50,8 @@ namespace Taniere.Interface
         /// <summary>Un vieux PC met du temps à ouvrir : un deuxième clic ne doit pas ouvrir une deuxième fois.</summary>
         private bool EnRoute(string cible, string nom)
         {
-            if (!lances.TryGetValue(cible, out var quand) || DateTime.Now - quand > TimeSpan.FromSeconds(8)) return false;
+            var attente = arrivee != null && arrivee.Cible == cible && !arrivee.Vue ? 30 : 8;
+            if (!lances.TryGetValue(cible, out var quand) || DateTime.Now - quand > TimeSpan.FromSeconds(attente)) return false;
             Annoncer(nom + " s’ouvre, encore un instant");
             return true;
         }
@@ -63,13 +68,13 @@ namespace Taniere.Interface
         {
             try
             {
-                if (!e.EstJeu && Partie.Reprendre(e)) { Annoncer("Ouverture de " + e.Nom); return; }
+                var a = Guetter(e);
+                if (!e.EstJeu && Partie.Reprendre(e)) { Accompagner(a, "Ouverture de " + e.Nom); return; }
                 var avant = e.EstWeb ? DejaLa() : null;
                 Logiciels.Lancer(e);
                 lances[e.Cible] = DateTime.Now;
-                Annoncer(e.ParWindows ? e.Nom + " passe par Windows. Tanière revient à la fin du jeu." : "Ouverture de " + e.Nom);
                 if (e.EstJeu) Partie.Commencer(e, ouverts);
-                if (e.ParWindows) SEffacer();
+                Accompagner(a, e.ParWindows ? e.Nom + " passe par Windows. Tanière revient à la fin du jeu." : "Ouverture de " + e.Nom, e);
                 if (e.EstWeb && e.Processus.Count == 0) SuivreFenetre(e.Cible, avant);
             }
             catch (Exception x) when (x is System.ComponentModel.Win32Exception || x is System.IO.IOException || x is InvalidOperationException)
@@ -79,19 +84,88 @@ namespace Taniere.Interface
             }
         }
 
-        /// <summary>Laisse la place au bureau habituel de Windows, après le temps de lire le message.</summary>
-        private async void SEffacer()
+        /// <summary>À appeler juste avant une ouverture : ce qui était déjà là ne sera pas pris pour elle.</summary>
+        private static Arrivee Guetter(Entree e, string fichier = null) =>
+            Ordinateur.Exemple ? null : new Arrivee(e, fichier, Ordinateur.Fenetres(), Process.GetCurrentProcess().Id, DateTime.UtcNow.ToFileTimeUtc());
+
+        /// <summary>Ouvre un site ou une page de Windows, et l'accompagne jusqu'à l'écran.</summary>
+        private bool OuvrirDevant(string quoi, Action ouvrir)
         {
-            if (Ordinateur.Exemple) return;
-            await Task.Delay(1500);
-            if (questions.Children.Count == 0) WindowState = WindowState.Minimized;
+            var a = Guetter(null);
+            if (!Tenter(quoi, ouvrir)) return false;
+            Accompagner(a);
+            return true;
         }
 
-        /// <summary>Un jeu passé par Windows est fini : Tanière revient, sauf si la personne se servait déjà d'un autre logiciel pendant la partie.</summary>
+        /// <summary>La personne ne fait rien d'autre : pas de question ouverte, de mot en train d'être tapé, ni de souris tenue.</summary>
+        private bool Patiente => questions.Children.Count == 0 && photo == null && Mouse.LeftButton == MouseButtonState.Released && DateTime.Now - frappe > TimeSpan.FromSeconds(1.5);
+
+        /// <summary>
+        /// Ce qu'on vient d'ouvrir doit arriver sous les yeux. Le petit message reste tant que rien n'est là, une fenêtre
+        /// ouverte derrière Tanière passe devant, et un jeu qui passe par Windows retrouve son bureau.
+        /// </summary>
+        private async void Accompagner(Arrivee a, string message = null, Entree e = null)
+        {
+            if (message != null) Annoncer(message);
+            if (a == null) return;
+            arrivee = a;
+            Natif.CederLaPlace();
+            var page = PageActuelle;
+            var aLaisser = e != null && e.ParWindows;
+            IntPtr vue = IntPtr.Zero, imposee = new IntPtr(-1);
+            var montre = Stopwatch.StartNew();
+            bool Avant(double secondes) => montre.Elapsed < TimeSpan.FromSeconds(secondes);
+            // Un jeu peut venir bien après son lanceur, le temps d'une mise à jour.
+            while (Avant(90) || Avant(900) && e != null && Partie.Attend(e))
+            {
+                await Task.Delay(Avant(90) ? 400 : 1500);
+                if (a != arrivee) return;
+                var devant = Natif.GetForegroundWindow();
+                var ici = devant == Poignee;
+                if (!ici)
+                {
+                    a.Vue = true;
+                    if (devant != imposee) vue = devant;
+                    if (devant != imposee && !aLaisser) continue; // la personne a quelque chose sous les yeux
+                }
+                // Revenue dans Tanière d'elle-même, ou partie finie : on ne lui remet rien devant.
+                else if (vue != IntPtr.Zero && (Natif.IsWindowVisible(vue) || e != null && e.EstJeu && !Partie.Attend(e))) return;
+                else if (!a.Vue && Avant(30) && annonce.Text == message && finAnnonce.IsEnabled) { finAnnonce.Stop(); finAnnonce.Start(); }
+
+                var siennes = a.Siennes(Ordinateur.Fenetres().Where(f => !Natif.IsIconic(f.Poignee)), Ordinateur.Processus);
+                var estLa = siennes.Any(f => f.Poignee == devant);
+                var attend = ici && Patiente && PageActuelle == page;
+                if (estLa) a.PremiereFois(devant);
+                else if ((attend || devant == imposee) && siennes.FirstOrDefault(f => a.PremiereFois(f.Poignee)) is FenetreVue cachee)
+                {
+                    Natif.PasserDevant(cachee.Poignee);
+                    continue;
+                }
+                if (!aLaisser || (estLa ? Avant(1.5) : Avant(10) || ici && !attend)) continue;
+                aLaisser = false;
+                Natif.CederLaPlace();
+                WindowState = WindowState.Minimized;
+                if (!ici) continue;
+                // Le jeu n'est pas encore là : ce que Windows met devant à la place n'est pas un choix de la personne.
+                await Task.Delay(300);
+                imposee = Natif.GetForegroundWindow();
+            }
+        }
+
+        /// <summary>Remet devant un logiciel déjà ouvert. S'il passe par Windows, Tanière lui rend aussi le bureau.</summary>
+        public async void Reprendre(LogicielOuvert o, Entree e = null)
+        {
+            Ordinateur.Afficher(o);
+            if (Ordinateur.Exemple || !(e ?? EntreeDe(o)).ParWindows) return;
+            await Task.Delay(400); // sa fenêtre d'abord : sinon Windows en choisirait une autre
+            WindowState = WindowState.Minimized;
+        }
+
+        /// <summary>Un jeu passé par Windows est fini : Tanière revient, sauf si la personne se sert déjà d'autre chose.</summary>
         private void ApresLeJeu(Entree e, bool pourDeBon)
         {
             if (!e.ParWindows || WindowState != WindowState.Minimized) return;
-            if (!Partie.AutreChoseDevant) { Revenir(); Natif.PasserDevant(Poignee); }
+            if (!Partie.Ailleurs(e)) { Revenir(); Natif.PasserDevant(Poignee); }
             else if (pourDeBon) Avis.Montrer("Ton jeu est fermé", Volet.Touches + " pour revenir dans Tanière.", 8);
         }
 

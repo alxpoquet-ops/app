@@ -335,7 +335,7 @@ namespace Taniere.Interface
                 case "claude":
                     var q = Conversation.Messages.LastOrDefault(x => x.DeMoi)?.Texte ?? "";
                     var avant = DejaLa();
-                    if (Tenter("Ouverture de Claude", () => Logiciels.Site(q.Length > 0 ? "https://claude.ai/new?q=" + Uri.EscapeDataString(q) : "https://claude.ai", true))) SuivreFenetre(null, avant);
+                    if (OuvrirDevant("Ouverture de Claude", () => Logiciels.Site(q.Length > 0 ? "https://claude.ai/new?q=" + Uri.EscapeDataString(q) : "https://claude.ai", true))) SuivreFenetre(null, avant);
                     break;
             }
         }

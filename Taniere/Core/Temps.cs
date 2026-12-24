@@ -86,6 +86,26 @@ namespace Taniere.Core
         }
     }
 
+    /// <summary>Ce que la personne regarde pendant un jeu, pour ne pas lui passer devant quand il se ferme.</summary>
+    public sealed class Regard
+    {
+        private string dernier;
+        private HashSet<IntPtr> connues = new HashSet<IntPtr>();
+
+        /// <summary>Pendant le jeu. « devant » : le logiciel regardé, ou null si c'est le jeu, son lanceur ou le bureau.</summary>
+        public void Noter(string devant, IEnumerable<IntPtr> fenetres)
+        {
+            dernier = devant;
+            connues = new HashSet<IntPtr>(fenetres);
+        }
+
+        /// <summary>
+        /// Le jeu s'est fermé : vrai si la personne se sert d'autre chose. Elle le regardait déjà, ou vient de l'ouvrir.
+        /// Une fenêtre que Windows montre seulement parce que le jeu n'est plus devant ne compte pas.
+        /// </summary>
+        public bool Ailleurs(string devant, IntPtr fenetre) => devant != null && (devant == dernier || !connues.Contains(fenetre));
+    }
+
     /// <summary>Compte le temps passé, sans se laisser tromper par une mise en veille du PC.</summary>
     public sealed class Compteur
     {

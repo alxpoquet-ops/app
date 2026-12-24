@@ -71,7 +71,7 @@ namespace Taniere.Interface
 
         private FrameworkElement Actions(LogicielOuvert o)
         {
-            var voir = BoutonTexte("Afficher", false, () => Ordinateur.Afficher(o), 50, true);
+            var voir = BoutonTexte("Afficher", false, () => Reprendre(o), 50, true);
             AutomationProperties.SetName(voir, "Afficher " + o.Nom);
             var fermer = UneFois(Bouton(Icones.Creer("croix", 22, Encre), Leger, 18, () =>
             {

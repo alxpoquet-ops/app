@@ -206,7 +206,7 @@ namespace Taniere.Interface
                 var carre = new Border { Width = 42, Height = 42, CornerRadius = new CornerRadius(13), Background = Palette(entree.Couleur)[1], Child = dessin, HorizontalAlignment = HorizontalAlignment.Left };
                 var nom = Texte(o.Nom, 18, FontWeights.SemiBold, encre);
                 var voir = Bouton(Colonnes("54 *", carre, o == devant ? Colonne(0, Texte("Reprendre", 14.5, FontWeights.Normal, encre), nom) : (UIElement)nom), o == devant ? Principal : Panneau, 18,
-                    () => { if (o == devant && o.Fenetres.Any(f => f.Poignee == dAvant)) Rendre(); else { Cacher(); Ordinateur.Afficher(o); } }, (o == devant ? "Reprendre " : "") + o.Nom);
+                    () => { if (o == devant && o.Fenetres.Any(f => f.Poignee == dAvant)) Rendre(); else { Cacher(); principale.Reprendre(o, entree); } }, (o == devant ? "Reprendre " : "") + o.Nom);
                 voir.Height = o == devant ? 72 : 62;
                 voir.HorizontalContentAlignment = HorizontalAlignment.Stretch;
                 voir.Padding = new Thickness(10, 0, 10, 0);

@@ -246,7 +246,8 @@ namespace Taniere.Core
             return c?.Processus;
         }
 
-        public static bool EstNavigateur(string p) =>
-            p == "chrome" || p == "msedge" || p == "firefox" || p == "brave" || p == "opera";
+        public static readonly string[] Navigateurs = { "chrome", "msedge", "firefox", "brave", "opera" };
+
+        public static bool EstNavigateur(string p) => Array.IndexOf(Navigateurs, p) >= 0;
     }
 }
