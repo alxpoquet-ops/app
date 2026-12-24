@@ -27,7 +27,8 @@ namespace Taniere.Interface
             if (e.Cible.StartsWith("dossier:")) { AllerDans(e.Cible.Substring(8)); return; }
             Actualiser();
             var deja = Memoire.Trouver(e, ouverts);
-            if (deja != null) { Reprendre(deja, e); return; }
+            // Un lanceur resté ouvert depuis la dernière fois : c'est une nouvelle partie, à préparer comme la première.
+            if (deja != null && (Memoire.EnCours(e, ouverts) != null || Partie.Attend(e))) { Reprendre(deja, e); return; }
             if (EnRoute(e.Cible, e.Nom)) return;
             if (e.EstJeu && Reglages.ArreterAvantJeu.Count > 0 && !Ordinateur.Exemple)
             {
@@ -60,7 +61,7 @@ namespace Taniere.Interface
         {
             var conseil = e.MemoireConseillee > 0 ? e.MemoireConseillee : 1.5;
             var libre = Memoire.EnGo(total - utilise);
-            if (e.EstJeu && Reglages.VerifierAvantJeu && libre < conseil && ouverts.Count > 0) FaireDeLaPlace(e, libre);
+            if (e.EstJeu && Reglages.VerifierAvantJeu && libre < conseil && AFermer(e).Any()) FaireDeLaPlace(e, libre);
             else Lancer(e);
         }
 
@@ -69,12 +70,13 @@ namespace Taniere.Interface
             try
             {
                 var a = Guetter(e);
-                if (!e.EstJeu && Partie.Reprendre(e)) { Accompagner(a, "Ouverture de " + e.Nom); return; }
+                if (!e.EstJeu && Partie.Reprendre(e)) { Accompagner(a, "Ouverture " + Programmes.De(e.Nom)); return; }
                 var avant = e.EstWeb ? DejaLa() : null;
-                Logiciels.Lancer(e);
+                if (e.EstJeu && Memoire.Trouver(e, ouverts) is LogicielOuvert lanceur) Ordinateur.Afficher(lanceur);
+                else Logiciels.Lancer(e);
                 lances[e.Cible] = DateTime.Now;
                 if (e.EstJeu) Partie.Commencer(e, ouverts);
-                Accompagner(a, e.ParWindows ? e.Nom + " passe par Windows. Tanière revient à la fin du jeu." : "Ouverture de " + e.Nom, e);
+                Accompagner(a, e.ParWindows ? e.Nom + " passe par Windows. Tanière revient à la fin du jeu." : "Ouverture " + Programmes.De(e.Nom), e);
                 if (e.EstWeb && e.Processus.Count == 0) SuivreFenetre(e.Cible, avant);
             }
             catch (Exception x) when (x is System.ComponentModel.Win32Exception || x is System.IO.IOException || x is InvalidOperationException)
@@ -111,32 +113,33 @@ namespace Taniere.Interface
             arrivee = a;
             Natif.CederLaPlace();
             var page = PageActuelle;
-            var aLaisser = e != null && e.ParWindows;
+            bool jeu = e != null && e.EstJeu, aLaisser = e != null && e.ParWindows;
             IntPtr vue = IntPtr.Zero, imposee = new IntPtr(-1);
-            var montre = Stopwatch.StartNew();
+            Stopwatch montre = Stopwatch.StartNew(), presence = new Stopwatch();
             bool Avant(double secondes) => montre.Elapsed < TimeSpan.FromSeconds(secondes);
             // Un jeu peut venir bien après son lanceur, le temps d'une mise à jour.
-            while (Avant(90) || Avant(900) && e != null && Partie.Attend(e))
+            while (Avant(90) || Avant(900) && Partie.Suit(e))
             {
                 await Task.Delay(Avant(90) ? 400 : 1500);
                 if (a != arrivee) return;
                 var devant = Natif.GetForegroundWindow();
                 var ici = devant == Poignee;
-                if (!ici)
-                {
-                    a.Vue = true;
-                    if (devant != imposee) vue = devant;
-                    if (devant != imposee && !aLaisser) continue; // la personne a quelque chose sous les yeux
-                }
-                // Revenue dans Tanière d'elle-même, ou partie finie : on ne lui remet rien devant.
-                else if (vue != IntPtr.Zero && (Natif.IsWindowVisible(vue) || e != null && e.EstJeu && !Partie.Attend(e))) return;
+                var nouvelle = !ici && a.PremiereFois(devant);
+                if (!ici) { a.Vue = true; vue = devant; }
                 else if (!a.Vue && Avant(30) && annonce.Text == message && finAnnonce.IsEnabled) { finAnnonce.Stop(); finAnnonce.Start(); }
+
+                // Fini quand la personne s'en sert depuis un moment, ou revient d'elle-même dans Tanière. D'un jeu, voir son lanceur ne suffit pas.
+                if (!(jeu ? a.EstLa(Natif.IsWindowVisible) : vue != IntPtr.Zero && Natif.IsWindowVisible(vue))) presence.Reset();
+                else if (ici || presence.Elapsed > TimeSpan.FromMinutes(1)) return;
+                else presence.Start();
+                if (ici && jeu && !Partie.Suit(e)) return; // la partie est déjà terminée
+                // Autre chose est devant : on ne le dérange pas. On regarde seulement, à chaque nouvelle fenêtre, si c'est elle qu'on attend.
+                if (!ici && !nouvelle && !aLaisser && devant != imposee) continue;
 
                 var siennes = a.Siennes(Ordinateur.Fenetres().Where(f => !Natif.IsIconic(f.Poignee)), Ordinateur.Processus);
                 var estLa = siennes.Any(f => f.Poignee == devant);
                 var attend = ici && Patiente && PageActuelle == page;
-                if (estLa) a.PremiereFois(devant);
-                else if ((attend || devant == imposee) && siennes.FirstOrDefault(f => a.PremiereFois(f.Poignee)) is FenetreVue cachee)
+                if (!estLa && (attend || devant == imposee) && siennes.FirstOrDefault(f => a.PremiereFois(f.Poignee)) is FenetreVue cachee)
                 {
                     Natif.PasserDevant(cachee.Poignee);
                     continue;
@@ -222,11 +225,18 @@ namespace Taniere.Interface
 
         private async void Arreter(string famille, string nom)
         {
-            Annoncer("Arrêt de " + nom + "…");
+            Annoncer("Arrêt " + Programmes.De(nom) + "…");
             var p = Ordinateur.Exemple ? null : await Task.Run(() => ArrierePlan.Trouver(famille));
             var r = p == null ? ArrierePlan.Resultat.Arrete : p.Sorte != Sorte.Libre ? ArrierePlan.Resultat.Rate : await ArrierePlan.Arreter(p);
             Annoncer(r == ArrierePlan.Resultat.Arrete ? nom + " est arrêté" : r == ArrierePlan.Resultat.Refuse ? nom + " a un travail en cours : il préfère rester" : "Windows ne permet pas d’arrêter " + nom);
             Redessiner();
+        }
+
+        /// <summary>Ce qui peut être fermé avant ce jeu : ni son lanceur, ni un navigateur qui ne fait que porter Claude ou Mails.</summary>
+        private IEnumerable<LogicielOuvert> AFermer(Entree avant)
+        {
+            var lanceur = avant == null ? null : Memoire.Trouver(avant, ouverts);
+            return ouverts.Where(o => o.Fenetres.Count > 0 && o != lanceur);
         }
 
         /// <summary>Propose de fermer des logiciels. Rien n'est coché d'avance : c'est la personne qui choisit.</summary>
@@ -234,9 +244,8 @@ namespace Taniere.Interface
         {
             var choix = new List<KeyValuePair<CheckBox, LogicielOuvert>>();
             var liste = new StackPanel();
-            foreach (var o in ouverts)
+            foreach (var o in AFermer(puis))
             {
-                if (o.Fenetres.Count == 0) continue; // un navigateur qui ne fait que porter Claude ou Mails
                 var c = CaseACocher(o.Nom, o.Dans.Length > 0 ? "dans " + o.Dans : Memoire.Taille(o.Octets), false);
                 choix.Add(new KeyValuePair<CheckBox, LogicielOuvert>(c, o));
                 liste.Children.Add(c);

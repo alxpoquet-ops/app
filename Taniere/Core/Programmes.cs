@@ -55,6 +55,9 @@ namespace Taniere.Core
         public static string SansAdresse(string titre) =>
             titre.Length > 3 && titre[1] == ':' && titre[2] == '\\' && !titre.EndsWith("\\") ? titre.Substring(titre.LastIndexOf('\\') + 1) : titre;
 
+        /// <summary>Le nom précédé de « de », ou de « d’ » devant une voyelle : « de Dofus », « d’Internet ».</summary>
+        public static string De(string nom) => (Catalogue.Simplifier(nom) is var s && s.Length > 0 && "aeiou".IndexOf(s[0]) >= 0 ? "d’" : "de ") + nom;
+
         private static bool MotEntier(string s, string m)
         {
             var i = s.IndexOf(" " + m, StringComparison.Ordinal);

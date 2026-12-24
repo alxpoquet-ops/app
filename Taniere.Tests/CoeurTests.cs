@@ -301,6 +301,11 @@ public class CoeurTests
         Assert.False(Memoire.EnJeu(m.Single(e => e.Nom == "Minecraft"), new LogicielOuvert[0]));
         Assert.True(Memoire.EstLanceur(m.Single(e => e.Nom == "Steam")));
         Assert.False(Memoire.EstLanceur(m.Single(e => e.Nom == "Dofus")));
+        // Le lanceur de Minecraft est resté ouvert : le bouton dit encore « Jouer ». Pour celui de Steam, Steam est bien ouvert.
+        Assert.Null(Memoire.EnCours(m.Single(e => e.Nom == "Minecraft"), new[] { O("minecraftlauncher", 1) }));
+        Assert.Equal("javaw", Memoire.EnCours(m.Single(e => e.Nom == "Minecraft"), new[] { O("minecraftlauncher", 1), O("javaw", 1) }).Processus);
+        Assert.NotNull(Memoire.EnCours(m.Single(e => e.Nom == "Steam"), new[] { O("steam", 1) }));
+        Assert.NotNull(Memoire.EnCours(new Entree { Nom = "Ma boutique", Cible = @"fichier:C:\Jeux\upc.exe" }, new[] { O("upc", 1) }));
         Assert.Equal("steam", Memoire.LanceurDe(new Entree { Cible = "steam:10" }));
         Assert.Equal("riot client", Memoire.LanceurDe(Catalogue.Composer(new[] { A("League of Legends") })[0]));
         Assert.Null(Memoire.LanceurDe(m.Single(e => e.Nom == "Dofus")));
@@ -524,6 +529,36 @@ public class CoeurTests
     }
 
     [Fact]
+    public void Voir_le_lanceur_n_est_pas_encore_voir_le_jeu()
+    {
+        var ouvertes = new HashSet<int> { 6, 7, 8 };
+        bool Ouverte(IntPtr h) => ouvertes.Contains(h.ToInt32());
+        FenetreVue lanceur = Vitre(6, 80, "Ankama Launcher"), image = Vitre(7, 81, "Dofus"), jeu = Vitre(8, 81, "Dofus");
+        var nes = new[] { Ne(80, "Ankama Launcher.exe", Moi, 1001), Ne(81, "Dofus.exe", 80, 1300) };
+        var a = new Arrivee(new Entree { Nom = "Dofus", EstJeu = true, Cible = "app:ankama", Processus = { "dofus", "ankama launcher" } }, null, new FenetreVue[0], Moi, 1000);
+
+        a.PremiereFois(lanceur.Poignee);
+        Assert.Equal(new[] { 6 }, Siennes(a, new[] { lanceur }, nes));
+        Assert.True(a.Vue);
+        Assert.False(a.EstLa(Ouverte));                       // la personne range le lanceur : on attend toujours le jeu
+        Assert.Equal(new[] { 7 }, Siennes(a, new[] { image }, nes));
+        Assert.False(a.EstLa(Ouverte));                       // le jeu est là, mais caché derrière Tanière
+        a.PremiereFois(image.Poignee);
+        Assert.True(a.EstLa(Ouverte));
+        ouvertes.Remove(7);                                   // ce n'était que son image de démarrage
+        Assert.False(a.EstLa(Ouverte));
+        a.PremiereFois(jeu.Poignee);                          // passé devant avant d'avoir été reconnu
+        Assert.Equal(new[] { 8 }, Siennes(a, new[] { jeu }, nes));
+        Assert.True(a.EstLa(Ouverte));
+
+        // Pour le bouton du lanceur lui-même, c'est bien lui qu'on attend.
+        var steam = new Arrivee(new Entree { Nom = "Steam", EstJeu = true, Cible = "app:steam", Processus = { "steam" } }, null, new FenetreVue[0], Moi, 1000);
+        Siennes(steam, new[] { Vitre(6, 20, "Steam") });
+        steam.PremiereFois(new IntPtr(6));
+        Assert.True(steam.EstLa(Ouverte));
+    }
+
+    [Fact]
     public void Une_appli_du_Store_et_un_document_passent_par_Windows()
     {
         var calculatrice = Ne(90, "CalculatorApp.exe", 3, 1100);
@@ -573,6 +608,10 @@ public class CoeurTests
     [InlineData("explorer", @"C:\Windows\explorer.exe", "Microsoft Corporation", Sorte.Windows)]
     public void Arriere_plan_ne_touche_ni_au_materiel_ni_a_la_securite(string famille, string chemin, string societe, Sorte attendu) =>
         Assert.Equal(attendu, Programmes.Classer(famille, chemin, societe, @"C:\Windows"));
+
+    [Theory]
+    [InlineData("Dofus", "de Dofus")] [InlineData("Internet", "d’Internet")] [InlineData("Élan", "d’Élan")] [InlineData("YouTube", "de YouTube")] [InlineData("7-Zip", "de 7-Zip")] [InlineData("", "de ")]
+    public void Un_nom_se_dit_bien_en_francais(string nom, string attendu) => Assert.Equal(attendu, Programmes.De(nom));
 
     [Theory]
     [InlineData(@"C:\Jeux\serveur\lance.exe", "lance.exe")] [InlineData("Dofus : le Temple", "Dofus : le Temple")] [InlineData(@"D:\", @"D:\")] [InlineData("", "")]

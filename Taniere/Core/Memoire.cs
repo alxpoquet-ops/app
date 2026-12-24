@@ -223,8 +223,15 @@ namespace Taniere.Core
             return o != null && !Lanceurs.Contains(o.Processus);
         }
 
+        /// <summary>Comme Trouver, sans se tromper de partie : si seul le lanceur d'un jeu est resté ouvert, le jeu est encore à lancer.</summary>
+        public static LogicielOuvert EnCours(Entree e, IEnumerable<LogicielOuvert> ouverts)
+        {
+            var o = Trouver(e, ouverts);
+            return o != null && EstLanceur(o) && !EstLanceur(e) ? null : o;
+        }
+
         /// <summary>Vrai pour un bouton comme Steam : il ouvre un lanceur, pas un jeu.</summary>
-        public static bool EstLanceur(Entree e) => e.Processus.Count > 0 && e.Processus.All(p => Lanceurs.Contains(Famille(p)));
+        public static bool EstLanceur(Entree e) => ProgrammesDe(e).Any() && ProgrammesDe(e).All(Lanceurs.Contains);
 
         public static bool EstLanceur(LogicielOuvert o) => Lanceurs.Contains(o.Processus);
 

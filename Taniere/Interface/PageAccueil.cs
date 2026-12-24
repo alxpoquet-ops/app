@@ -211,7 +211,7 @@ namespace Taniere.Interface
                 });
             }
 
-            var ouvert = e == null ? null : Memoire.Trouver(e, ouverts);
+            var ouvert = e == null ? null : Memoire.EnCours(e, ouverts);
             var titre = Texte(e == null ? "Ton premier jeu" : e.Nom, e != null && e.Nom.Length < 13 ? 88 : 56, Gras);
             titre.MaxWidth = 660;
             titre.HorizontalAlignment = HorizontalAlignment.Left;

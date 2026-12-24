@@ -51,7 +51,10 @@ namespace Taniere.Systeme
         public string NomsDeCote => string.Join(", ", deCote.Select(d => d.Nom));
 
         /// <summary>Vrai tant que ce jeu, lancé d'ici, n'a pas encore été vu ouvert.</summary>
-        public bool Attend(Entree jeu) => suivi != null && suivi.Jeu == jeu && !suivi.Commence;
+        public bool Attend(Entree jeu) => Suit(jeu) && !suivi.Commence;
+
+        /// <summary>Vrai du lancement de ce jeu jusqu'à la fin de la partie.</summary>
+        public bool Suit(Entree jeu) => suivi != null && suivi.Jeu == jeu;
 
         /// <summary>Ce jeu s'est fermé, et la personne se sert déjà d'autre chose.</summary>
         public bool Ailleurs(Entree jeu) => regard.Ailleurs(AutreDevant(jeu, Ordinateur.Ouverts()), Natif.GetForegroundWindow());

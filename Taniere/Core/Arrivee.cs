@@ -14,7 +14,7 @@ namespace Taniere.Core
         private readonly Entree bouton;
         private readonly string document;
         private readonly Dictionary<IntPtr, string> avant = new Dictionary<IntPtr, string>();
-        private readonly HashSet<IntPtr> montrees = new HashSet<IntPtr>();
+        private readonly HashSet<IntPtr> montrees = new HashSet<IntPtr>(), voulues = new HashSet<IntPtr>();
         private readonly HashSet<string> attendus = new HashSet<string>(), relais = new HashSet<string>();
         private readonly int taniere;
         private readonly long depart;
@@ -52,8 +52,14 @@ namespace Taniere.Core
             if (toutes.Any(f => !avant.ContainsKey(f.Poignee))) foreach (var p in processus()) parId[p.Id] = p;
             var r = toutes.Where(f => MontreLeDocument(f) || !avant.ContainsKey(f.Poignee) && parId.TryGetValue(f.Processus, out var p) && EstSienne(f, p, parId)).ToList();
             if (r.Count > 0) Vue = true;
+            // Le lanceur d'un jeu n'est pas encore le jeu.
+            bool SeulementSonLanceur(FenetreVue f) => bouton != null && !Memoire.EstLanceur(bouton) && parId.TryGetValue(f.Processus, out var p) && Memoire.EstUnLanceur(Memoire.Famille(p.Nom));
+            voulues.UnionWith(r.Where(f => !SeulementSonLanceur(f)).Select(f => f.Poignee));
             return r;
         }
+
+        /// <summary>Ce qu'on a demandé est passé sous les yeux, et s'y trouve encore : une image de démarrage qui se referme ne compte pas.</summary>
+        public bool EstLa(Func<IntPtr, bool> ouverte) => voulues.Any(h => montrees.Contains(h) && ouverte(h));
 
         /// <summary>Word ou un navigateur déjà ouvert montre le document dans une fenêtre qui était là : son titre change.</summary>
         private bool MontreLeDocument(FenetreVue f)

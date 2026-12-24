@@ -95,7 +95,7 @@ namespace Taniere.Interface
                 if (t.Length > 0)
                     foreach (var e in Recherche.Classer(Reglages.Entrees, x => x.Nom, t).Take(6))
                     {
-                        var b = Resultat(Dessin(e, 30, 2), e.Nom, Memoire.Trouver(e, ouverts) != null ? "Déjà ouvert" : e.EstJeu ? "Jouer" : "Ouvrir", () => Aller2(() => Ouvrir(e)));
+                        var b = Resultat(Dessin(e, 30, 2), e.Nom, Memoire.EnCours(e, ouverts) != null ? "Déjà ouvert" : e.EstJeu ? "Jouer" : "Ouvrir", () => Aller2(() => Ouvrir(e)));
                         b.Tag = e;
                         liste.Children.Add(b);
                     }

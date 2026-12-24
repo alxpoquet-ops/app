@@ -214,7 +214,7 @@ namespace Taniere.Interface
             {
                 Logiciels.Demarrer(f.Chemin, null, Path.GetDirectoryName(f.Chemin));
                 lances[f.Chemin] = DateTime.Now;
-                Accompagner(a, "Ouverture de " + f.NomCourt);
+                Accompagner(a, "Ouverture " + Programmes.De(f.NomCourt));
             }
             catch (Win32Exception) when (f.Genre != Genre.Programme && !f.EstDossier)
             {
