@@ -68,9 +68,11 @@ namespace Taniere.Interface
         protected virtual void Dessiner(DrawingContext d, Rect face) { }
 
         /// <summary>Un texte prêt à dessiner, coupé par « … » s'il ne tient pas.</summary>
-        protected FormattedText Ecrire(string t, double corps, FontWeight poids, Brush couleur, double largeur, int lignes = 1)
+        protected FormattedText Ecrire(string t, double corps, FontWeight poids, Brush couleur, double largeur, int lignes = 1) => EcrirePour(this, t, corps, poids, couleur, largeur, lignes);
+
+        internal static FormattedText EcrirePour(Visual qui, string t, double corps, FontWeight poids, Brush couleur, double largeur, int lignes = 1)
         {
-            var f = new FormattedText(t, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(Interface.Style.Police, FontStyles.Normal, poids, FontStretches.Normal), corps * Interface.Style.Echelle, couleur, null, TextFormattingMode.Ideal, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+            var f = new FormattedText(t, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(Interface.Style.Police, FontStyles.Normal, poids, FontStretches.Normal), corps * Interface.Style.Echelle, couleur, null, TextFormattingMode.Ideal, VisualTreeHelper.GetDpi(qui).PixelsPerDip);
             // Le plus souvent, tout tient sur une ligne : sans coupure ni hauteur imposée, Windows la compose bien plus vite.
             if (f.Width <= largeur) return f;
             f.MaxTextWidth = Math.Max(1, largeur);

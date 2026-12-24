@@ -89,11 +89,12 @@ function Volet {
 }
 function Attendre-Devant { Attendre 'Tanière devant' { Ecarter; Reduire-Intrus; (Devant) -like '*Tanière*' } | Out-Null }
 # La machine Windows 11 ouvre d'elle-même une fenêtre « wsl » par-dessus tout, n'importe quand : on la réduit et on rend la place.
-function Reduire-Intrus {
+function Reduire-Intrus([switch]$Laisser) {
   $h = [Essai.Win]::GetForegroundWindow()
   if ((Titre $h) -notlike '*wsl.exe*') { return }
   '      Fenêtre « wsl » de la machine réduite' | Out-Host
   [Essai.Win]::ShowWindowAsync($h, 6) | Out-Null; Start-Sleep -Milliseconds 300
+  if ($Laisser) { return } # on attend un autre logiciel que Tanière : Windows remet devant celui qu'elle cachait
   $t = @(Taniere); if ($t.Count) { [Essai.Win]::SetForegroundWindow($t[0].MainWindowHandle) | Out-Null; Start-Sleep -Milliseconds 200 }
 }
 # Ouvrir Tanière une seconde fois ramène la première à son accueil.

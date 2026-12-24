@@ -117,7 +117,7 @@ namespace Taniere.Interface
             var texte = aColler.Count > 1 ? aColler.Count + (aDeplacer ? " éléments à déplacer" : " éléments copiés") : "« " + Path.GetFileName(aColler[0].TrimEnd('\\')) + " » " + (aDeplacer ? "à déplacer" : "copié");
             var coller = BoutonTexte("Coller ici", true, () => Coller(ici), 56);
             coller.IsEnabled = !Special;
-            var bande = new Plaque { Child = Place(Colonnes("* a", Texte(texte + (Special ? ". Ouvre le dossier où le mettre." : ""), 18, Demi), Rangee(10, BoutonTexte("Annuler", false, () => { aColler = null; Dossiers.Oublier(); barreFichiers.Child = null; }, 56, true), coller)), 22, 10, 10, 10) };
+            var bande = new Plaque { Child = Place(Colonnes("* a", Texte(texte + (Special ? ". Ouvre le dossier où le mettre." : ""), 18, Demi), Rangee(10, BoutonTexte("Annuler", false, () => { aColler = null; Dossiers.Oublier(); barreFichiers.Child = null; Taire(); }, 56, true), coller)), 22, 10, 10, 10) };
             return Place(bande, 6, 12, place);
         }
 

@@ -23,6 +23,7 @@ namespace Taniere.Interface
         public async void Commencer()
         {
             if (!Reglages.JeuxCherches) await Composer();
+            Devancer();
             var retard = Installation.EnRetard;
             if (!retard && Reglages.Accueilli) { Conseiller(); return; }
             // Sur un PC lent, la personne a peut-être déjà commencé autre chose : la question attend son tour.

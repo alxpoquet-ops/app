@@ -50,6 +50,7 @@ namespace Taniere.Interface
             this.fichier = fichier;
             Reglages = reglages;
             Partie = new Partie(reglages, Enregistrer, Annoncer);
+            Partie.Quittee += ApresLeJeu;
             Partie.Finie += ApresLeJeu;
             Partie.PasOuvert += JeuPasOuvert;
             manette = new Manette(Toucher);
@@ -499,8 +500,5 @@ namespace Taniere.Interface
             }
             if (s != null) montrer(s);
         }
-
-        private static void RemplirIcone(Image i, string cible, string programme, int taille) =>
-            Remplir(taille + cible + programme, () => Logiciels.Icone(cible, programme, taille), s => i.Source = s);
     }
 }

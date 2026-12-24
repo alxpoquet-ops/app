@@ -1,8 +1,16 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
 namespace Taniere.Core
 {
     /// <summary>Le conseil le plus utile pour ce PC, et un seul. On ne pousse pas à la dépense quand ce n'est pas nécessaire.</summary>
     public static class Conseils
     {
+        /// <summary>Les cartes Intel, AMD et NVIDIA branchées dans le PC. Les écrans virtuels et les adaptateurs USB ne comptent pas.</summary>
+        public static int CartesReelles(IEnumerable<string> identifiants) =>
+            identifiants.Count(i => i != null && new[] { "VEN_8086", "VEN_1002", "VEN_10DE" }.Any(v => i.StartsWith(@"PCI\" + v, StringComparison.OrdinalIgnoreCase)));
+
         public static string Pour(int memoireGo, int barrettes, int places, bool disqueAPlateau, double disqueLibreGo)
         {
             if (disqueAPlateau) return "Ton disque est un ancien modèle à plateau. Le remplacer par un SSD est ce qui accélérera le plus ce PC.";

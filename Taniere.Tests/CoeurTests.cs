@@ -425,8 +425,18 @@ public class CoeurTests
         Assert.False(s.Commence);
         Assert.False(s.Fini(true, false, false, t.AddMinutes(21)));
         Assert.True(s.Commence);
+        Assert.False(s.Quitte(t.AddMinutes(21).AddSeconds(5)));
         Assert.False(s.Fini(false, true, false, t.AddMinutes(21).AddSeconds(20)));
+        Assert.True(s.Quitte(t.AddMinutes(21).AddSeconds(20)));       // parti, mais peut-être pas pour de bon
         Assert.True(s.Fini(false, true, false, t.AddMinutes(22)));    // le jeu est fermé, le lanceur reste
+    }
+
+    [Fact]
+    public void Un_ecran_virtuel_n_est_pas_une_carte_graphique()
+    {
+        Assert.Equal(2, Conseils.CartesReelles(new[] { @"PCI\VEN_8086&DEV_3E9B&SUBSYS_1", @"PCI\VEN_10DE&DEV_1C8D&SUBSYS_2", @"ROOT\DISPLAY\0000", @"USB\VID_17E9&PID_4323", null }));
+        Assert.Equal(1, Conseils.CartesReelles(new[] { @"pci\ven_1002&dev_1638" }));
+        Assert.Equal(0, Conseils.CartesReelles(new[] { @"VMBUS\{DA0A7802-E377-4AAC-8E77-0558EB1073F8}" }));
     }
 
     [Fact]

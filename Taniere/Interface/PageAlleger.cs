@@ -21,7 +21,7 @@ namespace Taniere.Interface
         private string segmentAlleger = AuDemarrage;
         private double hauteurAlleger;
         private List<ArrierePlan.Programme> derriere;
-        private bool lectureDerriere;
+        private bool lectureDerriere, deuxCartes;
 
         public void MontrerAlleger(string segment)
         {
@@ -129,7 +129,11 @@ namespace Taniere.Interface
             if (lectureDerriere) return;
             lectureDerriere = true;
             var avecFenetre = ouverts.Select(o => o.Processus).ToList();
-            try { derriere = await Task.Run(() => ArrierePlan.Lister(avecFenetre)); }
+            try
+            {
+                derriere = await Task.Run(() => ArrierePlan.Lister(avecFenetre));
+                if (segmentAlleger == AvantUnJeu) deuxCartes = await CarteGraphique.AuChoix();
+            }
             finally { lectureDerriere = false; }
             if (PageActuelle == "Alléger" && (segmentAlleger == EnCeMoment || segmentAlleger == AvantUnJeu)) DessinerPage();
         }
@@ -199,10 +203,19 @@ namespace Taniere.Interface
             if (noms.Count == 0) gauche.Children.Add(Place(Paragraphe(derriere == null ? "Je regarde ce qui tourne…" : "Rien d’autre ne tourne en ce moment. Ouvre tes logiciels habituels, puis reviens ici.", 18), 4, 4));
 
             Button Choix(string t, string d, bool actif, Action changer) => Interrupteur(t, d, actif, () => { changer(); Enregistrer(); DessinerPage(); });
-            return DeuxColonnes(gauche, Titree("Pendant le jeu",
+            var droite = new List<FrameworkElement>
+            {
                 Choix("Tout rouvrir après le jeu", "Ce qui a été fermé revient tout seul", Reglages.RouvrirApres, () => Reglages.RouvrirApres = !Reglages.RouvrirApres),
                 Choix("Vérifier la mémoire avant", "Propose de fermer, ne ferme rien seule", Reglages.VerifierAvantJeu, () => Reglages.VerifierAvantJeu = !Reglages.VerifierAvantJeu),
-                Choix("Couper le bureau Windows", "Rend 100 à 300 Mo, revient après", Reglages.CouperBureau, () => Reglages.CouperBureau = !Reglages.CouperBureau)));
+                Choix("Couper le bureau Windows", "Rend 100 à 300 Mo, revient après", Reglages.CouperBureau, () => Reglages.CouperBureau = !Reglages.CouperBureau)
+            };
+            if (deuxCartes)
+                droite.Add(Choix("Carte graphique puissante", "Pour chaque jeu, dès la deuxième partie", Reglages.CartePuissante, () =>
+                {
+                    Reglages.CartePuissante = !Reglages.CartePuissante;
+                    if (!Reglages.CartePuissante) Tenter("Carte graphique", () => CarteGraphique.Rendre(Reglages));
+                }));
+            return DeuxColonnes(gauche, Titree("Pendant le jeu", droite.ToArray()));
         }
 
         // ---- Ménage

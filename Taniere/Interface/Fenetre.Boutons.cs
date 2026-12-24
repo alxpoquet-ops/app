@@ -28,10 +28,10 @@ namespace Taniere.Interface
             return Place(b, 4, 4, 12, 4);
         }
 
-        private static FrameworkElement DessinDe(AppInstallee a)
+        private FrameworkElement DessinDe(AppInstallee a)
         {
-            var i = new Image { Width = 32, Height = 32 };
-            RemplirIcone(i, a.Cible, a.Programme, 32);
+            var i = new PetiteIcone(a, EntreeDe(a), 34);
+            Remplir("32" + a.Cible + a.Programme, () => Logiciels.Icone(a.Cible, a.Programme, 32), i.Montrer);
             return i;
         }
 

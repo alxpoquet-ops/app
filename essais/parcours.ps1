@@ -68,7 +68,7 @@ Etape 'Ouvert et fermer' {
 }
 Etape 'Un outil web' {
   Cliquer 'Claude'
-  Attendre 'la fenêtre de Claude' { (Devant) -like '*Claude*' } 60 | Out-Null
+  Attendre 'la fenêtre de Claude' { Reduire-Intrus -Laisser; (Devant) -like '*Claude*' } 60 | Out-Null
   $h = [Essai.Win]::GetForegroundWindow()
   Attendre 'le plein écran' { [Essai.Win]::IsZoomed($h) } | Out-Null
   Start-Sleep 2
@@ -129,7 +129,7 @@ Etape 'Passer par Windows' {
   Start-Sleep 12
   (Get-Process jeu-essai).CloseMainWindow() | Out-Null
   $fin = Get-Date
-  Attendre 'Tanière qui revient' { Reduire-Intrus; -not [Essai.Win]::IsIconic($t) } 90 | Out-Null
+  Attendre 'Tanière qui revient' { Reduire-Intrus -Laisser; -not [Essai.Win]::IsIconic($t) } 90 | Out-Null
   "      Revenue $([int]((Get-Date) - $fin).TotalSeconds) s après la fin du jeu"
   Start-Sleep 1
   Photo 'revenue'
@@ -210,7 +210,7 @@ Etape 'Dossier partagé' {
   Start-Sleep 1
   Photo 'grenier'
   Cliquer 'bonjour.txt' -Double
-  Attendre 'le Bloc-notes' { (Devant) -like '*bonjour*' } 60 | Out-Null
+  Attendre 'le Bloc-notes' { Reduire-Intrus -Laisser; (Devant) -like '*bonjour*' } 60 | Out-Null
   Start-Sleep 1
   Photo 'bloc-notes'
   Get-Process notepad | Stop-Process

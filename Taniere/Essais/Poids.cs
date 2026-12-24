@@ -106,7 +106,7 @@ namespace Taniere.Essais
 
         /// <summary>
         /// Combien de temps la personne attend quand elle change de page ou choisit un jeu : la première fois, puis les suivantes.
-        /// Une page qui met plus de 25 ms à revenir est détaillée : la construire, la mettre en place, l'afficher.
+        /// Une page qui met plus de 25 ms à revenir, ou plus de 100 la première fois, est détaillée : la construire, la mettre en place, l'afficher.
         /// </summary>
         private static void Chronometrer(Fenetre f, StringBuilder texte, Action laisserFaire)
         {
@@ -129,7 +129,7 @@ namespace Taniere.Essais
                 var suite = tout.Skip(1).OrderBy(x => x[0]).ToList();
                 var milieu = suite[suite.Count / 2];
                 l.Add(quoi + " " + milieu[0].ToString(format) + " ms (la première fois " + tout[0][0].ToString("0") + ")");
-                if (milieu[0] > 25) details.Add("  " + quoi + " en détail : " + string.Join(" ; ", tout.Select(x => string.Join(" + ", x.Skip(1).Select(y => y.ToString("0"))))));
+                if (milieu[0] > 25 || tout[0][0] > 100) details.Add("  " + quoi + " en détail : " + string.Join(" ; ", tout.Select(x => string.Join(" + ", x.Skip(1).Select(y => y.ToString("0"))))));
             }
             foreach (var p in new[] { "Applis", "Ouvert", "Fichiers", "Alléger", "Réglages", "Accueil" }) Temps(p, 12, i => f.Aller(p));
             var jeux = f.Reglages.Entrees.Where(e => e.EstJeu).ToList();

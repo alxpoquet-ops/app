@@ -33,6 +33,13 @@ namespace Taniere.Systeme
             }
         }
 
+        /// <summary>Vrai quand la personne regarde une fenêtre de ce programme.</summary>
+        public static bool EstDevant(string famille)
+        {
+            var h = Natif.GetForegroundWindow();
+            return famille != null && Ouverts().Any(o => o.Processus == famille && o.Fenetres.Any(f => f.Poignee == h));
+        }
+
         // Lu et complété aussi bien par l'écran que par les recherches faites derrière.
         private static readonly ConcurrentDictionary<string, string> Noms = new ConcurrentDictionary<string, string>(new Dictionary<string, string>
         {

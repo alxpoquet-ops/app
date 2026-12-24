@@ -94,7 +94,10 @@ namespace Taniere.Systeme
     internal static class Allumage
     {
         private const string Cle = @"Software\Microsoft\Windows\CurrentVersion\Run", Accord = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run", Nom = "Taniere";
-        private const string Quoi = "Tanière s’ouvre à l’allumage";
+        private const string Quoi = "Tanière s’ouvre à l’allumage", SansAttendre = "Windows n’attend plus pour ouvrir ce qui démarre avec lui";
+        // Windows retarde de plusieurs secondes tout ce qui s'ouvre à l'allumage, et attend d'abord d'être au repos.
+        private const string Attente = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize";
+        private static readonly string[] Attentes = { "StartupDelayInMSec", "WaitForIdleState" };
         private static string Attendu => "s:\"" + Installation.Exe + "\"";
 
         public static bool Actif
@@ -105,6 +108,9 @@ namespace Taniere.Systeme
                 // Une ancienne version a pu laisser son adresse : ce n'est pas un réglage de Windows à remettre un jour.
                 if (Registre.Lire(Cle, Nom) != null && !string.Equals(Registre.Lire(Cle, Nom), Attendu, StringComparison.OrdinalIgnoreCase)) Registre.Effacer(Cle, Nom);
                 Registre.Ecrire(Quoi, Cle, Nom, value ? Attendu : null);
+                foreach (var a in Attentes)
+                    if (value) Registre.Ecrire(SansAttendre, Attente, a, "d:0");
+                    else Registre.Remettre(Attente, a);
                 // Si on l'avait coupée dans le Gestionnaire des tâches, Windows garde un refus à part.
                 if (value && !Autorise) Registre.Effacer(Accord, Nom);
             }

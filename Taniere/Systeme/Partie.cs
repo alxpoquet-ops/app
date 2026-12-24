@@ -29,9 +29,12 @@ namespace Taniere.Systeme
         private SuiviJeu suivi;
         private List<LogicielOuvert> avant = new List<LogicielOuvert>();
         private string pressenti;
-        private bool aEcrire, bureauEssaye, absenceDite;
+        private bool aEcrire, bureauEssaye, absenceDite, departDit;
+        private readonly HashSet<string> cartes = new HashSet<string>();
 
-        /// <summary>Le jeu lancé d'ici est terminé.</summary>
+        /// <summary>La personne vient de quitter le jeu lancé d'ici.</summary>
+        public event Action<Entree> Quittee;
+        /// <summary>Le jeu lancé d'ici est terminé : il ne s'est pas relancé tout seul.</summary>
         public event Action<Entree> Finie;
         /// <summary>Le jeu lancé d'ici ne s'est pas ouvert.</summary>
         public event Action<Entree> PasOuvert;
@@ -111,7 +114,7 @@ namespace Taniere.Systeme
             suivi = new SuiviJeu(jeu, DateTime.Now);
             avant = ouverts;
             pressenti = null;
-            bureauEssaye = absenceDite = false;
+            bureauEssaye = absenceDite = departDit = false;
         }
 
         /// <summary>À appeler toutes les dix secondes. « revenu » : la personne regarde Tanière.</summary>
@@ -133,6 +136,13 @@ namespace Taniere.Systeme
                 var ouvert = EnJeu(jeu) || (Memoire.EstLanceur(jeu) && Memoire.Trouver(jeu, ouverts) != null);
                 var lanceur = ouverts.Any(Memoire.EstLanceur);
                 if (suivi.Fini(ouvert, lanceur, revenu, maintenant)) { Terminer(); return; }
+                if (ouvert) departDit = false;
+                else if (!departDit && suivi.Quitte(maintenant))
+                {
+                    departDit = true;
+                    Quittee?.Invoke(jeu);
+                }
+                if (ouvert && reglages.CartePuissante) await PrendreLaBonneCarte(jeu, ouverts);
                 if (!installe && suivi.Commence)
                 {
                     if (Puissance.Monter(reglages)) enregistrer();
@@ -151,6 +161,18 @@ namespace Taniere.Systeme
                 }
             }
             if (aEcrire && maintenant - ecrit > TimeSpan.FromMinutes(5)) Ecrire();
+        }
+
+        /// <summary>Pour la prochaine partie : Windows ne regarde ce réglage qu'à l'ouverture du jeu.</summary>
+        private async Task PrendreLaBonneCarte(Entree jeu, List<LogicielOuvert> ouverts)
+        {
+            var programmes = new HashSet<string>(Memoire.ProgrammesDe(jeu));
+            var nouveaux = ouverts.Where(o => programmes.Contains(o.Processus) && !Memoire.EstLanceur(o)).SelectMany(o => o.Fenetres).Select(f => Ordinateur.Chemin(f.Processus))
+                .Where(c => c != null && c.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && cartes.Add(c)).ToList();
+            if (nouveaux.Count == 0 || !await CarteGraphique.AuChoix()) return;
+            foreach (var c in nouveaux)
+                try { CarteGraphique.Preferer(jeu.Nom, c); }
+                catch (Exception e) when (Registre.EstRefus(e)) { Journal.Noter("Carte graphique de " + jeu.Nom, e); }
         }
 
         /// <summary>Apprend le nom du programme d'un jeu encore inconnu, une fois vu deux fois de suite.</summary>

@@ -48,6 +48,9 @@ namespace Taniere.Systeme
             return f;
         }
 
+        /// <summary>Les cartes graphiques, telles que Windows les identifie : « PCI\VEN_10DE&amp;DEV_… » pour NVIDIA.</summary>
+        public static List<string> Cartes() => Demander(@"root\cimv2", "SELECT PNPDeviceID FROM Win32_VideoController", m => m["PNPDeviceID"] as string);
+
         private static List<T> Demander<T>(string ou, string quoi, Func<ManagementObject, T> lire)
         {
             var r = new List<T>();

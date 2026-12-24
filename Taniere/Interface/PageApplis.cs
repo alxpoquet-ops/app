@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -22,6 +23,15 @@ namespace Taniere.Interface
         private bool lectureApplis;
         private double hauteurApplis;
         private string segmentApplis = Toutes, filtreApplis = "";
+
+        /// <summary>L'accueil est là : la liste de la dernière fois se lit derrière. La page Applis et la recherche s'ouvriront d'un coup.</summary>
+        private async void Devancer()
+        {
+            await Task.Delay(1200);
+            if (applis != null) return;
+            var lues = await Task.Run(() => Logiciels.DejaLues());
+            applis = applis ?? lues;
+        }
 
         private async void LireApplis()
         {

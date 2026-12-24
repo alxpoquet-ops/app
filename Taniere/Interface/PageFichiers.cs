@@ -35,6 +35,7 @@ namespace Taniere.Interface
         private readonly HashSet<string> choix = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private int demande;
         private double hauteurFichiers, hauteurLieux;
+        private bool lieuNeuf;
         /// <summary>Le fichier à remettre sous les doigts après un retour en arrière.</summary>
         private string repereFichier;
         /// <summary>Le contenu du dossier et la barre du bas, refaits sans toucher au reste de la page.</summary>
@@ -78,6 +79,7 @@ namespace Taniere.Interface
         public void Entrer(Endroit e)
         {
             endroit = e;
+            lieuNeuf = true;
             tri = e.ParDate ? Tri.Date : Tri.Nom;
             Naviguer(e.Chemin);
         }
@@ -252,6 +254,7 @@ namespace Taniere.Interface
         {
             if (endroit == null) Relire();
             var lieux = new StackPanel();
+            Button choisi = null;
             void Lieu(Endroit e)
             {
                 var actif = endroit != null && (e.Chemin == endroit.Chemin || e == CePcEntier && endroit.Principal);
@@ -260,6 +263,7 @@ namespace Taniere.Interface
                 b.Height = 50;
                 b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
                 b.Padding = new Thickness(15, 0, 10, 0);
+                if (actif) choisi = b;
                 if (e.Ajoute) b.MouseRightButtonUp += (_, x) => { x.Handled = true; ModifierEndroit(e); };
                 if (e.Amovible) b.MouseRightButtonUp += (_, x) => { x.Handled = true; RetirerCle(e); };
                 lieux.Children.Add(Place(b, 4, 2, 6, 2));
@@ -282,6 +286,9 @@ namespace Taniere.Interface
             droite.Children.Add(barreFichiers);
             droite.Children.Add(zoneFichiers = new Border { Child = Contenu() });
             var colonne = new Plaque { Child = Place(Defilante(lieux, hauteurLieux, x => hauteurLieux = x), 4, 8, 2, 8), VerticalAlignment = VerticalAlignment.Top };
+            // Le dernier endroit dépasse souvent du bas : une fois choisi, il se montre en entier.
+            if (lieuNeuf) colonne.Loaded += (_, __) => choisi?.BringIntoView();
+            lieuNeuf = false;
             return Place(Colonnes(LargeurLieux + " 20 *", colonne, new Border(), droite), MargeFichiers, 98, 32, 16);
         }
 

@@ -195,7 +195,7 @@ namespace Taniere.Interface
                         : LargeBouton("Installer sur ce PC", "Dans le menu Démarrer et sur le bureau", Texte("Installer", 17, Demi, Doux), () => Installer(false), "Installer sur ce PC")));
 
             var liste = new StackPanel();
-            foreach (var c in Reglages.Changements)
+            foreach (var c in Reglages.Changements.GroupBy(c => c.Quoi).Select(g => g.First()))
                 liste.Children.Add(new Border
                 {
                     BorderBrush = Interface.Style.Ligne, BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(0, 9, 0, 9),

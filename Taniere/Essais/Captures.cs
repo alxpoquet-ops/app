@@ -175,10 +175,12 @@ namespace Taniere.Essais
             f.Show();
             const uint SansBouger = 0x2, SansPasserDevant = 0x4 | 0x10;
             SetWindowPos(new WindowInteropHelper(f).Handle, IntPtr.Zero, 0, 0, (int)taille.Width, (int)taille.Height, SansBouger | SansPasserDevant);
+            SetCursorPos(0, 700); // dans la marge de gauche, où elle ne survole aucun bouton
             f.UpdateLayout();
             if (f.ActualWidth != taille.Width || f.ActualHeight != taille.Height) throw new InvalidOperationException("Fenêtre de " + f.ActualWidth + " sur " + f.ActualHeight);
         }
 
+        [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
         [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr h, IntPtr apres, int x, int y, int l, int c, uint options);
 
         /// <summary>Windows limite une fenêtre à la taille de l'écran, souvent petit sur une machine d'essai. WPF lit ensuite cette limite et la garde.</summary>

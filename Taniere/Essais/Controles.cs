@@ -166,7 +166,12 @@ namespace Taniere.Essais
                     Exiger(Attendre(() => (p = Process.GetProcessesByName(programme).FirstOrDefault()) != null, 20), nom + " ne s’ouvre pas");
                     var ou = Path.ChangeExtension(p.MainModule.FileName, ".txt");
                     var trace = "";
-                    Exiger(Attendre(() => (trace = File.Exists(ou) ? File.ReadAllText(ou) : "").Length > 0, 20), "aucune trace de " + nom);
+                    bool Ecrite()
+                    {
+                        try { return (trace = File.Exists(ou) ? File.ReadAllText(ou) : "").Length > 0; }
+                        catch (IOException) { return false; } // le faux jeu est justement en train de l'écrire
+                    }
+                    Exiger(Attendre(Ecrite, 20), "aucune trace de " + nom);
                     p.Kill();
                     return trace.Trim();
                 }
@@ -320,6 +325,35 @@ namespace Taniere.Essais
                 Exiger(Registre.ToutRemettre(reglages).Count == 0, "refus");
                 ToutEstRemis();
                 return "coupés, puis remis comme avant";
+            });
+            Essai("La carte graphique des jeux", () =>
+            {
+                const string Cle = @"Software\Microsoft\DirectX\UserGpuPreferences", Neuf = @"C:\Essai\neuf.exe", Hdr = @"C:\Essai\hdr.exe", Choisi = @"C:\Essai\choisi.exe";
+                using (var k = Registry.CurrentUser.CreateSubKey(Cle)) { k.SetValue(Hdr, "AutoHDREnable=1;"); k.SetValue(Choisi, "GpuPreference=1;"); }
+                try
+                {
+                    foreach (var p in new[] { Neuf, Hdr, Choisi, Neuf }) CarteGraphique.Preferer("Essai", p);
+                    string Lu() => string.Join(" ", new[] { Neuf, Hdr, Choisi }.Select(p => Registre.Lire(Cle, p) ?? "rien"));
+                    Exiger(Lu() == "s:GpuPreference=2; s:AutoHDREnable=1;GpuPreference=2; s:GpuPreference=1;", Lu());
+                    Exiger(reglages.Changements.Count == 2, reglages.Changements.Count + " changements notés");
+                    CarteGraphique.Rendre(reglages);
+                    Exiger(Lu() == "rien s:AutoHDREnable=1; s:GpuPreference=1;", "après : " + Lu());
+                    ToutEstRemis();
+                }
+                finally { using (var k = Registry.CurrentUser.CreateSubKey(Cle)) foreach (var p in new[] { Neuf, Hdr, Choisi }) k.DeleteValue(p, false); }
+                return "notée, puis remise ; ici : " + string.Join(", ", CePC.Cartes()) + (CarteGraphique.AuChoix().Result ? ", deux cartes" : ", pas le choix");
+            });
+            Essai("L’attente de Windows à l’allumage", () =>
+            {
+                const string Cle = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize";
+                string Lu() => Registre.Lire(Cle, "StartupDelayInMSec") + "|" + Registre.Lire(Cle, "WaitForIdleState");
+                var avant = Lu();
+                Allumage.Actif = true;
+                Exiger(Lu() == "d:0|d:0" && Allumage.Actif, "allumé : " + Lu());
+                Allumage.Actif = false;
+                Exiger(Lu() == avant && !Allumage.Actif, "éteint : " + Lu() + " au lieu de " + avant);
+                ToutEstRemis();
+                return "enlevée, puis remise";
             });
             const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run", Accord = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run", Nom = "TaniereEssai";
             Essai("Couper un programme à l’allumage", () =>
@@ -606,6 +640,8 @@ namespace Taniere.Essais
                 {
                     // Sans haut-parleur ni écran réglable, ces boutons n'existent pas.
                     if (x.Montre == "Plus, Son" && Son.Lire() == null || x.Montre == "Plus, Lumière" && Lumiere.Lire() == null) continue;
+                    // Celui-ci n'apparaît qu'une fois Tanière installée : le parcours s'en sert pour de vrai.
+                    if (x.Montre == "Désinstaller Tanière" && !Installation.Faite) continue;
                     var trouve = false;
                     foreach (var g in Aide.GestesDe(x.Actions).Where(g => !g.Code.StartsWith("windows:") && !g.Code.StartsWith("faire:")))
                     {

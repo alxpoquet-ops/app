@@ -82,5 +82,31 @@ Etape 'Mettre à jour' {
   # La version d'avant ne connaissait ni Riot, ni Amazon, ni EA, ni Xbox : leurs jeux arrivent, et rien d'autre.
   Exiger ($venus -contains 'riot:essai:live' -and $venus -contains 'amazon:essai-1' -and -not ($venus -like 'web:*')) 'les jeux des nouvelles boutiques ne sont pas venus, ou bien plus que des jeux'
 }
+# Comme à l'allumage : le bureau de Windows repart de zéro, et ouvre lui-même ce qui est inscrit au démarrage.
+function Rallumer {
+  Arreter | Out-Null
+  $sessions = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\SessionInfo'
+  Get-ChildItem $sessions -ErrorAction SilentlyContinue | ForEach-Object { Remove-Item "$($_.PSPath)\StartupHasBeenRun" -Recurse -ErrorAction SilentlyContinue }
+  $debut = Get-Date
+  Get-Process explorer -ErrorAction SilentlyContinue | Stop-Process -Force
+  $bureau = Attendre 'le bureau de Windows' {
+    if (((Get-Date) - $debut).TotalSeconds -gt 15 -and -not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }
+    Get-Process explorer -ErrorAction SilentlyContinue | Where-Object StartTime -gt $debut | Select-Object -First 1
+  } 60
+  $t = Attendre 'Tanière, ouverte par Windows' { Get-Process Taniere -ErrorAction SilentlyContinue | Select-Object -First 1 } 120
+  [math]::Round(($t.StartTime - $bureau.StartTime).TotalSeconds, 1)
+}
+Etape 'À l''allumage' {
+  $attente = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize'
+  $noms = 'StartupDelayInMSec', 'WaitForIdleState'
+  Exiger (-not ($noms | Where-Object { (Get-ItemProperty $attente).$_ -ne 0 })) 'Windows attend encore avant d''ouvrir Tanière'
+  $vite = Rallumer
+  Attendre 'son accueil' { Element 'Claude' 'Button' } 60 | Out-Null
+  Start-Sleep 2
+  Photo 'allumage'
+  # La même chose avec l'attente habituelle de Windows, pour savoir ce qu'on y gagne.
+  $noms | ForEach-Object { Remove-ItemProperty $attente $_ }
+  "      Ouverte $vite s après le bureau de Windows, au lieu de $(Rallumer) s"
+}
 Arreter
 if ($script:rates) { exit 1 }

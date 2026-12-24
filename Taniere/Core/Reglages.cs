@@ -44,6 +44,8 @@ namespace Taniere.Core
         [DataMember] public bool Nuit { get; set; }
         /// <summary>Pendant un jeu, l'ordinateur branché tourne à pleine puissance.</summary>
         [DataMember] public bool PleinePuissance { get; set; }
+        /// <summary>Avec deux cartes graphiques, les jeux prennent la plus puissante.</summary>
+        [DataMember] public bool CartePuissante { get; set; }
         /// <summary>La puissance d'avant le jeu en cours, ou vide. Encore là au départ : le PC s'est éteint au milieu d'une partie.</summary>
         [DataMember] public string PuissanceAvant { get; set; }
         /// <summary>La bulle de l'assistant, en bas à droite.</summary>
@@ -67,7 +69,7 @@ namespace Taniere.Core
             Endroits = new List<Endroit>();
             Changements = new List<Changement>();
             ConseilsVus = new List<string>();
-            VerifierAvantJeu = PrevenirMemoire = CompterTemps = RouvrirApres = PleinePuissance = Assistant = AssistantEnLigne = true;
+            VerifierAvantJeu = PrevenirMemoire = CompterTemps = RouvrirApres = PleinePuissance = CartePuissante = Assistant = AssistantEnLigne = true;
             Appareil = PuissanceAvant = "";
             TailleTexte = 1;
         }
