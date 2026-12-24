@@ -2,13 +2,13 @@
 /**
  * Plugin Name: Tirelire
  * Description: L'appli privée des abonnements de la maison, sur /tirelire/. N'ajoute rien aux pages du site.
- * Version: 1.0.1
+ * Version: 1.1.0
  * Requires PHP: 8.1
  * Requires at least: 6.2
  */
 defined('ABSPATH') || exit;
 
-const TIRELIRE_VERSION = '1.0.1';
+const TIRELIRE_VERSION = '1.1.0';
 const TIRELIRE_CHEMIN = 'tirelire';
 
 foreach (['coffre', 'acces', 'contrats', 'banque', 'linky', 'alertes', 'api', 'page'] as $f) require_once __DIR__ . "/inc/$f.php";

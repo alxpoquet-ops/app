@@ -162,3 +162,4 @@ details summary{cursor:pointer;font-weight:700;color:var(--accent);min-height:44
 .reperes+.titre{margin-top:22px}
 section>.feuillet+*,section>.cats+*,section>p+.etapes,section>p+.vide,section>.conseils+.petit,section>.question+.petit,section>.boutons+.petit,.etapes+.lien{margin-top:14px}
 .histo+.axe+.petit,.histo.haut~.petit{margin-top:8px}
+section>.bouton+.petit{margin-top:12px}

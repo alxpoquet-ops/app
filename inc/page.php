@@ -2,17 +2,27 @@
 defined('ABSPATH') || exit;
 
 /* Sert l'appli sur /tirelire/, sans passer par le thème du site. */
+/* L'empreinte de la clé qui signe l'appli Android (dossier android/) : Android vérifie ici que l'appli et le site vont ensemble. */
+const TIRELIRE_ANDROID = ['fr.lesminismonstres.tirelire', '08:D3:10:CC:C2:57:88:D5:40:3C:AF:F6:1C:76:C5:BA:F5:2E:A8:3C:E6:D4:31:23:FD:20:D2:85:51:D7:CD:D7'];
+
 function tirelire_url(string $suite = ''): string { return home_url('/' . TIRELIRE_CHEMIN . '/' . $suite); }
 
 add_action('init', function () {
     $base = rtrim((string) wp_parse_url(home_url(), PHP_URL_PATH), '/') . '/' . TIRELIRE_CHEMIN;
     $chemin = (string) wp_parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+    if ($chemin === '/.well-known/assetlinks.json') {
+        status_header(200);
+        header('Content-Type: application/json');
+        header('Cache-Control: public, max-age=3600');
+        echo wp_json_encode([['relation' => ['delegate_permission/common.handle_all_urls'], 'target' => ['namespace' => 'android_app', 'package_name' => TIRELIRE_ANDROID[0], 'sha256_cert_fingerprints' => [TIRELIRE_ANDROID[1]]]]], JSON_UNESCAPED_SLASHES);
+        exit;
+    }
     if ($chemin === $base) { wp_safe_redirect(tirelire_url(), 301); exit; }
     if (str_starts_with($chemin, "$base/")) tirelire_page(substr($chemin, strlen($base) + 1));
 }, 1);
 
 function tirelire_page(string $f): never {
-    $types = ['' => 'text/html', 'appli.js' => 'text/javascript', 'plan.js' => 'text/javascript', 'appli.css' => 'text/css', 'manifeste.webmanifest' => 'application/manifest+json', 'police.woff2' => 'font/woff2', 'icone.svg' => 'image/svg+xml', 'icone-192.png' => 'image/png', 'icone-512.png' => 'image/png'];
+    $types = ['' => 'text/html', 'appli.js' => 'text/javascript', 'plan.js' => 'text/javascript', 'appli.css' => 'text/css', 'manifeste.webmanifest' => 'application/manifest+json', 'police.woff2' => 'font/woff2', 'icone.svg' => 'image/svg+xml', 'icone-192.png' => 'image/png', 'icone-512.png' => 'image/png', 'tirelire.apk' => 'application/vnd.android.package-archive'];
     header('X-Robots-Tag: noindex, nofollow');
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: no-referrer');
@@ -21,6 +31,7 @@ function tirelire_page(string $f): never {
         $chemin = dirname(__DIR__) . '/appli/' . ($f ?: 'index.html');
         header('Content-Type: ' . $types[$f] . (str_starts_with($types[$f], 'text/') ? '; charset=utf-8' : ''));
         header('Cache-Control: ' . ($f === '' ? 'no-store' : (isset($_GET['v']) ? 'public, max-age=31536000, immutable' : 'public, max-age=3600')));
+        if ($f === 'tirelire.apk') { header('Content-Disposition: attachment; filename="tirelire.apk"'); header('Content-Length: ' . filesize($chemin)); }
         status_header(200);
         echo $f === '' ? str_replace('{v}', TIRELIRE_VERSION, (string) file_get_contents($chemin)) : file_get_contents($chemin);
         exit;

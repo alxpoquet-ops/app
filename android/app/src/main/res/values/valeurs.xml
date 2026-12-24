@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nom">Tirelire</string>
+    <string name="asset_statements">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://www.les-minis-monstres.fr\"}}]</string>
+    <color name="rose">#FFE3EC</color>
+    <color name="rose_nuit">#3B2138</color>
+    <color name="carte">#FFFFFF</color>
+    <color name="carte_nuit">#29254A</color>
+    <color name="fond">#FFE3EC</color>
+    <style name="Tirelire" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/fond</item>
+        <item name="android:statusBarColor">@color/fond</item>
+        <item name="android:navigationBarColor">@color/fond</item>
+    </style>
+</resources>
