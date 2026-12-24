@@ -152,6 +152,7 @@ function tirelire_claude(string $route, array $d): array {
             $a = tirelire_date($d['jusqua'] ?? null) ?? '9999-12-31';
             $l = array_values(array_filter($l, fn($o) => $o['d'] >= $de && $o['d'] <= $a));
             $page = max(1, (int) ($d['page'] ?? 1));
+            if (!empty($d['court'])) return ['total' => count($l), 'lignes' => implode("\n", array_map(fn($o) => substr($o['d'], 2) . ' ' . $o['m'] . ' ' . preg_replace(['/ FACT (\d{6})/', '/\s+\d{6}\*+\d$/', '/\s+/'], ['', '', ' '], $o['l']), $l))];
             return ['total' => count($l), 'page' => $page, 'operations' => array_map(fn($o) => ['date' => $o['d'], 'montant' => $o['m'], 'libelle' => $o['l'], 'type' => $o['y']], array_slice($l, ($page - 1) * 300, 300))];
         case 'contrats': // ajoute, ou corrige celui qui a le même id
             return tirelire_changer('maison', function (&$m) use ($d, $id) {

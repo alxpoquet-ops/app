@@ -47,5 +47,20 @@ $ok($i['g1']['montant'] === 140.1 && $i['g2']['montant'] === 60.2 && $i['g1']['n
 $ok(!empty($i['z']['absent']), 'un contrat jamais prélevé est signalé');
 $ok(!array_filter($l, fn($x) => $x['nom'] === 'Netflix'), 'un abonnement déjà fini n’est pas ajouté');
 $ok(count(tirelire_fusionner($l, $flux, '2026-12-24')) === count($l), 'une seconde lecture ne crée pas de doublon');
+$mettre2 = fn($l, $m, $d) => ['c' => 'x', 'd' => $d, 'm' => $m, 'l' => $l, 't' => '', 'y' => 'autre'];
+$o2 = []; foreach (['2026-10-16', '2026-11-16', '2026-12-16'] as $d) { $o2[] = $mettre2('* COTISATION FORMULE CONFORT', -20.02, $d); $o2[] = $mettre2('*REMB COTIS FORMULE CONFORT', 9, $d); }
+foreach ([['2026-10-08', 45.96], ['2026-11-08', 78.86], ['2026-12-08', 74.83]] as [$d, $m]) $o2[] = ['c' => 'x', 'd' => $d, 'm' => -$m, 'l' => 'PRLV ALPIQ', 't' => '', 'y' => 'prelevement'];
+foreach (['2026-11-14', '2026-12-14'] as $d) $o2[] = ['c' => 'x', 'd' => $d, 'm' => -6.98, 'l' => 'PRLV SFR', 't' => '', 'y' => 'prelevement'];
+$f2 = tirelire_flux($o2, '2026-12-24');
+$l3 = [$c('f', 'Formule', 20.02, 'FORMULE CONFORT'), ['variable' => true, 'mensuel' => 130.0] + $c('e', 'Alpiq', 60, 'ALPIQ'), $c('s', 'SFR', 4.99, 'SFR')];
+for ($k = 0; $k < 2; $k++) $l3 = tirelire_fusionner($l3, $f2, '2026-12-24');
+$l4 = $l3; $l4[2]['statut'] = 'arrete';
+$ok(tirelire_fusionner($l4, $f2, '2026-12-24')[2]['statut'] === 'arrete', 'un abonnement rangé dans les arrêtés y reste');
+$f4 = tirelire_flux([...$o2, ['c' => 'x', 'd' => '2027-01-14', 'm' => -6.98, 'l' => 'PRLV SFR', 't' => '', 'y' => 'prelevement']], '2027-01-15');
+$ok(tirelire_fusionner($l4, $f4, '2027-01-15')[2]['statut'] === 'actif', 'mais il revient s’il est prélevé de nouveau');
+$i = array_column($l3, null, 'id');
+$ok(count($l3) === 3 && $i['f']['montant'] === 11.02, 'le remboursement mensuel est déduit');
+$ok($i['e']['mensuel'] === 130.0 && $i['e']['montant'] === 74.83, 'trois mois d’électricité n’effacent pas la moyenne de l’année');
+$ok(($i['s']['change']['avant'] ?? 0) === 4.99 && $i['s']['montant'] === 6.98, 'une hausse entre deux lectures reste signalée');
 echo $ko ? "\n$ko échec(s)\n" : "\ntout passe\n";
 exit($ko ? 1 : 0);

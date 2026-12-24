@@ -59,8 +59,19 @@ function tirelire_type(string $libelle, string $code = ''): string {
 
 function tirelire_jours(string $a, string $b): int { return (int) round((strtotime("$b 12:00 UTC") - strtotime("$a 12:00 UTC")) / DAY_IN_SECONDS); }
 
+/** « REMB COTIS FORMULE X » juste après « COTISATION FORMULE X » : on compte ce qui reste vraiment payé. */
+function tirelire_remboursements(array $ops): array {
+    $mots = fn($o) => array_filter(explode(' ', tirelire_normaliser($o['l'])), fn($m) => strlen($m) > 3 && !preg_match('/\d/', $m));
+    foreach ($ops as $r) {
+        if ($r['m'] <= 0 || !preg_match('/\bREMB/', tirelire_normaliser($r['l']))) continue;
+        foreach ($ops as $i => $o) if ($o['m'] < 0 && $o['c'] === $r['c'] && $r['m'] < -$o['m'] && abs(tirelire_jours($o['d'], $r['d'])) <= 3 && count(array_intersect($mots($o), $mots($r))) >= 2) { $ops[$i]['m'] = round($o['m'] + $r['m'], 2); break; }
+    }
+    return $ops;
+}
+
 /** Repère les paiements réguliers. $jour est la date jusqu'où le relevé est connu. */
 function tirelire_flux(array $ops, string $jour): array {
+    $ops = tirelire_remboursements($ops);
     $groupes = [];
     foreach ($ops as $o) {
         if ($o['m'] >= 0 || $o['y'] === 'hors') continue;
@@ -165,11 +176,19 @@ function tirelire_fusionner(array $contrats, array $flux, string $jour): array {
         }
         $pris[$choix] = true;
         $c = &$contrats[$choix];
+        // La banque ne remonte que quelques mois : une facture qui suit les saisons garde sa moyenne connue jusqu'à en avoir dix.
+        if ($f['variable'] && isset($c['mensuel']) && tirelire_jours($f['depuis'], $f['dernier']) < 270) $f['mensuel'] = $c['mensuel'];
+        // Un prix changé depuis la dernière lecture, même si le relevé seul ne le montre pas.
+        if (!$f['variable'] && !$f['change'] && isset($c['montant'])) {
+            if (abs($c['montant'] - $f['montant']) >= .5) $f['change'] = ['avant' => $c['montant'], 'apres' => $f['montant'], 'date' => $f['depuis']];
+            elseif (!empty($c['change']) && abs($c['change']['apres'] - $f['montant']) < .5) $f['change'] = $c['change'];
+        }
+        $range = $c['statut'] === 'arrete' && isset($c['dernier']) && $f['dernier'] <= $c['dernier']; // rangé par quelqu'un, et rien de prélevé depuis
         foreach (['montant', 'mensuel', 'periode', 'variable', 'jour', 'dernier', 'moyen', 'change', 'histo'] as $k) $c[$k] = $f[$k];
         $c['depuis'] = min($c['depuis'] ?? $f['depuis'], $f['depuis']);
         $c['source'] = 'banque';
         if (!in_array($f['cle'], $c['motifs'] ?? [], true)) $c['motifs'][] = $f['cle'];
-        if ($c['statut'] !== 'ignore' && $c['statut'] !== 'nouveau') $c['statut'] = $f['actif'] ? 'actif' : 'arrete';
+        if ($c['statut'] !== 'ignore' && $c['statut'] !== 'nouveau' && !$range) $c['statut'] = $f['actif'] ? 'actif' : 'arrete';
         elseif ($c['statut'] === 'nouveau' && !$f['actif']) $c['statut'] = 'arrete';
         unset($c['absent']);
         unset($c);
