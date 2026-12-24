@@ -22,7 +22,7 @@ add_action('init', function () {
 }, 1);
 
 function tirelire_page(string $f): never {
-    $types = ['' => 'text/html', 'appli.js' => 'text/javascript', 'plan.js' => 'text/javascript', 'appli.css' => 'text/css', 'manifeste.webmanifest' => 'application/manifest+json', 'police.woff2' => 'font/woff2', 'icone.svg' => 'image/svg+xml', 'icone-192.png' => 'image/png', 'icone-512.png' => 'image/png', 'tirelire.apk' => 'application/vnd.android.package-archive'];
+    $types = ['' => 'text/html', 'appli.js' => 'text/javascript', 'plan.js' => 'text/javascript', 'age.js' => 'text/javascript', 'appli.css' => 'text/css', 'manifeste.webmanifest' => 'application/manifest+json', 'police.woff2' => 'font/woff2', 'icone.svg' => 'image/svg+xml', 'icone-192.png' => 'image/png', 'icone-512.png' => 'image/png', 'tirelire.apk' => 'application/vnd.android.package-archive'];
     header('X-Robots-Tag: noindex, nofollow');
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: no-referrer');

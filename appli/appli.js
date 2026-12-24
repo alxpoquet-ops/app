@@ -377,6 +377,7 @@ function route() {
   dessiner(true);
   if (memo.relever && E.banque.liee) { memo.relever = false; if (E.moi.role === 'titulaire') relever(); }
 }
+if (window.tropVieux) return;
 addEventListener('hashchange', route);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || !E || Date.now() - memo.vu < 60000 || document.querySelector('dialog')) return;
