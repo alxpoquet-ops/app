@@ -50,8 +50,8 @@ namespace Taniere.Interface
             this.fichier = fichier;
             Reglages = reglages;
             Partie = new Partie(reglages, Enregistrer, Annoncer);
-            Partie.Quittee += ApresLeJeu;
-            Partie.Finie += ApresLeJeu;
+            Partie.Quittee += e => ApresLeJeu(e, false);
+            Partie.Finie += e => ApresLeJeu(e, true);
             Partie.PasOuvert += JeuPasOuvert;
             manette = new Manette(Toucher);
             Title = "Tanière";
@@ -413,6 +413,7 @@ namespace Taniere.Interface
         {
             if (Keyboard.FocusedElement is UIElement e && e != this) e.MoveFocus(new TraversalRequest(sens));
             else (questions.Children.Count > 0 ? questions : page).MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+            (Keyboard.FocusedElement as FrameworkElement)?.BringIntoView();
         }
 
         // ---- Questions par-dessus la page

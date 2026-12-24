@@ -87,6 +87,13 @@ namespace Taniere.Essais
             var lol = r.Entrees.First(e => e.Nom == "League of Legends");
             lol.Image = Path.Combine(Dossiers.Exemple, "Photos", "Coucher de soleil.jpg");
             f.Choisir(lol); Photo("accueil-image");
+            // Beaucoup de jeux et d'outils : les rangées dépassent de l'écran, et leurs flèches font venir la suite.
+            var enPlus = new[] { "Le Château", "Course des bois", "Petite ferme", "Cartes et dés", "Navigateur 2", "Dessin", "Radio", "Calculs" }
+                .Select((n, i) => new Entree { Nom = n, EstJeu = i < 4, Icone = i < 4 ? "" : new[] { "globe", "crayon", "note", "grille" }[i - 4], Couleur = i % 6, Cible = "fichier:" + n }).ToList();
+            r.Entrees.AddRange(enPlus);
+            f.Aller("Accueil"); Photo("accueil-beaucoup");
+            Cliquer("Jeux suivants"); Cliquer("Outils suivants"); Photo("accueil-suite");
+            r.Entrees.RemoveAll(enPlus.Contains);
             lol.Image = "";
             f.Ouvrir(r.Entrees.First(e => e.EstJeu && e.MemoireConseillee > 2)); Photo("place"); Cliquer("Annuler");
 

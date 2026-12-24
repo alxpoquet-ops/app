@@ -127,5 +127,9 @@ function Etape($nom, [scriptblock]$f) {
   catch { $script:rates++; "RATÉ  $nom : $($_.Exception.Message) (ligne $($_.InvocationInfo.ScriptLineNumber)) ; devant : $(Devant)"; Photo "echec-$nom"; try { if (Taniere) { Taper '{ESC}' } } catch { } }
 }
 
-# Windows ne laisse passer devant qu'un programme ouvert d'un vrai clic. Ici c'est le script qui l'ouvre : on lève ce verrou.
-if (-not [Essai.Win]::SystemParametersInfo(0x2001, 0, [IntPtr]::Zero, 0)) { '      Le verrou de Windows est resté' }
+# Windows ne laisse passer devant qu'un programme ouvert d'un vrai clic : 200000 ms sur un PC ordinaire. Ici c'est le script qui l'ouvre : on lève ce verrou.
+function Verrou([int]$duree) {
+  [Essai.Win]::mouse_event(0, 0, 0, 0, 0) # seul le dernier à avoir fait un geste a le droit d'y toucher
+  if (-not [Essai.Win]::SystemParametersInfo(0x2001, 0, [IntPtr]$duree, 0)) { "      Le verrou de Windows n'est pas passé à $duree" | Out-Host }
+}
+Verrou 0

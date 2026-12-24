@@ -82,18 +82,24 @@ Etape 'Mettre à jour' {
   # La version d'avant ne connaissait ni Riot, ni Amazon, ni EA, ni Xbox : leurs jeux arrivent, et rien d'autre.
   Exiger ($venus -contains 'riot:essai:live' -and $venus -contains 'amazon:essai-1' -and -not ($venus -like 'web:*')) 'les jeux des nouvelles boutiques ne sont pas venus, ou bien plus que des jeux'
 }
-# Comme à l'allumage : le bureau de Windows repart de zéro, et ouvre lui-même ce qui est inscrit au démarrage.
+# Comme à l'allumage : plus de bureau, puis « userinit », le programme que Windows lance à l'ouverture de la session.
 function Rallumer {
   Arreter | Out-Null
-  $sessions = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\SessionInfo'
-  Get-ChildItem $sessions -ErrorAction SilentlyContinue | ForEach-Object { Remove-Item "$($_.PSPath)\StartupHasBeenRun" -Recurse -ErrorAction SilentlyContinue }
-  $debut = Get-Date
+  Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' AutoRestartShell 0 -Type DWord
   Get-Process explorer -ErrorAction SilentlyContinue | Stop-Process -Force
-  $bureau = Attendre 'le bureau de Windows' {
-    if (((Get-Date) - $debut).TotalSeconds -gt 15 -and -not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }
-    Get-Process explorer -ErrorAction SilentlyContinue | Where-Object StartTime -gt $debut | Select-Object -First 1
-  } 60
-  $t = Attendre 'Tanière, ouverte par Windows' { Get-Process Taniere -ErrorAction SilentlyContinue | Select-Object -First 1 } 120
+  Attendre 'le bureau parti' { -not (Get-Process explorer -ErrorAction SilentlyContinue) } | Out-Null
+  $sessions = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\SessionInfo'
+  $marques = @(Get-ChildItem $sessions -Recurse -ErrorAction SilentlyContinue | Where-Object PSChildName -eq 'StartupHasBeenRun')
+  $marques | Remove-Item -Recurse
+  Start-Process userinit.exe
+  $bureau = Attendre 'le bureau de Windows' { Get-Process explorer -ErrorAction SilentlyContinue | Select-Object -First 1 } 60
+  try { $t = Attendre 'Tanière, ouverte par Windows' { Get-Process Taniere -ErrorAction SilentlyContinue | Select-Object -First 1 } 90 }
+  catch {
+    "      Marques effacées : $($marques.Count) ; à présent : $((Get-ChildItem $sessions -Recurse -ErrorAction SilentlyContinue).Name -join ' ; ')" | Out-Host
+    "      Inscrits : $((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' | Format-List | Out-String).Trim() -replace '\s+', ' ')" | Out-Host
+    "      Programmes : $((Get-Process | Where-Object SessionId -eq (Get-Process -Id $PID).SessionId).Name -join ', ')" | Out-Host
+    throw
+  }
   [math]::Round(($t.StartTime - $bureau.StartTime).TotalSeconds, 1)
 }
 Etape 'À l''allumage' {

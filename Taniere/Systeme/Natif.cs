@@ -34,6 +34,22 @@ namespace Taniere.Systeme
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
         [DllImport("kernel32.dll")] public static extern bool SetProcessWorkingSetSize(IntPtr processus, IntPtr min, IntPtr max);
         [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+
+        [StructLayout(LayoutKind.Sequential, Size = 40)] private struct Geste { public int Sorte; }
+        [DllImport("user32.dll")] private static extern uint SendInput(uint combien, Geste[] gestes, int taille);
+
+        /// <summary>
+        /// Met cette fenêtre devant. Windows le refuse à un programme resté derrière, sauf s'il vient de recevoir un geste :
+        /// on lui en donne un vide, qui ne bouge rien. À réserver à un retour que la personne attend.
+        /// </summary>
+        public static void PasserDevant(IntPtr h)
+        {
+            SetForegroundWindow(h);
+            if (GetForegroundWindow() == h) return;
+            SendInput(1, new Geste[1], Marshal.SizeOf(typeof(Geste)));
+            SetForegroundWindow(h);
+        }
+
         [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
         [DllImport("user32.dll", SetLastError = true)] public static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint touche);
         [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr h, int id);

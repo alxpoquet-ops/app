@@ -86,10 +86,12 @@ namespace Taniere.Interface
             if (questions.Children.Count == 0) WindowState = WindowState.Minimized;
         }
 
-        /// <summary>Un jeu passé par Windows est fini : Tanière revient, sauf si la personne est déjà occupée à autre chose que son lanceur.</summary>
-        private void ApresLeJeu(Entree e)
+        /// <summary>Un jeu passé par Windows est fini : Tanière revient, sauf si la personne se servait déjà d'un autre logiciel pendant la partie.</summary>
+        private void ApresLeJeu(Entree e, bool pourDeBon)
         {
-            if (e.ParWindows && WindowState == WindowState.Minimized && (Ordinateur.BureauDevant || Ordinateur.EstDevant(Memoire.LanceurDe(e)))) Revenir();
+            if (!e.ParWindows || WindowState != WindowState.Minimized) return;
+            if (!Partie.AutreChoseDevant) { Revenir(); Natif.PasserDevant(Poignee); }
+            else if (pourDeBon) Avis.Montrer("Ton jeu est fermé", Volet.Touches + " pour revenir dans Tanière.", 8);
         }
 
         /// <summary>Un jeu lancé il y a plus d'une minute n'est toujours pas là. On ne le demande qu'une fois par jeu.</summary>

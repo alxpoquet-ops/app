@@ -22,7 +22,7 @@ namespace Taniere.Interface
     /// </summary>
     internal sealed partial class Fenetre
     {
-        private const double EcartCarreau = 12, LargeurLieux = 252, MargeFichiers = 44;
+        private const double EcartCarreau = 12, LargeurLieux = 260, MargeFichiers = 44;
 
         private Endroit endroit;
         private string ici;
@@ -259,10 +259,10 @@ namespace Taniere.Interface
             {
                 var actif = endroit != null && (e.Chemin == endroit.Chemin || e == CePcEntier && endroit.Principal);
                 var encre = actif ? Blanc : Encre;
-                var b = Bouton(Colonnes("42 *", Aligne(Icones.Creer(e.Icone, 25, encre)), Texte(e.Nom, 17.5, Demi, encre)), actif ? Bleu : Rien, 17, () => Entrer(e), e.Nom);
+                var b = Bouton(Colonnes("40 *", Aligne(Icones.Creer(e.Icone, 25, encre)), Texte(e.Nom, 17.5, Demi, encre)), actif ? Bleu : Rien, 17, () => Entrer(e), e.Nom);
                 b.Height = 50;
                 b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-                b.Padding = new Thickness(15, 0, 10, 0);
+                b.Padding = new Thickness(15, 0, 3, 0);
                 if (actif) choisi = b;
                 if (e.Ajoute) b.MouseRightButtonUp += (_, x) => { x.Handled = true; ModifierEndroit(e); };
                 if (e.Amovible) b.MouseRightButtonUp += (_, x) => { x.Handled = true; RetirerCle(e); };
@@ -272,10 +272,10 @@ namespace Taniere.Interface
             Lieu(LesRecents);
             foreach (var e in Dossiers.Habituels(Reglages).Concat(disques.Where(d => !d.Principal))) Lieu(e);
             Lieu(LaCorbeille);
-            var plus = Bouton(Colonnes("42 *", Aligne(Icones.Creer("plus", 23, Doux)), Texte("Ajouter un endroit", 16.5, Demi, Doux)), Rien, 17, () => ModifierEndroit(null), "Ajouter un endroit");
+            var plus = Bouton(Colonnes("40 *", Aligne(Icones.Creer("plus", 23, Doux)), Texte("Ajouter un endroit", 16.5, Demi, Doux)), Rien, 17, () => ModifierEndroit(null), "Ajouter un endroit");
             plus.Height = 50;
             plus.HorizontalContentAlignment = HorizontalAlignment.Stretch;
-            plus.Padding = new Thickness(15, 0, 10, 0);
+            plus.Padding = new Thickness(15, 0, 3, 0);
             lieux.Children.Add(Place(plus, 4, 2, 6, 6));
 
             var droite = new DockPanel();

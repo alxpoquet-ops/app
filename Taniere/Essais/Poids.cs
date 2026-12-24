@@ -131,6 +131,8 @@ namespace Taniere.Essais
                 l.Add(quoi + " " + milieu[0].ToString(format) + " ms (la première fois " + tout[0][0].ToString("0") + ")");
                 if (milieu[0] > 25 || tout[0][0] > 100) details.Add("  " + quoi + " en détail : " + string.Join(" ; ", tout.Select(x => string.Join(" + ", x.Skip(1).Select(y => y.ToString("0"))))));
             }
+            f.Devancer(); // comme dans la seconde qui suit l'ouverture
+            laisserFaire();
             foreach (var p in new[] { "Applis", "Ouvert", "Fichiers", "Alléger", "Réglages", "Accueil" }) Temps(p, 12, i => f.Aller(p));
             var jeux = f.Reglages.Entrees.Where(e => e.EstJeu).ToList();
             if (jeux.Count > 1) Temps("choisir un jeu", 24, i => f.Choisir(jeux[i % jeux.Count]));

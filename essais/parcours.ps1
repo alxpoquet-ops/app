@@ -100,7 +100,19 @@ function Cliquer-Croix([switch]$Double) {
     catch { if ($essai -eq 3) { throw }; "      Volet à rappeler : $($_.Exception.Message)" }
   }
 }
+# Avec beaucoup de jeux, la rangée dépasse de l'écran : on clique sur sa flèche, comme une personne, jusqu'à voir celui qu'on cherche.
+function Montrer($nom) {
+  $large = [Windows.Forms.Screen]::PrimaryScreen.Bounds.Width
+  foreach ($fois in 1..6) {
+    $c = (Attendre "« $nom »" { Element $nom 'Button' }).Current.BoundingRectangle
+    if ($c.Width -gt 0 -and $c.Left -ge 0 -and $c.Right -le $large) { return }
+    Cliquer 'Jeux suivants'
+  }
+  throw "« $nom » reste hors de l'écran"
+}
 Etape 'Un jeu, d''un double-clic' {
+  Montrer 'Essai GOG'
+  Photo 'rangee'
   Cliquer 'Essai GOG' -Double
   Attendre 'le jeu' { Get-Process jeu-essai -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 } 40 | Out-Null
   Start-Sleep 1
@@ -115,22 +127,32 @@ Etape 'Un jeu, d''un double-clic' {
   Exiger (-not (Get-Process jeu-essai -ErrorAction SilentlyContinue)) 'le jeu ne se ferme pas'
 }
 Etape 'Passer par Windows' {
+  Montrer 'Essai GOG'
   Cliquer 'Essai GOG' -Droit
   Cliquer 'Passer par Windows'
   Photo 'passer-par-windows'
   Cliquer 'Enregistrer'
+  Montrer 'Essai GOG'
   Cliquer 'Essai GOG' -Double
   Attendre 'le jeu' { Get-Process jeu-essai -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 } 40 | Out-Null
   $t = (Taniere)[0].MainWindowHandle
   Attendre 'Tanière qui s''efface' { [Essai.Win]::IsIconic($t) } | Out-Null
   Start-Sleep 2
   Photo 'par-windows'
-  # Le jeu reste ouvert assez longtemps pour être vu, puis se ferme comme d'habitude.
+  # Le jeu reste ouvert assez longtemps pour être vu, puis se ferme comme d'habitude : par un clic sur sa croix.
   Start-Sleep 12
-  (Get-Process jeu-essai).CloseMainWindow() | Out-Null
-  $fin = Get-Date
-  Attendre 'Tanière qui revient' { Reduire-Intrus -Laisser; -not [Essai.Win]::IsIconic($t) } 90 | Out-Null
-  "      Revenue $([int]((Get-Date) - $fin).TotalSeconds) s après la fin du jeu"
+  Reduire-Intrus -Laisser
+  Verrou 200000
+  try {
+    $r = (Fenetre (Get-Process jeu-essai).MainWindowTitle).Current.BoundingRectangle
+    [Essai.Win]::SetCursorPos([int]$r.Right - 24, [int]$r.Top + 16) | Out-Null
+    [Essai.Win]::mouse_event(2, 0, 0, 0, 0); Start-Sleep -Milliseconds 40; [Essai.Win]::mouse_event(4, 0, 0, 0, 0)
+    Attendre 'le jeu fermé' { -not (Get-Process jeu-essai -ErrorAction SilentlyContinue) } | Out-Null
+    $fin = Get-Date
+    Attendre 'Tanière qui revient' { Reduire-Intrus -Laisser; (Devant) -eq 'Tanière' } 90 | Out-Null
+    "      Revenue $([int]((Get-Date) - $fin).TotalSeconds) s après la fin du jeu"
+  }
+  finally { Verrou 0 }
   Start-Sleep 1
   Photo 'revenue'
 }

@@ -25,9 +25,9 @@ namespace Taniere.Interface
         private string segmentApplis = Toutes, filtreApplis = "";
 
         /// <summary>L'accueil est là : la liste de la dernière fois se lit derrière. La page Applis et la recherche s'ouvriront d'un coup.</summary>
-        private async void Devancer()
+        public async void Devancer()
         {
-            await Task.Delay(1200);
+            await Task.Delay(1000);
             if (applis != null) return;
             var lues = await Task.Run(() => Logiciels.DejaLues());
             applis = applis ?? lues;

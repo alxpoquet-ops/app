@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -16,7 +17,7 @@ namespace Taniere.Interface
     /// <summary>Le jeu choisi en grand, les autres jeux dessous, puis les outils.</summary>
     internal sealed partial class Fenetre
     {
-        private Entree choisi;
+        private Entree choisi, amene;
         private double defilement, defilementOutils;
         private readonly Dictionary<Entree, Plaque> cadres = new Dictionary<Entree, Plaque>();
         private Grid zoneAffiche;
@@ -47,6 +48,14 @@ namespace Taniere.Interface
             }
             zoneAffiche.Children.Clear();
             zoneAffiche.Children.Add(Affiche(e));
+            Amener(e);
+        }
+
+        /// <summary>Un jeu au bout de la rangée vient se montrer en entier, une fois passé le temps d'un double-clic.</summary>
+        private async void Amener(Entree e)
+        {
+            await Task.Delay(450);
+            if (choisi == e && PageActuelle == "Accueil" && cadres.TryGetValue(e, out var c)) c.BringIntoView();
         }
 
         private UIElement PageAccueil()
@@ -66,6 +75,8 @@ namespace Taniere.Interface
             cadres.Clear();
             var tuiles = new StackPanel { Orientation = Orientation.Horizontal };
             foreach (var j in jeux) tuiles.Children.Add(Tuile(j));
+            if (choisi != null && amene != choisi) cadres[choisi].Loaded += (s, _) => ((Plaque)s).BringIntoView(); // il est peut-être au bout de la rangée
+            amene = choisi;
             tuiles.Children.Add(Place(BoutonPlus("Ajouter un jeu", 40, 180, 186, () => Ajouter(true)), 9, 9, 9, 9));
 
             var petits = new StackPanel { Orientation = Orientation.Horizontal };
@@ -74,9 +85,9 @@ namespace Taniere.Interface
             petits.Children.Add(BoutonPlus("Ajouter", 28, 120, 106, () => Ajouter(false), "Ajouter un outil"));
 
             var bas = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom };
-            bas.Children.Add(Place(Defilant(tuiles, defilement, x => defilement = x), 47, 0, 40));
+            bas.Children.Add(Place(new Ruban(tuiles, "Jeux", 214, defilement, x => defilement = x), 47, 0, 40));
             // À droite, la place de l'assistant.
-            bas.Children.Add(Place(Defilant(Place(petits, 6, 6, 6, 6), defilementOutils, x => defilementOutils = x), 50, 8, Reglages.Assistant ? 136 : 40, 14));
+            bas.Children.Add(Place(new Ruban(Place(petits, 6, 6, 6, 6), "Outils", 162, defilementOutils, x => defilementOutils = x), 50, 8, Reglages.Assistant ? 136 : 40, 14));
             Grid.SetRowSpan(bas, 2);
             g.Children.Add(bas);
             return g;
@@ -118,12 +129,13 @@ namespace Taniere.Interface
             d.HorizontalAlignment = HorizontalAlignment.Left;
             d.VerticalAlignment = VerticalAlignment.Top;
             contenu.Children.Add(Place(d, 18, 18));
+            var image = new Border { CornerRadius = new CornerRadius(24, 24, 0, 0), Margin = new Thickness(0, 0, 0, 58) };
+            contenu.Children.Add(image);
+            contenu.Children.Add(Place(nom, 18, 0, 12, 15));
             var visuel = Logiciels.Visuel(e, false);
             if (visuel != null)
             {
                 // L'image en haut, le nom dessous sur sa couleur : toujours lisible, quelle que soit l'image.
-                var image = new Border { CornerRadius = new CornerRadius(24, 24, 0, 0), Margin = new Thickness(0, 0, 0, 58) };
-                contenu.Children.Add(image);
                 Remplir("t" + visuel, () => Logiciels.Photo(visuel, 380), s =>
                 {
                     image.Background = new ImageBrush(s) { Stretch = Stretch.UniformToFill };
@@ -132,7 +144,6 @@ namespace Taniere.Interface
                     nom.Margin = new Thickness(16, 126, 12, 0);
                 });
             }
-            contenu.Children.Add(Place(nom, 18, 0, 12, 15));
             // Un premier clic choisit, un clic sur le jeu déjà choisi le lance.
             var b = Bouton(contenu, p[1], 24, () => { if (choisi == e) Ouvrir(e); else Choisir(e); }, e.Nom, p[3]);
             ((Touche)b).Relief = 6;
@@ -157,15 +168,6 @@ namespace Taniere.Interface
             c.VerticalAlignment = VerticalAlignment.Center;
             g.Children.Add(c);
             return Bouton(g, Rien, 22, clic, nomLu ?? t);
-        }
-
-        private static ScrollViewer Defilant(UIElement e, double place, Action<double> retenir)
-        {
-            var s = new ScrollViewer { Content = e, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false };
-            s.PreviewMouseWheel += (_, x) => { s.ScrollToHorizontalOffset(s.HorizontalOffset - x.Delta); x.Handled = true; };
-            s.ScrollToHorizontalOffset(place);
-            s.ScrollChanged += (_, x) => { if (x.HorizontalChange != 0) retenir(x.HorizontalOffset); };
-            return s;
         }
 
         private Grid Affiche(Entree e)

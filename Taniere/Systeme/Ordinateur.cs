@@ -23,21 +23,11 @@ namespace Taniere.Systeme
             using (var p = Process.GetCurrentProcess()) Natif.SetProcessWorkingSetSize(p.Handle, new IntPtr(-1), new IntPtr(-1));
         }
 
-        /// <summary>Vrai quand la personne regarde le bureau de Windows, sans aucun logiciel devant.</summary>
-        public static bool BureauDevant
-        {
-            get
-            {
-                var h = Natif.GetForegroundWindow();
-                return h == IntPtr.Zero || new[] { "Progman", "WorkerW", "Shell_TrayWnd" }.Contains(Classe(h));
-            }
-        }
-
-        /// <summary>Vrai quand la personne regarde une fenêtre de ce programme.</summary>
-        public static bool EstDevant(string famille)
+        /// <summary>Le programme que la personne regarde, ou null devant le bureau de Windows.</summary>
+        public static string Devant(IEnumerable<LogicielOuvert> ouverts)
         {
             var h = Natif.GetForegroundWindow();
-            return famille != null && Ouverts().Any(o => o.Processus == famille && o.Fenetres.Any(f => f.Poignee == h));
+            return ouverts.FirstOrDefault(o => o.Fenetres.Any(f => f.Poignee == h))?.Processus;
         }
 
         // Lu et complété aussi bien par l'écran que par les recherches faites derrière.
