@@ -7,7 +7,7 @@ defined('ABSPATH') || exit;
 add_action('rest_api_init', function () {
     register_rest_route('tirelire/v1', '/appli', ['methods' => 'POST', 'permission_callback' => '__return_true', 'callback' => 'tirelire_porte']); // l'accès est vérifié dans tirelire_porte()
     $admin = fn() => current_user_can('manage_options');
-    foreach ([['GET', 'point'], ['GET', 'operations'], ['POST', 'contrats'], ['POST', 'conseils'], ['POST', 'questions'], ['POST', 'offres-elec'], ['POST', 'profil'], ['POST', 'invitation']] as [$m, $r])
+    foreach ([['GET', 'point'], ['GET', 'operations'], ['POST', 'contrats'], ['POST', 'conseils'], ['POST', 'questions'], ['POST', 'offres-elec'], ['POST', 'profil'], ['POST', 'invitation'], ['POST', 'retirer'], ['POST', 'essai']] as [$m, $r])
         register_rest_route('tirelire/v1', "/claude/$r", ['methods' => $m, 'permission_callback' => $admin, 'callback' => function (WP_REST_Request $q) use ($r) {
             try { $rep = new WP_REST_Response(tirelire_claude($r, $q->get_method() === 'GET' ? $q->get_query_params() : (array) $q->get_json_params())); }
             catch (Tirelire_Refus $e) { $rep = new WP_REST_Response(['refus' => $e->getMessage()], $e->getCode() ?: 400); }
@@ -211,6 +211,21 @@ function tirelire_claude(string $route, array $d): array {
                 return ['paies' => count($m['paies'])];
             });
         case 'invitation': return tirelire_inviter(tirelire_texte($d['nom'] ?? '', 40), ($d['role'] ?? '') === 'titulaire' ? 'titulaire' : 'membre');
+        case 'retirer': // retire une personne, ses appareils et ses invitations
+            return tirelire_changer('acces', function (&$a) use ($d) {
+                $nom = mb_strtolower(tirelire_texte($d['nom'] ?? '', 40));
+                $ids = array_column(array_filter($a['membres'] ?? [], fn($m) => mb_strtolower($m['nom']) === $nom), 'id');
+                $a['membres'] = array_values(array_filter($a['membres'] ?? [], fn($m) => !in_array($m['id'], $ids, true)));
+                $a['sessions'] = array_values(array_filter($a['sessions'] ?? [], fn($s) => !in_array($s['m'], $ids, true)));
+                $a['invitations'] = array_values(array_filter($a['invitations'] ?? [], fn($i) => mb_strtolower($i['nom']) !== $nom));
+                return ['retires' => count($ids), 'membres' => count($a['membres']), 'invitations' => count($a['invitations'])];
+            });
+        case 'essai': // la clé se fabrique-t-elle, et les deux services répondent-ils depuis ce serveur ?
+            tirelire_banque_preparer();
+            $b = tirelire_lire('banque');
+            try { tirelire_banque_appel($b, 'GET', '/application', null, [], $b['app'] ?? wp_generate_uuid4()); $eb = 'accepté'; } catch (Tirelire_Refus $e) { $eb = $e->getMessage(); }
+            $r = wp_remote_get(TIRELIRE_CONSO . 'consommation_quotidienne', ['timeout' => 20, 'redirection' => 0]);
+            return ['cert' => openssl_x509_parse($b['cert'])['subject'] ?? null, 'enable_banking' => $eb, 'conso_api' => is_wp_error($r) ? $r->get_error_message() : wp_remote_retrieve_response_code($r)];
     }
     throw new Tirelire_Refus('Demande inconnue.', 404);
 }

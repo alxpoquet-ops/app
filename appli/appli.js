@@ -58,6 +58,8 @@ async function demander(op, corps = {}) {
   try {
     const rep = await fetch('/wp-json/tirelire/v1/appli', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Tirelire': '1' }, body: JSON.stringify({ op, ...corps }) });
     r = await rep.json().catch(() => null);
+    // L'hébergeur demande parfois au navigateur de prouver qu'il n'est pas un robot : cela se règle en rechargeant la page.
+    if (!r && rep.headers.get('content-type')?.includes('text/html') && Date.now() - (sessionStorage.getItem('recharge') || 0) > 60000) { sessionStorage.setItem('recharge', Date.now()); location.reload(); return new Promise(() => {}); }
     if (rep.status === 401) { E = null; fermer(); pageConnexion(); throw new Error(''); }
   } catch (e) { throw e.message === '' ? e : new Error('Pas de réseau. Réessaie.'); }
   if (!r?.ok) throw new Error(r?.refus || 'Quelque chose n’a pas marché. Réessaie.');
