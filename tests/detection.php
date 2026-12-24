@@ -54,6 +54,8 @@ foreach (['2026-11-14', '2026-12-14'] as $d) $o2[] = ['c' => 'x', 'd' => $d, 'm'
 $f2 = tirelire_flux($o2, '2026-12-24');
 $l3 = [$c('f', 'Formule', 20.02, 'FORMULE CONFORT'), ['variable' => true, 'mensuel' => 130.0] + $c('e', 'Alpiq', 60, 'ALPIQ'), $c('s', 'SFR', 4.99, 'SFR')];
 for ($k = 0; $k < 2; $k++) $l3 = tirelire_fusionner($l3, $f2, '2026-12-24');
+$taxe = ['periode' => 12, 'dernier' => '2026-10-26', 'absent' => true] + $c('t', 'Taxe foncière', 405, 'DGFIP');
+$ok(empty(tirelire_fusionner([$taxe], [], '2026-12-24')[0]['absent']) && !empty(tirelire_fusionner([$taxe], [], '2028-02-01')[0]['absent']), 'une taxe annuelle n’est réclamée qu’une fois son tour passé');
 $l4 = $l3; $l4[2]['statut'] = 'arrete';
 $ok(tirelire_fusionner($l4, $f2, '2026-12-24')[2]['statut'] === 'arrete', 'un abonnement rangé dans les arrêtés y reste');
 $f4 = tirelire_flux([...$o2, ['c' => 'x', 'd' => '2027-01-14', 'm' => -6.98, 'l' => 'PRLV SFR', 't' => '', 'y' => 'prelevement']], '2027-01-15');

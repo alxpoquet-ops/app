@@ -193,7 +193,11 @@ function tirelire_fusionner(array $contrats, array $flux, string $jour): array {
         unset($c['absent']);
         unset($c);
     }
-    foreach ($contrats as $i => $c) if (!isset($pris[$i]) && $c['source'] !== 'manuel' && in_array($c['statut'], ['actif', 'nouveau'], true)) $contrats[$i]['absent'] = true;
+    foreach ($contrats as $i => $c) if (!isset($pris[$i]) && $c['source'] !== 'manuel' && in_array($c['statut'], ['actif', 'nouveau'], true)) {
+        // Une taxe annuelle payée en octobre n'a pas à revenir en décembre : elle ne manque qu'une fois son tour passé.
+        if (isset($c['dernier']) && $c['periode'] > 1 && tirelire_jours($c['dernier'], $jour) <= $c['periode'] * 31 * 1.2) unset($contrats[$i]['absent']);
+        else $contrats[$i]['absent'] = true;
+    }
     return array_values($contrats);
 }
 
