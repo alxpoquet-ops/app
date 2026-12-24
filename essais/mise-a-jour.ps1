@@ -78,8 +78,9 @@ Etape 'Mettre à jour' {
   Start-Sleep 2
   Photo 'a-jour'
   Verifier-Reste
-  Exiger ($venus.Count -eq 0) "venu en plus : $($venus -join ', ')"
-  "      $(Numero $installee)"
+  "      $(Numero $installee), en plus : $($venus -join ', ')"
+  # La version d'avant ne connaissait ni Riot, ni Amazon, ni EA, ni Xbox : leurs jeux arrivent, et rien d'autre.
+  Exiger ($venus -contains 'riot:essai:live' -and $venus -contains 'amazon:essai-1' -and -not ($venus -like 'web:*')) 'les jeux des nouvelles boutiques ne sont pas venus, ou bien plus que des jeux'
 }
 Arreter
 if ($script:rates) { exit 1 }

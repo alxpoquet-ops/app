@@ -60,6 +60,7 @@ namespace Taniere.Essais
             Reglages_de_Windows();
             Des_fichiers(essais);
             Le_web();
+            Le_site();
             Une_partie(essais);
             Une_installation();
             L_ecran();
@@ -134,14 +135,45 @@ namespace Taniere.Essais
             });
             Essai("Jeux des boutiques", () =>
             {
-                foreach (var a in new[] { new[] { "Essai Steam", "steam:440" }, new[] { "Essai Epic", "epic:" }, new[] { "Essai GOG", "fichier:" }, new[] { "Essai Ubisoft", "ubisoft:77" }, new[] { "Petit Planet", "fichier:" } })
+                foreach (var a in new[] { new[] { "Essai Steam", "steam:440" }, new[] { "Essai Epic", "epic:" }, new[] { "Essai GOG", "fichier:" }, new[] { "Essai Ubisoft", "ubisoft:77" }, new[] { "Petit Planet", "fichier:" },
+                    new[] { "Essai Riot", "riot:essai:live" }, new[] { "Essai Amazon", "amazon:essai-1" }, new[] { "Essai EA", "fichier:" }, new[] { "Essai Xbox", "app:" } })
                     Exiger(apps.Any(x => x.Nom == a[0] && x.Boutique && x.Cible.StartsWith(a[1])), a[0] + " absent. Vus : " + string.Join(", ", apps.Where(x => x.Boutique).Select(x => x.Nom + " " + x.Cible)));
+                Exiger(!apps.Any(x => x.Nom == "EA app" && x.EstJeu), "un lanceur est pris pour un jeu");
+                Exiger(apps.Any(x => x.DejaJoue && !x.Boutique && x.Cible.EndsWith("VieuxJeu.exe")), "le jeu que Windows a déjà vu tourner est oublié");
                 var e = Catalogue.Composer(apps);
-                Exiger(e.Any(x => x.EstJeu && x.Nom == "Essai Steam") && e.Any(x => x.EstJeu && x.Cible.EndsWith("PetitPlanet.exe")), "absents de l’accueil");
+                foreach (var n in new[] { "Essai Steam", "Essai Riot", "Essai Amazon", "Essai EA", "Essai Xbox" }) Exiger(e.Any(x => x.EstJeu && x.Nom == n), n + " absent de l’accueil");
+                Exiger(e.Any(x => x.EstJeu && x.Cible.EndsWith("PetitPlanet.exe")), "Petit Planet absent de l’accueil");
                 var steam = e.First(x => x.Nom == "Essai Steam");
                 Exiger(Logiciels.Visuel(steam, false) != null && Logiciels.Visuel(steam, true) != null, "images de Steam non trouvées");
                 Exiger(Logiciels.Photo(Logiciels.Visuel(steam, true), 1920).Result != null, "image illisible");
                 return string.Join(", ", e.Select(x => (x.EstJeu ? "[jeu] " : "") + x.Nom));
+            });
+            Essai("La liste gardée", () =>
+            {
+                var gardee = File.ReadAllText(Path.Combine(Journal.Dossier, "applis.json"), Encoding.UTF8);
+                Exiger(gardee.Contains("riot:essai:live") && gardee.Contains("Essai Xbox"), "des jeux manquent dans le fichier");
+                var relues = Logiciels.DejaLues();
+                Exiger(relues.Count == apps.Count, relues.Count + " au lieu de " + apps.Count);
+                return gardee.Length / 1024 + " Ko";
+            });
+            Essai("Lancer un jeu de Riot et un jeu Xbox", () =>
+            {
+                string Lancer(string nom, string programme)
+                {
+                    foreach (var x in Process.GetProcessesByName(programme)) x.Kill();
+                    Logiciels.Lancer(Catalogue.Depuis(apps.First(a => a.Nom == nom), true, 0));
+                    Process p = null;
+                    Exiger(Attendre(() => (p = Process.GetProcessesByName(programme).FirstOrDefault()) != null, 20), nom + " ne s’ouvre pas");
+                    var ou = Path.ChangeExtension(p.MainModule.FileName, ".txt");
+                    var trace = "";
+                    Exiger(Attendre(() => (trace = File.Exists(ou) ? File.ReadAllText(ou) : "").Length > 0, 20), "aucune trace de " + nom);
+                    p.Kill();
+                    return trace.Trim();
+                }
+                var riot = Lancer("Essai Riot", "RiotClientServices");
+                Exiger(riot.EndsWith("--launch-product=essai --launch-patchline=live"), riot);
+                Lancer("Essai Xbox", "EssaiXbox");
+                return riot;
             });
             Essai("Icônes", () =>
             {
@@ -390,27 +422,8 @@ namespace Taniere.Essais
         private static void Le_web() => Essai("Un outil web dans sa fenêtre", () =>
         {
             const string Adresse = "http://localhost:8123/";
-            using (var s = new HttpListener())
+            using (Servir(Adresse, c => (200, "text/html", "<!doctype html><meta charset=utf-8><title>Discussion d’essai</title><h1>Essai</h1>")))
             {
-                s.Prefixes.Add(Adresse);
-                s.Start();
-                new Thread(() =>
-                {
-                    try
-                    {
-                        while (true)
-                        {
-                            var c = s.GetContext();
-                            var o = Encoding.UTF8.GetBytes("<!doctype html><meta charset=utf-8><title>Discussion d’essai</title><h1>Essai</h1>");
-                            c.Response.ContentType = "text/html";
-                            c.Response.OutputStream.Write(o, 0, o.Length);
-                            c.Response.Close();
-                        }
-                    }
-                    catch (HttpListenerException) { }
-                    catch (ObjectDisposedException) { }
-                    catch (InvalidOperationException) { }
-                }) { IsBackground = true }.Start();
                 var e = new Entree { Nom = "Claude", Cible = "web:" + Adresse };
                 var avant = new HashSet<IntPtr>(Ordinateur.FenetresDesNavigateurs().Select(f => f.Poignee));
                 Logiciels.Lancer(e);
@@ -426,6 +439,72 @@ namespace Taniere.Essais
                 Exiger(Attendre(() => Ordinateur.EstFerme(l), 15), "toujours ouverte");
                 return "« " + neuve.Titre + " » dans " + l.Dans;
             }
+        });
+
+        /// <summary>Un tout petit site, sur ce PC, le temps d'un essai.</summary>
+        private static IDisposable Servir(string adresse, Func<HttpListenerContext, (int Code, string Genre, string Texte)> repondre)
+        {
+            var s = new HttpListener();
+            s.Prefixes.Add(adresse);
+            s.Start();
+            new Thread(() =>
+            {
+                try
+                {
+                    while (true)
+                    {
+                        var c = s.GetContext();
+                        var r = repondre(c);
+                        var o = Encoding.UTF8.GetBytes(r.Texte);
+                        c.Response.StatusCode = r.Code;
+                        c.Response.ContentType = r.Genre;
+                        c.Response.OutputStream.Write(o, 0, o.Length);
+                        c.Response.Close();
+                    }
+                }
+                catch (HttpListenerException) { }
+                catch (ObjectDisposedException) { }
+                catch (InvalidOperationException) { }
+            }) { IsBackground = true }.Start();
+            return s;
+        }
+
+        /// <summary>Le vrai site n'est jamais appelé d'ici : le lien ajouté au programme d'essai mène à ce faux site.</summary>
+        private static void Le_site() => Essai("Filou demande au site de la famille", () =>
+        {
+            Exiger(Assistant.Relie, "le lien ajouté à la fin du programme n’est pas lu");
+            string recu = "", cle = "", qui = "";
+            Assistant.Reponse Poser(string q) => Assistant.Demander(q, "Fichiers", new[] { new Assistant.Echange { Question = "Et avant ?", Reponse = "Voilà." } }, "essai0123456789", CancellationToken.None).Result;
+            void Verifier(string q, bool bonne, string attendu)
+            {
+                var r = Poser(q);
+                Exiger(r.Bonne == bonne && r.Texte.Contains(attendu), "« " + q + " » : " + r.Texte);
+            }
+            using (Servir("http://localhost:8124/", c =>
+            {
+                recu = new StreamReader(c.Request.InputStream, Encoding.UTF8).ReadToEnd();
+                cle = c.Request.Headers["X-Taniere"];
+                qui = c.Request.UserAgent;
+                const string Json = "application/json; charset=UTF-8";
+                return recu.Contains("trop") ? (429, Json, "{\"refus\":\"jour\"}") : recu.Contains("mur") ? (503, "text/html", "<html><title>Security check</title></html>") : recu.Contains("cassé") ? (200, Json, "{\"reponse\":")
+                    : recu.Contains("vide") ? (200, Json, "{\"reponse\":\"\",\"gestes\":[]}") : recu.Contains("fermé") ? (401, Json, "{}") : recu.Contains("panne") ? (500, Json, "{}")
+                    : (200, Json, "{\"reponse\":\"Le ciel est bleu, « c’est tout ».\",\"gestes\":[\"windows:son\",\"format:c\",\"page:fichiers\"]}");
+            }))
+            {
+                var r = Poser("Pourquoi le ciel est bleu ? \"été\"");
+                Exiger(r.Bonne && r.Texte == "Le ciel est bleu, « c’est tout ».", r.Texte);
+                Exiger(string.Join(",", r.Gestes.Select(g => g.Code)) == "windows:son,page:fichiers", "un geste inconnu est passé, ou un bon a été perdu");
+                Exiger(cle == "cle-essai" && System.Text.RegularExpressions.Regex.IsMatch(qui, @"^Taniere/\d+\.\d+\.\d+ \(Windows NT 10\.0; Win64; x64\)$"), "il se présente mal : " + qui);
+                foreach (var m in new[] { "Pourquoi le ciel est bleu ? \\\"été\\\"", "\"page\":\"Fichiers\"", "\"appareil\":\"essai0123456789\"", "\"q\":\"Et avant ?\"", "\"r\":\"Voilà.\"" }) Exiger(recu.Contains(m), m + " absent de " + recu);
+                Verifier("trop", false, "beaucoup répondu");
+                Verifier("mur", false, "pare-feu");
+                Verifier("fermé", false, "ne me reconnaît plus");
+                Verifier("panne", false, "ne répond pas bien");
+                Verifier("vide", false, "pas trouvé les mots");
+                Verifier("cassé", false, "joindre internet");
+            }
+            Verifier("tout seul", false, "joindre internet");
+            return "répondu, et sept pannes expliquées";
         });
 
         /// <summary>Un programme mis de côté, un jeu, le bureau coupé, puis tout qui revient.</summary>
@@ -488,6 +567,7 @@ namespace Taniere.Essais
             Installation.Installer();
             Exiger(Installation.Faite && !Installation.EnRetard && File.Exists(bureau) && File.Exists(menu), "fichiers absents");
             Exiger(Installation.VersionDe(Installation.Exe) == Installation.VersionDe(Installation.Moi), "version");
+            Exiger(File.ReadAllBytes(Installation.Exe).SequenceEqual(File.ReadAllBytes(Installation.Moi)), "le lien de Filou est perdu en route");
             using (var k = Registry.CurrentUser.OpenSubKey(Fiche)) Exiger((string)k.GetValue("UninstallString") == "\"" + Installation.Exe + "\" --desinstaller", "fiche");
             Exiger(!Allumage.Actif, "allumage déjà actif");
             Allumage.Actif = true;
@@ -514,6 +594,34 @@ namespace Taniere.Essais
                 v.Arreter();
                 Avis.Montrer("Essai", "Ce message ne doit pas prendre la main", 1);
                 return Volet.Touches;
+            });
+
+            Essai("Les boutons que Filou montre", () =>
+            {
+                var f = new Fenetre(Path.Combine(Path.GetTempPath(), "filou-essai.json"), new Reglages { JeuxCherches = true, Accueilli = true });
+                f.Show();
+                var manquent = new List<string>();
+                var vus = 0;
+                foreach (var x in Aide.Fiches.Where(x => x.Montre != null))
+                {
+                    // Sans haut-parleur ni écran réglable, ces boutons n'existent pas.
+                    if (x.Montre == "Plus, Son" && Son.Lire() == null || x.Montre == "Plus, Lumière" && Lumiere.Lire() == null) continue;
+                    var trouve = false;
+                    foreach (var g in Aide.GestesDe(x.Actions).Where(g => !g.Code.StartsWith("windows:") && !g.Code.StartsWith("faire:")))
+                    {
+                        if (trouve) break;
+                        f.Faire(g, null);
+                        for (var fin = DateTime.Now.AddSeconds(8); !trouve && DateTime.Now < fin; Thread.Sleep(20))
+                        {
+                            f.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                            trouve = Fenetre.Retrouver(f, x.Montre)?.IsEnabled == true;
+                        }
+                    }
+                    if (trouve) vus++; else manquent.Add(x.Question + " : " + x.Montre);
+                }
+                f.Close();
+                Exiger(manquent.Count == 0, "introuvables : " + string.Join(" ; ", manquent));
+                return vus + " trouvés";
             });
 
             Essai("La bienvenue attend son tour", () =>

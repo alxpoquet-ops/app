@@ -127,7 +127,7 @@ namespace Taniere.Core
             F("Trop de messages et de pubs", "+notification +notifications +pub +publicite +pubs +messages +suggestions",
                 "Dans Alléger, coupe « Astuces et suggestions ». Pour les messages d’une appli, c’est dans les notifications de Windows.", "alleger:allumage", "windows:notifications").Montrant("Astuces et suggestions"),
             F("Éteindre le PC", "+eteindre +eteint +arreter +veille +redemarrer +verrouiller pc fermer",
-                "En bas des Réglages : Verrouiller, Veille, Redémarrer, Éteindre. Je peux aussi l’éteindre d’ici, il te demandera d’abord.", "faire:eteindre", "faire:redemarrer").Montrant("Éteindre"),
+                "En bas des Réglages : Verrouiller, Veille, Redémarrer, Éteindre. Je peux aussi l’éteindre d’ici, il te demandera d’abord.", "faire:eteindre", "faire:redemarrer", "page:reglages").Montrant("Éteindre"),
             F("OneDrive", "+onedrive +nuage +cloud +sauvegarde +synchronise fichiers",
                 "Coupé, il ne sauvegarde plus tes fichiers, mais il rend de la mémoire. Garde-le si tes photos ou tes devoirs y sont.", "alleger:allumage"),
             F("Ouvrir un document Word ou PDF", "+word +pdf +excel +office +libreoffice +docx document lire ouvrir",

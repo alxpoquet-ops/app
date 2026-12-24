@@ -5,6 +5,26 @@ param([Parameter(Mandatory)][string]$Exe, [Parameter(Mandatory)][string]$Photos)
 function Partir { if (Taniere) { Relancer } }
 
 if (Test-Path $donnees) { Remove-Item $donnees -Recurse -Force }
+# Le programme livré, avec au bout le lien de Filou, comme celui que reçoit la famille. Ici, il mène à un faux site sur cette machine.
+$avecLien = "$env:RUNNER_TEMP\avec-lien\Taniere.exe"
+New-Item -ItemType Directory -Force (Split-Path $avecLien) | Out-Null
+Copy-Item $Exe $avecLien -Force
+[IO.File]::AppendAllText($avecLien, 'TANIERE-FILOU:' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('http://localhost:8125/question|cle-essai')) + ':FIN')
+$Exe = $avecLien
+$site = Start-Job {
+  $s = New-Object Net.HttpListener
+  $s.Prefixes.Add('http://localhost:8125/')
+  $s.Start()
+  while ($true) {
+    $c = $s.GetContext()
+    "$($c.Request.Headers['X-Taniere']) $((New-Object IO.StreamReader $c.Request.InputStream, ([Text.Encoding]::UTF8)).ReadToEnd())"
+    Start-Sleep 1 # le temps de voir Filou réfléchir
+    $o = [Text.Encoding]::UTF8.GetBytes('{"reponse":"Le soleil envoie toutes les couleurs. En traversant le ciel, le bleu part dans tous les sens : on le voit partout.","gestes":["page:fichiers"]}')
+    $c.Response.ContentType = 'application/json; charset=utf-8'
+    $c.Response.OutputStream.Write($o, 0, $o.Length)
+    $c.Response.Close()
+  }
+}
 # Windows note chaque programme lancé, et par qui : la dernière étape vérifie que Tanière n'a rien lancé d'elle-même.
 $noms = @{}; Get-Process | ForEach-Object { $noms[$_.Id] = $_.ProcessName + '.exe' }
 Register-WmiEvent -Query 'SELECT * FROM Win32_ProcessStartTrace' -SourceIdentifier Departs
@@ -94,6 +114,67 @@ Etape 'Un jeu, d''un double-clic' {
   foreach ($fois in 1, 2) { if (Get-Process jeu-essai -ErrorAction SilentlyContinue) { Cliquer-Croix; Start-Sleep 2 } }
   Exiger (-not (Get-Process jeu-essai -ErrorAction SilentlyContinue)) 'le jeu ne se ferme pas'
 }
+Etape 'Passer par Windows' {
+  Cliquer 'Essai GOG' -Droit
+  Cliquer 'Passer par Windows'
+  Photo 'passer-par-windows'
+  Cliquer 'Enregistrer'
+  Cliquer 'Essai GOG' -Double
+  Attendre 'le jeu' { Get-Process jeu-essai -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 } 40 | Out-Null
+  $t = (Taniere)[0].MainWindowHandle
+  Attendre 'Tanière qui s''efface' { [Essai.Win]::IsIconic($t) } | Out-Null
+  Start-Sleep 2
+  Photo 'par-windows'
+  # Le jeu reste ouvert assez longtemps pour être vu, puis se ferme comme d'habitude.
+  Start-Sleep 12
+  (Get-Process jeu-essai).CloseMainWindow() | Out-Null
+  $fin = Get-Date
+  Attendre 'Tanière qui revient' { Reduire-Intrus; -not [Essai.Win]::IsIconic($t) } 90 | Out-Null
+  "      Revenue $([int]((Get-Date) - $fin).TotalSeconds) s après la fin du jeu"
+  Start-Sleep 1
+  Photo 'revenue'
+}
+Etape 'Applis' {
+  Cliquer 'Applis'
+  Attendre 'les applis' { Element 'Installer une appli' 'Button' } | Out-Null
+  Start-Sleep 3
+  Photo 'applis'
+  Taper 'char'
+  $nom = (Attendre 'la table des caractères' { Bouton '^(Character Map|Table des)' }).Current.Name
+  Cliquer $nom -Droit
+  Attendre 'ses actions' { Element 'Ouvrir en administrateur' 'Button' } | Out-Null
+  Photo 'applis-actions'
+  Cliquer (Bouton '^Mettre sur l.accueil, avec les outils$').Current.Name
+  Cliquer 'Accueil'
+  Attendre 'son bouton sur l''accueil' { Element $nom 'Button' } | Out-Null
+}
+Etape 'Filou' {
+  Taper '{F1}'
+  Attendre 'la discussion' { Element 'Envoyer la question' 'Button' } | Out-Null
+  Start-Sleep 1
+  Photo 'filou'
+  # Ce qu'il sait déjà ne part pas sur internet, et son bouton mène au bon endroit.
+  Taper 'comment agrandir le texte{ENTER}'
+  Cliquer 'Son, lumière, texte'
+  Attendre 'le réglage du texte' { Element 'Plus, Texte' 'Button' } | Out-Null
+  Start-Sleep 1
+  Photo 'filou-montre'
+  # Le reste est demandé au site de la famille.
+  Cliquer 'Demander à Filou'
+  Taper 'pourquoi le ciel est bleu{ENTER}'
+  Photo 'filou-cherche'
+  Attendre 'la réponse du site' { Element 'Ouvrir mes fichiers' 'Button' } | Out-Null
+  Start-Sleep 1
+  Photo 'filou-site'
+  $recu = @(Receive-Job $site -Keep)
+  Exiger ($recu.Count -eq 1 -and $recu[0] -like 'cle-essai *pourquoi le ciel est bleu*') "reçu par le site : $($recu -join ' | ')"
+  Cliquer 'Cacher Filou'
+  Attendre 'la bulle partie' { -not (Element 'Demander à Filou' 'Button') } | Out-Null
+  Photo 'filou-cache'
+  Taper '{F1}'
+  Attendre 'son retour' { Element 'Envoyer la question' 'Button' } | Out-Null
+  Taper '{ESC}'
+}
 Etape 'Fichiers et photos' {
   Cliquer 'Fichiers'
   Attendre 'une photo' { Element 'Essai 1.jpg' 'Button' } | Out-Null
@@ -160,6 +241,11 @@ Etape 'Réglages' {
 Etape 'Volet' {
   Volet
   Photo 'volet'
+  Cliquer 'Demander à Filou' 'Volet de Tanière'
+  Attendre 'Filou dans le volet' { Element 'Envoyer la question' 'Button' 'Volet de Tanière' } | Out-Null
+  Start-Sleep 1
+  Photo 'volet-filou'
+  Cliquer 'Retour' 'Volet de Tanière'
   Taper '{ESC}'
   Attendre 'le volet refermé' { $v = Fenetre 'Volet de Tanière'; -not $v -or $v.Current.IsOffscreen } | Out-Null
 }
@@ -172,6 +258,7 @@ Etape 'Installer' {
   Attendre 'son accueil' { Element 'Essai Steam' 'Button' } | Out-Null
   Start-Sleep 2
   Photo 'installee'
+  Exiger ((Get-FileHash $installee).Hash -eq (Get-FileHash $Exe).Hash) 'la version installée n''est pas la même : le lien de Filou est perdu'
 }
 Etape 'Ouvertures' {
   foreach ($fois in 1..5) {
@@ -216,6 +303,8 @@ Etape 'Désinstaller' {
   Exiger ($reste.Count -eq 0) "il reste : $($reste.FullName -join ', ')"
 }
 Get-Process Taniere -ErrorAction SilentlyContinue | Stop-Process
+Stop-Job $site
+"      Reçu par le faux site : $(@(Receive-Job $site) -join ' | ')"
 # Windows redonne vite le numéro d'un programme fermé à un autre : on suit donc les numéros dans l'ordre des lancements.
 $departs = @(foreach ($e in (Get-Event -SourceIdentifier Departs | Sort-Object { [long]$_.SourceEventArgs.NewEvent.TIME_CREATED })) {
   $d = $e.SourceEventArgs.NewEvent

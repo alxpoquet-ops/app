@@ -34,7 +34,7 @@ jobs:
         if: matrix.partie == 'maj'
         shell: pwsh
         run: |
-          foreach ($v in @('v0.1.0', 'fe6e0b58f9507d07b6f8d783a9a8ae48f1928f88'), @('v0.2.0', '5449b806a5705c6b91705d20ef5779668df52ed8')) {
+          foreach ($v in @('v0.1.0', 'fe6e0b58f9507d07b6f8d783a9a8ae48f1928f88'), @('v0.2.1', 'e544e127d6e1a6fe4b38c04c9d9509091d3e2e8a')) {
             git fetch -q --depth 1 origin $v[1]
             git worktree add -q --detach "../$($v[0])" $v[1]
             dotnet build "../$($v[0])/Taniere" -c Release -v q
@@ -49,6 +49,8 @@ jobs:
         if: matrix.partie == 'controles'
         shell: pwsh
         run: |
+          # Le lien de Filou, ajouté comme sur le programme remis à la famille. Celui-ci mène à un faux site, sur cette machine.
+          [IO.File]::AppendAllText("$PWD\essai\Taniere.exe", 'TANIERE-FILOU:' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('http://localhost:8124/question|cle-essai')) + ':FIN')
           $p = Start-Process essai/Taniere.exe -ArgumentList '--controler',"$PWD\controle.txt" -PassThru
           $fini = $p.WaitForExit(420000)
           Get-Content controle.txt -Encoding utf8
@@ -83,13 +85,13 @@ jobs:
         run: |
           $v = "Taniere\bin\Release\net48\Taniere.exe"
           $la = Split-Path $PWD
-          essais/mise-a-jour.ps1 -Exe "$PWD\$v" -Photos "$PWD\parcours" -Premiere "$la\v0.1.0\$v" -Precedente "$la\v0.2.0\$v"
+          essais/mise-a-jour.ps1 -Exe "$PWD\$v" -Photos "$PWD\parcours" -Premiere "$la\v0.1.0\$v" -Precedente "$la\v0.2.1\$v"
       - name: Antivirus de Windows
         if: matrix.partie == 'parcours' && always()
         shell: pwsh
         run: |
           $m = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
-          if (Test-Path $m) { & $m -Scan -ScanType 3 -File "$PWD\Taniere\bin\Release\net48\Taniere.exe" -DisableRemediation; "Code : $LASTEXITCODE" } else { 'Absent ici' }
+          if (Test-Path $m) { & $m -Scan -ScanType 3 -File "$env:RUNNER_TEMP\avec-lien\Taniere.exe" -DisableRemediation; "Code : $LASTEXITCODE" } else { 'Absent ici' }
           exit 0
       - uses: actions/upload-artifact@v4
         if: always()
