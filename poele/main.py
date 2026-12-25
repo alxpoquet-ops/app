@@ -382,6 +382,7 @@ def validate_economy(e: dict) -> dict:
         "purge_hours": _clamp(e.get("purge_hours", 2), 1, 8),
         "purge_minutes": int(_clamp(e.get("purge_minutes", 15), 5, 30)),
         "combustion_auto": bool(e.get("combustion_auto", True)),
+        "fast_heat": bool(e.get("fast_heat", False)),
         "city": str(e.get("city", "")).strip()[:60],
     }
 

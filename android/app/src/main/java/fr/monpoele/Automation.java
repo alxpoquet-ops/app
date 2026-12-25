@@ -15,6 +15,14 @@ import java.util.Objects;
 /** Programmation horaire et régulation par thermomètre externe (voir poele/automation.py). */
 final class Automation implements Stove.Listener {
     static final String[] DAYS = {"lun", "mar", "mer", "jeu", "ven", "sam", "dim"};
+    static final double HEADROOM = 3.0;        // °C de réserve sur la consigne : l'appli dose, le poêle ne se bride plus seul
+    /** Alarmes après lesquelles on ne chauffe plus à fond sans contrôle. */
+    static final java.util.List<String> FAST_BLOCKERS = java.util.Arrays.asList("draught", "device", "overheat");
+    static final double FAST_GAP = 1.0;        // chauffe rapide : écart au thermomètre qui la déclenche…
+    static final double FAST_GAP_AGAIN = 1.5;  // … et qui la relance, une fois l'objectif déjà approché
+    static final double FAST_MARGIN = 0.1;     // on lève le pied un peu avant l'objectif…
+    static final double FAST_LEAD = 5 / 60.0;  // … en comptant ce que la pièce va encore gagner sur sa lancée (heures)
+    static final long FAST_SETTLE_MS = 20 * 60 * 1000; // après, la sonde du poêle met ce temps à redevenir représentative
     static final long CORRECTION_INTERVAL_MS = 60 * 60 * 1000; // entre deux corrections de consigne…
     static final long LOWER_INTERVAL_MS = 20 * 60 * 1000;      // … sauf pour la baisser quand la pièce est trop chaude
     static final double MAX_CORRECTION = 5.0;
@@ -43,6 +51,12 @@ final class Automation implements Stove.Listener {
     private boolean corrected; // la consigne du poêle a été décalée d'après le thermomètre
     String lastAction, lastError, regulation, powerNote;
     final Efficiency efficiency;
+    volatile boolean fast;       // chauffe rapide en cours
+    private Double fastDone;     // objectif déjà approché par une chauffe rapide
+    private boolean fastEnded;   // vient de finir : consigne et puissance normales tout de suite
+    private long fastLast;
+    private double headroom;     // réserve en place sur la consigne du poêle
+    private Boolean source;      // sonde qui compte : thermomètre (vrai) ou poêle
     Double preheatFor, pauseFor; // verrous (secondes) du changement de programme concerné
     Double powerHoldUntil;
     long lastPowerChange;
@@ -257,7 +271,7 @@ final class Automation implements Stove.Listener {
             Double goal = Num.opt(h, "goal");
             Double room = Num.opt(h, "ext");
             if (room == null) room = Num.opt(h, "room");
-            if (goal == null || room == null) {
+            if (goal == null || room == null || !h.optBoolean("on", true)) {  // poêle éteint : rien à juger
                 same = 0;
                 last = null;
                 continue;
@@ -428,7 +442,35 @@ final class Automation implements Stove.Listener {
     }
 
     /** Puissance la plus basse qui tient l'objectif : fumées moins chaudes, meilleur rendement. */
-    private void autoPower(JSONObject goal, Double ext) throws Exception {
+    /** Chauffe rapide : loin de l'objectif, pleine puissance et consigne haute (sinon le poêle se bride dès que sa
+     *  sonde, dans l'air chaud, est satisfaite). Seulement avec le thermomètre, qui dit quand lever le pied. */
+    void updateFast(JSONObject goal) throws Exception {
+        Double ext = externalTemp(), target = Num.opt(goal, "temp");
+        boolean was = fast;
+        String phase = stove.phase();
+        if (!stove.isOn()) fastDone = null;
+        if (!eco().optBoolean("fast_heat", false) || !eco().optBoolean("auto_power", true) || ext == null || target == null
+            || Boolean.FALSE.equals(goalOn(goal)) || burnoutUntil != null || combustion.purge != null || powerHoldUntil != null
+            || !(phase.equals("starting") || phase.equals("heating"))) {
+            fast = false;
+        } else {
+            double gap = target - ext;
+            if (fast) {
+                if (gap - Math.max(0, efficiency.rise(System.currentTimeMillis() / 1000.0)) * FAST_LEAD <= FAST_MARGIN) {
+                    fast = false;
+                    fastDone = target;
+                }
+            } else if (gap >= (target.equals(fastDone) ? FAST_GAP_AGAIN : FAST_GAP)) {
+                JSONObject budget = stove.writeBudget();
+                fast = budget.getInt("used") < budget.getInt("limit") - POWER_RESERVE - 4 && !heatEndsSoon();
+            }
+        }
+        if (fast && !was) action("Chauffe rapide : pièce à " + Num.fr(Math.round(ext * 10) / 10.0) + " °C, objectif " + Num.fr(target) + " °C");
+        fastEnded = was && !fast;
+        if (fast || was) fastLast = System.currentTimeMillis();
+    }
+
+    void autoPower(JSONObject goal, Double ext) throws Exception {
         powerNote = null;
         if (!eco().optBoolean("auto_power", true) || stove.register("power_set") == null) return;
         Double temp = Num.opt(goal, "temp");
@@ -452,6 +494,16 @@ final class Automation implements Stove.Listener {
         Double room = ext != null ? ext : stove.roomTemp();
         if (room == null) return;
         int[] pl = stove.powerLimits();
+        if (fast) {
+            efficiency.piReset();
+            powerNote = "Chauffe rapide : puissance " + pl[1] + " jusqu'à l'approche de " + Num.fr(temp) + " °C";
+            if (!Objects.equals(stove.values.get("power_set"), (double) pl[1])) {
+                stove.setPower(pl[1]);
+                lastPowerChange = System.currentTimeMillis();
+                action("Puissance " + pl[1] + " (chauffe rapide)");
+            }
+            return;
+        }
         double nowS = System.currentTimeMillis() / 1000.0;
         // moyenne 40 min (la sonde du poêle bouge vite), 15 min avec le thermomètre
         Double smooth = externalTemp() == null ? efficiency.smoothed(nowS) : efficiency.smoothed(nowS, Efficiency.SMOOTH_THERMOMETER);
@@ -471,7 +523,7 @@ final class Automation implements Stove.Listener {
         if (current != null && current.intValue() == want) return;
         long since = System.currentTimeMillis() - lastPowerChange;
         boolean boost = current != null && want > current && gap > 2 && since >= POWER_BOOST_INTERVAL_MS;
-        if (since < POWER_INTERVAL_MS && !boost) return;
+        if (since < POWER_INTERVAL_MS && !boost && !fastEnded) return;
         JSONObject budget = stove.writeBudget();
         if (budget.getInt("used") >= budget.getInt("limit") - POWER_RESERVE) {
             powerNote += " · en pause (limite de modifications du jour)";
@@ -618,6 +670,11 @@ final class Automation implements Stove.Listener {
                 store.save("alarms", alarmLog);
             }
             action("Alarme : " + info.getString("title") + (info.isNull("label") ? "" : " (" + info.getString("label") + ")"));
+            if (FAST_BLOCKERS.contains(info.optString("kind")) && eco().optBoolean("fast_heat", false)) {
+                eco().put("fast_heat", false);
+                store.saveSettings(settings);
+                action("Chauffe rapide coupée : à réactiver après contrôle du conduit et de l'extracteur");
+            }
         } else if (info == null) {
             alarmActive = false;
         }
@@ -773,6 +830,7 @@ final class Automation implements Stove.Listener {
             checkPreheat();
             if (airRestore != null && burnoutUntil == null) restoreAir();
             // 1) consigne, 2) marche / arrêt
+            updateFast(g);
             if (temp != null && !Boolean.FALSE.equals(on)) applySetpoint(temp, ext, mode, transition);
             if (Boolean.FALSE.equals(on)) {
                 // fin de créneau : arrêt à l'heure dite, sans fin de chauffe avant (le poêle souffle et finit
@@ -807,6 +865,18 @@ final class Automation implements Stove.Listener {
             lastPowerChange = 0;
         }
         Double current = stove.targetTemp();
+        if (fast) {
+            double sp = stove.roundTarget(target + MAX_CORRECTION);
+            corrected = true;
+            headroom = HEADROOM;
+            regulation = "Chauffe rapide : poêle réglé à " + Num.fr(sp) + " °C le temps d'approcher " + Num.fr(target) + " °C au thermomètre";
+            if (!Objects.equals(current, sp)) {
+                stove.setTarget(sp);
+                action("Consigne poêle à " + Num.fr(sp) + " °C (chauffe rapide)");
+            }
+            return;
+        }
+        transition |= fastEnded;
         if (ext != null && "offset".equals(mode)) {
             offsetSetpoint(target, ext, transition, current);
         } else if (ext != null && "onoff".equals(mode)) {
@@ -831,12 +901,24 @@ final class Automation implements Stove.Listener {
     /** Consigne du poêle = objectif + écart moyen entre sa sonde et le thermomètre. La sonde du poêle gagne et perd
      *  plusieurs degrés à chaque cycle : l'écart est moyenné sur 1 h, sinon la consigne danserait avec elle (et
      *  userait la limite de modifications du jour). */
+    /** Réserve sur la consigne. La sonde du poêle prend 3 à 5 °C de trop en quelques minutes : sans réserve, il repasse
+     *  à puissance 1 alors que la pièce est encore froide, puis repart, etc. Aucune réserve si l'appli ne dose pas
+     *  elle-même la puissance, si le thermomètre se tait, ou si la pièce est déjà trop chaude. */
+    private double wantedHeadroom(double target, double ext) {
+        if (externalTemp() == null || !eco().optBoolean("auto_power", true) || powerHoldUntil != null
+            || stove.register("power_set") == null) return 0;
+        if (headroom > 0) return ext >= target + 1 ? 0 : HEADROOM;
+        return ext <= target + 0.3 ? HEADROOM : 0;
+    }
+
     private void offsetSetpoint(double target, double ext, boolean transition, Double current) throws Exception {
         Double probe = stove.roomTemp();
         if (probe == null) return;
         Double offset = efficiency.heatingOffset(System.currentTimeMillis() / 1000.0);
         if (offset == null) offset = probe - ext;
-        double sp = stove.roundTarget(target + Math.max(-MAX_CORRECTION, Math.min(MAX_CORRECTION, offset)));
+        double head = wantedHeadroom(target, ext);
+        transition |= headroom > 0 && head == 0;  // retirer la réserve n'attend pas
+        double sp = stove.roundTarget(target + Math.max(-MAX_CORRECTION, Math.min(MAX_CORRECTION, offset + head)));
         String extText = Num.fr(Math.round(ext * 10) / 10.0);
         regulation = "Thermomètre " + extText + " °C, sonde du poêle " + Num.fr(probe) + " °C → poêle réglé à "
             + Num.fr(sp) + " °C pour " + Num.fr(target) + " °C dans la pièce";
@@ -851,6 +933,7 @@ final class Automation implements Stove.Listener {
         if (!Objects.equals(current, sp)) {
             stove.setTarget(sp);
             lastCorrection = System.currentTimeMillis();
+            headroom = head;
             action("Consigne poêle corrigée à " + Num.fr(sp) + " °C (pièce à " + extText + " °C)");
         }
     }
@@ -1185,8 +1268,16 @@ final class Automation implements Stove.Listener {
             int[] pl = stove.powerLimits();
             Double target = Boolean.FALSE.equals(goalOn(g)) ? null : Num.opt(g, "temp");
             double now = System.currentTimeMillis() / 1000.0;
+            boolean src = externalTemp() != null;
+            if (source != null && src != source) {  // ne pas mélanger deux sondes dans les moyennes
+                efficiency.clearRecent();
+                efficiency.piReset();
+                lastPowerChange = 0;
+            }
+            source = src;
             efficiency.sample(now, stove.phase(), stove.powerLevel(), controlTemp(), stove.flueTemp(), target, eco(), pl[0], pl[1]);
-            efficiency.learnProbe(now, stove.phase(), stove.roomTemp(), externalTemp());
+            // (à pleine puissance l'écart entre les deux sondes est exagéré : on ne l'apprend pas)
+            if (!fast && System.currentTimeMillis() - fastLast > FAST_SETTLE_MS) efficiency.learnProbe(now, stove.phase(), stove.roomTemp(), externalTemp());
         } catch (Exception ignored) {
             // les statistiques ne doivent jamais bloquer le pilotage
         }
@@ -1255,6 +1346,7 @@ final class Automation implements Stove.Listener {
             .put("override", overrideActive() != null)
             .put("thermometer", th)
             .put("regulation", regulation == null ? JSONObject.NULL : regulation)
+            .put("fast", fast)
             .put("power_note", powerNote == null ? JSONObject.NULL : powerNote)
             .put("eco_mode", g.has("eco") ? g.get("eco") : JSONObject.NULL)
             .put("last_action", lastAction == null ? JSONObject.NULL : lastAction)

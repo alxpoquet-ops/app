@@ -25,17 +25,17 @@ import java.util.Map;
 /**
  * Écoute du thermomètre Bluetooth (BTHome, pvvx, ATC1441, Govee).
  *
- * Le Shelly BLU H&T Display n'émet qu'une fois par minute, et Android rend muette une écoute laissée ouverte plus de
- * 30 min. On écoute donc par courtes séances : à fond jusqu'à entendre une mesure (100 s au plus), puis une pause de
- * 4 min. Chaque séance est une écoute neuve : Bluetooth coupé puis remis, autorisation donnée après coup… tout
- * repart seul, et la batterie n'est pas plus sollicitée qu'avec une écoute permanente.
+ * Le Shelly BLU H&T Display n'émet qu'une fois par minute (fixé dans l'appareil, pour sa pile) : on prend chaque
+ * émission. Android rend muette une écoute laissée ouverte plus de 30 min, on écoute donc par courtes séances : à fond
+ * jusqu'à entendre une mesure, puis 45 s de repos en attendant la suivante. Chaque séance est une écoute neuve :
+ * Bluetooth coupé puis remis, autorisation donnée après coup… tout repart seul.
  */
 @SuppressLint("MissingPermission")
 final class Ble {
     static final ParcelUuid BTHOME = ParcelUuid.fromString("0000fcd2-0000-1000-8000-00805f9b34fb");
     static final ParcelUuid ENV = ParcelUuid.fromString("0000181a-0000-1000-8000-00805f9b34fb");
     static final int GOVEE = 0xEC88;
-    static final long LISTEN_MS = 100_000, PAUSE_MS = 240_000, RETRY_MS = 60_000;
+    static final long LISTEN_MS = 100_000, PAUSE_MS = 45_000, RETRY_MS = 60_000, RETRY_PLUGGED_MS = 2_000;
     static final long DISCOVER_MS = 70_000, DISCOVER_EXTRA_MS = 4_000;
 
     private final Context ctx;
@@ -109,12 +109,18 @@ final class Ble {
         }
     }
 
+    /** Téléphone branché (celui de la maison) : inutile d'économiser la batterie. */
+    private boolean plugged() {
+        android.content.Intent i = ctx.registerReceiver(null, new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+        return i != null && i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0;
+    }
+
     private void listen(String mac) {
         while (true) {
             long pause;
             try {
                 boolean heard = session(mac);
-                pause = heard ? PAUSE_MS : RETRY_MS;
+                pause = heard ? PAUSE_MS : plugged() ? RETRY_PLUGGED_MS : RETRY_MS;
             } catch (Exception e) {
                 status = e.getMessage() == null ? "Bluetooth indisponible" : e.getMessage();
                 pause = RETRY_MS;

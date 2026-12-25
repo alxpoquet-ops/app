@@ -131,12 +131,12 @@ public class ShellyTest {
         th.update(19, null, null, "test");
         a.applySetpoint(20, 19.0, "offset", true);
         int used = s.writeBudget().getInt("used");
-        assertEquals(22, s.targetTemp(), 1e-9);
+        assertEquals(25, s.targetTemp(), 1e-9); // 20 + 2 d'écart moyen + 3 de réserve
         for (double probe : new double[]{18, 24, 18, 24}) {
             s.values.put("temp_air_get", probe);
             a.applySetpoint(20, 19.0, "offset", false);
         }
-        assertEquals(22, s.targetTemp(), 1e-9);
+        assertEquals(25, s.targetTemp(), 1e-9); // 20 + 2 d'écart moyen + 3 de réserve
         assertEquals(used, s.writeBudget().getInt("used"));
     }
 
@@ -181,5 +181,63 @@ public class ShellyTest {
         double steady = eff.holdLevel(20, now);
         eff.outdoor.put("hourly", new JSONArray("[[" + (long) now + ",5],[" + (long) (now + 3600) + ",-5]]"));
         assertTrue(eff.holdLevel(20, now) > steady);
+    }
+
+    /** Loin de l'objectif : pleine puissance et consigne haute ; à l'approche, retour à la régulation douce. */
+    @Test
+    public void fastHeat() throws Exception {
+        Stove s = new Stove(new DemoStove(), store, 50, "");
+        Thermometer th = new Thermometer();
+        Automation a = auto(s, th, "offset");
+        JSONObject goal = new JSONObject().put("on", true).put("temp", 20.0);
+        s.values.put("status_get", 4.0);
+        s.values.put("power_set", 1.0);
+        s.values.put("temp_air_get", 19.5);
+        th.update(17, null, null, "test");
+        a.updateFast(goal);
+        assertFalse(a.fast); // éteinte tant qu'on ne l'a pas demandée
+        JSONObject settings = store.settings();
+        settings.getJSONObject("economy").put("fast_heat", true);
+        a.updateSettings(settings);
+        a.updateFast(goal);
+        assertTrue(a.fast);
+        a.applySetpoint(20, 17.0, "offset", false);
+        a.autoPower(goal, 17.0);
+        assertEquals(25, s.targetTemp(), 1e-9);
+        assertEquals(5, s.values.get("power_set"), 1e-9);
+        th.update(19.95, null, null, "test");
+        a.updateFast(goal);
+        assertFalse(a.fast);
+        a.applySetpoint(20, 19.95, "offset", false);
+        a.autoPower(goal, 19.95);
+        assertTrue(s.targetTemp() < 25);
+        assertTrue(s.values.get("power_set") < 5);
+        th.update(18.8, null, null, "test");
+        a.updateFast(goal);
+        assertFalse(a.fast); // déjà approché : pas de nouvel à-coup pour un petit écart
+        th.update(18.2, null, null, "test");
+        a.updateFast(goal);
+        assertTrue(a.fast);
+    }
+
+    /** Réserve sur la consigne tant que l'appli dose au thermomètre ; retirée aussitôt sinon. */
+    @Test
+    public void headroom() throws Exception {
+        Stove s = new Stove(new DemoStove(), store, 50, "");
+        Thermometer th = new Thermometer();
+        Automation a = auto(s, th, "offset");
+        s.values.put("status_get", 4.0);
+        s.values.put("temp_air_get", 20.0);
+        th.update(18, null, null, "test");
+        a.applySetpoint(20, 18.0, "offset", true);
+        assertEquals(25, s.targetTemp(), 1e-9); // 20 + 2 d'écart + 3 de réserve
+        th.update(21.2, null, null, "test");
+        a.applySetpoint(20, 21.2, "offset", false);
+        assertTrue(s.targetTemp() <= 22);
+        // défaut de tirage : la chauffe rapide se coupe
+        JSONObject settings = store.settings();
+        settings.getJSONObject("economy").put("fast_heat", true);
+        a.updateSettings(settings);
+        assertTrue(Automation.FAST_BLOCKERS.contains("draught"));
     }
 }

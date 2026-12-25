@@ -137,11 +137,17 @@ public class EngineTest {
         s.refresh(); // sonde poêle 17,5 °C
         JSONObject settings = store.settings();
         settings.getJSONObject("thermometer").put("enabled", true).put("mode", "offset");
+        settings.getJSONObject("economy").put("auto_power", false);
         a.updateSettings(settings);
         th.update(16.0, null, null, "test");
         a.userSetTarget(20);
         s.refresh();
         assertEquals(22.0, s.targetTemp(), 1e-9); // 20 + (17,5 − 16) = 21,5 -> arrondi 22
+        settings.getJSONObject("economy").put("auto_power", true);
+        a.updateSettings(settings);
+        a.userSetTarget(19);
+        s.refresh();
+        assertEquals(24.0, s.targetTemp(), 1e-9); // 19 + 1,5 + 3 de réserve quand c'est l'appli qui dose
     }
 
     @Test

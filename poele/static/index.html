@@ -84,6 +84,16 @@
           <button id="city-save" class="wide-btn primary">OK</button></div>
       </div>
 
+      <div id="fast-card" class="home-only card city-card hidden">
+        <div class="card-title">🚀 Chauffe rapide</div>
+        <p class="muted small">Quand la pièce est froide, le poêle chauffe à pleine puissance, puis ralentit tout seul à
+          l'approche de la température voulue, d'après votre thermomètre.</p>
+        <p class="small"><b>⚠️ Le conduit doit être ramoné :</b> un feu fort peut enflammer les dépôts noirs.</p>
+        <p id="fast-alarm" class="small hidden"></p>
+        <button id="fast-yes" class="wide-btn primary">✅ Conduit ramoné, activer</button>
+        <button id="fast-later" class="wide-btn secondary">Pas encore</button>
+      </div>
+
       <div class="card hero" id="hero">
         <div id="status" class="status off">
           <span id="status-icon" class="status-icon">●</span>
@@ -311,6 +321,12 @@
           <span><b>⚡ Puissance automatique</b><br>
             <span class="muted small">Toujours la puissance la plus basse qui suffit</span></span>
           <input type="checkbox" id="eco-auto-power" class="switch">
+        </label>
+        <label class="toggle-row">
+          <span><b>🚀 Chauffe rapide</b><br>
+            <span class="muted small">Avec le thermomètre : pleine puissance tant que la pièce est froide, puis
+            arrivée en douceur. Seulement si le conduit est ramoné.</span></span>
+          <input type="checkbox" id="eco-fast" class="switch">
         </label>
         <label class="toggle-row">
           <span><b>⏰ Préchauffage</b><br>

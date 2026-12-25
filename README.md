@@ -377,6 +377,15 @@ travers les murs). **La recherche dure jusqu'à 70 s** : le modèle à écran ne
 
 ### Comment l'appli s'en sert
 
+- **🚀 Chauffe rapide** (à activer, **conduit ramoné**) : à plus de 1 °C de l'objectif, pleine puissance et consigne
+  du poêle relevée de 5 °C pour qu'il ne se bride pas sur sa propre sonde ; juste avant l'objectif, retour à la
+  régulation douce. Si le thermomètre se tait, le poêle reprend aussitôt la consigne exacte ou l'écart appris.
+- **Chauffe régulière** : la sonde du poêle, dans l'air chaud, le faisait repasser à puissance 1 alors que la pièce
+  était encore froide. Sa consigne est donc relevée de 3 °C et c'est l'appli qui dose la puissance au thermomètre.
+  Cette réserve est retirée si le thermomètre se tait ou si la pièce dépasse l'objectif de 1 °C.
+- **Alarme de tirage, d'extracteur ou de surchauffe** : la chauffe rapide se coupe jusqu'à ce que vous la réactiviez.
+- **Fréquence** : l'appli prend chaque émission du thermomètre. Le Shelly à écran parle **une fois par minute** ;
+  c'est fixé dans l'appareil.
 - **🎯 Chauffe continue (conseillé)** : le poêle reste allumé. L'appli règle sa puissance d'après le
   thermomètre, et sa consigne d'après l'**écart moyen sur 1 h** entre la sonde du poêle et le
   thermomètre (la sonde fait des dents de scie à chaque cycle ; la suivre userait la mémoire du poêle).

@@ -15,6 +15,13 @@ DAYS = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"]
 CORRECTION_INTERVAL = 60 * 60  # secondes minimum entre deux corrections de consigne…
 LOWER_INTERVAL = 20 * 60       # … sauf pour la baisser quand la pièce est trop chaude
 MAX_CORRECTION = 5.0           # °C
+HEADROOM = 3.0                 # °C de réserve sur la consigne : c'est l'appli qui dose, le poêle ne se bride plus seul
+FAST_BLOCKERS = ("draught", "device", "overheat")  # alarmes après lesquelles on ne chauffe plus à fond sans contrôle
+FAST_GAP = 1.0                 # chauffe rapide : écart au thermomètre qui la déclenche…
+FAST_GAP_AGAIN = 1.5           # … et qui la relance, une fois l'objectif déjà approché
+FAST_MARGIN = 0.1              # on lève le pied un peu avant l'objectif…
+FAST_SETTLE = 20 * 60          # après une chauffe rapide, la sonde du poêle met ce temps à redevenir représentative
+FAST_LEAD = 5 / 60            # … en comptant ce que la pièce va encore gagner sur sa lancée (heures)
 HISTORY_STEP = 5 * 60
 HISTORY_POINTS = 7 * 24 * 12   # 7 jours, un point toutes les 5 min
 FINE_STEP = 55                 # et un point par minute…
@@ -129,6 +136,12 @@ class Automation:
         self.last_error: str | None = None
         self.regulation: str | None = None
         self.efficiency = Efficiency(store)
+        self.fast = False           # chauffe rapide en cours
+        self.headroom = 0.0         # réserve en place sur la consigne du poêle
+        self.source = None          # sonde qui compte : thermomètre ou poêle
+        self.fast_last = 0.0        # dernière minute de chauffe rapide
+        self.fast_done = None       # objectif déjà approché par une chauffe rapide
+        self.fast_ended = False     # vient de finir : consigne et puissance normales tout de suite
         self.preheat_for = None     # créneau (timestamp) pour lequel le préchauffage a démarré
         self.pause_for = None       # pause courte en cours (fin, timestamp)
         self.power_hold_until = saved.get("power_hold_until")
@@ -216,7 +229,7 @@ class Automation:
                 continue
             goal = h.get("goal")
             room = h.get("ext") if h.get("ext") is not None else h.get("room")
-            if goal is None or room is None:
+            if goal is None or room is None or not h.get("on", True):  # poêle éteint : rien à juger
                 same, last = 0, None
                 continue
             same = same + 1 if goal == last else 0
@@ -339,6 +352,31 @@ class Automation:
 
         return goal
 
+    def _update_fast(self, goal: dict):
+        """Chauffe rapide : loin de l'objectif, pleine puissance et consigne haute (sinon le poêle se bride dès que
+        sa sonde, dans l'air chaud, est satisfaite). Seulement avec le thermomètre, qui dit quand lever le pied."""
+        stove, ext, target = self.stove, self.external_temp(), goal.get("temp")
+        was = self.fast
+        if not stove.is_on():
+            self.fast_done = None
+        if (not self.eco.get("fast_heat") or not self.eco.get("auto_power") or ext is None or target is None
+                or goal.get("on") is False or self.burnout or self.combustion.purge or self.power_hold_until
+                or stove.phase() not in ("starting", "heating")):
+            self.fast = False
+        else:
+            gap = float(target) - ext
+            if self.fast:
+                if gap - max(0.0, self.efficiency.rise()) * FAST_LEAD <= FAST_MARGIN:
+                    self.fast, self.fast_done = False, target
+            elif gap >= (FAST_GAP_AGAIN if self.fast_done == target else FAST_GAP):
+                budget = stove.write_budget()
+                self.fast = budget["used"] < budget["limit"] - POWER_RESERVE - 4 and not self._heat_ends_soon()
+        if self.fast and not was:
+            self._action(f"Chauffe rapide : pièce à {_fmt(round(ext, 1))} °C, objectif {_fmt(target)} °C")
+        self.fast_ended = was and not self.fast
+        if self.fast or was:
+            self.fast_last = time.time()
+
     async def _auto_power(self, goal: dict, ext):
         """Puissance la plus basse qui tient l'objectif : fumées moins chaudes, meilleur rendement."""
         stove = self.stove
@@ -362,6 +400,14 @@ class Automation:
         if room is None:
             return
         pmin, pmax = stove.power_limits()
+        if self.fast:
+            self.efficiency.pi_reset()
+            self.power_note = f"Chauffe rapide : puissance {pmax} jusqu'à l'approche de {_fmt(goal['temp'])} °C"
+            if stove.values.get("power_set") != pmax:
+                await stove.set_power(pmax)
+                self.last_power_change = time.time()
+                self._action(f"Puissance {pmax} (chauffe rapide)")
+            return
         target = float(goal["temp"])
         # moyenne 40 min (la sonde du poêle bouge vite), 15 min avec le thermomètre
         smooth = self.efficiency.smoothed(
@@ -385,7 +431,7 @@ class Automation:
             return
         since = time.time() - self.last_power_change
         boost = isinstance(current, (int, float)) and want > current and gap > 2 and since >= POWER_BOOST_INTERVAL
-        if since < POWER_INTERVAL and not boost:
+        if since < POWER_INTERVAL and not boost and not self.fast_ended:
             return
         budget = stove.write_budget()
         if budget["used"] >= budget["limit"] - POWER_RESERVE:
@@ -507,6 +553,10 @@ class Automation:
             self.alarm_log = self.alarm_log[-20:]
             self.store.save("alarms", self.alarm_log)
             self._action(f"Alarme : {info['title']}" + (f" ({info['label']})" if info["label"] else ""))
+            if info["kind"] in FAST_BLOCKERS and self.eco.get("fast_heat"):
+                self.settings["economy"]["fast_heat"] = False
+                self.store.save_settings(self.settings)
+                self._action("Chauffe rapide coupée : à réactiver après contrôle du conduit et de l'extracteur")
         elif not info and self.alarm_active:
             self.alarm_active = False
 
@@ -804,6 +854,7 @@ class Automation:
             self._check_preheat()
             if self.air_restore and not self.burnout:
                 await self._restore_air()
+            self._update_fast(goal)
             # 1) consigne envoyée au poêle
             if goal["temp"] is not None and goal["on"] is not False:
                 await self._apply_setpoint(goal["temp"], ext, mode, transition)
@@ -844,6 +895,15 @@ class Automation:
             self.combustion.purge = None  # le programme change : le décrassage s'arrête
             self.last_power_change = 0.0
         current = stove.target_temp()
+        if self.fast:
+            setpoint = stove.round_target(target + MAX_CORRECTION)
+            self.corrected, self.headroom = True, HEADROOM
+            self.regulation = f"Chauffe rapide : poêle réglé à {_fmt(setpoint)} °C le temps d'approcher {_fmt(target)} °C au thermomètre"
+            if setpoint != current:
+                await stove.set_target(setpoint)
+                self._action(f"Consigne poêle à {_fmt(setpoint)} °C (chauffe rapide)")
+            return
+        transition = transition or self.fast_ended
         if ext is not None and mode == "offset":
             await self._offset_setpoint(target, ext, transition, current)
         elif ext is not None and mode == "onoff":
@@ -861,6 +921,17 @@ class Automation:
                 self._action(f"Consigne à {_fmt(setpoint)} °C")
             self.corrected = False
 
+    def _headroom(self, target, ext) -> float:
+        """Réserve sur la consigne. La sonde du poêle prend 3 à 5 °C de trop en quelques minutes : sans réserve, il
+        repasse à puissance 1 alors que la pièce est encore froide, puis repart, etc. Aucune réserve si l'appli ne
+        dose pas elle-même la puissance, si le thermomètre se tait, ou si la pièce est déjà trop chaude."""
+        if (self.external_temp() is None or not self.eco.get("auto_power") or self.power_hold_until
+                or self.stove.register("power_set") is None):
+            return 0.0
+        if self.headroom:
+            return 0.0 if ext >= target + 1 else HEADROOM
+        return HEADROOM if ext <= target + 0.3 else 0.0
+
     async def _offset_setpoint(self, target, ext, transition, current):
         """Consigne du poêle = objectif + écart moyen entre sa sonde et le thermomètre. La sonde du poêle gagne et
         perd plusieurs degrés à chaque cycle : l'écart est moyenné sur 1 h, sinon la consigne danserait avec elle
@@ -872,7 +943,9 @@ class Automation:
         offset = self.efficiency.heating_offset()
         if offset is None:
             offset = probe - ext
-        setpoint = stove.round_target(target + max(-MAX_CORRECTION, min(MAX_CORRECTION, offset)))
+        headroom = self._headroom(target, ext)
+        transition = transition or (self.headroom > 0 and not headroom)  # retirer la réserve n'attend pas
+        setpoint = stove.round_target(target + max(-MAX_CORRECTION, min(MAX_CORRECTION, offset + headroom)))
         self.regulation = (f"Thermomètre {_fmt(round(ext, 1))} °C, sonde du poêle {_fmt(probe)} °C → poêle réglé à "
                            f"{_fmt(setpoint)} °C pour {_fmt(target)} °C dans la pièce")
         self.corrected = True
@@ -886,6 +959,7 @@ class Automation:
         if setpoint != current:
             await stove.set_target(setpoint)
             self.last_correction = time.time()
+            self.headroom = headroom
             self._action(f"Consigne poêle corrigée à {_fmt(setpoint)} °C (pièce à {_fmt(round(ext, 1))} °C)")
 
     async def _thermostat(self, target, ext):
@@ -965,9 +1039,16 @@ class Automation:
         target = goal["temp"] if goal["on"] is not False else None
         try:
             now = time.time()
+            source = self.external_temp() is not None
+            if self.source is not None and source != self.source:  # ne pas mélanger deux sondes dans les moyennes
+                self.efficiency.recent.clear()
+                self.efficiency.pi_reset()
+                self.last_power_change = 0.0
+            self.source = source
             self.efficiency.sample(now, stove.phase(), stove.power_level(), self.control_temp(),
                                    stove.flue_temp(), target, self.eco, pmin, pmax)
-            self.efficiency.learn_probe(now, stove.phase(), stove.room_temp(), self.external_temp())
+            if not self.fast and now - self.fast_last > FAST_SETTLE:  # à pleine puissance l'écart est exagéré
+                self.efficiency.learn_probe(now, stove.phase(), stove.room_temp(), self.external_temp())
         except Exception:  # noqa: BLE001 - les statistiques ne doivent jamais bloquer le pilotage
             _LOGGER.exception("Statistiques de consommation")
 
@@ -1029,6 +1110,7 @@ class Automation:
             },
             "regulation": self.regulation,
             "power_note": self.power_note,
+            "fast": self.fast,
             "notice": self.notice,
             "alarms": self.alarms_state(),
             "preheat_plan": self.preheat_plan(),

@@ -334,6 +334,7 @@ final class Api extends NanoHTTPD {
             .put("purge_hours", clamp(e.optDouble("purge_hours", 2), 1, 8))
             .put("purge_minutes", (int) clamp(e.optDouble("purge_minutes", 15), 5, 30))
             .put("combustion_auto", e.optBoolean("combustion_auto", true))
+            .put("fast_heat", e.optBoolean("fast_heat", false))
             .put("city", city);
     }
 

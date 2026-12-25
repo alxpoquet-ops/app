@@ -457,6 +457,22 @@ final class Efficiency {
         return n == 0 ? null : Math.round(sum / n * 100) / 100.0;
     }
 
+    /** Vitesse à laquelle la pièce se réchauffe en ce moment (°C/h), sur les 15 dernières minutes. */
+    synchronized double rise(double now) {
+        double[] first = null, last = null;
+        for (double[] p : recent) {
+            if (now - p[0] > SMOOTH_THERMOMETER) continue;
+            if (first == null) first = p;
+            last = p;
+        }
+        if (first == null || last[0] - first[0] < SMOOTH_THERMOMETER / 2) return 0;
+        return (last[1] - first[1]) / (last[0] - first[0]) * 3600;
+    }
+
+    synchronized void clearRecent() {
+        recent.clear();
+    }
+
     synchronized void piReset() {
         piI = 0;
         piT = null;

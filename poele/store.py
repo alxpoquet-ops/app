@@ -57,6 +57,7 @@ DEFAULT_SETTINGS = {
         "purge": True,                 # décrassage : un moment à forte puissance après des heures au minimum
         "purge_hours": 2,
         "purge_minutes": 15,
+        "fast_heat": False,            # pleine puissance loin de l'objectif (avec thermomètre) : après ramonage du conduit
         "combustion_auto": True,       # air +1 cran à puissance mini, granulés -1 cran en intersaison (si possible)
     },
 }

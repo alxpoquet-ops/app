@@ -337,6 +337,14 @@ class Efficiency:
         pts = [p[1] for p in self.recent if now - p[0] <= window]
         return round(sum(pts) / len(pts), 2) if pts else None
 
+    def rise(self, now=None, window=SMOOTH_THERMOMETER) -> float:
+        """Vitesse à laquelle la pièce se réchauffe en ce moment (°C/h), sur les 15 dernières minutes."""
+        now = time.time() if now is None else now
+        pts = [p for p in self.recent if now - p[0] <= window]
+        if len(pts) < 2 or pts[-1][0] - pts[0][0] < window / 2:
+            return 0.0
+        return (pts[-1][1] - pts[0][1]) / (pts[-1][0] - pts[0][0]) * 3600
+
     def pi_reset(self):
         self.pi = {"i": 0.0, "t": None, "target": None}
 

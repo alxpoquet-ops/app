@@ -82,7 +82,7 @@ final class Store {
                 + "\"min_pause_minutes\":60,\"pause_drop\":2,\"kg_per_hour_min\":0.6,"
                 + "\"kg_per_hour_max\":2.0,\"bag_price\":7.0,\"bag_kg\":15,\"flue_alert\":15,\"city\":\"\","
                 + "\"clean_shutdown\":true,\"burnout_minutes\":15,\"mild_cycle\":true,\"mild_overshoot\":1.0,\"mild_minutes\":20,\"boost_air\":true,"
-                + "\"purge\":true,\"purge_hours\":2,\"purge_minutes\":15,\"combustion_auto\":true}}");
+                + "\"purge\":true,\"purge_hours\":2,\"purge_minutes\":15,\"combustion_auto\":true,\"fast_heat\":false}}");
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }

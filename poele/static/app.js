@@ -130,6 +130,11 @@ function render() {
   }
   const noCity = settings && settings.economy && !settings.economy.city;
   $("#city-card").classList.toggle("hidden", !noCity || localStorage.getItem("cityLater") === "1");
+  const fastOff = settings && settings.economy && !settings.economy.fast_heat && a.thermometer.used;
+  $("#fast-card").classList.toggle("hidden", !fastOff || Date.now() < Number(localStorage.getItem("fastLater") || 0));
+  const seen = ((a.alarms && a.alarms.log) || []).find((x) => /tirage|composant|surchauffe/i.test(x.title));
+  $("#fast-alarm").classList.toggle("hidden", !seen);
+  $("#fast-alarm").textContent = seen ? `Votre poêle a signalé « ${seen.title} » le ${seen.at} : faites d'abord vérifier le conduit et l'extracteur.` : "";
   $("#preheat-plan").classList.toggle("hidden", !a.preheat_plan);
   $("#preheat-plan").textContent = a.preheat_plan ? "⏰ " + a.preheat_plan : "";
 
@@ -322,12 +327,21 @@ function statusInfo(s, a) {
     cleaning: ["🌬️", "Extinction : le poêle souffle les braises", "cleaning"],
     off: ["○", a.pending_on ? "Éteint · allumage demandé" : "Éteint", "off"],
     starting: ["✨", "Allumage en cours", "starting"],
-    heating: ["🔥", "En chauffe", "heating"],
+    heating: a.fast ? ["🚀", "Chauffe rapide", "heating"] : ["🔥", "En chauffe", "heating"],
     idle: ["💤", "En veille", "idle"],
   };
   const [icon, text, css] = texts[mode] || [PHASE_ICON[s.status.phase] || "●", s.status.label || "Inconnu", s.status.phase];
   return { icon, text, css };
 }
+
+$("#fast-yes").addEventListener("click", async () => {
+  const res = await action(api("/api/settings", { method: "PUT", body: { economy: { ...settings.economy, fast_heat: true } } }), "Chauffe rapide activée");
+  if (res) { applySettings(res); refreshState(); }
+});
+$("#fast-later").addEventListener("click", () => {
+  localStorage.setItem("fastLater", String(Date.now() + 3 * 86400000));   // on repose la question dans 3 jours
+  render();
+});
 
 // --------------------------------------------------------- poêle illustré
 function stoveMode(s, a) {
@@ -1111,6 +1125,7 @@ function renderEcoSettings() {
   $("#eco-boost-air").checked = eco.boost_air !== false;
   $("#eco-purge").checked = eco.purge !== false;
   $("#eco-comb-auto").checked = eco.combustion_auto !== false;
+  $("#eco-fast").checked = !!eco.fast_heat;
   for (const [sel, key] of ECO_FIELDS) $(sel).value = eco[key];
   $("#eco-city").value = eco.city || "";
 }
@@ -1123,6 +1138,8 @@ $("#btn-save-eco").addEventListener("click", async () => {
   eco.boost_air = $("#eco-boost-air").checked;
   eco.purge = $("#eco-purge").checked;
   eco.combustion_auto = $("#eco-comb-auto").checked;
+  eco.fast_heat = $("#eco-fast").checked;
+  if (!eco.fast_heat) localStorage.setItem("fastLater", String(Date.now() + 30 * 86400000));
   for (const [sel, key] of ECO_FIELDS) {
     const v = Number(String($(sel).value).replace(",", "."));
     if (!Number.isNaN(v)) eco[key] = v;
@@ -1605,7 +1622,12 @@ async function buildReport() {
   if (a.combustion) out.push("combustion : " + JSON.stringify(a.combustion));
   if (a.precision) out.push("précision : " + JSON.stringify(a.precision));
   out.push("", "--- Journal des actions ---");
-  for (const j of journal.slice(-60)) out.push(`${hm(j.t)} ${j.text}`);
+  let day = "";
+  for (const j of journal.slice(-60)) {
+    const d = new Date(j.t * 1000).toLocaleDateString("fr-FR");
+    if (d !== day) { day = d; out.push(`[${d}]`); }
+    out.push(`${hm(j.t)} ${j.text}`);
+  }
   out.push("", "--- 24 h (toutes les 5 min) : heure sonde thermo objectif puissance fumées dehors marche ---");
   const since = Date.now() / 1000 - 24 * 3600;
   let lastT = 0;

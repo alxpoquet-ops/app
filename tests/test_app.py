@@ -93,13 +93,15 @@ def run(coro):
     return asyncio.new_event_loop().run_until_complete(coro)
 
 
-def test_offset_regulation(service):
+@pytest.mark.parametrize("auto_power, expected", [(False, 22), (True, 24)])
+def test_offset_regulation(service, auto_power, expected):
     stove, thermometer, auto, store = service
 
     async def scenario():
         await stove.refresh()  # sonde poêle 17,5 °C
         settings = store.settings()
         settings["thermometer"].update(enabled=True, mode="offset")
+        settings["economy"]["auto_power"] = auto_power
         auto.update_settings(settings)
         thermometer.update(16.0)
         await auto.user_set_target(20)
@@ -107,7 +109,8 @@ def test_offset_regulation(service):
         return stove.target_temp()
 
     # objectif 20 °C, la sonde du poêle lit 1,5 °C de plus que la pièce -> 21,5 arrondi à 22
-    assert run(scenario()) == 22
+    # (et 3 °C de réserve quand c'est l'appli qui dose la puissance)
+    assert run(scenario()) == expected
 
 
 def _thermo_on(auto, store, **extra):
@@ -141,7 +144,7 @@ def test_offset_ignores_probe_noise(service):
             await auto._apply_setpoint(20, 19.0, "offset", False)
 
     run(scenario())
-    assert sent == [22]
+    assert sent == [25]                                  # 20 + 2 d'écart moyen + 3 de réserve
 
 
 def test_silent_thermometer_restores_exact_setpoint(service):
@@ -1102,3 +1105,86 @@ def test_shelly_api(tmp_path, monkeypatch):
         assert state.json()["shelly"]["configured"]
         assert not any("CLE-SECRETE" in client.get(u).text for u in ("/api/state", "/api/settings", "/api/thermometre"))
         assert not client.put("/api/shelly", json={"forget": True}).json()["configured"]
+
+
+def _fast(service, monkeypatch):
+    stove, thermometer, auto, store = service
+    settings = store.settings()
+    settings["thermometer"].update(enabled=True, mode="offset")
+    settings["economy"].update(fast_heat=True)
+    auto.update_settings(settings)
+    monkeypatch.setattr(auto, "_heat_ends_soon", lambda: False)
+    auto.manual_target = 20
+    return stove, thermometer, auto
+
+
+def test_fast_heat_full_power_then_soft_landing(service, monkeypatch):
+    stove, thermometer, auto = _fast(service, monkeypatch)
+    thermometer.update(17.0)
+    _state(stove, 4, room=19.5, power=1)                 # la sonde du poêle, dans l'air chaud, se croit presque arrivée
+    run(auto.tick())
+    assert auto.fast and stove.backend.power == 5 and stove.backend.target == 25
+    assert auto.state()["fast"] and "Chauffe rapide" in auto.power_note
+    used = stove.write_budget()["used"]
+    thermometer.update(19.5)
+    run(auto.tick())
+    assert auto.fast and stove.write_budget()["used"] == used  # rien de plus à écrire en route
+    thermometer.update(19.95)
+    run(auto.tick())
+    assert not auto.fast and stove.backend.power < 5   # l'appli dose de nouveau
+    thermometer.update(18.8)                             # petit écart ensuite : pas de nouvel à-coup
+    run(auto.tick())
+    assert not auto.fast
+
+
+def test_fast_heat_stops_if_thermometer_is_silent(service, monkeypatch):
+    stove, thermometer, auto = _fast(service, monkeypatch)
+    thermometer.update(17.0)
+    _state(stove, 4, room=19.5, power=1)
+    run(auto.tick())
+    learned = len(auto.efficiency.offsets)
+    run(auto.tick())
+    assert auto.fast and len(auto.efficiency.offsets) == learned  # écart faussé à pleine puissance : pas appris
+    thermometer.at -= 3 * 3600
+    run(auto.tick())
+    assert not auto.fast and stove.backend.target == 20   # le poêle reprend sa consigne exacte
+
+
+def test_fast_heat_is_off_until_asked(service, monkeypatch):
+    stove, thermometer, auto = _fast(service, monkeypatch)
+    auto.eco["fast_heat"] = False
+    thermometer.update(18.5)
+    _state(stove, 4, room=19.5, power=1)
+    run(auto.tick())
+    assert not auto.fast and stove.backend.power < 5
+
+
+def test_headroom_only_while_thermometer_leads(service, monkeypatch):
+    """Réserve sur la consigne tant que l'appli dose au thermomètre ; retirée aussitôt sinon."""
+    stove, thermometer, auto = _fast(service, monkeypatch)
+    auto.eco["fast_heat"] = False
+    thermometer.update(18.0)
+    _state(stove, 4, room=20.0, power=2)                 # sonde 2 °C au-dessus de la pièce
+    run(auto.tick())
+    assert stove.backend.target == 25                    # 20 + 2 d'écart + 3 de réserve
+    thermometer.update(21.2)                             # trop chaud : le poêle retrouve son propre garde-fou
+    run(auto.tick())
+    assert stove.backend.target <= 22 and not auto.headroom
+    auto.headroom, auto.last_goal = 0.0, None
+    thermometer.update(18.0)
+    run(auto.tick())
+    assert auto.headroom
+    auto.efficiency.learn["probe"] = {"heating": {"b": 2.0, "n": 50}}
+    thermometer.at -= 3 * 3600                           # thermomètre muet : plus de réserve
+    run(auto.tick())
+    assert not auto.headroom and stove.backend.target <= 22
+
+
+def test_draught_alarm_disables_fast_heat(service, monkeypatch):
+    stove, thermometer, auto = _fast(service, monkeypatch)
+    monkeypatch.setattr(stove, "alarm_info", lambda: {"title": "Défaut de tirage", "label": "A05", "kind": "draught"})
+    auto._track_alarm()
+    assert auto.eco["fast_heat"] is False and auto.store.settings()["economy"]["fast_heat"] is False
+    now = time.time()                                    # poêle éteint : la précision n'en tient pas compte
+    auto.history = [{"t": now - (40 - i) * 300, "room": 12, "ext": None, "goal": 20, "on": False} for i in range(40)]
+    assert auto.precision() is None
