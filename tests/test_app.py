@@ -1188,3 +1188,40 @@ def test_draught_alarm_disables_fast_heat(service, monkeypatch):
     now = time.time()                                    # poêle éteint : la précision n'en tient pas compte
     auto.history = [{"t": now - (40 - i) * 300, "room": 12, "ext": None, "goal": 20, "on": False} for i in range(40)]
     assert auto.precision() is None
+
+
+def test_pause_when_too_warm_with_thermometer(service, monkeypatch):
+    """0,5 °C de trop : puissance mini tout de suite ; pendant 30 min : arrêt ; retour à l'objectif : rallumage."""
+    stove, thermometer, auto = _fast(service, monkeypatch)
+    auto.eco["fast_heat"] = False
+    thermometer.update(20.6)
+    _state(stove, 4, room=25, power=2)
+    run(auto.tick())
+    assert stove.backend.power == 1 and auto.mild_since     # un seul cran d'écart suffit
+    thermometer.update(20.4)
+    run(auto.tick())
+    assert auto.mild_since                                 # un dixième de moins ne remet pas à zéro
+    thermometer.update(20.6)
+    auto.mild_since -= 31 * 60
+    stove._on_since = time.time() - 3600
+    run(stove.refresh())
+    assert stove.backend.status == 6 and auto.mild_pause == 20 and not auto.burnout
+    stove.backend.status = 0
+    run(stove.refresh())
+    stove._off_since = time.time() - 3600
+    thermometer.update(20.2)
+    run(stove.refresh())
+    assert stove.backend.status == 0 and "Pause" in auto.regulation
+    thermometer.update(20.0)
+    run(stove.refresh())
+    assert stove.backend.status == 1 and auto.mild_pause is None
+
+
+def test_old_pause_defaults_are_migrated(tmp_path):
+    store = Store(str(tmp_path))
+    store.save("settings", {"economy": {"mild_overshoot": 1, "mild_minutes": 20}})
+    assert store.settings()["economy"]["mild_overshoot"] == 0.5 and store.settings()["economy"]["mild_minutes"] == 30
+    settings = store.settings()
+    settings["economy"].update(mild_overshoot=1, mild_minutes=20)   # choisi ensuite à la main : respecté
+    store.save_settings(settings)
+    assert store.settings()["economy"]["mild_overshoot"] == 1

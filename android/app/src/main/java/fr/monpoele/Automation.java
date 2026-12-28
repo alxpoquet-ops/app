@@ -24,7 +24,8 @@ final class Automation implements Stove.Listener {
     static final double FAST_LEAD = 5 / 60.0;  // … en comptant ce que la pièce va encore gagner sur sa lancée (heures)
     static final long FAST_SETTLE_MS = 20 * 60 * 1000; // après, la sonde du poêle met ce temps à redevenir représentative
     static final long CORRECTION_INTERVAL_MS = 60 * 60 * 1000; // entre deux corrections de consigne…
-    static final long LOWER_INTERVAL_MS = 20 * 60 * 1000;      // … sauf pour la baisser quand la pièce est trop chaude
+    static final long LOWER_INTERVAL_MS = 20 * 60 * 1000;      // … sauf si la pièce est nettement trop chaude ou froide
+    static final double TOO_WARM = 0.5;        // °C de trop au thermomètre : puissance mini tout de suite
     static final double MAX_CORRECTION = 5.0;
     static final long HISTORY_STEP_MS = 5 * 60 * 1000;
     static final int HISTORY_POINTS = 7 * 24 * 12;   // 7 jours, un point toutes les 5 min
@@ -69,8 +70,8 @@ final class Automation implements Stove.Listener {
     volatile Long burnoutUntil;      // fin de chauffe en cours : extinction à (ms)
     volatile String burnoutReason;
     volatile Long ashWatch;          // extinction (ms) : surveillance du refroidissement des cendres
-    volatile Long mildSince;         // intersaison : depuis quand le poêle chauffe trop au minimum
-    volatile Double mildPause;       // intersaison : arrêt en cours pour cette consigne
+    volatile Long mildSince;         // depuis quand la pièce est trop chaude
+    volatile Double mildPause;       // pause « assez chaud » en cours pour cette consigne
     static final int MAX_REMOTE_RESETS = 2;          // réarmements à distance au plus…
     static final long RESET_WINDOW_MS = 12 * 3600_000L; // …sur 12 h, ensuite vérification sur place
     volatile boolean alarmActive;    // une alarme est-elle en cours (pour la noter une seule fois) ?
@@ -514,7 +515,8 @@ final class Automation implements Stove.Listener {
         Double current = stove.values.get("power_set");
         if (current != null) {
             int cur = current.intValue();
-            if (Math.abs(pi.getDouble("u") - cur) < 1.0) want = cur;      // assez proche : on ne touche à rien
+            if (externalTemp() != null && gap <= -TOO_WARM) want = pl[0];  // nettement trop chaud : on n'attend pas
+            else if (Math.abs(pi.getDouble("u") - cur) < 1.0) want = cur;      // assez proche : on ne touche à rien
             else if (want > cur + 1 && gap < 1.5) want = cur + 1;         // un cran à la fois, sauf s'il fait vraiment froid
         }
         String gapText = (gap > 0 ? "+" : "") + Num.fr(Math.round(gap * 10) / 10.0);
@@ -843,7 +845,7 @@ final class Automation implements Stove.Listener {
                     else turnOn(reason);
                 }
             }
-            // 2 bis) intersaison, 3) puissance
+            // 2 bis) pièce trop chaude depuis un moment : pause, 3) puissance
             mildCycle(g, ext, mode);
             // 2 ter) combustion : décrassage, air et granulés
             combustion.run(g);
@@ -927,7 +929,7 @@ final class Automation implements Stove.Listener {
             boolean lower = sp < current && ext >= target + 0.5;
             JSONObject budget = stove.writeBudget();
             if (Math.abs(sp - current) < 1 || !stove.isOn()
-                || System.currentTimeMillis() - lastCorrection < (lower ? LOWER_INTERVAL_MS : CORRECTION_INTERVAL_MS)
+                || System.currentTimeMillis() - lastCorrection < (lower || ext <= target - 1 ? LOWER_INTERVAL_MS : CORRECTION_INTERVAL_MS)
                 || (!lower && budget.getInt("used") >= budget.getInt("limit") - POWER_RESERVE)) return;
         }
         if (!Objects.equals(current, sp)) {
@@ -1192,9 +1194,9 @@ final class Automation implements Stove.Listener {
             .put("cleaning", cleaning).put("final", finalSeen && stopped);
     }
 
-    /** Intersaison : à puissance mini le poêle chauffe encore trop (granulés qui s'accumulent).
-     *  Plutôt que de le laisser couver, on l'arrête proprement et on le relance quand la pièce refroidit. */
-    private void mildCycle(JSONObject g, Double ext, String mode) throws Exception {
+    /** Pièce trop chaude depuis un moment : le poêle s'arrête, puis se rallume quand elle refroidit. Sans thermomètre,
+     *  la sonde du poêle (dans l'air chaud) est peu fiable : il faut 1 °C de trop à puissance mini. */
+    void mildCycle(JSONObject g, Double ext, String mode) throws Exception {
         JSONObject eco = eco();
         Double target = Boolean.FALSE.equals(goalOn(g)) ? null : Num.opt(g, "temp");
         if (!eco.optBoolean("mild_cycle", true) || (ext != null && "onoff".equals(mode)) || target == null) {
@@ -1204,6 +1206,9 @@ final class Automation implements Stove.Listener {
         }
         Double room = controlTemp();
         if (room == null) return;
+        boolean live = externalTemp() != null;
+        double restart = live ? target : target - 0.5;  // l'allumage dure 15 min : la pièce perd encore ≈ 0,5 °C
+        String roomText = Num.fr(Math.round(room * 10) / 10.0);
         long minOn = (long) (therm().optDouble("min_on_minutes", 45) * 60000);
         long minOff = (long) (therm().optDouble("min_off_minutes", 30) * 60000);
         Double paused = mildPause;
@@ -1212,27 +1217,29 @@ final class Automation implements Stove.Listener {
                 mildPause = null; // rallumé (programme, vous…)
             } else if (target.doubleValue() != paused) {
                 mildPause = null;
-            } else if (!stove.isOn() && room <= target - 0.5 && stove.offDurationMs() >= minOff) {
-                if (turnOn("intersaison, " + Num.fr(room) + " °C")) mildPause = null;
+            } else if (!stove.isOn() && room <= restart && stove.offDurationMs() >= minOff && !heatEndsSoon()) {
+                if (turnOn("la pièce refroidit, " + roomText + " °C")) mildPause = null;
             } else {
-                regulation = "Pause intersaison : même au minimum le poêle chauffait trop. Redémarrage vers "
-                    + Num.fr(target - 0.5) + " °C (pièce : " + Num.fr(room) + " °C)";
+                regulation = "Pause : la pièce est assez chaude (" + roomText + " °C). Rallumage vers " + Num.fr(restart) + " °C";
             }
             return;
         }
+        double over = eco.optDouble("mild_overshoot", 0.5);
         int pmin = stove.powerLimits()[0];
         Integer level = stove.powerLevel();
-        boolean atMin = stove.phase().equals("heating") && level != null && level == pmin;
-        if (atMin && room >= target + eco.optDouble("mild_overshoot", 1.0)) {
-            if (mildSince == null) mildSince = System.currentTimeMillis();
-            boolean waited = System.currentTimeMillis() - mildSince >= eco.optDouble("mild_minutes", 20) * 60000;
-            if (waited && stove.onDurationMs() >= minOn) {
-                mildPause = target;
-                mildSince = null;
-                turnOff("intersaison : " + Num.fr(room) + " °C à puissance mini", false);
-            }
-        } else {
+        boolean hot = live ? room >= target + over - (mildSince != null ? 0.2 : 0) // un dixième de moins ne remet pas à zéro
+            : level != null && level == pmin && room >= target + Math.max(1.0, over);
+        if (!hot || !stove.phase().equals("heating") || combustion.purge != null || (live && powerHoldUntil != null)) {
             mildSince = null;
+            return;
+        }
+        if (mildSince == null) mildSince = System.currentTimeMillis();
+        if (System.currentTimeMillis() - mildSince >= eco.optDouble("mild_minutes", 30) * 60000 && stove.onDurationMs() >= minOn) {
+            mildPause = target;
+            mildSince = null;
+            // déjà au minimum : pas besoin d'une fin de chauffe, le poêle finit son brasier en s'éteignant
+            Double set = stove.values.get("power_set");
+            turnOff("trop chaud : " + roomText + " °C pour " + Num.fr(target) + " °C", live && set != null && set.intValue() == pmin);
         }
     }
 

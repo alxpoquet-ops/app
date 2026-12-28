@@ -340,10 +340,9 @@
           <input type="checkbox" id="eco-clean-shutdown" class="switch">
         </label>
         <label class="toggle-row">
-          <span><b>🍂 Mode intersaison</b><br>
-            <span class="muted small">Quand il fait doux et que même la puissance mini chauffe trop, l'appli
-            arrête le poêle proprement et le relance quand la pièce refroidit, au lieu de le laisser
-            s'encrasser de granulés</span></span>
+          <span><b>⏸️ Pause quand il fait trop chaud</b><br>
+            <span class="muted small">Si la pièce reste trop chaude, le poêle s'éteint, puis se rallume
+            tout seul quand elle revient à la température voulue</span></span>
           <input type="checkbox" id="eco-mild" class="switch">
         </label>
         <label class="toggle-row">
@@ -368,7 +367,8 @@
           <label>Décrassage après (heures au mini)<input type="number" id="eco-purge-hours" min="1" max="8" step="0.5"></label>
           <label>Durée du décrassage (min)<input type="number" id="eco-purge-min" min="5" max="30" step="5"></label>
           <label>Fin de chauffe avant arrêt (min)<input type="number" id="eco-burnout" min="0" max="45" step="5"></label>
-          <label>Intersaison : dépassement toléré (°C)<input type="number" id="eco-mild-over" min="0.3" max="3" step="0.1"></label>
+          <label>Pause : degrés en trop (°C)<input type="number" id="eco-mild-over" min="0.3" max="3" step="0.1"></label>
+          <label>Pause : au bout de (min)<input type="number" id="eco-mild-min" min="5" max="120" step="5"></label>
           <label>Pause minimale avant d'éteindre (min)<input type="number" id="eco-pause" min="0" max="240" step="5"></label>
           <label>Préchauffage : allumer avant le début (min)<input type="number" id="eco-preheat" min="0" max="360" step="5"></label>
           <label>Prix d'un sac (€)<input type="number" id="eco-price" min="0" max="50" step="0.1"></label>

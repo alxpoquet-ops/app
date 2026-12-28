@@ -240,4 +240,46 @@ public class ShellyTest {
         a.updateSettings(settings);
         assertTrue(Automation.FAST_BLOCKERS.contains("draught"));
     }
+
+    /** 0,5 °C de trop : puissance mini tout de suite ; pendant 30 min : arrêt ; retour à l'objectif : rallumage. */
+    @Test
+    public void pauseWhenTooWarm() throws Exception {
+        DemoStove demo = new DemoStove();
+        demo.set(4, 25);
+        Stove s = new Stove(demo, store, 50, "");
+        Thermometer th = new Thermometer();
+        Automation a = auto(s, th, "offset");
+        a.manualTarget = 20.0;
+        th.update(20.6, null, null, "test");
+        s.refresh();
+        assertEquals(1, demo.power());
+        assertTrue(a.mildSince != null);
+        th.update(20.4, null, null, "test");
+        s.refresh();
+        assertTrue(a.mildSince != null); // un dixième de moins ne remet pas à zéro
+        th.update(20.6, null, null, "test");
+        a.mildSince -= 31 * 60_000L;
+        s.age(3_600_000L);
+        s.refresh();
+        assertEquals(6, demo.status());
+        assertEquals(20.0, a.mildPause, 1e-9);
+        demo.set(0, 18);
+        th.update(20.2, null, null, "test");
+        s.refresh();
+        s.age(3_600_000L);
+        s.refresh();
+        assertEquals(0, demo.status());
+        th.update(20.0, null, null, "test");
+        s.refresh();
+        assertEquals(1, demo.status());
+    }
+
+    @Test
+    public void oldPauseDefaultsAreMigrated() throws Exception {
+        store.save("migrations", new org.json.JSONArray().put("purge_2h"));
+        store.save("settings", new JSONObject().put("economy", new JSONObject().put("mild_overshoot", 1).put("mild_minutes", 20)));
+        JSONObject e = store.settings().getJSONObject("economy");
+        assertEquals(0.5, e.getDouble("mild_overshoot"), 1e-9);
+        assertEquals(30, e.getInt("mild_minutes"));
+    }
 }

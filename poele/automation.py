@@ -13,8 +13,9 @@ _LOGGER = logging.getLogger(__name__)
 
 DAYS = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"]
 CORRECTION_INTERVAL = 60 * 60  # secondes minimum entre deux corrections de consigne…
-LOWER_INTERVAL = 20 * 60       # … sauf pour la baisser quand la pièce est trop chaude
+LOWER_INTERVAL = 20 * 60       # … sauf quand la pièce est nettement trop chaude ou trop froide
 MAX_CORRECTION = 5.0           # °C
+TOO_WARM = 0.5                 # °C de trop au thermomètre : puissance mini tout de suite
 HEADROOM = 3.0                 # °C de réserve sur la consigne : c'est l'appli qui dose, le poêle ne se bride plus seul
 FAST_BLOCKERS = ("draught", "device", "overheat")  # alarmes après lesquelles on ne chauffe plus à fond sans contrôle
 FAST_GAP = 1.0                 # chauffe rapide : écart au thermomètre qui la déclenche…
@@ -420,7 +421,9 @@ class Automation:
         want = pi["power"]
         if isinstance(current, (int, float)):
             cur = int(current)
-            if abs(pi["u"] - cur) < 1.0:
+            if self.external_temp() is not None and gap <= -TOO_WARM:
+                want = pmin                   # nettement trop chaud : inutile d'attendre un cran d'écart
+            elif abs(pi["u"] - cur) < 1.0:
                 want = cur                    # assez proche : on ne touche à rien (moins de modifications)
             elif want > cur + 1 and gap < 1.5:
                 want = cur + 1                # on monte d'un cran à la fois, sauf s'il fait vraiment froid
@@ -872,7 +875,7 @@ class Automation:
                         self._action(SHORT_HEAT_TEXT)
                     else:
                         await self._turn_on(goal["reason"].lower())
-            # 2 bis) intersaison : même la puissance mini chauffe trop
+            # 2 bis) pièce trop chaude depuis un moment : pause
             await self._mild_cycle(goal, ext, mode)
             # 2 ter) combustion : décrassage, air et granulés
             await self.combustion.run(goal)
@@ -953,7 +956,7 @@ class Automation:
             lower = setpoint < current and ext >= target + 0.5
             budget = stove.write_budget()
             if (abs(setpoint - current) < 1 or not stove.is_on()
-                    or time.time() - self.last_correction < (LOWER_INTERVAL if lower else CORRECTION_INTERVAL)
+                    or time.time() - self.last_correction < (LOWER_INTERVAL if lower or ext <= target - 1 else CORRECTION_INTERVAL)
                     or (not lower and budget["used"] >= budget["limit"] - POWER_RESERVE)):
                 return
         if setpoint != current:
@@ -989,8 +992,8 @@ class Automation:
                 self.regulation = f"En attente : {_fmt(ext)} °C / objectif {_fmt(target)} °C"
 
     async def _mild_cycle(self, goal, ext, mode):
-        """Intersaison : à puissance mini le poêle chauffe encore trop (granulés qui s'accumulent).
-        Plutôt que de le laisser couver, on l'arrête proprement et on le relance quand la pièce refroidit."""
+        """Pièce trop chaude depuis un moment : le poêle s'arrête, puis se rallume quand elle refroidit.
+        Sans thermomètre, la sonde du poêle (dans l'air chaud) est peu fiable : il faut 1 °C de trop à puissance mini."""
         stove, eco = self.stove, self.eco
         target = goal.get("temp")
         if not eco.get("mild_cycle") or (ext is not None and mode == "onoff") or goal.get("on") is False or target is None:
@@ -999,6 +1002,8 @@ class Automation:
         room = self.control_temp()
         if room is None:
             return
+        live = self.external_temp() is not None
+        restart = float(target) if live else target - 0.5  # l'allumage dure 15 min : la pièce perd encore ≈ 0,5 °C
         min_on = float(self.therm.get("min_on_minutes", 45)) * 60
         min_off = float(self.therm.get("min_off_minutes", 30)) * 60
         if self.mild_pause is not None:
@@ -1006,24 +1011,30 @@ class Automation:
                 self.mild_pause = None  # rallumé (programme, vous…)
             elif float(target) != self.mild_pause:
                 self.mild_pause = None
-            elif not stove.is_on() and room <= target - 0.5 and stove.off_duration() >= min_off:
-                if await self._turn_on(f"intersaison, {_fmt(room)} °C"):
+            elif not stove.is_on() and room <= restart and stove.off_duration() >= min_off and not self._heat_ends_soon():
+                if await self._turn_on(f"la pièce refroidit, {_fmt(room)} °C"):
                     self.mild_pause = None
             else:
-                self.regulation = (f"Pause intersaison : même au minimum le poêle chauffait trop. "
-                                   f"Redémarrage vers {_fmt(target - 0.5)} °C (pièce : {_fmt(room)} °C)")
+                self.regulation = (f"Pause : la pièce est assez chaude ({_fmt(round(room, 1))} °C). "
+                                   f"Rallumage vers {_fmt(restart)} °C")
             return
+        over = float(eco.get("mild_overshoot", 0.5))
         pmin, _ = stove.power_limits()
-        at_min = stove.phase() == "heating" and stove.power_level() == pmin
-        if at_min and room >= float(target) + float(eco.get("mild_overshoot", 1.0)):
-            self.mild_since = self.mild_since or time.time()
-            waited = time.time() - self.mild_since >= float(eco.get("mild_minutes", 20)) * 60
-            if waited and stove.on_duration() >= min_on:
-                self.mild_pause = float(target)
-                self.mild_since = None
-                await self._turn_off(f"intersaison : {_fmt(room)} °C à puissance mini")
+        if live:  # un dixième de moins un instant ne remet pas le compteur à zéro
+            hot = room >= float(target) + over - (0.2 if self.mild_since else 0)
         else:
+            hot = stove.power_level() == pmin and room >= float(target) + max(1.0, over)
+        if not hot or stove.phase() != "heating" or self.combustion.purge or (live and self.power_hold_until):
             self.mild_since = None
+            return
+        self.mild_since = self.mild_since or time.time()
+        if (time.time() - self.mild_since >= float(eco.get("mild_minutes", 30)) * 60
+                and stove.on_duration() >= min_on):
+            self.mild_pause = float(target)
+            self.mild_since = None
+            # déjà au minimum : pas besoin d'une fin de chauffe, le poêle finit son brasier en s'éteignant
+            low = live and stove.values.get("power_set") == pmin
+            await self._turn_off(f"trop chaud : {_fmt(round(room, 1))} °C pour {_fmt(target)} °C", immediate=low)
 
     _ticking = False
 

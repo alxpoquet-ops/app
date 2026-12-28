@@ -224,7 +224,7 @@ function render() {
   $("#eco-note").textContent = ecoText || "";
   if (a.mild_pause && !ecoText) {
     $("#eco-note").classList.remove("hidden");
-    $("#eco-note").textContent = "🍂 Intersaison : même au minimum le poêle chauffait trop, il redémarrera quand la pièce refroidira";
+    $("#eco-note").textContent = "⏸️ Pause : la pièce est assez chaude, le poêle se rallumera tout seul quand elle refroidira";
   }
   $("#regulation").classList.toggle("hidden", !a.regulation);
   $("#regulation").textContent = a.regulation ? "🌡️ " + a.regulation : "";
@@ -319,13 +319,20 @@ function renderAlarmLog() {
 }
 
 /** Un seul état, en clair, calculé par l'appli (et pas le libellé brut du poêle, parfois trompeur). */
+/** Éteint par le programme : dire quand il reprend, sinon on croit à une panne. */
+function offUntil(a) {
+  if (!a.program_enabled || !a.goal || a.goal.on !== false || !a.next || !a.next.text || /éteint/i.test(a.next.text)) return "";
+  return " par le programme · reprise " + a.next.text.split(" → ")[0];
+}
+
 function statusInfo(s, a) {
   const mode = stoveMode(s, a);
   const texts = {
     alarm: ["⚠️", "Alarme", "alarm"],
     burnout: ["🌬️", a.burnout ? `Extinction en cours · arrêt à ${a.burnout.until}` : "Extinction en cours", "cleaning"],
     cleaning: ["🌬️", "Extinction : le poêle souffle les braises", "cleaning"],
-    off: ["○", a.pending_on ? "Éteint · allumage demandé" : "Éteint", "off"],
+    off: a.mild_pause ? ["⏸️", "En pause : assez chaud", "off"]
+      : ["○", a.pending_on ? "Éteint · allumage demandé" : "Éteint" + offUntil(a), "off"],
     starting: ["✨", "Allumage en cours", "starting"],
     heating: a.fast ? ["🚀", "Chauffe rapide", "heating"] : ["🔥", "En chauffe", "heating"],
     idle: ["💤", "En veille", "idle"],
@@ -1039,7 +1046,7 @@ $("#wifi-step").addEventListener("click", async (e) => {
 const eur = (v) => (v == null ? "--" : Number(v).toFixed(2).replace(".", ","));
 const ECO_FIELDS = [
   ["#eco-pause", "min_pause_minutes"], ["#eco-preheat", "preheat_minutes"],
-  ["#eco-burnout", "burnout_minutes"], ["#eco-mild-over", "mild_overshoot"],
+  ["#eco-burnout", "burnout_minutes"], ["#eco-mild-over", "mild_overshoot"], ["#eco-mild-min", "mild_minutes"],
   ["#eco-purge-hours", "purge_hours"], ["#eco-purge-min", "purge_minutes"],
   ["#eco-price", "bag_price"], ["#eco-bag", "bag_kg"], ["#eco-kgmin", "kg_per_hour_min"], ["#eco-kgmax", "kg_per_hour_max"],
 ];

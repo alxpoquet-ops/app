@@ -81,7 +81,7 @@ final class Store {
                 + "\"economy\":{\"auto_power\":true,\"anticipate\":true,\"preheat_minutes\":90,"
                 + "\"min_pause_minutes\":60,\"pause_drop\":2,\"kg_per_hour_min\":0.6,"
                 + "\"kg_per_hour_max\":2.0,\"bag_price\":7.0,\"bag_kg\":15,\"flue_alert\":15,\"city\":\"\","
-                + "\"clean_shutdown\":true,\"burnout_minutes\":15,\"mild_cycle\":true,\"mild_overshoot\":1.0,\"mild_minutes\":20,\"boost_air\":true,"
+                + "\"clean_shutdown\":true,\"burnout_minutes\":15,\"mild_cycle\":true,\"mild_overshoot\":0.5,\"mild_minutes\":30,\"boost_air\":true,"
                 + "\"purge\":true,\"purge_hours\":2,\"purge_minutes\":15,\"combustion_auto\":true,\"fast_heat\":false}}");
         } catch (JSONException e) {
             throw new IllegalStateException(e);
@@ -124,6 +124,17 @@ final class Store {
                     save("settings", s);
                 }
                 save("migrations", done.put("purge_2h"));
+            } catch (Exception ignored) {
+            }
+        }
+        if (!done.toString().contains("\"mild_05\"")) {
+            // anciens défauts (1 °C, 20 min à puissance mini) : la pièce restait trop chaude
+            try {
+                if (eco != null && eco.optDouble("mild_overshoot") == 1 && eco.optInt("mild_minutes") == 20) {
+                    eco.put("mild_overshoot", 0.5).put("mild_minutes", 30);
+                    save("settings", s);
+                }
+                save("migrations", done.put("mild_05"));
             } catch (Exception ignored) {
             }
         }

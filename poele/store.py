@@ -50,8 +50,8 @@ DEFAULT_SETTINGS = {
         "clean_shutdown": True,        # fin de chauffe : puissance mini avant d'éteindre (brasier vidé)
         "burnout_minutes": 15,
         "mild_cycle": True,            # intersaison : couper quand même la puissance mini chauffe trop
-        "mild_overshoot": 1.0,         # °C au-dessus de l'objectif, à puissance mini…
-        "mild_minutes": 20,            # … pendant ce temps → pause
+        "mild_overshoot": 0.5,         # °C au-dessus de l'objectif…
+        "mild_minutes": 30,            # … pendant ce temps → pause
         "city": "",                    # ville pour la température extérieure (météo)
         "boost_air": True,             # fin de chauffe : un cran d'air en plus, si le poêle le permet
         "purge": True,                 # décrassage : un moment à forte puissance après des heures au minimum
@@ -99,7 +99,13 @@ class Store:
             if s["economy"].get("purge_hours") == 3:
                 s["economy"]["purge_hours"] = 2
                 self.save("settings", s)
-            self.save("migrations", done + ["purge_2h"])
+            done = done + ["purge_2h"]
+            self.save("migrations", done)
+        if "mild_05" not in done:  # anciens défauts (1 °C, 20 min à puissance mini) : la pièce restait trop chaude
+            if s["economy"].get("mild_overshoot") == 1 and s["economy"].get("mild_minutes") == 20:
+                s["economy"].update(mild_overshoot=0.5, mild_minutes=30)
+                self.save("settings", s)
+            self.save("migrations", done + ["mild_05"])
         return s
 
     def save_settings(self, settings: dict):

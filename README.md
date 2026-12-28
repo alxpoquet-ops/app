@@ -265,11 +265,12 @@ Si l'allumage ne prend pas dans les 4 minutes, elle vous le signale. En cas d'al
 « Réarmer » quand le poêle le permet à distance.
 Vérifiez aussi que l'appli n'est pas en **mode démo** (bandeau bleu) : dans ce cas, elle pilote un poêle simulé.
 
-**🍂 Intersaison (granulés qui s'accumulent).** Quand il fait doux, même la puissance 1 peut chauffer
-trop : le poêle module au minimum, les granulés brûlent mal et s'entassent dans le brasier. L'appli
-repère ce cas : si elle est déjà à la puissance mini et que la pièce dépasse l'objectif de 1 °C pendant
-20 minutes, elle **arrête le poêle proprement**. Elle le relance ensuite quand la pièce est redescendue
-0,5 °C sous l'objectif. Le poêle chauffe alors franchement par cycles, au lieu de couver.
+**⏸️ Pause quand il fait trop chaud.** Même la puissance 1 peut chauffer trop. Dès que la pièce dépasse
+l'objectif de 0,5 °C au thermomètre, l'appli passe à la puissance mini. Si elle y reste **30 minutes**, le poêle
+s'éteint, puis se rallume tout seul quand la pièce revient à l'objectif (l'allumage dure environ 15 minutes, elle perd
+encore un peu entre-temps). Il chauffe au moins 45 min et reste éteint au moins 30 min, pour ménager la bougie.
+Sans thermomètre, il faut 1 °C de trop à puissance mini, car la sonde du poêle est dans l'air chaud. Les deux
+valeurs se règlent dans Économies → Avancé.
 
 **Dosage des granulés.** Le minimum de vis sans fin (souvent environ 30 %) est fixé par la carte du
 poêle pour que la flamme ne s'éteigne pas. Aucune appli ne peut descendre en dessous, et c'est voulu :
