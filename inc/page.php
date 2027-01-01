@@ -17,11 +17,13 @@ function travaux_page(string $f): never {
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: no-referrer');
     if ($f === 'api') travaux_porte();
-    header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
-    if ($f !== '' && $f !== 'manifeste.webmanifest') { wp_safe_redirect(travaux_url(), 302); exit; }
+    header("Content-Security-Policy: default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    // La page, le manifeste et le service worker passent par PHP (pour y glisser la version et les adresses) ; le reste est pris en direct.
+    $types = ['' => 'text/html', 'manifeste.webmanifest' => 'application/manifest+json', 'sw.js' => 'text/javascript'];
+    if (!isset($types[$f])) { wp_safe_redirect(travaux_url(), 302); exit; }
     status_header(200);
-    header('Content-Type: ' . ($f === '' ? 'text/html' : 'application/manifest+json') . '; charset=utf-8');
-    header('Cache-Control: ' . ($f === '' ? 'no-store' : 'public, max-age=86400'));
+    header('Content-Type: ' . $types[$f] . '; charset=utf-8');
+    header('Cache-Control: ' . match ($f) { '' => 'no-store', 'sw.js' => 'no-cache', default => 'public, max-age=86400' });
     $appli = dirname(__DIR__) . '/appli/';
     $adresse = (string) wp_parse_url(plugins_url('appli/', dirname(__DIR__) . '/travaux.php'), PHP_URL_PATH);
     echo strtr((string) file_get_contents($appli . ($f ?: 'index.html')), ['{v}' => TRAVAUX_VERSION, '{d}' => $adresse]);

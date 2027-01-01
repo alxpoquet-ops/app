@@ -30,13 +30,21 @@ Le lien reçu sert une fois, pendant 7 jours : on y choisit son mot de passe. En
 | `inc/chantier.php` | pièces, tâches, journal, corbeille, partages |
 | `inc/api.php` | `POST /travaux/api` pour l'appli, `/wp-json/travaux/v1/` pour l'administrateur |
 | `inc/page.php` | sert l'appli sur `/travaux/` |
-| `appli/` | l'appli : HTML, CSS et JavaScript, sans étape de construction |
+| `appli/` | l'appli : HTML, CSS, JavaScript et service worker, sans étape de construction |
 
-À chaque changement dans `appli/`, augmenter la version dans `travaux.php` (en-tête et constante) : elle fait recharger les fichiers sur les téléphones.
+À chaque changement dans `appli/`, augmenter la version dans `travaux.php` (en-tête et constante) : elle fait recharger les fichiers sur les téléphones et remplace le cache du service worker.
+
+## Une vraie appli
+
+La page est installable sur l'écran d'accueil (manifeste + service worker) et s'ouvre en plein écran. Le service worker (`appli/sw.js`) garde la coquille en mémoire : ouverture instantanée, même hors réseau, sans redemander les fichiers au site. Les réglages proposent de l'installer.
+
+## En direct, sans déranger
+
+Chaque téléphone suit en direct ce que fait l'autre : un mot en bas et un éclat sur la tâche touchée, plus un petit son facultatif (éteint au départ, réglable). Tout est local : aucune notification n'est envoyée, et personne n'est prévenu quand on regarde. Le son utilise l'API Web Audio (aucun fichier, compatible avec la CSP stricte).
 
 ## Peu d'appels à PHP
 
-Certains hébergeurs freinent vite (erreur 429) les appels à PHP venus d'une même adresse, et toute une maison partage la même. Alors seuls la page, le manifeste et `/travaux/api` passent par WordPress. Pour le direct, les téléphones regardent un petit fichier, `uploads/travaux/….txt`, qui ne contient que le numéro de version de la maison, et n'appellent l'API que s'il a changé.
+Certains hébergeurs freinent vite (erreur 429) les appels à PHP venus d'une même adresse, et toute une maison partage la même. Alors seuls la page, le manifeste, le service worker et `/travaux/api` passent par WordPress, et le service worker sert le reste depuis sa mémoire. Pour le direct, les téléphones regardent un petit fichier, `uploads/travaux/….txt`, qui ne contient que le numéro de version de la maison, et n'appellent l'API que s'il a changé.
 
 Désactiver l'extension garde les données. La supprimer les efface.
 

@@ -100,6 +100,7 @@ function annoncer(v) {
   if (!venus.length) return;
   frais = new Set(venus.map(e => e.i));
   setTimeout(() => { frais = new Set(); }, 3500);
+  carillon();
   if (!feuille.open) dire(venus.length > 1 ? `${venus[0].n} a fait ${venus.length} changements` : phrase(venus[0]));
 }
 
@@ -155,6 +156,41 @@ function couper(oui) {
 }
 document.addEventListener('visibilitychange', rafraichir);
 addEventListener('online', rafraichir);
+
+/* ---- l'appli sur l'écran d'accueil, et le son ---- */
+const installee = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const surIphone = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /macintosh/i.test(navigator.userAgent));
+let aInstaller = null; // l'invite d'installation d'Android/Chrome, mise de côté pour notre propre bouton
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); aInstaller = e; majReglages(); });
+addEventListener('appinstalled', () => { aInstaller = null; dire('L’appli est installée.'); majReglages(); });
+function majReglages() { if (feuille.open && $('#zone-appli', feuille)) feuilleReglages(); }
+
+/* Le son : un petit carillon à la réception d'un changement de l'autre. Éteint au départ.
+ * C'est un repère pour toi seul ; rien n'est envoyé à l'autre, et personne n'est prévenu quand tu regardes. */
+let audio = null;
+const sonVoulu = () => { try { return localStorage.getItem('travaux-son') === '1'; } catch { return false; } };
+function amorcerSon() { // un contexte sonore ne s'ouvre qu'après un geste : on profite du premier
+  if (audio || !sonVoulu()) return;
+  try { audio = new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.(); } catch {}
+}
+addEventListener('pointerdown', amorcerSon, true);
+addEventListener('keydown', amorcerSon, true);
+function reglerSon(oui) {
+  try { localStorage.setItem('travaux-son', oui ? '1' : '0'); } catch {}
+  if (oui) { amorcerSon(); carillon(); } // un petit essai, qui fait aussi office d'autorisation
+}
+function carillon() {
+  if (!audio || !sonVoulu()) return;
+  try {
+    const t = audio.currentTime;
+    for (const [f, d] of [[784, 0], [1047, .13]]) {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(.0001, t + d); g.gain.exponentialRampToValueAtTime(.11, t + d + .03); g.gain.exponentialRampToValueAtTime(.0001, t + d + .35);
+      o.connect(g).connect(audio.destination); o.start(t + d); o.stop(t + d + .37);
+    }
+  } catch {}
+}
 
 /* ---- petits morceaux ---- */
 const personne = id => E.membres?.find(m => m.id === id);
@@ -366,6 +402,7 @@ function fermer(force = false) {
 feuille.addEventListener('cancel', e => { e.preventDefault(); fermer(); });
 feuille.addEventListener('pointerdown', e => { if (e.target === feuille) fermer(); });
 feuille.addEventListener('input', () => { sale = !!$('form[data-sale]', feuille); });
+feuille.addEventListener('change', e => { if (e.target.id === 'son') reglerSon(e.target.checked); });
 /** Une erreur dans le formulaire ouvert, avec au besoin des boutons pour s'en sortir. */
 function erreur(texte, boutons = '', r = feuille) {
   const x = $('.erreur', r);
@@ -452,11 +489,22 @@ function feuillePartage() {
     ${E.partages.length ? `<div class="pile"><h3>Liens en service</h3>${[...E.partages].reverse().map(x => `<div class="fiche"><div><b>${esc(x.nom)}</b><div class="petit">${x.prix ? 'Avec les prix' : 'Sans les prix'}</div></div><button class="bouton calme" data-a="envoyer" data-lien="${esc(x.lien)}">Envoyer</button><button class="bouton calme" data-a="sur" data-op="partage_couper" data-id="${x.id}" data-retour="partager">Couper</button></div>`).join('')}</div>` : ''}<div class="fin"></div>`);
 }
 function feuilleReglages(invitation) {
+  const zoneAppli = installee()
+    ? '<p class="petit">L’appli est installée sur cet appareil : ouvre-la depuis l’écran d’accueil, comme n’importe quelle appli.</p>'
+    : aInstaller
+      ? '<button type="button" class="bouton" data-a="installer">Installer l’appli</button><p class="petit">Elle s’ajoute à l’écran d’accueil et s’ouvre en plein écran, sans barre de navigateur.</p>'
+      : surIphone()
+        ? '<p class="petit">Pour l’ajouter à l’écran d’accueil : touche le bouton <b>Partager</b> de Safari (le carré avec une flèche vers le haut), puis <b>« Sur l’écran d’accueil »</b>.</p>'
+        : '<p class="petit">Pour l’installer, ouvre le menu de ton navigateur et choisis <b>« Installer l’appli »</b> ou <b>« Ajouter à l’écran d’accueil »</b>.</p>';
   ouvrir('Réglages', `<form class="pile" data-f="maison" novalidate><label class="champ">Nom de la maison<span class="ligne"><input name="nom" maxlength="60" value="${esc(E.maison)}" autocomplete="off"><button class="bouton calme">Renommer</button></span></label></form>
     <div class="pile"><h3>Qui peut tout modifier</h3>
       ${invitation ? `<div class="erreur ok"><span>Lien pour <b>${esc(invitation.nom)}</b>, à ouvrir dans les 7 jours. Il ne sert qu’une fois.</span><div class="deux"><button class="bouton" data-a="envoyer" data-lien="${esc(invitation.lien)}">Envoyer</button></div></div>` : ''}
       ${E.membres.map(m => `<div class="fiche">${bouille(m.id)}<div><b>${esc(m.nom)}</b>${m.id === E.moi ? '<div class="petit">C’est toi</div>' : ''}</div>${m.id === E.moi ? '' : `<button class="bouton calme" data-a="inviter" data-nom="${esc(m.nom)}">Nouveau lien</button><button class="bouton calme" data-a="sur" data-op="membre_retirer" data-id="${m.id}" data-retour="reglages">Retirer</button>`}</div>`).join('')}
       <form class="pile" data-f="inviter" novalidate><label class="champ">Inviter quelqu’un<span class="ligne"><input name="nom" maxlength="40" placeholder="Son prénom" autocomplete="off"><button class="bouton calme">Inviter</button></span></label>${boiteErreur}</form></div>
+    <div class="pile"><h3>En direct</h3>
+      <label class="case"><input type="checkbox" id="son"${sonVoulu() ? ' checked' : ''}> Prévenir par un son quand l’autre modifie</label>
+      <p class="petit">Tu vois en direct ce que fait l’autre, sans rien lui envoyer ni le déranger. Personne n’est prévenu quand tu regardes.</p></div>
+    <div class="pile" id="zone-appli"><h3>L’appli</h3>${zoneAppli}</div>
     <div class="pile"><button class="bouton calme" data-a="deconnexion">Me déconnecter de cet appareil</button></div><div class="fin"></div>`);
 }
 function feuilleJournal() {
@@ -503,6 +551,15 @@ const gestes = {
     if (await geste(b.dataset.op, { id: b.dataset.id })) gestes[b.dataset.retour]();
   },
   inviter: b => inviter(b.dataset.nom),
+  installer: async b => {
+    if (!aInstaller) return;
+    b.disabled = true;
+    aInstaller.prompt();
+    const { outcome } = await aInstaller.userChoice.catch(() => ({}));
+    aInstaller = null;
+    if (outcome !== 'accepted') b.disabled = false;
+    majReglages();
+  },
   deconnexion: async () => { try { await appel('deconnexion'); } catch (e) { return dire(e.message); } history.replaceState(null, '', './'); sortir(); },
 };
 async function inviter(nom) { try { feuilleReglages((await appel('inviter', { nom })).invitation); } catch (e) { erreur(e.message); } }
@@ -597,3 +654,6 @@ addEventListener('scroll', () => { if (route()[0] === 'maison') ancienneHauteur 
     dessiner();
   }
 })();
+
+// L'appli garde sa coquille en mémoire : ouverture instantanée, même hors réseau, et moins de demandes au site.
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
