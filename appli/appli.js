@@ -15,6 +15,7 @@ const DESSINS = [...new Set(PIECES.map(p => p[1])), 'autre'];
 const NOMS_DESSINS = Object.fromEntries([...PIECES.map(p => [p[1], p[0]]), ['autre', 'Autre']]);
 const PEINTURES = ['Jaune', 'Pêche', 'Rose', 'Lilas', 'Bleu', 'Lagon', 'Menthe', 'Tilleul'];
 const PEINTURES_GENS = [3, 1, 6, 4, 2, 0];
+const ICONE = $('link[rel=icon]').getAttribute('href');
 const STATUTS = { afaire: 'À faire', encours: 'En cours', fait: 'Fait' };
 
 let E = null;          // l'état reçu du site
@@ -54,15 +55,34 @@ function tache(id) { for (const p of E.pieces) for (const t of p.taches) if (t.i
 const avecPrix = () => !E.partage || E.partage.prix;
 
 /* ---- parler au site ---- */
+const LECTURES = ['etat', 'voir', 'invitation'];
+// Refaire ces demandes donnerait un autre résultat : on ne les renvoie que si l'hébergeur les a arrêtées à la porte (429).
+const UNE_FOIS = ['entrer', 'piece_supprimer', 'tache_supprimer', 'retablir', 'piece_bouger', 'partage_creer', 'inviter'];
+const attendre = ms => new Promise(f => setTimeout(f, ms));
 async function appel(op, d = {}) {
-  let r, j;
-  try {
-    r = await fetch('api', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Travaux': '1' }, body: JSON.stringify({ op, ...d }), signal: AbortSignal.timeout(20000) });
-    j = await r.json();
-  } catch { throw Object.assign(new Error('Pas de réseau : ce n’est pas enregistré. Réessaie.'), { reseau: true }); }
-  if (!j.ok) throw Object.assign(new Error(j.refus), j, { statut: r.status });
-  return j;
+  const reseau = quoi => Object.assign(new Error(quoi + (LECTURES.includes(op) ? '.' : ' : ce n’est pas enregistré. Réessaie.')), { reseau: true });
+  for (let essai = 0; ; essai++) {
+    let r, j;
+    try {
+      r = await fetch('api', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Travaux': '1' }, body: JSON.stringify({ op, ...d }), signal: AbortSignal.timeout(20000) });
+      if (r.headers.get('content-type')?.includes('json')) j = await r.json();
+    } catch { throw reseau('Pas de réseau'); }
+    if (j?.ok) return j;
+    if (j) throw Object.assign(new Error(j.refus), j, { statut: r.status });
+    // Ce n'est pas l'appli qui a répondu, c'est l'hébergeur : trop de demandes d'un coup. On patiente et on recommence.
+    if (essai > 2 || (r.status !== 429 && UNE_FOIS.includes(op))) throw reseau('Le site est débordé');
+    await attendre([800, 2200, 5000][essai] + Math.random() * 500);
+  }
 }
+/** Le numéro de version de la maison, lu dans un petit fichier. null si on ne peut pas s'y fier. */
+async function signal() {
+  if (!E.signal) return null;
+  try {
+    const r = await fetch(`${E.signal}?${Date.now()}`, { cache: 'no-store', signal: AbortSignal.timeout(8000) }), t = r.ok ? await r.text() : '';
+    return /^\d+$/.test(t) && +t >= E.v ? +t : null;
+  } catch { return null; }
+}
+const nouvelId = () => [...crypto.getRandomValues(new Uint8Array(5))].map(x => x.toString(16).padStart(2, '0')).join('');
 
 function recevoir(j) {
   if (j.pareil || (E && j.v < E.v)) return;
@@ -105,16 +125,20 @@ async function geste(op, d, avant) {
 }
 function sortir() { E = null; fermer(true); dessiner(); }
 
-/* En direct : on demande toutes les 3 secondes s'il y a du neuf, moins souvent quand plus rien ne bouge, jamais écran éteint. */
-let minuteur, tour = 0, agi = Date.now();
+/* En direct : toutes les 3 secondes on regarde le signal, moins souvent quand plus rien ne bouge, jamais écran éteint.
+ * On n'appelle WordPress que si le signal a changé, et de toute façon toutes les deux minutes. Sans signal, toutes les 15 secondes. */
+let minuteur, tour = 0, agi = Date.now(), complet = 0;
 async function rafraichir() {
   clearTimeout(minuteur);
   if (!E || document.hidden) return;
-  const moi = ++tour;
-  if (!enCours) {
+  const moi = ++tour, vu = enCours ? null : await signal();
+  if (!E || moi !== tour) return;
+  const calme = vu === E.v && !E.relire && Date.now() - complet < 120000;
+  if (calme) couper(false);
+  else if (!enCours) {
     try {
       const j = await appel(code ? 'voir' : 'etat', { v: E.relire ? null : E.v, code });
-      if (!enCours && E && moi === tour) recevoir(j);
+      if (!enCours && E && moi === tour) { complet = Date.now(); if (j.pareil) E.relire = false; recevoir(j); }
       couper(false);
     } catch (e) {
       if (e.reseau) couper(true);
@@ -122,7 +146,7 @@ async function rafraichir() {
       else if (e.statut === 403) { E = null; return porteFermee(e.message); }
     }
   }
-  if (moi === tour) minuteur = setTimeout(rafraichir, Date.now() - agi < 300000 ? 3000 : 12000);
+  if (moi === tour) minuteur = setTimeout(rafraichir, vu === null && !enCours ? 15000 : Date.now() - agi < 300000 ? 3000 : 12000);
 }
 function couper(oui) {
   let b = $('.coupure');
@@ -301,7 +325,7 @@ function vuePartage() {
     <main class="large liste lecture">${pleines.map(p => { const x = bilan(p.taches); return `<section class="chapitre k${p.c}" id="p-${p.id}"><header>${ico(DESSINS.includes(p.ico) ? p.ico : 'autre')}<h2>${esc(p.nom)}</h2><b>${avecPrix() && x.total ? euros(x.total) : x.p + ' %'}</b></header>${[...p.taches].sort((s, t) => (s.statut === 'fait') - (t.statut === 'fait')).map(t => carte(t, true)).join('')}</section>`; }).join('') || '<div class="rien k4"><b>Rien pour le moment</b><p>Les tâches apparaîtront ici dès qu’elles seront notées.</p></div>'}</main>`);
 }
 
-const porte = (titre, texte, champs) => poser(`<main class="porte"><form data-f="entrer" novalidate><img src="icone.svg" alt="" width="92" height="92"><h1>${titre}</h1><p>${texte}</p>${champs}<div class="erreur" role="alert" hidden></div><button class="bouton">Entrer</button></form></main>`);
+const porte = (titre, texte, champs) => poser(`<main class="porte"><form data-f="entrer" novalidate><img src="${ICONE}" alt="" width="92" height="92"><h1>${titre}</h1><p>${texte}</p>${champs}<div class="erreur" role="alert" hidden></div><button class="bouton">Entrer</button></form></main>`);
 const champMdp = neuf => `<label class="champ">Mot de passe<input type="password" name="mdp" required autocomplete="${neuf ? 'new' : 'current'}-password"></label>`;
 function vueConnexion() {
   document.title = 'Nos travaux';
@@ -312,10 +336,11 @@ async function vueInvitation(c) {
   try {
     const { nom, deja } = await appel('invitation', { code: c });
     porte(`Bonjour ${esc(nom)}`, deja ? 'Choisis ton nouveau mot de passe.' : 'Choisis un mot de passe : il te servira à revenir sur tes autres appareils.', `<input name="nom" value="${esc(nom)}" autocomplete="username" hidden>${champMdp(true)}<p class="petit">Au moins 8 caractères.</p>`);
-  } catch (e) { porteFermee(e.message, true); }
+  } catch (e) { e.reseau ? panne(e.message) : porteFermee(e.message, true); }
 }
+function panne(texte) { $('#vue').innerHTML = `<p class="attente">${esc(texte)}<br><button class="lien" data-a="recharger">Réessayer</button></p>`; }
 function porteFermee(texte, connexion = false) {
-  poser(`<main class="porte"><div class="mot"><img src="icone.svg" alt="" width="92" height="92"><h1>C’est fermé ici</h1><p>${esc(texte)}</p>${connexion ? '<a class="bouton" href="./">Entrer avec mon mot de passe</a>' : ''}</div></main>`);
+  poser(`<main class="porte"><div class="mot"><img src="${ICONE}" alt="" width="92" height="92"><h1>C’est fermé ici</h1><p>${esc(texte)}</p>${connexion ? '<a class="bouton" href="./">Entrer avec mon mot de passe</a>' : ''}</div></main>`);
 }
 
 /* ---- les feuilles ---- */
@@ -355,7 +380,7 @@ function feuillePiece(id) {
   const p = piece(id), pris = E.pieces.map(x => x.nom.toLowerCase());
   const utilisees = E.pieces.map(x => x.c), c = p?.c ?? [0, 1, 2, 3, 4, 5, 6, 7].sort((a, b) => utilisees.filter(x => x === a).length - utilisees.filter(x => x === b).length)[0];
   const rang = E.pieces.indexOf(p);
-  ouvrir(p ? 'Modifier la pièce' : 'Nouvelle pièce', `<form class="pile" data-f="piece" data-sale data-id="${p?.id || ''}" novalidate>
+  ouvrir(p ? 'Modifier la pièce' : 'Nouvelle pièce', `<form class="pile" data-f="piece" data-sale data-cle-neuve="${nouvelId()}" data-id="${p?.id || ''}" novalidate>
     <label class="champ">Nom<input name="nom" maxlength="60" value="${esc(p?.nom)}" placeholder="Cuisine, chambre du haut…" autocomplete="off"></label>
     ${p ? '' : `<div class="puces">${PIECES.filter(x => !pris.includes(x[0].toLowerCase())).slice(0, 8).map(x => `<button type="button" class="puce k${x[2]}" data-a="proposer" data-nom="${esc(x[0])}">${ico(x[1])}${esc(x[0])}</button>`).join('')}</div>`}
     <fieldset><legend>Couleur</legend><div class="choix couleurs">${PEINTURES.map((n, i) => `<label class="k${i}" title="${n}"><input type="radio" name="c" value="${i}" aria-label="${n}"${i === c ? ' checked' : ''}>${ico('ok')}</label>`).join('')}</div></fieldset>
@@ -384,7 +409,7 @@ function feuilleTache(id, idPiece) {
   const [t, p = piece(idPiece)] = id ? tache(id) : [];
   if (!p) return;
   const s = t?.statut || 'afaire';
-  ouvrir(t ? 'Modifier la tâche' : `À faire : ${esc(p.nom)}`, `<form class="pile" data-f="tache" data-sale data-id="${t?.id || ''}" data-piece="${p.id}" data-base="${t?.r ?? ''}" novalidate>
+  ouvrir(t ? 'Modifier la tâche' : `À faire : ${esc(p.nom)}`, `<form class="pile" data-f="tache" data-sale data-cle-neuve="${nouvelId()}" data-id="${t?.id || ''}" data-piece="${p.id}" data-base="${t?.r ?? ''}" novalidate>
     <label class="champ">Quoi faire ?<input name="nom" maxlength="120" value="${esc(t?.nom)}" placeholder="Repeindre les murs" autocomplete="off"></label>
     <label class="champ">Petite description<textarea name="desc" maxlength="2000" rows="2" placeholder="Deux couches, blanc cassé, plafond compris">${esc(t?.desc)}</textarea></label>
     <div class="champ" role="group" aria-label="À acheter">À acheter<ul class="articles">${(t?.articles || []).map(ligneArticle).join('')}${ligneArticle()}</ul></div>
@@ -441,6 +466,7 @@ function feuilleJournal() {
 
 /* ---- les gestes ---- */
 const gestes = {
+  recharger: () => location.reload(),
   fermer: () => fermer(),
   jeter: () => fermer(true),
   garder: () => erreur(''),
@@ -450,7 +476,7 @@ const gestes = {
   reglages: () => feuilleReglages(),
   journal: feuilleJournal,
   aller: b => document.getElementById(b.dataset.vers)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }),
-  vite: b => { const x = PIECES.find(p => p[0] === b.dataset.nom); b.disabled = true; geste('piece', { nom: x[0], ico: x[1], c: x[2] }); },
+  vite: b => { const x = PIECES.find(p => p[0] === b.dataset.nom); b.disabled = true; geste('piece', { cle: nouvelId(), nom: x[0], ico: x[1], c: x[2] }); },
   proposer: b => { const x = PIECES.find(p => p[0] === b.dataset.nom), n = $('[name=nom]', feuille); n.value = x[0]; $(`[name=ico][value=${x[1]}]`, feuille).checked = true; choisirCouleur(x[2]); sale = true; },
   bouger: async b => { if (await geste('piece_bouger', { id: b.dataset.id, sens: +b.dataset.sens })) { const r = E.pieces.findIndex(p => p.id === b.dataset.id); $('[data-sens="-1"]', feuille).disabled = r === 0; $('[data-sens="1"]', feuille).disabled = r === E.pieces.length - 1; dire(`Place ${r + 1} sur ${E.pieces.length}`); } },
   oter: b => { b.closest('.article').remove(); sale = true; additionner(); },
@@ -509,7 +535,7 @@ const envois = {
   async piece(f) {
     const d = new FormData(f), id = f.dataset.id;
     if (!d.get('nom').trim()) { $('[name=nom]', f).focus(); throw new Error('Donne un nom à la pièce.'); }
-    const j = await changer('piece', { id, nom: d.get('nom'), ico: d.get('ico'), c: +d.get('c') });
+    const j = await changer('piece', { id, cle: f.dataset.cleNeuve, nom: d.get('nom'), ico: d.get('ico'), c: +d.get('c') });
     fermer(true);
     if (!id) location.hash = 'piece-' + j.id;
   },
@@ -518,7 +544,7 @@ const envois = {
     if (!d.get('nom').trim()) { $('[name=nom]', f).focus(); throw new Error('Dis ce qu’il y a à faire.'); }
     if (articles.some(a => Number.isNaN(a.prix) || Number.isNaN(a.qte))) { $('.article [aria-invalid=true]', f).focus(); throw new Error('Je ne comprends pas un des prix. Écris-le comme 12,50.'); }
     try {
-      await changer('tache', { id: f.dataset.id, piece: f.dataset.piece, base: f.dataset.base ? +f.dataset.base : null, force, nom: d.get('nom'), desc: d.get('desc'), statut: d.get('statut'), articles: articles.map(({ l, ...a }) => a) });
+      await changer('tache', { id: f.dataset.id, cle: f.dataset.cleNeuve, piece: f.dataset.piece, base: f.dataset.base ? +f.dataset.base : null, force, nom: d.get('nom'), desc: d.get('desc'), statut: d.get('statut'), articles: articles.map(({ l, ...a }) => a) });
     } catch (e) {
       const garder = t => `<button type="button" class="bouton" data-a="forcer">${t}</button>`;
       if (e.conflit) { await changer('etat').catch(() => {}); erreur(`${personne(e.conflit)?.nom || 'Quelqu’un'} vient de modifier cette tâche.`, `<button type="button" class="bouton" data-a="revoir">Voir sa version</button>${garder('Garder la mienne')}`); return; }
@@ -566,7 +592,7 @@ addEventListener('scroll', () => { if (route()[0] === 'maison') ancienneHauteur 
   dernier = r === 'maison' ? 'maison' : 'piece';
   try { recevoir(await appel(code ? 'voir' : 'etat', { code })); rafraichir(); }
   catch (e) {
-    if (e.reseau || e.statut >= 500) { $('#vue').innerHTML = `<p class="attente">${esc(e.reseau ? 'Pas de réseau.' : e.message)}<br><a class="lien" href="">Réessayer</a></p>`; return; }
+    if (e.reseau || e.statut >= 500) return panne(e.message);
     if (code) return porteFermee(e.message);
     dessiner();
   }

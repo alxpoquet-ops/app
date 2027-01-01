@@ -77,7 +77,7 @@ function travaux_etat(array $m, array $a, array $qui): array {
         return $e;
     }, array_slice($m['journal'], 0, 80));
     return [
-        'v' => $m['v'], 'heure' => time(), 'version' => TRAVAUX_VERSION, 'moi' => $qui['id'], 'vu' => $moi['vu'] ?? 0, 'membres' => $membres,
+        'v' => $m['v'], 'heure' => time(), 'version' => TRAVAUX_VERSION, 'signal' => travaux_signal_url($m), 'moi' => $qui['id'], 'vu' => $moi['vu'] ?? 0, 'membres' => $membres,
         'maison' => $m['nom'], 'pieces' => $m['pieces'], 'journal' => $journal,
         'partages' => array_map(fn($x) => ['id' => $x['id'], 'nom' => $x['nom'], 'prix' => $x['prix'], 'lien' => travaux_url('#voir=' . $x['code'])], $m['partages']),
     ];
@@ -94,7 +94,7 @@ function travaux_vue_partage(string $code, ?int $connu): array {
         'id' => $t['id'], 'nom' => $t['nom'], 'desc' => $t['desc'], 'statut' => $t['statut'],
         'articles' => array_map(function ($a) use ($lien) { if (!$lien['prix']) unset($a['prix'], $a['achete']); return $a; }, $t['articles']),
     ], $p['taches'])] + $p, $m['pieces']);
-    return ['v' => $m['v'], 'heure' => time(), 'partage' => ['nom' => $lien['nom'], 'prix' => $lien['prix']], 'maison' => $m['nom'], 'pieces' => $pieces];
+    return ['v' => $m['v'], 'heure' => time(), 'signal' => travaux_signal_url($m), 'partage' => ['nom' => $lien['nom'], 'prix' => $lien['prix']], 'maison' => $m['nom'], 'pieces' => $pieces];
 }
 
 add_action('rest_api_init', function () {

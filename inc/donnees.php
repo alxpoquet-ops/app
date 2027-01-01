@@ -31,8 +31,8 @@ function travaux_ecrire(string $tiroir, array $v): void {
     if ($ok === false) throw new Travaux_Refus('Impossible d’enregistrer. Réessaie.', 500);
 }
 
-/** $f reçoit le tiroir par référence. Le verrou évite que deux téléphones s'écrasent. */
-function travaux_changer(string $tiroir, callable $f): mixed {
+/** $f reçoit le tiroir par référence. Le verrou évite que deux téléphones s'écrasent. $apres passe une fois la chose enregistrée, toujours sous verrou. */
+function travaux_changer(string $tiroir, callable $f, ?callable $apres = null): mixed {
     global $wpdb;
     $verrou = substr(md5(DB_NAME . $wpdb->prefix), 0, 12) . "_travaux_$tiroir";
     if (!$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 10)', $verrou))) throw new Travaux_Refus('Trop de monde à la fois. Réessaie.', 503);
@@ -40,14 +40,32 @@ function travaux_changer(string $tiroir, callable $f): mixed {
         $v = travaux_lire($tiroir);
         $r = $f($v);
         travaux_ecrire($tiroir, $v);
+        if ($apres) $apres($v);
         return $r;
     } finally {
         $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $verrou));
     }
 }
 
+/* Le signal : un petit fichier public qui ne contient que le numéro de version de la maison. Les téléphones le regardent
+ * toutes les 3 secondes et n'appellent WordPress que s'il a changé : l'hébergeur freine vite les appels à PHP venus d'une même box. */
+function travaux_signal_fichier(array $m): string { return wp_upload_dir(null, false)['basedir'] . '/travaux/' . ($m['signal'] ?? '') . '.txt'; }
+
+function travaux_signaler(array $m): void {
+    $f = travaux_signal_fichier($m);
+    // Écrit à côté puis renommé : personne ne lit un fichier à moitié écrit. En cas d'échec, l'appli s'en passe.
+    if (!wp_mkdir_p(dirname($f)) || @file_put_contents("$f.tmp", (string) $m['v']) === false || !@rename("$f.tmp", $f)) error_log('Nos travaux : le signal ne s’écrit pas dans ' . dirname($f));
+}
+
+function travaux_signal_url(array $m): ?string {
+    if (empty($m['signal']) || !is_file(travaux_signal_fichier($m))) return null;
+    return wp_parse_url(wp_upload_dir(null, false)['baseurl'], PHP_URL_PATH) . '/travaux/' . $m['signal'] . '.txt';
+}
+
 function travaux_tout_effacer(): void {
     global $wpdb;
+    $f = travaux_signal_fichier(travaux_lire('maison'));
+    if (is_file($f)) { unlink($f); @rmdir(dirname($f)); }
     foreach (TRAVAUX_TIROIRS as $t) $wpdb->delete($wpdb->options, ['option_name' => "travaux_$t"]);
 }
 
@@ -62,4 +80,6 @@ function travaux_nombre($v, float $max): ?float {
     return is_int($v) || is_float($v) ? round(min($max, max(0, $v)), 2) : null;
 }
 function travaux_id(): string { return bin2hex(random_bytes(5)); }
+/** L'identifiant choisi par le téléphone, s'il est bien formé : renvoyer deux fois le même ajout n'ajoute qu'une fois. */
+function travaux_cle($v): string { return is_string($v) && preg_match('/^[a-f0-9]{10}$/', $v) ? $v : travaux_id(); }
 function travaux_code(): string { return rtrim(strtr(base64_encode(random_bytes(24)), '+/', '-_'), '='); }

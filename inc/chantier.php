@@ -13,9 +13,10 @@ function travaux_maison(): array {
 function travaux_modifier(array $qui, callable $f): mixed {
     return travaux_changer('maison', function (&$m) use ($f) {
         $m += ['v' => 0, 'nom' => 'Notre maison', 'pieces' => [], 'journal' => [], 'corbeille' => [], 'partages' => []];
+        $m += ['signal' => bin2hex(random_bytes(8))];
         $m['v']++;
         return $f($m);
-    });
+    }, 'travaux_signaler');
 }
 
 /** Le rang de la pièce. */
@@ -44,7 +45,7 @@ function travaux_articles($liste): array {
         if ($nom === '' && $prix === null) continue; // une ligne laissée vide
         $id = $a['id'] ?? '';
         $l[] = [
-            'id' => is_string($id) && preg_match('/^[a-f0-9]{10}$/', $id) && !in_array($id, array_column($l, 'id'), true) ? $id : travaux_id(),
+            'id' => in_array($id, array_column($l, 'id'), true) ? travaux_id() : travaux_cle($id),
             'nom' => $nom, 'qte' => travaux_nombre($a['qte'] ?? null, 99999) ?? 1.0, 'prix' => $prix, 'achete' => ($a['achete'] ?? false) === true,
         ];
     }
@@ -97,7 +98,8 @@ function travaux_changement(string $op, array $d, array $qui): array {
                     return ['id' => $t('id')];
                 }
                 if (count($m['pieces']) >= 60) throw new Travaux_Refus('60 pièces, c’est le maximum.');
-                $id = travaux_id();
+                $id = travaux_cle($d['cle'] ?? null);
+                if (in_array($id, array_column($m['pieces'], 'id'), true)) return ['id' => $id]; // déjà reçu
                 $m['pieces'][] = ['id' => $id] + $x + ['taches' => []];
                 travaux_noter($m, $qui, 'piece+', ['i' => $id, 'p' => $id, 'x' => $nom]);
                 return ['id' => $id];
@@ -128,7 +130,8 @@ function travaux_changement(string $op, array $d, array $qui): array {
                 if ($id === '') {
                     $p = travaux_ou_piece($m, $t('piece'));
                     if (count($m['pieces'][$p]['taches']) >= 200) throw new Travaux_Refus('200 tâches dans une pièce, c’est le maximum.');
-                    $id = travaux_id();
+                    $id = travaux_cle($d['cle'] ?? null);
+                    if (in_array($id, array_column($m['pieces'][$p]['taches'], 'id'), true)) return ['id' => $id]; // déjà reçue
                     $m['pieces'][$p]['taches'][] = ['id' => $id] + $x;
                     travaux_toucher($m, $p, array_key_last($m['pieces'][$p]['taches']), $qui);
                     travaux_noter($m, $qui, 'tache+', ['i' => $id, 'p' => $m['pieces'][$p]['id'], 'x' => $nom, 'b' => travaux_total([$x])]);

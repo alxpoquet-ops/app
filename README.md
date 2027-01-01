@@ -25,7 +25,7 @@ Le lien reçu sert une fois, pendant 7 jours : on y choisit son mot de passe. En
 
 | Fichier | Rôle |
 |---|---|
-| `inc/donnees.php` | lire et écrire les deux options du site, avec un verrou |
+| `inc/donnees.php` | lire et écrire les deux options du site, avec un verrou ; écrire le signal |
 | `inc/acces.php` | personnes, mots de passe, appareils, invitations |
 | `inc/chantier.php` | pièces, tâches, journal, corbeille, partages |
 | `inc/api.php` | `POST /travaux/api` pour l'appli, `/wp-json/travaux/v1/` pour l'administrateur |
@@ -33,6 +33,10 @@ Le lien reçu sert une fois, pendant 7 jours : on y choisit son mot de passe. En
 | `appli/` | l'appli : HTML, CSS et JavaScript, sans étape de construction |
 
 À chaque changement dans `appli/`, augmenter la version dans `travaux.php` (en-tête et constante) : elle fait recharger les fichiers sur les téléphones.
+
+## Peu d'appels à PHP
+
+Certains hébergeurs freinent vite (erreur 429) les appels à PHP venus d'une même adresse, et toute une maison partage la même. Alors seuls la page, le manifeste et `/travaux/api` passent par WordPress. Pour le direct, les téléphones regardent un petit fichier, `uploads/travaux/….txt`, qui ne contient que le numéro de version de la maison, et n'appellent l'API que s'il a changé.
 
 Désactiver l'extension garde les données. La supprimer les efface.
 
