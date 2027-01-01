@@ -23,7 +23,7 @@ function travaux_page(string $f): never {
     header('Content-Type: ' . ($f === '' ? 'text/html' : 'application/manifest+json') . '; charset=utf-8');
     header('Cache-Control: ' . ($f === '' ? 'no-store' : 'public, max-age=86400'));
     $appli = dirname(__DIR__) . '/appli/';
-    $adresse = (string) wp_parse_url(plugins_url('appli/', __DIR__ . '/../travaux.php'), PHP_URL_PATH);
+    $adresse = (string) wp_parse_url(plugins_url('appli/', dirname(__DIR__) . '/travaux.php'), PHP_URL_PATH);
     echo strtr((string) file_get_contents($appli . ($f ?: 'index.html')), ['{v}' => TRAVAUX_VERSION, '{d}' => $adresse]);
     exit;
 }
