@@ -4,6 +4,17 @@ import type { Carte, Humeur, Membre, ModeleCarte, Scene, Teinte } from '../parta
 import { Portrait } from './Bonhommes';
 
 const TRACES = {
+  agenda: '<rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M3.5 10h17M8 2.5v4M16 2.5v4M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/>',
+  medaille: '<circle cx="12" cy="15" r="5.5"/><path d="M8.5 10.5L5.5 3h4L12 8l2.5-5h4l-3 7.5"/>',
+  coffre: '<path d="M3.5 11V9a4 4 0 0 1 4-4h9a4 4 0 0 1 4 4v2M3.5 11h17v8h-17zM12 10v4"/>',
+  courses: '<path d="M3 4h2.5l2 11H18l2-8H6.2"/><circle cx="9" cy="19" r="1.6"/><circle cx="16.5" cy="19" r="1.6"/>',
+  plante: '<path d="M7 14h10l-1.5 7h-7zM12 14V8M12 9c0-3-2-5-5.5-5 0 3.500 2 5 5.500 5zM12 11c0-2.500 2-4 5-4 0 3-2 4-5 4z"/>',
+  voiture: '<path d="M4 17v-5l2-5.500h12l2 5.500v5zM4 12h16M6 17v2.500M18 17v2.500M7.500 14.500h.01M16.500 14.500h.01"/>',
+  patte: '<circle cx="5.800" cy="11.500" r="1.700"/><circle cx="9.700" cy="7" r="1.700"/><circle cx="14.300" cy="7" r="1.700"/><circle cx="18.200" cy="11.500" r="1.700"/><path d="M12 12c-3 0-5 2.500-5 5 0 1.800 1.500 2.500 2.800 2.200 1.500-.4 2.900-.4 4.400 0 1.300.3 2.800-.4 2.800-2.200 0-2.500-2-5-5-5z"/>',
+  aspi: '<path d="M8 20h6a4.500 4.500 0 0 0 4.500-4.500v-1A4.500 4.500 0 0 0 14 10H9.500L6 20zM9.500 10L7 3.500H3.500"/><circle cx="13.500" cy="15" r="1.800"/>',
+  frigo: '<rect x="6" y="2.500" width="12" height="19" rx="2"/><path d="M6 9.500h12M9 5v2M9 12.500v3"/>',
+  machine: '<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="13.500" r="4.300"/><path d="M7.500 6.500h.01M10.500 6.500h.01"/>',
+  ampoule: '<path d="M9 17.500h6M10 21h4M9 17.500c0-1.500 0-2.300-.6-2.900a6 6 0 1 1 7.200 0c-.6.600-.6 1.400-.6 2.900"/>',
   maison: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
   liste: '<path d="M4 6l1.5 1.5L8 5M4 13l1.5 1.5L8 12M4 20l1.5 1.5L8 19M12 6h8M12 13h8M12 20h8"/>',
   ticket: '<path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v1.5a2.5 2.5 0 0 0 0 5V16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1.5a2.5 2.5 0 0 0 0-5zM14.5 6.5v2M14.5 11v2M14.5 15.5v2"/>',

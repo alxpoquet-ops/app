@@ -1,21 +1,13 @@
-import { useState } from 'preact/hooks';
-import { dateDe, semaineDe } from '../../partage/regles';
+import { useMemo, useState } from 'preact/hooks';
+import { agendaDe, dateDe, ecrireDate as ecrire, JOURS, jourSemaine as rang, plusJours as plus, semaineDe } from '../../partage/regles';
 import type { Vue } from '../../partage/types';
 import { Portrait } from '../Bonhommes';
 import { Ic } from '../dessin';
-import { Entete } from '../outils';
+import { ENCRES, nomDe, nous, PASTELS } from '../outils';
 
-/** Un ton par jour, du lundi au dimanche. */
-const PASTELS = ['#FFD6DE', '#FFE0C7', '#FFF0B8', '#D3F3D2', '#CDEDF6', '#D5DFFC', '#E9DAF8'];
 const LETTRES = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
-const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 
-const plus = (date: string, jours: number) => new Date(Date.parse(date) + jours * 86_400_000).toISOString().slice(0, 10);
 const moisPlus = (mois: string, n: number) => { const d = new Date(`${mois}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 7); };
-const ecrire = (date: string, o: Intl.DateTimeFormatOptions) => { const s = new Intl.DateTimeFormat('fr-FR', { ...o, timeZone: 'UTC' }).format(Date.parse(date)); return s[0].toUpperCase() + s.slice(1); };
-const rang = (date: string) => (new Date(date).getUTCDay() + 6) % 7;
-/** Moi d'abord, l'autre ensuite : toujours dans le même ordre. */
-const nous = (vue: Vue) => [...vue.membres].sort((a) => (a.id === vue.moi ? -1 : 1));
 const traces = (vue: Vue, date: string) => nous(vue).filter((m) => vue.calendrier[date]?.[m.id]);
 
 function Tetes({ vue, date }: { vue: Vue; date: string }) {
@@ -38,33 +30,36 @@ export function SemaineEnTetes({ vue }: { vue: Vue }) {
   );
 }
 
-export function Calendrier({ vue }: { vue: Vue }) {
-  const jour = dateDe(vue.maintenant);
-  const [mois, setMois] = useState(jour.slice(0, 7));
+/** Le mois : nos têtes les jours faits, des points de couleur les jours à venir. */
+export function Mois({ vue, ouvrir }: { vue: Vue; ouvrir: (date: string) => void }) {
+  const jour = dateDe(vue.maintenant), ceMois = jour.slice(0, 7);
+  const [mois, setMois] = useState(ceMois);
   const [choisi, setChoisi] = useState(jour);
   const premier = `${mois}-01`;
   const nombre = new Date(Date.UTC(+mois.slice(0, 4), +mois.slice(5), 0)).getUTCDate();
   const dates = Array.from({ length: nombre }, (_, i) => plus(premier, i));
-  const debut = Object.keys(vue.calendrier).sort()[0]?.slice(0, 7) ?? mois;
-  const aller = (n: number) => { const m = moisPlus(mois, n); setMois(m); setChoisi(m === jour.slice(0, 7) ? jour : `${m}-01`); };
+  const debut = Object.keys(vue.calendrier).sort()[0]?.slice(0, 7) ?? ceMois;
+  const aller = (n: number) => { const m = moisPlus(mois, n); setMois(m); setChoisi(m === ceMois ? jour : `${m}-01`); };
   const presents = traces(vue, choisi);
+  const prevu = useMemo(() => agendaDe(vue, jour, plus(premier, nombre - 1), vue.maintenant), [vue, mois]);
+  const aFaire = prevu.filter((c) => c.date === choisi);
   return (
-    <main class="page">
-      <Entete titre="Notre calendrier" retour="#/" />
+    <>
       <section class="bloc calendrier">
         <div class="calendrier-haut">
           <button type="button" class="rond gris" aria-label="Mois précédent" disabled={mois <= debut} onClick={() => aller(-1)}><Ic n="gauche" /></button>
           <h2 aria-live="polite">{ecrire(premier, { month: 'long', year: 'numeric' })}</h2>
-          <button type="button" class="rond gris" aria-label="Mois suivant" disabled={mois >= jour.slice(0, 7)} onClick={() => aller(1)}><Ic n="droite" /></button>
+          <button type="button" class="rond gris" aria-label="Mois suivant" disabled={mois >= moisPlus(ceMois, 6)} onClick={() => aller(1)}><Ic n="droite" /></button>
         </div>
         <div class="sept" aria-hidden="true">{LETTRES.map((l, i) => <small key={i}>{l}</small>)}</div>
         <div class="sept">
           {dates.map((d, i) => {
-            const c = vue.calendrier[d]; const bon = c && Object.values(c).some((x) => x.bons);
+            const c = vue.calendrier[d]; const bon = c && Object.values(c).some((x) => x.bons), parfait = c && Object.values(c).some((x) => x.parfait);
+            const avenir = d > jour ? nous(vue).map((m) => ({ m, n: prevu.filter((x) => x.date === d && x.qui === m.id).length })).filter((x) => x.n) : [];
             return (
-              <button type="button" key={d} class={`case ${d === jour ? 'cejour' : ''} ${c ? '' : 'vide'}`} aria-pressed={d === choisi} disabled={d > jour}
-                style={{ background: PASTELS[rang(d)], gridColumnStart: i ? undefined : rang(d) + 1 }} aria-label={`${ecrire(d, { day: 'numeric', month: 'long' })} : ${dire(vue, d)}`} onClick={() => setChoisi(d)}>
-                <small>{i + 1}</small><Tetes vue={vue} date={d} />{bon && <i class="bon-gagne"><Ic n="ticket" t={12} /></i>}
+              <button type="button" key={d} class={`case ${d === jour ? 'cejour' : ''} ${c || avenir.length ? '' : 'vide'}`} aria-pressed={d === choisi}
+                style={{ background: PASTELS[rang(d)], gridColumnStart: i ? undefined : rang(d) + 1 }} aria-label={`${ecrire(d, { day: 'numeric', month: 'long' })} : ${d > jour ? avenir.map((x) => `${x.n} pour ${x.m.nom}`).join(', ') || 'rien' : dire(vue, d)}`} onClick={() => setChoisi(d)}>
+                <small>{i + 1}</small>{d > jour ? <span class="avenir">{avenir.map(({ m, n }) => <i key={m.id} style={{ background: ENCRES[m.teinte] }}>{n}</i>)}</span> : <Tetes vue={vue} date={d} />}{bon ? <i class="bon-gagne"><Ic n="ticket" t={12} /></i> : parfait && <i class="bon-gagne etoile"><Ic n="etoile" t={12} /></i>}
               </button>
             );
           })}
@@ -78,15 +73,18 @@ export function Calendrier({ vue }: { vue: Vue }) {
             <div class="rangee" key={m.id}>
               <span class="medaillon" style={{ background: PASTELS[rang(choisi)] }}><Portrait m={m} taille={50} /></span>
               <span class="grandit"><b>{m.nom} : +{c.points} points</b><small>{[...new Set(c.faits)].map((f) => { const n = c.faits.filter((x) => x === f).length; return n > 1 ? `${f} × ${n}` : f; }).join(', ')}</small>
+                {c.parfait && <small class="gagne"><Ic n="etoile" t={16} />Journée parfaite</small>}
                 {c.bons > 0 && <small class="gagne"><Ic n="ticket" t={16} />{c.bons > 1 ? `${c.bons} bons gagnés` : 'Un bon gagné'}</small>}</span>
             </div>
           );
         })}
-        {!presents.length && <p>{choisi === jour ? 'Rien pour l’instant. Qui commence ?' : 'Repos pour tout le monde ce jour-là.'}</p>}
+        {aFaire.length > 0 && nous(vue).map((m) => { const l = aFaire.filter((c) => c.qui === m.id || c.qui === null && m.id === vue.moi); return l.length > 0 && <div class="rangee" key={`p-${m.id}`}><span class="medaillon" style={{ background: PASTELS[rang(choisi)] }}><Portrait m={m} taille={50} /></span><span class="grandit"><b>{nomDe(vue, m.id)} : à faire</b><small>{l.map((c) => c.tache.nom).join(', ')}</small></span></div>; })}
+        {!presents.length && !aFaire.length && <p>{choisi >= jour ? 'Rien de prévu.' : 'Repos pour tout le monde ce jour-là.'}</p>}
+        {choisi >= jour && <button type="button" class="bouton clair" onClick={() => ouvrir(choisi)}><Ic n="agenda" />Ouvrir ce jour</button>}
       </section>
       <section class="bloc rangee jours-actifs">
-        {nous(vue).map((m) => { const n = dates.filter((d) => vue.calendrier[d]?.[m.id]).length; return <span key={m.id}><Portrait m={m} taille={44} /><span><b>{n} jour{n > 1 ? 's' : ''}</b><small>{m.nom}, {mois === jour.slice(0, 7) ? 'ce mois-ci' : 'ce mois-là'}</small></span></span>; })}
+        {nous(vue).map((m) => { const n = dates.filter((d) => vue.calendrier[d]?.[m.id]).length; return <span key={m.id}><Portrait m={m} taille={44} /><span><b>{n} jour{n > 1 ? 's' : ''}</b><small>{m.nom}, {mois === ceMois ? 'ce mois-ci' : 'ce mois-là'}</small></span></span>; })}
       </section>
-    </main>
+    </>
   );
 }

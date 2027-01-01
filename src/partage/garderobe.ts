@@ -1,4 +1,4 @@
-import type { Look, Place, Rarete } from './types';
+import type { Look, Place, Rarete, Tenue } from './types';
 
 /** Le catalogue de la boutique. Chaque habit renvoie à un modèle de public/modeles et dit comment le teindre. */
 export type Motif = 'uni' | 'raies' | 'larges' | 'pois' | 'carreaux' | 'coeurs' | 'etoiles' | 'fleurs';
@@ -11,6 +11,8 @@ export interface Piece {
   sur?: Zone;
   /** Pour les objets peints : décale les couleurs, en degrés. */
   vire?: number;
+  /** Pour les dragons : la couleur des écailles. */
+  ecailles?: string;
   or?: boolean;
 }
 export interface Habit {
@@ -53,15 +55,15 @@ export function lookValide(l: unknown): Look | null {
 
 // ---- Rayons
 export const RAYONS: { id: string; nom: string; places: Place[] }[] = [
+  { id: 'personnage', nom: 'Personnages', places: ['personnage'] }, { id: 'compagnon', nom: 'Compagnons', places: ['compagnon'] },
   { id: 'haut', nom: 'Hauts', places: ['haut'] }, { id: 'bas', nom: 'Bas', places: ['bas'] }, { id: 'chaussures', nom: 'Chaussures', places: ['chaussures'] },
   { id: 'tete', nom: 'Chapeaux', places: ['tete'] }, { id: 'visage', nom: 'Lunettes', places: ['visage'] }, { id: 'dos', nom: 'Dos', places: ['dos'] },
-  { id: 'compagnon', nom: 'Compagnons', places: ['compagnon'] },
 ];
 
 // ---- Catalogue
 const PRIX: Record<Rarete, number> = { commune: 25, rare: 55, epique: 110, legendaire: 220 };
 const R: Record<string, Rarete> = { c: 'commune', r: 'rare', e: 'epique', l: 'legendaire' };
-interface Options { p?: string; s?: string; a?: string; m?: Motif; k?: string; g?: number; sur?: Zone; vire?: number; or?: boolean }
+interface Options { p?: string; s?: string; a?: string; m?: Motif; k?: string; g?: number; sur?: Zone; vire?: number; or?: boolean; e?: string }
 type Ligne = [nom: string, place: Place, f: string, rarete?: string, o?: Options];
 
 const BLANC = '#FBF8F3', NUIT = '#2B3050', MARINE = '#28356B', ROUGE = '#E5484D', CORAIL = '#EE7B6C', ROSE = '#F4A6C1', SOLEIL = '#FFC83D',
@@ -219,21 +221,67 @@ const RANGEES: [Collection, Ligne[]][] = [
     ['Canard', 'compagnon', 'cute-duck', 'e'], ['Cochon', 'compagnon', 'cute-pig', 'e'], ['Mouton', 'compagnon', 'cute-sheep', 'e'], ['Abeille', 'compagnon', 'cute-bee', 'r'],
     ['Manchot en vadrouille', 'compagnon', 'cute-penguin', 'l'],
   ]],
+  [{ id: 'dragons', nom: 'Le clan des dragons', fond: '#C9EEF2' }, [
+    ['Dragon rose', 'personnage', 'dragon', 'e', { e: '#FF8FB3' }], ['Dragon violet', 'personnage', 'dragon', 'e', { e: '#BD94FF' }], ['Dragon émeraude', 'personnage', 'dragon', 'e', { e: '#6BDB75' }],
+    ['Dragon de glace', 'personnage', 'dragon', 'e', { e: '#8CCCFF' }], ['Dragon de feu', 'personnage', 'dragon', 'e', { e: '#FF704D' }], ['Dragon de la nuit', 'personnage', 'dragon', 'e', { e: '#6A6AC0' }],
+    ['Dragon d’or', 'personnage', 'dragon', 'l', { e: '#FFCC42' }],
+  ]],
+  [{ id: 'oeufs', nom: 'Œufs de dragon', fond: '#E6F7D9' }, [
+    ['Mini dragon rose', 'compagnon', 'dragon', 'r', { e: '#FF8FB3' }], ['Mini dragon violet', 'compagnon', 'dragon', 'r', { e: '#BD94FF' }], ['Mini dragon vert', 'compagnon', 'dragon', 'r', { e: '#6BDB75' }], ['Mini dragon de feu', 'compagnon', 'dragon', 'r', { e: '#FF704D' }],
+    ['Mini dragon d’or', 'compagnon', 'dragon', 'l', { e: '#FFCC42' }],
+  ]],
+  [{ id: 'heros', nom: 'Drôles de héros', fond: '#FFE3C2' }, [
+    ['Super pain d’épices', 'personnage', 'gingerbread-man', 'r'], ['Super slime', 'personnage', 'slime', 'r'], ['Super bonhomme de neige', 'personnage', 'snowman', 'e'], ['Super nounours', 'personnage', 'teddy-bear', 'e'],
+    ['Super axolotl', 'personnage', 'axolotl', 'e'], ['Super manchot', 'personnage', 'cute-penguin', 'e'],
+    ['Super licorne', 'personnage', 'unicorn', 'l'],
+  ]],
+  [{ id: 'museaux', nom: 'Museaux et moustaches', fond: '#FAD9C6' }, [
+    ['Grand renard', 'personnage', 'cute-fox', 'e'], ['Grand lapin', 'personnage', 'cute-rabbit', 'e'], ['Grande grenouille', 'personnage', 'cute-frog', 'r'], ['Grand hibou', 'personnage', 'cute-owl', 'r'], ['Grand cochon', 'personnage', 'cute-pig', 'r'],
+    ['Grand chien', 'personnage', 'cute-dog', 'e'], ['Grande vache', 'personnage', 'cute-cow', 'e'],
+    ['Grand chat roux', 'personnage', 'cartoon-cat', 'l'],
+  ]],
+  [{ id: 'grandeferme', nom: 'La grande ferme', fond: '#E3EFC0' }, [
+    ['Poule', 'compagnon', 'cute-chicken', 'r'], ['Coq', 'compagnon', 'cute-rooster', 'r'], ['Chèvre', 'compagnon', 'cute-goat', 'e'], ['Vache', 'compagnon', 'cute-cow', 'e'],
+    ['Chapeau de fermier', 'tete', 'straw-hat', 'c', { vire: 15 }], ['Chemise de fermier', 'haut', 'top_tshirt', 'c', { p: '#3F7BE0', m: 'carreaux', k: BLANC }],
+    ['Poney', 'compagnon', 'cute-horse', 'l'],
+  ]],
+  [{ id: 'citrouille', nom: 'Nuit des citrouilles', fond: '#E3D3F5' }, [
+    ['Pull citrouille', 'haut', 'top_sweater', 'r', { p: '#F08A2C', m: 'larges', k: '#4A2F6B', s: '#4A2F6B' }], ['Jupe de sorcière', 'bas', 'bottom_skirt', 'c', { p: '#4A2F6B', s: '#F08A2C', m: 'etoiles', k: SOLEIL }], ['Pantalon rayé', 'bas', 'bottom_pants', 'c', { p: '#3A3346', s: '#F08A2C', m: 'raies', k: '#F08A2C' }],
+    ['Cape de vampire', 'dos', 'back_cape', 'r', { p: '#2B2433', s: '#C43D32' }], ['Araignée rigolote', 'compagnon', 'cartoon-spider', 'r'],
+    ['Chauve-souris', 'compagnon', 'cartoon-bat', 'l'],
+  ]],
+  [{ id: 'plage', nom: 'Vive les vacances', fond: '#BFEFF2' }, [
+    ['Chemise hawaïenne', 'haut', 'top_tshirt', 'r', { p: '#1FA8A0', m: 'fleurs', k: '#FFE08A' }], ['Short soleil', 'bas', 'bottom_shorts', 'c', { p: SOLEIL, s: BLANC, m: 'pois', k: CORAIL }], ['Bob de plage', 'tete', 'bucket-hat', 'c', { vire: 60 }], ['Lunettes pomme', 'visage', 'sunglasses', 'c', { vire: 120 }], ['Baskets turquoise', 'chaussures', 'shoes_sneakers', 'c', { p: '#3FC6C9', a: SOLEIL }],
+    ['Robe de plage', 'haut', 'top_robe', 'e', { p: '#FFF3C4', s: '#3FB6C9', m: 'fleurs', k: '#3FB6C9' }],
+    ['Mini dragon de glace', 'compagnon', 'dragon', 'l', { e: '#8CCCFF' }],
+  ]],
 ];
 /** Un cadeau à ces niveaux. */
 const CADEAUX: [number, Ligne][] = [
+  [1, ['Dragon turquoise', 'personnage', 'dragon', 'e', { e: '' }]],
   [2, ['T-shirt d’équipe', 'haut', 'top_tshirt', 'r', { p: '#5B9BFF', s: SOLEIL, a: SOLEIL }]],
   [3, ['Petit slime', 'compagnon', 'slime', 'e']],
   [4, ['Short étoilé', 'bas', 'bottom_shorts', 'r', { p: MARINE, s: SOLEIL, m: 'etoiles', k: SOLEIL }]],
+  [5, ['Mini dragon turquoise', 'compagnon', 'dragon', 'e', { e: '' }]],
   [6, ['Baskets arc-en-ciel', 'chaussures', 'shoes_sneakers', 'r', { p: '#8E6BD1', s: SOLEIL, a: MENTHE }]],
+  [7, ['Pull du clan', 'haut', 'top_sweater', 'r', { p: '#3FC6C9', m: 'coeurs', k: BLANC, s: '#FF8FB3' }]],
   [8, ['Doudou sac à dos', 'dos', 'back_teddy', 'e']],
+  [9, ['Nœud de fête', 'tete', 'hair-bow', 'r', { vire: 60 }]],
   [10, ['Cape du ménage', 'dos', 'back_cape', 'e', { p: '#4CC47A', s: BLANC }]],
+  [11, ['Bonhomme pain d’épices', 'compagnon', 'gingerbread-man', 'e']],
+  [12, ['Salopette étoilée', 'haut', 'top_overalls', 'e', { p: SOLEIL, s: MARINE, m: 'etoiles', k: BLANC }]],
   [13, ['Diadème', 'tete', 'tiara', 'e']],
+  [15, ['Dragon menthe', 'personnage', 'dragon', 'e', { e: '#9BF0CF' }]],
   [16, ['Robe de gala', 'haut', 'top_robe', 'e', { p: MARINE, s: SOLEIL, m: 'etoiles', k: SOLEIL }]],
+  [18, ['Cape arc-en-ciel', 'dos', 'back_cape', 'e', { p: CORAIL, s: CIEL, m: 'larges', k: SOLEIL }]],
   [20, ['Couronne', 'tete', 'hat_crown', 'l']],
+  [22, ['Chaton des neiges', 'personnage', 'cute-kitten', 'l']],
   [25, ['Ailes dorées', 'dos', 'back_wings', 'l', { p: '#FFE08A', s: '#F2B92E', a: BLANC }]],
+  [28, ['Dragon corail', 'personnage', 'dragon', 'l', { e: '#FF9C86' }]],
   [30, ['Armure d’or', 'haut', 'top_armor', 'l', { p: BLANC, s: BLANC, a: ROUGE }]],
+  [35, ['Haut-de-forme de gala', 'tete', 'top-hat', 'l', { vire: 200 }]],
   [40, ['Cape royale', 'dos', 'back_cape', 'l', { p: '#7B2FA0', s: SOLEIL, m: 'etoiles', k: SOLEIL }]],
+  [50, ['Dragon de minuit', 'personnage', 'dragon', 'l', { e: '#3A3F78' }]],
 ];
 
 const idDe = (nom: string) => nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').toLowerCase().replace(/[^a-z0-9]+/g, '-');
@@ -244,7 +292,7 @@ function lire([nom, place, f, r = 'c', o = {}]: Ligne, plus: Partial<Habit> = {}
   if (o.a) c.accent = o.a;
   if (f === 'face_glasses' && o.p) c.metal = o.p;
   if (nom === 'Armure d’or') c.metal = '#F2B92E';
-  const piece: Piece = { f, c, motif: o.m, couleur2: o.k, grain: o.g, sur: o.sur, vire: o.vire, or: o.or };
+  const piece: Piece = { f, c, motif: o.m, couleur2: o.k, grain: o.g, sur: o.sur, vire: o.vire, or: o.or, ecailles: o.e };
   return { id: idDe(nom), nom, place, piece, rarete: R[r], prix: PRIX[R[r]], collection: null, ...plus };
 }
 export const COLLECTIONS: Collection[] = RANGEES.map(([c]) => c);
@@ -259,6 +307,13 @@ export const collectionDe = (id: string | null) => COLLECTIONS.find((c) => c.id 
 export function piecesDe(collection: string) {
   const l = HABITS.filter((h) => h.collection === collection);
   return { pieces: l.filter((h) => !h.tresor), tresor: l.find((h) => h.tresor) ?? null };
+}
+
+/** Met un habit. Un vêtement ne se voit pas sous un personnage : on le quitte alors pour retrouver son bonhomme. */
+export function enfiler(tenue: Tenue, h: Habit): Tenue {
+  const t: Tenue = { ...tenue, [h.place]: h.id };
+  if (['haut', 'bas', 'chaussures', 'visage', 'dos'].includes(h.place)) delete t.personnage;
+  return t;
 }
 
 // ---- Vitrine : trois habits à prix doux, différents chaque jour, les mêmes pour vous deux

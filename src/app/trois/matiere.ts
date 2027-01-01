@@ -100,6 +100,20 @@ export function repeindre(source: Material, vire = 0, or = false) {
   m.customProgramCacheKey = () => 'calecon-vire';
   return m;
 }
+/** Un dragon d'une autre couleur : seules les écailles turquoise changent, le ventre et les cornes restent. */
+export function repeindreEcailles(source: Material, couleur: string) {
+  const m = (source as MeshStandardMaterial).clone(); m.userData.neuf = true;
+  const n = parseInt(couleur.slice(1), 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map((x) => x / 255);
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uEcailles = { value: c };
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uEcailles;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        { vec3 v = pow(max(diffuseColor.rgb, vec3(0.)), vec3(1./2.2)); float l = dot(v, vec3(.299,.587,.114)); float w = smoothstep(.0, .11, max(v.b, v.g) - v.r) * smoothstep(.16, .34, l);
+          v = mix(v, clamp(uEcailles * (.34 + l * 1.05), 0., 1.), w); diffuseColor.rgb = pow(clamp(v, 0., 1.), vec3(2.2)); }`);
+  };
+  m.customProgramCacheKey = () => 'famille-ecailles';
+  return m;
+}
 /** L'ombre suit le tissu. */
 export function ombreSouple(elan: Elan) {
   const m = new MeshDepthMaterial({ depthPacking: RGBADepthPacking, side: DoubleSide });

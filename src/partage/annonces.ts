@@ -1,11 +1,11 @@
 import { habitDe } from './garderobe';
-import { attentesDe, BONUS_DEFI, BONUS_MISSION, BULLOJIS, defiDe, missionDe, pointsDe } from './regles';
+import { attentesDe, BONUS_DEFI, BONUS_MEDAILLE, BONUS_MISSION, BONUS_PARFAIT, BULLOJIS, dateDe, defiDe, direJour, medailleDe, missionDe, pointsDe, RANGS } from './regles';
 import type { Etat, Evenement } from './types';
 
 export interface Annonce { titre: string; corps: string; tag: string; url: string }
 
 /** Ce que l'autre téléphone doit apprendre par une notification. */
-export function annonces(etat: Etat, evts: Evenement[]): { a: string; n: Annonce }[] {
+export function annonces(etat: Etat, evts: Evenement[], maintenant = Date.now()): { a: string; n: Annonce }[] {
   const nom = (id: string) => etat.membres.find((m) => m.id === id)?.nom ?? 'L’autre';
   const autres = (id: string) => etat.membres.filter((m) => m.id !== id).map((m) => m.id);
   const score = (moi: string, autre: string) => {
@@ -32,6 +32,9 @@ export function annonces(etat: Etat, evts: Evenement[]): { a: string; n: Annonce
       case 'offerte': return vers([e.a], `Cadeau de ${nom(e.de)}`, `« ${e.carte.titre} » est à toi`, 'carte', '/#/bons');
       case 'objectif': return vers([e.membre], 'Objectif atteint !', `Tu as tes ${e.objectif} points. Reste en tête jusqu’à dimanche soir pour le bon ultime`, 'objectif', '/#/objectif');
       case 'palier': return vers([e.membre], `Tu arrives à ${e.seuil} points !`, e.bons > 1 ? `Tu gagnes ${e.bons} bons d’un coup` : 'Tu gagnes un bon. Viens le gratter', 'palier', '/#/gratter');
+      case 'confie': return vers([e.a], `${nom(e.de)} te confie une tâche`, `« ${e.texte} », ${direJour(e.date, dateDe(maintenant)).toLowerCase()}. Un coup de main ?`, 'confie', '/');
+      case 'parfait': return vers([e.membre], 'Journée parfaite !', e.coffre ? 'Tu gagnes un coffre. Viens l’ouvrir' : `Tout l’agenda du jour est fait : +${BONUS_PARFAIT} bulles`, 'parfait', e.coffre ? '/#/coffre' : '/');
+      case 'medaille': return vers([e.membre], `Médaille ${RANGS[e.rang] === 'or' ? 'd’or' : RANGS[e.rang] === 'argent' ? 'd’argent' : 'de bronze'} !`, `« ${medailleDe(e.id)?.nom ?? 'Bravo'} » : +${BONUS_MEDAILLE[e.rang]} bulles`, 'medaille', '/#/medailles');
       case 'arrivee': return vers(autres(e.membre), 'Vous voilà deux !', `${nom(e.membre)} vient d’arriver`, 'arrivee', '/');
       default: return [];
     }

@@ -35,8 +35,8 @@ beforeEach(() => {
 });
 
 describe('maison', () => {
-  it('part avec une boîte de 28 bons et un bon offert à chacun', () => {
-    expect(etat.modele.reduce((s, l) => s + l.nombre, 0)).toBe(28);
+  it('part avec une boîte de 42 bons et un bon offert à chacun', () => {
+    expect(etat.modele.reduce((s, l) => s + l.nombre, 0)).toBe(42);
     for (const l of etat.modele) { expect(l.titre.length).toBeLessThanOrEqual(28); expect(l.detail.length).toBeLessThanOrEqual(60); }
     expect(etat.membres.map((x) => x.aGratter)).toEqual([1, 1]);
   });
@@ -265,7 +265,7 @@ describe('semaine', () => {
     etat.semaine.points = { [a]: 300, [b]: 290 };
     lundi();
     expect(() => faire(b, demande)).toThrow('gagne la semaine');
-    expect(faire(a, demande)).toMatchObject([{ type: 'accord', membre: a }]);
+    expect(faire(a, demande)[0]).toMatchObject({ type: 'accord', membre: a });
     expect(() => faire(a, demande)).toThrow(Refus);
     const { id } = etat.cartes[0];
     expect(etat.cartes[0]).toMatchObject({ titre: 'Massage', rarete: 'legendaire', statut: 'attente', origine: 'demande' });
@@ -297,13 +297,13 @@ describe('niveaux et frise', () => {
     expect(niveauDe(208).niveau).toBe(5);
     m(a).xp = 200;
     const evts = faire(a, { type: 'tache.faire', id: tache('Coup de balai').id });
-    expect(evts).toContainEqual(expect.objectContaining({ type: 'niveau', niveau: 5, habits: ['t-shirt-d-equipe', 'petit-slime', 'short-etoile'] }));
-    expect(m(a).tenue).toMatchObject({ haut: 't-shirt-d-equipe', compagnon: 'petit-slime' });
+    expect(evts).toContainEqual(expect.objectContaining({ type: 'niveau', niveau: 5, habits: ['t-shirt-d-equipe', 'petit-slime', 'short-etoile', 'mini-dragon-turquoise'] }));
+    expect(m(a).tenue).toMatchObject({ haut: 't-shirt-d-equipe', compagnon: 'mini-dragon-turquoise' });
     const bulles = m(a).bulles;
     faire(a, { type: 'geste.annuler', id: etat.journal.find((e) => e.type === 'tache')!.id });
     expect(faire(a, { type: 'tache.faire', id: tache('Coup de balai').id }).some((e) => e.type === 'niveau')).toBe(false);
     expect(m(a).bulles).toBe(bulles);
-    expect(m(a).habits).toHaveLength(3);
+    expect(m(a).habits).toHaveLength(5);
   });
   it('donne un bon par palier, une seule fois, même après une annulation', () => {
     etat.frise.points[a] = 95;
@@ -328,7 +328,7 @@ describe('niveaux et frise', () => {
     t = Date.parse('2026-12-01T00:30:00+01:00');
     expect(rafraichir(etat, t)).toBe(true);
     expect(etat.frise.points).toEqual({ [a]: 400 });
-    expect(etat.paquet.lots.reduce((s, l) => s + l.nombre, 0)).toBe(28);
+    expect(etat.paquet.lots.reduce((s, l) => s + l.nombre, 0)).toBe(42);
   });
 });
 
@@ -388,9 +388,9 @@ describe('boutique', () => {
     expect(m(a).habits).not.toContain(tresor!.id);
     m(b).bulles = 100;
     const evts = faire(b, { type: 'habit.acheter', id: pieces[0].id, cadeau: true });
-    expect(evts.map((e) => e.type)).toEqual(['habitOffert', 'collection']);
+    expect(evts.map((e) => e.type)).toEqual(['habitOffert', 'collection', 'medaille']);
     expect(m(a).habits).toContain(tresor!.id);
-    expect(m(b).habits).toHaveLength(0);
+    expect(m(b).habits).toEqual(['dragon-turquoise']);
   });
   it('fait trois petits prix, les mêmes toute la journée', () => {
     const v = vitrine(etat.id, dateDe(t));
@@ -406,7 +406,7 @@ describe('boutique', () => {
   it('reprend une partie d’avant la boutique', () => {
     Object.assign(m(b), { xp: 210, look: undefined, tenue: undefined, habits: undefined, niveauVu: undefined, chapeau: 'pousse' });
     expect(rafraichir(etat, t)).toBe(true);
-    expect(m(b)).toMatchObject({ niveauVu: 5, tenue: {}, habits: ['t-shirt-d-equipe', 'petit-slime', 'short-etoile'] });
+    expect(m(b)).toMatchObject({ niveauVu: 5, tenue: {}, habits: ['dragon-turquoise', 't-shirt-d-equipe', 'petit-slime', 'short-etoile', 'mini-dragon-turquoise'] });
     expect(m(b)).not.toHaveProperty('chapeau');
   });
 });
@@ -490,7 +490,7 @@ describe('cartes, réglages, dates', () => {
     etat.journal[0].texte = 'Glouton gagne le duel du jour'; etat.journal[1].texte = 'Glouton gagne « Joker corvée »';
     expect(rafraichir(etat, t)).toBe(true);
     expect(JSON.stringify(etat)).not.toMatch(/corvée|le duel/);
-    expect(etat.modele).toHaveLength(20);
+    expect(etat.modele).toHaveLength(32);
     expect(rafraichir(etat, t)).toBe(false);
   });
   it('refuse les réglages invalides', () => {

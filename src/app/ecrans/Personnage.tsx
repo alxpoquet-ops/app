@@ -64,7 +64,7 @@ export function Personnage({ vue }: { vue: Vue }) {
     <>
       <section class={`cabine rayonne ${brouillon ? '' : 'haute'}`} style={{ background: FONDS[moi.teinte] }}>
         <Scene acteurs={[acteurDe(moi, { ry: .2, dort: dort && !brouillon, ...(brouillon ? { look: brouillon, tenue: {} } : {}) })]} decor="podium" nom={moi.nom} zoom={brouillon ? 1.12 : 1} />
-        <Entete titre={moi.nom} retour="#/">{!brouillon && <button type="button" class="rond" aria-label="Changer son nom" onClick={() => { setNom(moi.nom); setRenomme(true); }}><Ic n="crayon" /></button>}<span class="pastille">Niveau {niveau}</span></Entete>
+        <Entete titre={moi.nom} retour="#/salon">{!brouillon && <button type="button" class="rond" aria-label="Changer son nom" onClick={() => { setNom(moi.nom); setRenomme(true); }}><Ic n="crayon" /></button>}<span class="pastille">Niveau {niveau}</span></Entete>
       </section>
       <main class="page collee">
         {brouillon ? <>

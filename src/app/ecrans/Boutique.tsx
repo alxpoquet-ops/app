@@ -88,7 +88,9 @@ export function Boutique({ vue, rayon, robe = false }: { vue: Vue; rayon: string
   const changer = (tenue: Tenue) => lancer(async () => { if (await agir({ type: 'tenue.mettre', tenue })) { son('essai'); briller(24); setSaut(saut + 1); } });
   const surprise = () => {
     const t: Tenue = {};
-    for (const p of new Set(mienne.map((x) => x.place))) { const l = mienne.filter((x) => x.place === p); t[p] = l[Math.floor(Math.random() * l.length)].id; }
+    // Un personnage de temps en temps, sinon des vêtements : l'un cache les autres.
+    const persos = mienne.some((x) => x.place === 'personnage') && (Math.random() < .25 || !mienne.some((x) => ['haut', 'bas', 'chaussures'].includes(x.place)));
+    for (const p of new Set(mienne.filter((x) => (persos ? !['haut', 'bas', 'chaussures', 'visage', 'dos'].includes(x.place) : x.place !== 'personnage')).map((x) => x.place))) { const l = mienne.filter((x) => x.place === p); t[p] = l[Math.floor(Math.random() * l.length)].id; }
     return changer(t);
   };
   const toutEssayer = (c: Collection) => {
@@ -126,6 +128,11 @@ export function Boutique({ vue, rayon, robe = false }: { vue: Vue; rayon: string
         {collection && <button type="button" class="bouton clair" onClick={() => toutEssayer(collection)}>Essayer toute la collection</button>}
         {actif === 'collections' && !collection ? <div class="liste">{COLLECTIONS.map((c) => <CarteCollection key={c.id} c={c} moi={moi} />)}</div> : grille(liste)}
         {actif === 'vitrine' && <>
+          {(['personnage', 'compagnon'] as const).map((p) => { const l = HABITS.filter((x) => x.place === p); return (
+            <section class="file" key={p}>
+              <a class="deux-bouts base" href={`#/boutique/${p}`}><h2>{p === 'personnage' ? 'Deviens un personnage' : 'Adopte un compagnon'}</h2><small>Voir les {l.length}</small></a>
+              <div class="glisse">{l.filter((x) => !x.niveau && !x.tresor && !moi.habits.includes(x.id)).slice(0, 10).map((x) => <Article key={x.id} h={x} vue={vue} moi={moi} choisi={x.id === choisi} toucher={() => toucher(x)} />)}</div>
+            </section>); })}
           <h2>Offerts en montant de niveau</h2>{grille(HABITS.filter((x) => x.niveau))}
           <h2>À compléter</h2><div class="liste">{[...COLLECTIONS].sort((a, b) => avancee(b, moi) - avancee(a, moi)).slice(0, 3).map((c) => <CarteCollection key={c.id} c={c} moi={moi} />)}</div>
         </>}

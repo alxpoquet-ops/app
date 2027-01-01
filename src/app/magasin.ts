@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { recevoirPose, suivre, veille } from './direct';
 import { habitDe, HABITS } from '../partage/garderobe';
-import { attentesDe, autreDe, BONUS_DEFI, BONUS_MISSION, missionDe, objectifDe, pointsDe, totalDe } from '../partage/regles';
+import { attentesDe, autreDe, BONUS_DEFI, BONUS_MISSION, dateDe, direJour, medailleDe, missionDe, objectifDe, pointsDe, totalDe } from '../partage/regles';
 import { cocher, gagner, pluie, saluer } from './effets';
 import { son } from './sons';
 import { coque } from './telephone';
@@ -9,7 +9,7 @@ import { apiWordpress, effacer, jouer, ouvrir, reprendre, SERVEUR } from './word
 import type { Action, Evenement, Humeur, Look, Semaine, Teinte, Vue } from '../partage/types';
 
 /** Tout ce que l'écran a besoin de savoir, et la liaison avec la maison. */
-export interface Fete { type: 'niveau' | 'palier' | 'collection' | 'champion' | 'validee' | 'objectif' | 'cadeau'; evt: Evenement | ({ type: 'champion' } & Semaine) }
+export interface Fete { type: 'niveau' | 'palier' | 'collection' | 'champion' | 'validee' | 'objectif' | 'cadeau' | 'parfait' | 'medaille'; evt: Evenement | ({ type: 'champion' } & Semaine) }
 interface Magasin {
   jeton: string | null;
   vue: Vue | null;
@@ -73,13 +73,15 @@ export async function api<T = {}>(methode: string, chemin: string, corps?: unkno
 
 let ouvert = false;
 /** Appli fermée, on a raté ça : à l'ouverture, on le raconte quand même. */
-const RATTRAPE = new Set<Evenement['type']>(['validee', 'habitOffert', 'offerte', 'reponse', 'collection', 'palier']);
+const RATTRAPE = new Set<Evenement['type']>(['validee', 'habitOffert', 'offerte', 'reponse', 'collection', 'palier', 'confie', 'parfait', 'medaille']);
+/** Gagnés par moi pendant que l'appli était fermée, quand l'autre a validé. */
+const MIENS = new Set<Evenement['type']>(['palier', 'collection', 'parfait', 'medaille']);
 /** `sur` : false tant que le site n'a pas répondu. On montre l'action, et le bilan attendra. */
 function recevoir(vue: Vue, evts: Evenement[], sur = true) {
   // Une réponse lente ne doit pas effacer un état plus récent. Avec WordPress, tout arrive déjà dans l'ordre.
   if (SERVEUR || !m.vue || vue.maintenant >= m.vue.maintenant) changer({ vue });
   if (sur) bilan(vue);
-  if (!ouvert) evts = sur ? evts.filter((e) => RATTRAPE.has(e.type) && !('membre' in e && e.membre === vue.moi && e.type !== 'palier' && e.type !== 'collection')) : evts;
+  if (!ouvert) evts = sur ? evts.filter((e) => RATTRAPE.has(e.type) && !('membre' in e && e.membre === vue.moi && !MIENS.has(e.type))) : evts;
   if (sur) ouvert = true;
   raconter(vue, evts);
 }
@@ -154,6 +156,10 @@ function raconter(vue: Vue, evts: Evenement[]) {
     if (e.type === 'aValider') { if (e.membre === vue.moi) dire(`C’est parti ! ${vue.membres.find((x) => x.id !== vue.moi)?.nom ?? 'L’autre'} doit valider`); else { son('coucou'); navigator.vibrate?.([40, 60, 40]); } }
     if (e.type === 'validee' && e.membre !== vue.moi) { if (e.oui) changer({ fetes: [...m.fetes, { type: 'validee', evt: e }] }); else dire(`${nom(e.membre)} dit « pas maintenant ». Ton bon reste à toi.`); }
     if (e.type === 'offerte' && e.a === vue.moi) changer({ fetes: [...m.fetes, { type: 'cadeau', evt: e }] });
+    if (e.type === 'parfait') { if (e.membre === vue.moi) changer({ fetes: [...m.fetes, { type: 'parfait', evt: e }] }); else dire(`${nom(e.membre)} réussit une journée parfaite !`); }
+    if (e.type === 'medaille') { if (e.membre === vue.moi) changer({ fetes: [...m.fetes, { type: 'medaille', evt: e }] }); else dire(`${nom(e.membre)} gagne la médaille « ${medailleDe(e.id)?.nom} »`); }
+    if (e.type === 'coffre' && e.membre !== vue.moi) dire(`${nom(e.membre)} ouvre un coffre : ${e.habit ? `« ${habitDe(e.habit)?.nom} »` : e.bon ? 'un bon' : `${e.bulles} bulles`}`);
+    if (e.type === 'confie' && e.a === vue.moi) { son('coucou'); navigator.vibrate?.([40, 60, 40]); dire(`${nom(e.de)} te confie « ${e.texte} » : ${direJour(e.date, dateDe(vue.maintenant)).toLowerCase()}`); }
     if (e.type === 'arrivee') dire(`${nom(e.membre)} a rejoint la maison`);
   }
 }
@@ -164,8 +170,8 @@ function reussir(quoi: string, bulles: number) {
 }
 
 export async function agir(action: Action): Promise<Evenement[] | null> {
-  // Avec WordPress, les règles sont dans le téléphone : on montre le résultat sans attendre. Le bon à gratter, lui, attend son vrai tirage.
-  if (SERVEUR && m.jeton && action.type !== 'bon.gratter') {
+  // Avec WordPress, les règles sont dans le téléphone : on montre le résultat sans attendre. Le bon à gratter et le coffre, eux, attendent leur vrai tirage.
+  if (SERVEUR && m.jeton && action.type !== 'bon.gratter' && action.type !== 'coffre.ouvrir') {
     ouvrir(m.jeton, onglet);
     const j = jouer(action);
     if (j && 'refus' in j) { dire(j.refus, { erreur: true }); return null; }

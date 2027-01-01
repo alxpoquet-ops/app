@@ -7,7 +7,7 @@ import { iconeDe, useOccupe } from '../outils';
 import { son } from '../sons';
 
 /** Les tâches cochées par l'autre, à valider ; et les miennes, qui attendent. */
-export function AConfirmer({ vue }: { vue: Vue }) {
+export function AConfirmer({ vue, seulement }: { vue: Vue; /** Sans le rappel des miennes. */ seulement?: boolean }) {
   const [occupe, lancer] = useOccupe();
   const autre = autreDe(vue, vue.moi);
   if (!autre) return null;
@@ -31,7 +31,7 @@ export function AConfirmer({ vue }: { vue: Vue }) {
           {siennes.length > 1 && <button type="button" class="bouton" disabled={occupe} onClick={() => repondre(siennes.map((g) => g.id), true)}><Ic n="ok" e={3} />Tout valider</button>}
         </section>
       )}
-      {miennes.length > 0 && (
+      {!seulement && miennes.length > 0 && (
         <section class="bloc rangee en-attente"><Tuile n="sablier" fond="#FFF0B8" /><span class="grandit"><b>+{miennes.reduce((s, g) => s + g.points, 0)} points en attente</b><small>{autre.nom} doit valider : {miennes.map((g) => g.nom).join(', ')}</small></span></section>
       )}
     </>

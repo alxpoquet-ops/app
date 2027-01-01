@@ -1,7 +1,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { autreDe, enDort, echeance } from '../partage/regles';
-import type { Humeur, Membre, Tache, Vue } from '../partage/types';
+import { autreDe, dateDe, direJour, ecartJours, enDort, prochaine } from '../partage/regles';
+import type { Humeur, Membre, Tache, Teinte, Vue } from '../partage/types';
 import { Bulle, Ic, type NomIcone } from './dessin';
 
 export function useRoute() {
@@ -112,11 +112,18 @@ export function humeurDe(v: Vue, m: Membre): Humeur {
 export function quandFaire(v: Vue, t: Tache) {
   const g = v.aConfirmer?.find((x) => x.tacheId === t.id && x.quand === t.dernier?.quand);
   if (g) return g.membre === v.moi ? `Fait ! ${autreDe(v, v.moi)?.nom ?? 'L’autre'} doit valider` : `Fait par ${nomDe(v, g.membre)}. À toi de valider`;
-  const e = echeance(t, v.maintenant);
-  if (e === null) return 'Quand il y en a besoin';
-  if (!t.dernier) return 'À faire';
-  if (e < 0) return `En retard de ${-e} jour${e < -1 ? 's' : ''}`;
-  if (e === 0) return 'À faire aujourd’hui';
-  if (e === t.rythme) return `Fait aujourd’hui par ${nomDe(v, t.dernier.membre)}`;
-  return e === 1 ? 'Demain' : `Dans ${e} jours`;
+  const auj = dateDe(v.maintenant);
+  if (t.dernier && dateDe(t.dernier.quand) === auj) return `Fait aujourd’hui par ${nomDe(v, t.dernier.membre)}`;
+  const d = prochaine(t, auj);
+  if (d === null) return t.unique ? 'Faite' : 'Quand il y en a besoin';
+  return d < auj ? direRetard(ecartJours(d, auj)) : direJour(d, auj);
 }
+export const direRetard = (n: number) => `En retard de ${n} jour${n > 1 ? 's' : ''}`;
+
+/** La couleur de chacun, en clair : ses billets dans l'agenda, son fond. */
+export const PAPIERS: Record<Teinte, string> = { bleu: '#D6E5FF', corail: '#FFDAD3', jaune: '#FFEDB8', vert: '#CFF3DA' };
+export const ENCRES: Record<Teinte, string> = { bleu: '#2459BE', corail: '#A93427', jaune: '#7A5600', vert: '#1F6E3C' };
+/** Un ton par jour, du lundi au dimanche. */
+export const PASTELS = ['#FFD6DE', '#FFE0C7', '#FFF0B8', '#D3F3D2', '#CDEDF6', '#D5DFFC', '#E9DAF8'];
+/** Moi d'abord, l'autre ensuite : toujours dans le même ordre. */
+export const nous = (v: Vue) => [...v.membres].sort((a) => (a.id === v.moi ? -1 : 1));

@@ -1,7 +1,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
-  ajouterMembre, appliquer, budgetRestant, dateDe, echeance, heureDe, nouvelEtat, rafraichir, Refus, type Contexte,
+  ajouterMembre, appliquer, budgetRestant, dateDe, heureDe, nouvelEtat, rafraichir, Refus, type Contexte,
 } from '../partage/regles';
+import { agendaDe } from '../partage/agenda';
 import { annonces } from '../partage/annonces';
 import type { Action, Etat, Evenement, Look, Teinte, Vue } from '../partage/types';
 import type { Env, Resultat } from './env';
@@ -178,11 +179,10 @@ export class Maison extends DurableObject<Env> {
     if (!this.etat) return;
     if (rafraichir(this.etat, t)) await this.garder();
     if (!this.etat.reglages.rappelSoir) return;
-    const attente = this.etat.taches.filter((x) => { const e = echeance(x, t); return e !== null && e <= 0; }).sort((a, b) => a.points - b.points);
-    if (!attente.length) return;
-    const cibles = this.etat.membres.filter((m) => !this.etat!.jour.gestes[m.id]);
-    await this.prevenir(cibles.map((m) => ({ a: m.id, n: {
-      titre: `${m.nom} s’ennuie`, corps: `Un petit geste ? ${attente[0].nom}, +${attente[0].points}`, tag: 'rappel', url: '/#/taches',
+    const auj = dateDe(t), prevues = agendaDe(this.etat, auj, auj, t);
+    const cibles = this.etat.membres.filter((m) => !this.etat!.jour.gestes[m.id]).flatMap((m) => { const c = prevues.find((x) => x.qui === m.id || x.qui === null); return c ? [{ m, c }] : []; });
+    await this.prevenir(cibles.map(({ m, c }) => ({ a: m.id, n: {
+      titre: `${m.nom}, ton agenda t’attend`, corps: `Un petit geste ? ${c.tache.nom}, +${c.tache.points}`, tag: 'rappel', url: '/',
     } })));
   }
 

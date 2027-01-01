@@ -12,6 +12,9 @@ import tenue5 from './marque/tenue-5.webp';
 import tenue6 from './marque/tenue-6.webp';
 import tenue7 from './marque/tenue-7.webp';
 import tenue8 from './marque/tenue-8.webp';
+import dragon from './marque/tenue-9.webp';
+import renard from './marque/tenue-10.webp';
+import hibou from './marque/tenue-11.webp';
 
 // Largeur de chaque lettre de Lilita One, pour 100 de haut.
 const LARGEURS: Record<string, number> = { A: 65, B: 59, C: 56, D: 62, E: 49, F: 47, G: 62, H: 64, I: 43, J: 46, K: 62, L: 43, M: 91, N: 65, O: 70, P: 57, Q: 71, R: 59, S: 53, T: 50, U: 63, V: 66, W: 95, X: 68, Y: 61, Z: 56, É: 49, È: 49, Ê: 49, Ç: 55, À: 65, '&': 67, '-': 52, "'": 30, ' ': 19 };
@@ -48,8 +51,8 @@ export function Logo({ taille, anime }: { taille: number | string; anime?: boole
 }
 
 const PHRASES: [number, string][] = [[0, 'On réveille les dragons…'], [22, 'On brosse les écailles…'], [46, 'On secoue le tapis…'], [70, 'On fait mousser…'], [97, 'C’est tout propre !']];
-/** Quelques tenues de la boutique, qui défilent pendant que ça charge. */
-const TENUES = [tenue1, tenue2, tenue3, tenue4, tenue5, tenue6, tenue7, tenue8];
+/** Quelques tenues et personnages de la boutique, qui défilent pendant que ça charge. */
+const TENUES = [tenue1, dragon, tenue2, tenue3, renard, tenue4, tenue5, hibou, tenue6, tenue7, tenue8];
 /** Durée d'une tenue au centre, en secondes. */
 const POSE = .95;
 /** Le temps de voir passer quelques tenues, même quand tout est déjà prêt. */

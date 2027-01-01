@@ -11,7 +11,7 @@ import { Humeurs, Inviter } from './Accueil';
 import { AConfirmer } from './Confirmer';
 import { BanniereDemande } from './Demande';
 
-const ICONES: Partial<Record<Entree['type'], NomIcone>> = { palier: 'cadeau', duel: 'flamme', mission: 'flamme', habit: 'linge' };
+const ICONES: Partial<Record<Entree['type'], NomIcone>> = { palier: 'cadeau', duel: 'flamme', mission: 'flamme', habit: 'linge', parfait: 'etoile', coffre: 'coffre', medaille: 'medaille' };
 
 function Ligne({ vue, e }: { vue: Vue; e: Entree }) {
   const m = vue.membres.find((x) => x.id === e.membre);

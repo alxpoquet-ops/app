@@ -247,6 +247,12 @@ async function photographier(look: Look, tenue: Tenue, cadre: 'buste' | 'pied', 
   preparer(grand, grand); scene.add(b.groupe); b.groupe.rotation.y = .28; b.jouer('idle', 0); for (let i = 0; i < 4; i++) b.avancer(.4);
   st.sol.visible = false; camera.aspect = 1; camera.fov = 20;
   if (cadre === 'buste') { camera.position.set(0, 1, 2.75); camera.lookAt(0, .95, 0); } else { camera.position.set(0, .9, 3.75); camera.lookAt(0, .63, 0); }
+  if (porte.personnage) {
+    // Chaque personnage a ses proportions : on cadre sur lui.
+    b.groupe.updateMatrixWorld(true); const c = new Box3().setFromObject(b.groupe.children.find((o) => o.userData.perso)!), t = c.getSize(new Vector3());
+    const cote = cadre === 'buste' ? Math.max(t.y * .66, t.x * .8) : Math.max(t.x, t.y) * 1.06, y = cadre === 'buste' ? c.max.y - cote * .47 : (c.min.y + c.max.y) / 2, x = (c.min.x + c.max.x) / 2;
+    camera.position.set(x, y + .05, cote / 2 / Math.tan(Math.PI / 18) + t.z * .3); camera.lookAt(x, y, 0);
+  }
   camera.updateProjectionMatrix(); rendu.render(scene, camera); b.groupe.removeFromParent();
   const c = document.createElement('canvas'); c.width = c.height = T; const x = c.getContext('2d')!; x.imageSmoothingQuality = 'high';
   x.drawImage(toile, 0, toile.height - grand, grand, grand, 0, 0, T, T);

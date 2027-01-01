@@ -1,16 +1,23 @@
-import { collectionDe, habitDe, LOOK_DEPART, LOOK_ELLE, lookValide, HABITS, piecesDe, prixDuJour } from './garderobe';
+import { collectionDe, enfiler, habitDe, LOOK_DEPART, LOOK_ELLE, lookValide, HABITS, piecesDe, prixDuJour } from './garderobe';
 import type {
   Action, Carte, Entree, Etat, Evenement, Geste, Humeur, Icone, Look, Lot, Membre, ModeleCarte,
-  Journee, Rarete, Reglages, Scene, Tache, Teinte, Tenue,
+  Journee, Planning, Rarete, Reglages, Scene, Tache, Teinte, Tenue,
 } from './types';
+import { avanceeJournee, choisir, defaire, enchainer, LIBRE, oublierUniques, planDuJour, planifiee, planifier, prochaine, quiFait, TOUR } from './agenda';
+import { dateDe, ecartJours, JOUR, joursEntre, moisDe, plusJours, semaineDe } from './dates';
+import { compter, decerner } from './medailles';
 
-export const JOUR = 86_400_000;
+export * from './agenda';
+export * from './dates';
+export * from './medailles';
+
 export const TEINTES: Teinte[] = ['bleu', 'corail', 'jaune', 'vert'];
 export const RARETES: Rarete[] = ['commune', 'rare', 'epique', 'legendaire'];
 export const SCENES: Scene[] = ['foret', 'burger', 'resto', 'bain', 'film', 'lit', 'cadeau', 'joker'];
 export const ICONES: Icone[] = [
   'balai', 'loque', 'assiette', 'casserole', 'linge', 'lit', 'canape', 'bain', 'coeur', 'poubelle',
   'fenetre', 'outil', 'papier', 'calcul', 'courrier', 'etoile',
+  'courses', 'aspi', 'frigo', 'machine', 'plante', 'patte', 'voiture', 'ampoule',
 ];
 export const BULLOJIS: { humeur: Humeur; nom: string; texte: string }[] = [
   { humeur: 'love', nom: 'Câlin', texte: 't’envoie un câlin' },
@@ -25,6 +32,11 @@ export const NOMS_RARETE: Record<Rarete, string> = {
 export const BONUS_NIVEAU = 20;
 export const BONUS_DEFI = 15;
 export const BONUS_MISSION = 20;
+export const BONUS_PARFAIT = 25;
+/** Faire la tâche de l'autre. */
+export const BONUS_AIDE = 5;
+/** Un coffre toutes les trois journées parfaites. */
+export const PAR_COFFRE = 3;
 
 // ---- Les défis. Un seul par jour, au premier arrivé ; et trois par semaine, que chacun réussit de son côté.
 export interface Defi { nom: string; info: string; cible: number; compte: (faites: Entree[]) => number }
@@ -57,28 +69,6 @@ export interface Contexte {
   hasard: () => number;
 }
 type Carnet = Pick<Contexte, 'maintenant' | 'id'>;
-
-// ---- Dates, toujours à l'heure de Paris
-const formatJour = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit',
-});
-const formatHeure = new Intl.DateTimeFormat('fr-FR', {
-  timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-});
-export const dateDe = (t: number) => formatJour.format(t);
-export const moisDe = (t: number) => dateDe(t).slice(0, 7);
-export const heureDe = (t: number) => formatHeure.format(t);
-/** Nombre de jours calendaires entre deux instants. */
-export function joursEntre(a: number, b: number) {
-  return Math.round((Date.parse(dateDe(b)) - Date.parse(dateDe(a))) / JOUR);
-}
-export const joursRestantsDeLaSemaine = (t: number) => 6 - ((new Date(dateDe(t) + 'T00:00:00Z').getUTCDay() + 6) % 7);
-/** Lundi de la semaine en cours, au format AAAA-MM-JJ. */
-export function semaineDe(t: number) {
-  const d = new Date(dateDe(t) + 'T00:00:00Z');
-  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-  return d.toISOString().slice(0, 10);
-}
 
 // ---- Niveaux
 export const xpPourMonter = (niveau: number) => 40 + 8 * (niveau - 1);
@@ -124,6 +114,21 @@ const PAQUET_DEPART: [ModeleCarte, number][] = [
   [{ titre: 'Dessert au choix', detail: 'Tu choisis, l’autre prépare', rarete: 'commune', scene: 'cadeau', euros: 0 }, 2],
   [{ titre: 'Balade à deux', detail: 'Où tu veux', rarete: 'commune', scene: 'foret', euros: 0 }, 2],
 ];
+/** Arrivés avec l'agenda. Les parties plus anciennes les reçoivent aussi. */
+const PAQUET_PLUS: [ModeleCarte, number][] = [
+  [{ titre: 'Journée sans rien faire', detail: 'L’autre s’occupe de toute la maison', rarete: 'legendaire', scene: 'joker', euros: 0 }, 1],
+  [{ titre: 'Sortie surprise', detail: 'L’autre organise, tu suis', rarete: 'legendaire', scene: 'cadeau', euros: 30 }, 1],
+  [{ titre: 'Cinéma', detail: 'Le film que tu veux, pop-corn compris', rarete: 'epique', scene: 'film', euros: 25 }, 1],
+  [{ titre: 'Sushis à la maison', detail: 'Commandés, avec des bougies', rarete: 'epique', scene: 'resto', euros: 25 }, 1],
+  [{ titre: 'Un petit plaisir', detail: 'Un livre, une crème, une BD… à toi de voir', rarete: 'epique', scene: 'cadeau', euros: 15 }, 1],
+  [{ titre: 'Kebab du soir', detail: 'Sauce au choix', rarete: 'rare', scene: 'burger', euros: 10 }, 1],
+  [{ titre: 'Soirée jeux', detail: 'Tu choisis le jeu, et l’autre ne râle pas', rarete: 'rare', scene: 'joker', euros: 0 }, 1],
+  [{ titre: 'Dîner aux chandelles', detail: 'À la maison, téléphones éteints', rarete: 'rare', scene: 'resto', euros: 0 }, 1],
+  [{ titre: 'Gâteau maison', detail: 'Ton préféré, encore tiède', rarete: 'rare', scene: 'cadeau', euros: 5 }, 1],
+  [{ titre: 'Playlist à toi', detail: 'Ta musique toute la soirée', rarete: 'commune', scene: 'film', euros: 0 }, 1],
+  [{ titre: 'Chocolat chaud', detail: 'Apporté sous le plaid', rarete: 'commune', scene: 'lit', euros: 0 }, 2],
+  [{ titre: 'Une heure pour toi', detail: 'Porte fermée, personne ne dérange', rarete: 'commune', scene: 'bain', euros: 0 }, 2],
+];
 
 const TACHES_DEPART: [string, Icone, number, number][] = [
   ['Faire à manger', 'casserole', 20, 1],
@@ -143,6 +148,14 @@ const TACHES_DEPART: [string, Icone, number, number][] = [
   ['Les vitres', 'fenetre', 50, 30],
   ['Travaux', 'outil', 80, 0],
 ];
+const TACHES_PLUS: [string, Icone, number, number][] = [
+  ['Les courses', 'courses', 30, 7],
+  ['L’aspirateur', 'aspi', 15, 4],
+  ['Plier et ranger le linge', 'linge', 15, 3],
+  ['Changer les draps', 'lit', 25, 14],
+  ['La poussière', 'fenetre', 15, 14],
+  ['Nettoyer le frigo', 'frigo', 30, 30],
+];
 
 export const REGLAGES_DEPART: Reglages = {
   budget: 60, plafond: 120, nuitTranquille: true, rappelSoir: true, objectif: OBJECTIF_DEPART,
@@ -152,14 +165,14 @@ const BORNES: Partial<Record<keyof Reglages, [number, number]>> = {
 };
 
 export function nouvelEtat(id: string, ctx: Omit<Contexte, 'moi'>): Etat {
-  const modele: Lot[] = PAQUET_DEPART.map(([c, nombre]) => ({ ...c, nombre, id: ctx.id() }));
+  const modele: Lot[] = [...PAQUET_DEPART, ...PAQUET_PLUS].map(([c, nombre]) => ({ ...c, nombre, id: ctx.id() }));
   return {
     version: 1, id, membres: [], journal: [], cartes: [],
-    taches: TACHES_DEPART.map(([nom, icone, points, rythme]) => ({ id: ctx.id(), nom, icone, points, rythme, dernier: null })),
+    taches: [...TACHES_DEPART, ...TACHES_PLUS].map(([nom, icone, points, rythme]) => ({ id: ctx.id(), nom, icone, points, rythme, dernier: null })),
     modele, paquet: { mois: moisDe(ctx.maintenant), lots: structuredClone(modele) },
     frise: { points: {}, paliers: {} }, semaine: { debut: semaineDe(ctx.maintenant), points: {} }, palmares: [], calendrier: {},
     jour: { date: dateDe(ctx.maintenant), points: {}, bulles: {}, gestes: {}, duel: null },
-    reglages: { ...REGLAGES_DEPART },
+    reglages: { ...REGLAGES_DEPART }, agenda: { pour: 0, plans: {} },
   };
 }
 
@@ -169,12 +182,13 @@ export function ajouterMembre(etat: Etat, nom: string, teinte: Teinte, ctx: Omit
     throw new Refus('Ce nom est déjà pris.');
   const membre: Membre = {
     id: ctx.id(), nom: texte(nom, 14, 'Le nom'), teinte: parmi(teinte, TEINTES),
-    look: unLook(look), tenue: {}, habits: [], niveauVu: 1,
+    look: unLook(look), tenue: {}, habits: HABITS.filter((h) => h.niveau === 1).map((h) => h.id), niveauVu: 1,
     xp: 0, bulles: 0, aGratter: 1, demande: false,
     serie: { jours: 0, record: 0, dernierJour: '' }, faites: {}, dernierGeste: ctx.maintenant,
   };
   etat.membres.push(membre);
   noter(etat, ctx, { membre: membre.id, type: 'arrivee', texte: `${membre.nom} rejoint la maison` });
+  rafraichir(etat, ctx.maintenant);
   return membre;
 }
 
@@ -246,8 +260,8 @@ export function budgetRestant(etat: Etat, t: number) {
 }
 /** 0 ou moins = à faire aujourd'hui. null = à la demande. */
 export function echeance(tache: Tache, t: number): number | null {
-  if (!tache.rythme) return null;
-  return tache.dernier ? tache.rythme - joursEntre(tache.dernier.quand, t) : 0;
+  const auj = dateDe(t), d = prochaine(tache, auj);
+  return d === null ? null : ecartJours(auj, d);
 }
 export const expiree = (c: Carte, t: number) => c.statut === 'active' && c.expire < t;
 export const enDort = (m: Membre, t: number) => joursEntre(m.dernierGeste, t) >= 7;
@@ -287,6 +301,16 @@ export function rafraichir(etat: Etat, t: number): boolean {
     for (const d of Object.keys(etat.calendrier)) if (d < limite) delete etat.calendrier[d];
     change = true;
   }
+  const ancienne = etat.agenda === undefined;
+  if (ancienne) { enrichir(etat, t); change = true; }
+  // Un cadeau de niveau ajouté au catalogue revient aussi à ceux qui ont déjà passé ce niveau.
+  for (const m of etat.membres) for (const h of HABITS) if (h.niveau && h.niveau <= m.niveauVu && !m.habits.includes(h.id)) { m.habits.push(h.id); change = true; }
+  // Les médailles déjà méritées arrivent sans bruit.
+  if (ancienne) decerner(etat, null);
+  if (oublierUniques(etat, t)) change = true;
+  // À l'arrivée de quelqu'un, l'agenda se partage de nouveau.
+  if (etat.agenda!.pour !== etat.membres.length) { planifier(etat, t); etat.agenda!.pour = etat.membres.length; planDuJour(etat, t); change = true; }
+  else if (!etat.agenda!.plans[etat.jour.date] && etat.membres.length) { planDuJour(etat, t); change = true; }
   const mois = moisDe(t);
   const debut = semaineDe(t);
   if (etat.semaine.debut !== debut) { cloreLaSemaine(etat, t); etat.semaine = { debut, points: {} }; change = true; }
@@ -295,6 +319,21 @@ export function rafraichir(etat: Etat, t: number): boolean {
   const garde = etat.cartes.filter((c) => (['active', 'attente', 'demandee'].includes(c.statut) ? c.expire : c.cree) > t - 62 * JOUR);
   if (garde.length !== etat.cartes.length) { etat.cartes = garde; change = true; }
   return change;
+}
+
+/** Une partie d'avant l'agenda reçoit les nouvelles tâches et les nouveaux bons. */
+function enrichir(etat: Etat, t: number) {
+  etat.agenda = { pour: 0, plans: {} };
+  // Les deux téléphones le font chacun de leur côté : mêmes identifiants.
+  TACHES_PLUS.forEach(([nom, icone, points, rythme], i) => {
+    if (etat.taches.length < 60 && !etat.taches.some((x) => x.nom === nom)) etat.taches.push({ id: `tache-plus-${i}`, nom, icone, points, rythme, dernier: null });
+  });
+  PAQUET_PLUS.forEach(([c, nombre], i) => {
+    if (etat.modele.length >= 40 || etat.modele.some((x) => x.titre === c.titre)) return;
+    const lot: Lot = { ...c, nombre, id: `bon-plus-${i}` };
+    etat.modele.push(lot);
+    if (etat.paquet.mois === moisDe(t)) etat.paquet.lots.push({ ...lot });
+  });
 }
 
 // ---- Gains
@@ -351,15 +390,20 @@ function oublier(etat: Etat, g: Geste) {
   if (dateDe(g.quand) === etat.jour.date) etat.jour.gestes[g.membre] = Math.max(0, (etat.jour.gestes[g.membre] ?? 0) - 1);
   for (const x of etat.aConfirmer!) if (x.tacheId === g.tacheId && x.avant?.quand === g.quand) x.avant = g.avant;
   const tache = g.tacheId && etat.taches.find((x) => x.id === g.tacheId);
-  if (tache && tache.dernier?.quand === g.quand) tache.dernier = g.avant ?? null;
+  if (tache) defaire(tache, g.quand, g.avant ?? null);
 }
 
 /** Une tâche vient d'être cochée. À deux, elle attend l'autre ; seul, elle compte tout de suite. */
 function cocher(etat: Etat, ctx: Contexte, m: Membre, nom: string, points: number, tache: Tache | null, evts: Evenement[]) {
   const g: Geste = { id: ctx.id(), quand: ctx.maintenant, membre: m.id, nom, points, ...(tache ? { tacheId: tache.id, avant: tache.dernier } : {}) };
+  const autre = autreDe(etat, m.id);
+  if (tache && autre) {
+    const du = prochaine(tache, etat.jour.date);
+    if (du && du <= etat.jour.date && quiFait(etat, tache) === autre.id || etat.agenda?.plans[etat.jour.date]?.[autre.id]?.includes(tache.id) && !(tache.dernier && dateDe(tache.dernier.quand) === etat.jour.date)) g.aide = true;
+  }
   etat.jour.gestes[m.id] = (etat.jour.gestes[m.id] ?? 0) + 1;
   m.dernierGeste = ctx.maintenant;
-  if (tache) tache.dernier = { quand: ctx.maintenant, membre: m.id };
+  if (tache) { tache.dernier = { quand: ctx.maintenant, membre: m.id }; enchainer(etat, tache); }
   if (etat.membres.length < 2) return void gagner(etat, ctx, m, g, evts);
   (etat.aConfirmer ??= []).push(g);
   evts.push({ type: 'fait', membre: m.id, texte: nom, points });
@@ -410,6 +454,7 @@ function gagner(etat: Etat, ctx: Carnet, m: Membre, geste: Geste, evts: Evenemen
     entree.avant = geste.avant;
     m.faites[geste.tacheId] = (m.faites[geste.tacheId] ?? 0) + 1;
   }
+  if (geste.aide) { entree.aide = true; donnerBulles(m, BONUS_AIDE); compter(m, 'aides'); }
   // Le journal reste dans l'ordre où les choses ont été faites.
   const rang = etat.journal.findIndex((x) => x.quand <= geste.quand);
   etat.journal.splice(rang < 0 ? etat.journal.length : rang, 0, { id: ctx.id(), quand: geste.quand, ...entree });
@@ -417,6 +462,19 @@ function gagner(etat: Etat, ctx: Carnet, m: Membre, geste: Geste, evts: Evenemen
   evts.push({ type: 'gain', membre: m.id, points, bulles, texte: geste.nom });
 
   donnerBons(etat, ctx, aujourdhui, m, evts);
+  // Un coup de main peut aussi finir la journée de l'autre : on regarde pour chacun.
+  for (const x of etat.membres) {
+    const j = etat.calendrier[aujourdhui]?.[x.id]; const { prevues, validees } = avanceeJournee(etat, x.id, aujourdhui);
+    if (!j || j.parfait || !prevues || validees < prevues) continue;
+    j.parfait = true;
+    const p = (x.parfaites ??= { total: 0, vu: 0 }); p.total++;
+    donnerBulles(x, BONUS_PARFAIT);
+    const coffre = p.total > p.vu && p.total % PAR_COFFRE === 0;
+    p.vu = Math.max(p.vu, p.total);
+    if (coffre) x.coffres = (x.coffres ?? 0) + 1;
+    noter(etat, ctx, { membre: x.id, type: 'parfait', texte: `${x.nom} réussit une journée parfaite` });
+    evts.push({ type: 'parfait', membre: x.id, total: p.total, coffre });
+  }
 
   if (duJour && !etat.jour.duel && etat.membres.length === 2 && avanceeDefi(etat, m.id) >= defiDe(etat).cible) {
     etat.jour.duel = m.id;
@@ -429,6 +487,7 @@ function gagner(etat: Etat, ctx: Carnet, m: Membre, geste: Geste, evts: Evenemen
     if (missionFaite(etat, m.id, x.id) || avanceeMission(etat, m.id, x) < x.cible) continue;
     ((etat.semaine.missions ??= {})[m.id] ??= []).push(x.id);
     donnerBulles(m, BONUS_MISSION);
+    compter(m, 'missions');
     noter(etat, ctx, { membre: m.id, type: 'mission', texte: `${m.nom} réussit le défi « ${x.nom} »` });
     evts.push({ type: 'mission', membre: m.id, id: x.id });
   }
@@ -437,7 +496,7 @@ function gagner(etat: Etat, ctx: Carnet, m: Membre, geste: Geste, evts: Evenemen
     donnerBulles(m, BONUS_NIVEAU * (niveau - m.niveauVu));
     const gagnes = HABITS.filter((h) => h.niveau && h.niveau > m.niveauVu && h.niveau <= niveau && !m.habits.includes(h.id));
     m.niveauVu = niveau;
-    for (const h of gagnes) { m.habits.push(h.id); m.tenue[h.place] = h.id; }
+    for (const h of gagnes) { m.habits.push(h.id); m.tenue = enfiler(m.tenue, h); }
     noter(etat, ctx, { membre: m.id, type: 'niveau', texte: `${m.nom} passe niveau ${niveau}` });
     evts.push({ type: 'niveau', membre: m.id, niveau, habits: gagnes.map((h) => h.id) });
   }
@@ -458,6 +517,43 @@ function ranger(etat: Etat, ctx: Contexte, m: Membre, id: string, evts: Evenemen
 function payer(m: Membre, prix: number) {
   if (m.bulles < prix) throw new Refus(`Il te manque ${prix - m.bulles} bulles.`);
   m.bulles -= prix;
+}
+
+/** Le contenu d'un coffre : des bulles, un habit ou un personnage qu'on n'a pas encore, ou un bon à gratter. */
+function ouvrirCoffre(etat: Etat, ctx: Contexte, m: Membre, evts: Evenement[]) {
+  const sort = ctx.hasard();
+  const l = HABITS.filter((h) => !h.niveau && !h.tresor && !m.habits.includes(h.id)).map((h) => ({ h, poids: { commune: 3, rare: 4, epique: 3, legendaire: 1 }[h.rarete] * (['compagnon', 'personnage'].includes(h.place) ? 2 : 1) }));
+  if (sort < .5 && l.length) {
+    let n = ctx.hasard() * l.reduce((s, x) => s + x.poids, 0);
+    const { h } = l.find((x) => (n -= x.poids) < 0) ?? l[0];
+    noter(etat, ctx, { membre: m.id, type: 'coffre', texte: `${m.nom} trouve « ${h.nom} » dans un coffre` });
+    evts.push({ type: 'coffre', membre: m.id, habit: h.id });
+    ranger(etat, ctx, m, h.id, evts);
+  } else if (sort < .68) {
+    m.aGratter++;
+    noter(etat, ctx, { membre: m.id, type: 'coffre', texte: `${m.nom} trouve un bon dans un coffre` });
+    evts.push({ type: 'coffre', membre: m.id, bon: true });
+  } else {
+    const bulles = 40 + 10 * Math.floor(ctx.hasard() * 7);
+    donnerBulles(m, bulles);
+    noter(etat, ctx, { membre: m.id, type: 'coffre', texte: `${m.nom} trouve ${bulles} bulles dans un coffre` });
+    evts.push({ type: 'coffre', membre: m.id, bulles });
+  }
+}
+
+/** Ce que le formulaire dit de l'agenda. Une appli plus ancienne n'envoie rien : on ne touche alors à rien. */
+function planningValide(etat: Etat, p: Planning, rythme: number) {
+  if (p.qui === undefined) return null;
+  const qui = parmi(p.qui, [TOUR, LIBRE, ...etat.membres.map((m) => m.id)]);
+  const jours = Array.isArray(p.jours) && !p.unique ? [...new Set(p.jours.map((j) => entier(j, 0, 6, 'Le jour')))].sort() : [];
+  return { qui, jours, unique: !!p.unique, rythme: p.unique ? 0 : jours.length ? Math.max(1, Math.round(7 / jours.length)) : rythme };
+}
+function dateValide(date: unknown, t: number) {
+  const auj = dateDe(t);
+  if (typeof date !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(date) || Number.isNaN(Date.parse(date))) throw new Refus('Cette date n’existe pas.');
+  if (date < auj) throw new Refus('Ce jour est déjà passé.');
+  if (date > plusJours(auj, 366)) throw new Refus('C’est un peu loin : un an au plus.');
+  return date;
 }
 
 /** Un bon non validé revient à son propriétaire, avec au moins une semaine pour le reproposer. */
@@ -481,6 +577,7 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
     case 'tache.faire': {
       const tache = trouver(etat.taches, action.id, 'Cette tâche');
       if (tache.dernier && ctx.maintenant - tache.dernier.quand < 60_000) throw new Refus('C’est déjà noté.');
+      if (tache.unique && !prochaine(tache, etat.jour.date)) throw new Refus('Elle est déjà faite.');
       cocher(etat, ctx, moi, tache.nom, tache.points, tache, evts);
       break;
     }
@@ -495,17 +592,54 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
         nom: texte(action.nom, 40, 'Le nom'), icone: parmi(action.icone, ICONES),
         points: entier(action.points, 5, 200, 'Les points'), rythme: entier(action.rythme, 0, 365, 'Le rythme'),
       };
-      if (action.type === 'tache.modifier') {
-        Object.assign(trouver(etat.taches, action.id, 'Cette tâche'), valeurs);
-      } else {
-        if (etat.taches.length >= 60) throw new Refus('Soixante tâches, c’est déjà beaucoup.');
-        etat.taches.push({ id: ctx.id(), dernier: null, ...valeurs });
+      const p = planningValide(etat, action, valeurs.rythme);
+      const premiere = action.premiere === undefined ? null : dateValide(action.premiere, ctx.maintenant);
+      const neuve = action.type === 'tache.ajouter';
+      if (neuve && etat.taches.length >= 60) throw new Refus('Soixante tâches, c’est déjà beaucoup.');
+      const tache: Tache = neuve ? { id: ctx.id(), dernier: null, ...valeurs } : trouver(etat.taches, action.id, 'Cette tâche');
+      const quiAvant = neuve ? null : quiFait(etat, tache), tourAvant = (tache.qui ?? TOUR) === TOUR;
+      Object.assign(tache, valeurs);
+      if (neuve) etat.taches.push(tache);
+      if (p) {
+        tache.rythme = p.rythme; tache.qui = p.qui;
+        if (p.jours.length) tache.jours = p.jours; else delete tache.jours;
+        if (p.unique) tache.unique = true; else delete tache.unique;
+        delete tache.prochain;
+      }
+      if (p || neuve) {
+        const qui = tache.qui === LIBRE ? null : tache.qui && tache.qui !== TOUR ? tache.qui : quiAvant ?? moi.id;
+        const date = premiere ?? prochaine(tache, etat.jour.date);
+        if (date && (premiere || planifiee(tache))) choisir(tache, date, qui);
+        // Chacun son tour : la première fois revient à la personne la moins chargée.
+        if (tache.prochain && (neuve || !tourAvant) && (tache.qui ?? TOUR) === TOUR) planifier(etat, ctx.maintenant, tache);
       }
       break;
     }
     case 'tache.supprimer':
       trouver(etat.taches, action.id, 'Cette tâche');
       etat.taches = etat.taches.filter((t) => t.id !== action.id);
+      break;
+    case 'tache.reporter': {
+      const tache = trouver(etat.taches, action.id, 'Cette tâche');
+      const qui = quiFait(etat, tache) ?? (tache.qui === LIBRE || prochaine(tache, etat.jour.date) ? null : moi.id);
+      choisir(tache, dateValide(action.date, ctx.maintenant), qui);
+      break;
+    }
+    case 'tache.confier': {
+      const tache = trouver(etat.taches, action.id, 'Cette tâche');
+      const a = trouver(etat.membres, action.a, 'Cette personne');
+      const date = prochaine(tache, etat.jour.date) ?? etat.jour.date;
+      choisir(tache, date, a.id);
+      if (a !== moi) evts.push({ type: 'confie', de: moi.id, a: a.id, texte: tache.nom, date });
+      break;
+    }
+    case 'agenda.repartir':
+      planifier(etat, ctx.maintenant);
+      break;
+    case 'coffre.ouvrir':
+      if (!moi.coffres) throw new Refus(`Un coffre s’ouvre toutes les ${PAR_COFFRE} journées parfaites.`);
+      moi.coffres--;
+      ouvrirCoffre(etat, ctx, moi, evts);
       break;
     case 'geste.valider': {
       const l = (etat.aConfirmer ?? []).filter((g) => Array.isArray(action.ids) && action.ids.includes(g.id));
@@ -532,7 +666,10 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
       const gestes = moins(etat.jour.gestes, 1);
       // Un défi gagné avec une tâche annulée ne l'est plus.
       const defiPerdu = etat.jour.duel === moi.id && avanceeDefi(etat, moi.id, e.id) < defiDe(etat).cible;
-      const rendre = bulles + (defiPerdu ? BONUS_DEFI : 0);
+      const date = dateDe(e.quand); const journee = etat.calendrier[date]?.[moi.id];
+      const journeeAvant = avanceeJournee(etat, moi.id, date), journeeApres = avanceeJournee(etat, moi.id, date, e.id);
+      const parfaitPerdu = !!journee?.parfait && journeeApres.validees < journeeAvant.validees;
+      const rendre = bulles + (defiPerdu ? BONUS_DEFI : 0) + (parfaitPerdu ? BONUS_PARFAIT : 0) + (e.aide ? BONUS_AIDE : 0);
       if (moi.bulles < rendre) throw new Refus('Tu as déjà dépensé ces bulles.');
       moi.bulles -= rendre;
       moi.xp = Math.max(0, moi.xp - bulles);
@@ -541,7 +678,12 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
       etat.jour.gestes[moi.id] = gestes;
       etat.frise.points[moi.id] = moins(etat.frise.points, points);
       etat.semaine.points[moi.id] = moins(etat.semaine.points, points);
-      const date = dateDe(e.quand); const journee = etat.calendrier[date]?.[moi.id];
+      if (e.aide) compter(moi, 'aides', -1);
+      if (parfaitPerdu) {
+        delete journee!.parfait;
+        moi.parfaites!.total = Math.max(0, moi.parfaites!.total - 1);
+        etat.journal = etat.journal.filter((x) => x.type !== 'parfait' || x.membre !== moi.id || dateDe(x.quand) !== date);
+      }
       if (journee) {
         journee.points = Math.max(0, journee.points - points);
         const i = journee.faits.lastIndexOf(e.texte);
@@ -556,7 +698,7 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
       const tache = etat.taches.find((t) => t.id === e.tacheId);
       if (tache) {
         moi.faites[tache.id] = Math.max(0, (moi.faites[tache.id] ?? 0) - 1);
-        if (tache.dernier?.quand === e.quand) tache.dernier = e.avant ?? null;
+        defaire(tache, e.quand, e.avant ?? null);
       }
       etat.journal = etat.journal.filter((x) => x.id !== e.id);
       break;
@@ -638,7 +780,7 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
       const c = trouver(etat.cartes, action.id, 'Ce bon');
       if (c.proprietaire === moi.id) throw new Refus('C’est à l’autre de valider.');
       if (c.statut !== 'demandee') throw new Refus('Ce bon n’attend plus ta réponse.');
-      if (action.oui) c.statut = 'utilisee'; else rendreBon(c, ctx.maintenant);
+      if (action.oui) { c.statut = 'utilisee'; compter(autre!, 'bons'); } else rendreBon(c, ctx.maintenant);
       noter(etat, ctx, { membre: moi.id, type: 'carte', texte: action.oui ? `${moi.nom} valide « ${c.titre} »` : `${moi.nom} dit « pas maintenant » pour « ${c.titre} »` });
       evts.push({ type: 'validee', membre: moi.id, carte: c, oui: !!action.oui });
       break;
@@ -652,11 +794,13 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
       if (action.type === 'carte.utiliser') {
         // Seul à la maison, personne ne peut valider : le bon sert tout de suite.
         c.statut = autre ? 'demandee' : 'utilisee';
+        if (!autre) compter(moi, 'bons');
         noter(etat, ctx, { membre: moi.id, type: 'carte', texte: `${moi.nom} ${autre ? 'veut utiliser' : 'utilise'} « ${c.titre} »` });
         if (autre) evts.push({ type: 'aValider', membre: moi.id, carte: c });
       } else {
         if (!autre) throw new Refus('Il n’y a encore personne à qui l’offrir.');
         c.proprietaire = autre.id;
+        compter(moi, 'cadeaux');
         noter(etat, ctx, { membre: moi.id, type: 'carte', texte: `${moi.nom} offre « ${c.titre} » à ${autre.nom}` });
         evts.push({ type: 'offerte', de: moi.id, a: autre.id, carte: c });
       }
@@ -669,6 +813,7 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
       const dernier = etat.journal.find((e) => e.type === 'bulloji' && e.membre === moi.id);
       if (dernier && ctx.maintenant - dernier.quand < 3000) throw new Refus('Doucement, il est déjà parti.');
       noter(etat, ctx, { membre: moi.id, type: 'bulloji', texte: `${moi.nom} ${s.texte}`, humeur: s.humeur });
+      compter(moi, 'coucous');
       evts.push({ type: 'bulloji', de: moi.id, humeur: s.humeur });
       break;
     }
@@ -690,10 +835,11 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
       if (pour.habits.includes(h.id)) throw new Refus(action.cadeau ? `${pour.nom} l’a déjà.` : 'Tu l’as déjà.');
       payer(moi, prixDuJour(h, etat.id, dateDe(ctx.maintenant)));
       if (action.cadeau) {
+        compter(moi, 'cadeaux');
         noter(etat, ctx, { membre: moi.id, type: 'habit', texte: `${moi.nom} offre « ${h.nom} » à ${pour.nom}` });
         evts.push({ type: 'habitOffert', de: moi.id, a: pour.id, id: h.id });
       } else {
-        moi.tenue[h.place] = h.id;
+        moi.tenue = enfiler(moi.tenue, h);
         evts.push({ type: 'habit', membre: moi.id, id: h.id });
       }
       ranger(etat, ctx, pour, h.id, evts);
@@ -703,7 +849,7 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
       if (action.id === null) { delete moi.tenue[action.place]; break; }
       const h = habitDe(action.id);
       if (!h || !moi.habits.includes(h.id)) throw new Refus('Cet habit n’est pas dans ta garde-robe.');
-      moi.tenue[h.place] = h.id;
+      moi.tenue = enfiler(moi.tenue, h);
       break;
     }
     case 'tenue.mettre': {
@@ -731,5 +877,6 @@ export function appliquer(etat: Etat, action: Action, ctx: Contexte): Evenement[
     default:
       throw new Refus('Action inconnue.');
   }
+  decerner(etat, evts);
   return evts;
 }

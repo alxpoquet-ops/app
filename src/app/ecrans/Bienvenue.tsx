@@ -57,7 +57,7 @@ export function Bienvenue({ codeLien }: { codeLien: string }) {
   return (
     <main class="bienvenue">
       <h1><Logo taille="min(16vw, 66px, 8.5vh)" /></h1>
-      <p>Deux joueurs, une maison. Qui en fera le plus ?</p>
+      <p>Votre agenda de ménage. Qui en fera le plus ?</p>
       <Scene decor="planete" nom="Deux petits bonshommes sur leur planète" classe="grandit" acteurs={ACCUEIL} />
       {mode === 'choix' && (
         <div class="pile">

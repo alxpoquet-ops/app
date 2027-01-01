@@ -2,14 +2,17 @@
 
 Le ménage à deux, sur une petite planète. Chaque tâche rapporte des points et des bulles : tous les 100 points, on gratte un bon tiré au hasard dans la boîte ; les bulles habillent un petit personnage en 3D. Les deux téléphones restent reliés en direct.
 
-- **La boutique** : 184 habits, accessoires et compagnons, à essayer avant d'acheter ou à offrir à l'autre.
+- **L'agenda** : l'écran principal. Les tâches sont déjà posées, jour par jour, pour chaque personne : tous les X jours, semaines ou mois, à jours fixes, une seule fois, ou au besoin. Une tâche est à quelqu'un, ou chacun son tour, et la charge reste équilibrée. Vues jour, semaine et mois.
+- **Les récompenses** : journée parfaite, coffre toutes les trois journées parfaites, et 16 médailles en bronze, argent et or.
+- **Les personnages** : 27 à incarner (dragons, renard, hibou…) et 46 compagnons.
+- **La boutique** : 243 habits, accessoires et compagnons, à essayer avant d'acheter ou à offrir à l'autre.
 - **La garde-robe** : tout ce qu'on possède, une touche pour mettre ou enlever, et une tenue surprise.
-- **17 collections** : quand elle est complète, le trésor est offert.
+- **24 collections** : quand elle est complète, le trésor est offert.
 - **La boîte à bons** : McDo, grasse mat', massage… Un bon à gratter à chaque palier, dans la limite d'un budget. On la remplit ensemble. Un bon ne sert que quand l'autre l'a validé.
 - **La semaine** : le total ne redescend jamais, le compteur de la semaine repart de zéro le lundi. Il y a un objectif à atteindre, en sept étapes. La personne qui l'atteint et qui est en tête le dimanche soir écrit elle-même son « bon ultime ».
 - **La confiance** : une tâche cochée ne compte que quand l'autre l'a validée. Sans réponse, elle est validée au bout d'un jour, ou quand la semaine se termine.
 - **En direct** : l'écran de l'autre montre son personnage en grand. Les tours, les essais et les changements de tenue s'y voient pendant qu'ils se font.
-- **Le calendrier** : la tête de chacun sur les jours où une tâche a été faite, et le détail en touchant le jour.
+- **Le mois** : la tête de chacun sur les jours où une tâche a été faite, le nombre de tâches qui viennent, et le détail en touchant le jour.
 - **Le défi du jour, les bullojis**, et des limites réglables.
 
 Il y a deux façons de la faire vivre : une vraie appli Android reliée à un site WordPress, ou un site installable chez Cloudflare.
@@ -56,7 +59,7 @@ Avant de changer de téléphone : **La maison**, puis **Nouveau téléphone ?**.
 | `npm run types` | Vérification TypeScript |
 | `node outils/trois/marque.mjs` | Refait le logo et les icônes |
 
-- `src/partage/regles.ts` : toutes les règles du jeu, sans dépendance.
+- `src/partage/regles.ts` : toutes les règles du jeu, sans dépendance. `agenda.ts` : les prochaines dates et le partage des tâches, à garder identique dans l'extension (`calecon_prochaine`).
 - `src/serveur/` : Cloudflare Worker. Une maison = un Durable Object.
 - `src/partage/garderobe.ts` : le catalogue des habits et des collections.
 - `src/app/` : l'interface, en Preact. `src/app/trois/` : les personnages en 3D.

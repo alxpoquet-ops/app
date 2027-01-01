@@ -20,7 +20,7 @@ const travail = async (part, parts) => {
   for (const id of ids) {
     const url = await p.evaluate(async ([id, t]) => {
       const h = G.habitDe(id); const o = await etaler(h.piece); const g = new T.Group(); g.add(o);
-      g.rotation.set(h.piece.f === 'rug' ? 0 : .12, h.place === 'dos' ? Math.PI - .45 : h.place === 'compagnon' ? .35 : /shoes/.test(h.piece.f) ? .7 : .42, 0);
+      g.rotation.set(h.piece.f === 'rug' ? 0 : .12, h.place === 'dos' ? Math.PI - .45 : h.place === 'compagnon' || h.place === 'personnage' ? .35 : /shoes/.test(h.piece.f) ? .7 : .42, 0);
       const b0 = new T.Box3().setFromObject(o); const d = b0.getSize(new T.Vector3());
       if (d.y < d.x * .35 && d.y < d.z * .8 && /straw/.test(h.piece.f)) g.rotation.x = 1;                 // les objets couchés se montrent de dessus
       const angle = { face_glasses: [.1, .3, 0], sunglasses: [.12, .35, 0], face_eyepatch: [.05, .5, 0] }[h.piece.f];

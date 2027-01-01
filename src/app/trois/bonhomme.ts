@@ -6,9 +6,9 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Piece } from '../../partage/garderobe';
-import { elanNeuf, matiere, ombreSouple, repeindre, type Elan } from './matiere';
+import { elanNeuf, matiere, ombreSouple, repeindre, repeindreEcailles, type Elan } from './matiere';
 
-export type Case = 'top' | 'bottom' | 'shoes' | 'hat' | 'back' | 'face' | 'pet';
+export type Case = 'top' | 'bottom' | 'shoes' | 'hat' | 'back' | 'face' | 'pet' | 'perso';
 export interface Allure {
   corps: 'classic' | 'chubby' | 'slim'; tete: string; coiffure: string | null; barbe?: string | null;
   peau: string; cheveux: string; yeux: string; dessous: 1 | 2; couleurDessous: string;
@@ -46,8 +46,19 @@ Object.assign(POSES, {
 /** Compagnons : hauteur à l'écran, et ce qui flotte au lieu de marcher. */
 const COMPAGNONS: Record<string, { h: number; vol?: number; ry?: number }> = {
   'robot-vacuum': { h: .11 }, 'cute-snail': { h: .3, ry: -.6 }, 'cute-butterfly': { h: .4 }, 'cute-mouse': { h: .3 }, 'cute-love-heart': { h: .3, vol: .5 }, axolotl: { h: .26 }, 'cute-parrot': { h: .62 }, 'baby-dragon': { h: .5 }, unicorn: { h: .72, ry: .7 },
+  dragon: { h: .5 }, 'cute-chicken': { h: .36 }, 'cute-rooster': { h: .44 }, 'cute-goat': { h: .5 }, 'cute-cow': { h: .56 }, 'cute-horse': { h: .6 }, 'cartoon-bat': { h: .46 }, 'cartoon-spider': { h: .26 }, 'gingerbread-man': { h: .42 },
   snowman: { h: .62 }, 'cute-hamster': { h: .27 }, 'cute-turtle': { h: .24, ry: .5 }, 'cute-hedgehog': { h: .28 }, 'cute-owl': { h: .42 }, 'cute-bee': { h: .24, vol: .55 }, 'cute-deer': { h: .55, ry: .6 }, 'cute-bear': { h: .55 }, 'cute-sheep': { h: .42, ry: .6 }, 'cute-pig': { h: .36, ry: .6 }, slime: { h: .3 }, 'teddy-bear': { h: .42 },
 };
+/** Personnages joués à la place du bonhomme : hauteur, orientation, et où se pose un chapeau (le centre de la tête, et sa taille par rapport à celle du bonhomme). */
+const PERSOS: Record<string, { h: number; ry?: number; l?: number; tete?: { p: Point; k: number; r?: Point } }> = {
+  'treasure-chest': { h: .85, l: 1.25, ry: -.35 },
+  dragon: { h: 1.12, tete: { p: [.03, .57, .1], k: .86 } }, 'gingerbread-man': { h: 1.05, tete: { p: [0, .74, 0], k: .72 } }, slime: { h: .8, tete: { p: [-.02, .22, 0], k: .95 } }, snowman: { h: 1.12 }, 'teddy-bear': { h: 1.08, tete: { p: [0, .66, .02], k: .88 } },
+  axolotl: { h: .8, l: 1.3, ry: -.3, tete: { p: [-.12, .2, .36], k: .7 } }, 'cute-penguin': { h: 1.05, tete: { p: [0, .68, 0], k: .85 } }, unicorn: { h: 1.2, ry: .55 },
+  'cute-fox': { h: 1.08, tete: { p: [0, .56, .42], k: .7 } }, 'cute-rabbit': { h: 1.18, tete: { p: [0, .58, .05], k: .7 } }, 'cute-frog': { h: .9, tete: { p: [0, .49, .05], k: .85 } }, 'cute-owl': { h: 1, tete: { p: [0, .55, .02], k: .75 } }, 'cute-pig': { h: .98, tete: { p: [0, .6, .32], k: .9 } },
+  'cute-dog': { h: 1.08, tete: { p: [0, .72, .34], k: .85 } }, 'cute-cow': { h: 1.1, tete: { p: [0, .65, .45], k: .7 } }, 'cartoon-cat': { h: 1.12, tete: { p: [.04, .68, .14], k: .68 } }, 'cute-kitten': { h: 1.05, tete: { p: [0, .62, .1], k: 1 } },
+};
+/** Ils cacheraient toute la tête d'un personnage. */
+const CASQUES = new Set(['hat_knight', 'hat_space', 'diving-helmet', 'headphones']);
 const CHEVEUX_CACHES = new Set(['hat_knight', 'hat_space', 'diving-helmet']);
 const CASES_LIBRES = new Set(['hair-bow', 'tiara', 'party-hat', 'headphones']);
 
@@ -83,6 +94,9 @@ export class Bonhomme {
   /** De quel côté marche le compagnon. */
   cote: 1 | -1 = 1;
   private balancier = 0;
+  private geste = 9;
+  private bond = 0;
+  private hauteurTete = .8;
   tenue: Tenue = {};
 
   static async creer(allure: Allure, tenue: Tenue = {}, cote: 1 | -1 = 1) {
@@ -92,6 +106,7 @@ export class Bonhomme {
     b.groupe.add(rig);
     rig.traverse((o) => { if (o.name) b.os.set(nomOs(o.name), o as Bone); });
     rig.updateMatrixWorld(true);
+    b.hauteurTete = b.os.get('head')!.getWorldPosition(new Vector3()).y;
     b.os.forEach((o, n) => b.repos.set(n, o.getWorldQuaternion(new Quaternion())));
     b.mixeur = new AnimationMixer(rig);
     an.animations.forEach((c) => b.clips.set(c.name, c));
@@ -104,6 +119,7 @@ export class Bonhomme {
   jouer(nom: string, fondu = .25) {
     const a = this.mixeur.clipAction(this.clips.get(nom)!);
     if (this.action === a && a.isRunning()) return;
+    this.geste = 0;
     const unique = nom === 'wave' || nom === 'jump';
     a.reset().setLoop(unique ? LoopOnce : LoopRepeat, Infinity).play();
     a.clampWhenFinished = unique;
@@ -120,9 +136,14 @@ export class Bonhomme {
     const voulu: [string, Piece][] = [['body', { f: `body_${allure.corps}` }], ['head', { f: allure.tete }]];
     if (allure.coiffure && !CHEVEUX_CACHES.has(chapeau ?? '')) voulu.push(['hair', { f: chapeau && !CASES_LIBRES.has(chapeau) ? `${allure.coiffure}__short` : allure.coiffure }]);
     if (allure.barbe && !CHEVEUX_CACHES.has(chapeau ?? '')) voulu.push(['barbe', { f: allure.barbe }]);
-    for (const [c, p] of Object.entries(tenue)) if (p && !(c === 'bottom' && tenue.top?.f === 'top_robe')) voulu.push([c, p]);
+    if (tenue.perso) {
+      // Un personnage remplace tout le bonhomme ; il garde son chapeau et son compagnon.
+      voulu.length = 0; voulu.push(['perso', tenue.perso]);
+      if (tenue.pet) voulu.push(['pet', tenue.pet]);
+      if (tenue.hat && PERSOS[tenue.perso.f]?.tete && !CASQUES.has(tenue.hat.f)) voulu.push(['couvre', tenue.hat]);
+    } else for (const [c, p] of Object.entries(tenue)) if (p && !(c === 'bottom' && tenue.top?.f === 'top_robe')) voulu.push([c, p]);
     const faits = await Promise.all(voulu.map(async ([c, p]) => {
-      const cle = `${c}|${JSON.stringify(p)}|${JSON.stringify(allure)}|${c === 'body' && !!tenue.top}`;
+      const cle = `${c}|${JSON.stringify(p)}|${c === 'couvre' ? JSON.stringify(tenue.perso) : JSON.stringify(allure)}|${c === 'body' && !!tenue.top}`;
       return [cle, this.portes.get(cle) ?? await this.fabriquer(c, p)] as const;
     }));
     if (n !== this.demande) { for (const [cle, p] of faits) if (this.portes.get(cle) !== p) jeter(p); return; }
@@ -132,12 +153,15 @@ export class Bonhomme {
     const premiere = !this.groupe.userData.vetu; this.groupe.userData.vetu = true;
     for (const [, p] of faits) if (!p.groupe.parent) p.age = premiere ? 9 : 0;
     if (!premiere && faits.some(([, p]) => !p.groupe.parent)) this.saut = 0;
-    for (const [, p] of faits) if (!p.groupe.parent) (p.groupe.userData.os ? this.os.get(nomOs(p.groupe.userData.os))! : this.groupe).add(p.groupe);
+    const ancre = faits.find(([, p]) => p.groupe.userData.ancre)?.[1].groupe.userData.ancre as Group | undefined;
+    for (const [, p] of faits) if (!p.groupe.parent) (p.groupe.userData.couvre ? ancre! : p.groupe.userData.os ? this.os.get(nomOs(p.groupe.userData.os))! : this.groupe).add(p.groupe);
   }
 
   private async fabriquer(c: string, p: Piece): Promise<Porte> {
     const a = this.allure;
     if (c === 'pet') return this.compagnon(p);
+    if (c === 'perso') return this.personnage(p);
+    if (c === 'couvre') return this.couvre(p);
     const pose = POSES[p.f];
     if (pose) {
       const { scene } = await charger(`objets/${p.f}`);
@@ -193,8 +217,27 @@ export class Bonhomme {
     return { groupe: g, mailles: [], elan: null, age: 0, taille: 1 };
   }
 
+  /** Un animal ou un dragon à la taille du bonhomme. */
+  private async personnage(p: Piece): Promise<Porte> {
+    const { scene } = await charger(`objets/${p.f}`);
+    const { h, ry = 0, l = 1, tete } = PERSOS[p.f] ?? { h: 1 };
+    const o = objet(scene, p); const pose = new Group(); pose.add(o); pose.rotation.y = ry; pose.updateMatrixWorld(true);
+    const b = new Box3().setFromObject(pose); const t = b.getSize(new Vector3()); const e = Math.min(h / t.y, .95 * l / t.x);
+    pose.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
+    const corps = new Group(); const taille = new Group(); const g = new Group(); taille.add(pose); taille.scale.setScalar(e); corps.add(taille); g.add(corps);
+    g.userData.perso = { corps };
+    if (tete) { const ancre = new Group(); ancre.position.set(...tete.p); ancre.scale.setScalar(tete.k); if (tete.r) ancre.rotation.set(...tete.r); corps.add(ancre); g.userData.ancre = ancre; }
+    return { groupe: g, mailles: [], elan: null, age: 0, taille: 1 };
+  }
+  /** Un chapeau posé sur la tête d'un personnage, comme il le serait sur celle du bonhomme. */
+  private async couvre(p: Piece): Promise<Porte> {
+    const pose = POSES[p.f]; const o = await etaler(p); const g = new Group(); g.add(o); g.userData.couvre = true;
+    if (pose) { g.position.set(...pose.p); g.rotation.set(...(pose.r ?? [0, 0, 0])); g.scale.setScalar(pose.e); if (pose.s) o.scale.multiply(new Vector3(...pose.s)); } else o.position.y = -this.hauteurTete;
+    return { groupe: g, mailles: [], elan: null, age: 0, taille: pose?.e ?? 1 };
+  }
+
   avancer(dt: number) {
-    this.t += dt;
+    this.t += dt; this.geste += dt;
     if ((this.reste -= dt) < 0) this.jouer('idle', .3);
     // Un habit enfilé gonfle puis se pose ; le bonhomme rebondit avec.
     this.saut += dt;
@@ -244,6 +287,18 @@ export class Bonhomme {
       x.corps.rotation.z = Math.sin(this.balancier * 1.7) * .035;
       x.corps.scale.set(x.e * (1 - souffle - saut * .03), x.e * (1 + souffle + saut * .05), x.e * (1 - souffle - saut * .03));
     }
+    for (const p of this.portes.values()) {
+      const x = p.groupe.userData.perso as { corps: Group } | undefined;
+      if (!x) continue;
+      const nom = this.action?.getClip().name ?? 'idle', k = this.geste, b = this.balancier; const fin = Math.max(0, 1 - k / 1.5);
+      const court = nom === 'run' || nom === 'walk'; const pas = Math.abs(Math.sin(k * 9));
+      const haut = court ? pas * .1 : nom === 'jump' ? Math.max(0, Math.sin(Math.min(1, k / .7) * Math.PI)) * .3 : nom === 'wave' ? Math.abs(Math.sin(k * 7)) * .09 * fin : 0;
+      this.bond += (haut - this.bond) * Math.min(1, dt * 24);
+      const souffle = Math.sin(b * (this.dort ? 1.3 : 2.3)) * (this.dort ? .022 : .014), vif = this.bond * .35 - (nom === 'jump' && k < .12 ? .08 : 0);
+      x.corps.position.y = this.bond;
+      x.corps.rotation.set(court ? .1 : this.dort ? .12 : 0, Math.sin(b * .7) * .07, nom === 'wave' ? Math.sin(k * 11) * .14 * fin : court ? Math.sin(k * 9) * .07 : Math.sin(b * 1.15) * .022);
+      x.corps.scale.set(1 - souffle - vif * .5, 1 + souffle + vif, 1 - souffle - vif * .5);
+    }
     for (const p of this.portes.values()) for (const m of p.mailles) { const x = m.material as MeshPhysicalMaterial; if (x.userData.oeil) x.userData.u.uCligne.value = c; }
   }
 }
@@ -258,7 +313,7 @@ function objet(scene: Group, p: Piece) {
   o.traverse((m) => {
     if (!(m instanceof Mesh)) return;
     m.castShadow = m.receiveShadow = true;
-    if (p.vire || p.or) m.material = repeindre(m.material, p.vire, p.or);
+    if (p.ecailles) m.material = repeindreEcailles(m.material, p.ecailles); else if (p.vire || p.or) m.material = repeindre(m.material, p.vire, p.or);
   });
   return o;
 }

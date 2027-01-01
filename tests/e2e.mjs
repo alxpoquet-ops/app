@@ -54,7 +54,7 @@ try {
   await B.goto(`${URL_APP}/#/code/${invitation}`);
   await B.getByLabel('Comment s’appelle').fill(`${ELLE}`); await photo(B, '04-rejoindre');
   await B.getByRole('button', { name: 'Rejoindre la maison' }).click();
-  await B.getByText('À faire aujourd’hui').waitFor();
+  await B.locator('.cahier').waitFor(); await aller(A, '#/salon');
   await A.locator('.habitant.d', { hasText: `${ELLE}` }).waitFor();
   await A.locator('.habitant.d .present').waitFor();
   etape('l’autre rejoint, visible en direct');
@@ -68,33 +68,52 @@ try {
   await C.context().close();
   etape('un inconnu ne peut ni créer, ni réutiliser le code, ni lire');
 
-  await photo(B, '06-accueil-360');
-  await A.locator('.tache').first().click();
-  await A.locator('.tache.attend', { hasText: 'doit valider' }).waitFor(); await A.locator('.en-attente').waitFor(); await photo(A, '07-accueil-fait');
-  await B.locator('.tache.attend', { hasText: `Fait par ${LUI}` }).waitFor(); await B.locator('.bloc.valider', { hasText: `${LUI} a fait une tâche` }).waitFor(); await photo(B, '07b-a-valider');
-  assert.equal(await A.locator('.vers-objectif .titre').innerText(), '0/280');
+  // L'agenda est déjà rempli, pour chacun, aujourd'hui et toute la semaine.
+  await aller(A, '#/'); await photo(A, '06-agenda'); await photo(B, '06b-agenda-360');
+  assert.deepEqual(await A.locator('.colonne-tete b').allInnerTexts(), [LUI, ELLE]);
+  for (const k of [0, 1]) assert.ok(await A.locator('.colonne').nth(k).locator('.billet.afaire').count() > 0, 'une colonne est vide');
+  await A.getByRole('button', { name: 'Semaine', exact: true }).click(); assert.ok(await A.locator('.semaine-jour .mini').count() > 3); await photo(A, '06c-semaine');
+  await A.getByRole('button', { name: 'Mois', exact: true }).click(); await photo(A, '06d-mois'); await A.getByRole('button', { name: 'Jour', exact: true }).click();
+  etape('l’agenda est déjà rempli pour les deux');
+  const mienne = A.locator('.colonne').first().locator('.billet.afaire'); const premiere = (await mienne.first().locator('b').innerText()).trim();
+  await mienne.first().locator('.billet-coche').click();
+  await A.locator('.billet.attend', { hasText: 'À valider' }).waitFor(); await photo(A, '07-fait');
+  await B.locator('.billet.attend', { hasText: 'Valide-la' }).waitFor(); await B.locator('.bloc.valider', { hasText: `${LUI} a fait une tâche` }).waitFor(); await photo(B, '07b-a-valider');
   etape('une tâche cochée apparaît chez l’autre, et ne compte pas encore');
-  await B.getByRole('button', { name: /^Pas faite : / }).click(); await A.locator('.message', { hasText: 'n’a pas validé' }).waitFor(); await A.locator('.tache.faite').waitFor({ state: 'detached' });
-  await A.locator('.tache').first().click(); await B.locator('.tache.attend').waitFor();
+  await B.getByRole('button', { name: /^Pas faite : / }).click(); await A.locator('.message', { hasText: 'n’a pas validé' }).waitFor(); await A.locator('.billet.attend').waitFor({ state: 'detached' });
+  await A.locator('.billet.afaire', { hasText: premiere }).locator('.billet-coche').click(); await B.locator('.billet.attend').waitFor();
   etape('pas validée, elle redevient à faire');
-  await A.getByRole('button', { name: 'Annuler' }).click();
-  await B.locator('.tache.faite').waitFor({ state: 'detached' });
+  await A.locator('.message').getByRole('button', { name: 'Annuler' }).click();
+  await B.locator('.billet.attend').waitFor({ state: 'detached' });
   etape('et s’annule');
+  // Déplacer, confier : l'autre agenda bouge tout de suite.
+  await A.locator('.colonne').first().locator('.billet', { hasText: premiere }).locator('.billet-corps').click(); await photo(A, '07c-fiche');
+  await A.getByRole('button', { name: `Confier à ${ELLE}` }).click(); await B.locator('.message', { hasText: 'te confie' }).waitFor(); await B.locator('.colonne').first().locator('.billet', { hasText: premiere }).waitFor();
+  await B.locator('.colonne').first().locator('.billet', { hasText: premiere }).locator('.billet-corps').click(); await B.getByRole('button', { name: 'Autre jour' }).click(); await photo(B, '07d-deplacer-360'); await B.locator('.choix-jours button').nth(4).click();
+  await A.locator('.billet', { hasText: premiere }).waitFor({ state: 'detached' }); await A.locator('.marque-pages').waitFor();
+  etape('on confie une tâche, et on la change de jour');
 
-  await aller(A, '#/taches'); await A.waitForTimeout(600); await photo(A, '08-taches');
+  await aller(A, '#/routines'); await A.waitForTimeout(600); await photo(A, '08-taches');
+  const faire = async (p, nom) => { await aller(p, '#/routines'); await p.locator('.tache', { hasText: nom }).click(); await p.getByRole('button', { name: 'C’est fait !' }).click(); await p.locator('dialog').waitFor({ state: 'detached' }); };
   /** L'un coche, l'autre valide. */
-  const valider = (p, nom) => p.getByRole('button', { name: `Valider : ${nom}` }).click();
-  const feter = async (p) => { await p.waitForTimeout(250); while (await p.locator('.fete').count()) { await p.getByRole('button', { name: 'Continuer' }).click(); await p.waitForTimeout(60); } };
-  await A.locator('.tache', { hasText: 'Travaux' }).click(); await valider(B, 'Travaux');
+  const valider = (p, nom) => p.getByRole('button', { name: `Valider : ${nom}` }).first().click();
+  const feter = async (p) => { await p.waitForTimeout(250); while (await p.locator('.fete').count()) { assert.equal(await p.locator('.panne').count(), 0, 'la 3D ne démarre pas'); await p.getByRole('button', { name: 'Continuer' }).click(); await p.waitForTimeout(60); } };
+  await faire(A, 'Travaux'); await valider(B, 'Travaux');
   await A.locator('.fete', { hasText: 'Niveau' }).waitFor(); await photo(A, '09-niveau'); await feter(A);
-  await A.locator('.tache', { hasText: 'Comptabilité' }).click(); await valider(B, 'Comptabilité');
+  await faire(A, 'Comptabilité'); await valider(B, 'Comptabilité');
   await A.locator('.fete', { hasText: '100 points' }).waitFor(); await photo(A, '10-palier'); await feter(A);
-  await B.getByText(`${LUI} mène de 120 points`).waitFor(); assert.equal(await B.locator('.fete').count(), 0, 'le cadeau de l’un ne va pas à l’autre');
-  await A.getByRole('button', { name: 'Autre chose' }).click(); await A.getByLabel('Quoi donc').fill('Réparer l’étagère'); await photo(A, '11-imprevu');
+  await aller(B, '#/salon'); await B.getByText(`${LUI} mène de 120 points`).waitFor(); await aller(B, '#/'); assert.equal(await B.locator('.fete').count(), 0, 'le cadeau de l’un ne va pas à l’autre');
+  await aller(A, '#/'); await A.getByRole('button', { name: 'Autre chose' }).click(); await A.getByLabel('Quoi donc').fill('Réparer l’étagère'); await photo(A, '11-imprevu');
   await A.getByRole('button', { name: 'C’est fait' }).click(); await A.locator('dialog').waitFor({ state: 'detached' }); await valider(B, 'Réparer l’étagère');
-  await A.getByRole('button', { name: 'Modifier', exact: true }).click(); await A.getByText('Ajouter une tâche').click();
-  await A.getByLabel('Nom').fill('Arroser les plantes'); await photo(A, '12-editer'); await A.getByRole('button', { name: 'Enregistrer' }).click();
-  await A.locator('.tache', { hasText: 'Arroser les plantes' }).waitFor();
+  // Une nouvelle tâche, tous les 5 jours, toujours pour la même personne.
+  await A.getByRole('button', { name: 'Ajouter une tâche' }).click(); await A.getByLabel('Nom de la tâche').fill('Ranger la cave'); await A.getByRole('button', { name: 'jour', exact: true }).click();
+  for (let k = 0; k < 4; k++) await A.getByRole('button', { name: 'Plus espacé : plus' }).click();
+  await A.locator('.choix-qui button', { hasText: ELLE }).click(); await A.locator('.apercu').waitFor(); await photo(A, '12-editer'); await A.getByRole('button', { name: 'Mettre dans l’agenda' }).click();
+  await B.locator('.colonne').first().locator('.billet', { hasText: 'Ranger la cave' }).getByText('Tous les 5 jours').waitFor();
+  await aller(A, '#/routines'); await A.locator('.tache', { hasText: 'Ranger la cave' }).getByText(`toujours ${ELLE}`).waitFor();
+  await A.locator('.tache', { hasText: 'Ranger la cave' }).click(); await A.getByText('Changer le rythme').click(); await A.getByRole('button', { name: 'Jours fixes' }).click(); await photo(A, '12b-jours'); await A.getByRole('button', { name: 'Enregistrer' }).click(); await A.locator('dialog').waitFor({ state: 'detached' });
+  await A.locator('.tache', { hasText: 'Ranger la cave' }).getByText(/^Tous les \S+dis|^Tous les dimanches/).waitFor();
+  await A.getByRole('button', { name: 'Tout répartir' }).click(); await A.getByRole('button', { name: 'Répartir', exact: true }).click(); await A.locator('.message', { hasText: 'parts égales' }).waitFor();
   etape('niveaux, imprévu et nouvelle tâche');
 
   await aller(B, '#/duo'); await aller(A, '#/duo'); await photo(A, '13-duo');
@@ -128,14 +147,18 @@ try {
   await A.locator('.fete', { hasText: 'Bon validé' }).waitFor(); await photo(A, '26a-valide'); await A.getByRole('button', { name: 'Continuer' }).click();
   etape('boîte modifiable, et un bon ne sert que si l’autre le valide');
 
-  await aller(A, '#/calendrier'); await A.locator('.calendrier .cejour .portrait img').waitFor(); assert.equal(await A.locator('.calendrier .portrait').count(), 1);
-  await aller(B, '#/taches'); await B.locator('.tache', { hasText: 'Courrier' }).click(); await A.locator('.message').getByRole('button', { name: 'Valider' }).click(); await A.locator('.calendrier .cejour .portrait img').nth(1).waitFor(); await photo(A, '26b-calendrier');
+  // Tout l'agenda du jour de la première personne : une journée parfaite.
+  await aller(A, '#/'); await aller(B, '#/'); const reste = A.locator('.colonne').first().locator('.billet.afaire');
+  for (let k = 0; k < 12 && await reste.count(); k++) { const nom = (await reste.first().locator('b').innerText()).trim(); await reste.first().locator('.billet-coche').click(); await valider(B, nom); await A.waitForTimeout(450); if (await A.locator('.fete', { hasText: 'Journée parfaite' }).count()) await photo(A, '26f-parfaite'); await feter(A); }
+  console.log('   ', (await A.locator('.colonne-tete').first().innerText()).replace(/\n/g, ' '));
+  await aller(A, '#/calendrier'); await A.locator('.calendrier .cejour .portrait img').waitFor(); 
+  await faire(B, 'Courrier'); await A.locator('.message').getByRole('button', { name: 'Valider' }).click(); await A.locator('.calendrier .cejour .portrait img').nth(1).waitFor(); await photo(A, '26b-calendrier');
   await A.locator('.jour-choisi', { hasText: 'Comptabilité' }).getByText(`${LUI} : +`).waitFor(); await A.locator('.jour-choisi', { hasText: 'bon gagné' }).waitFor();
   await aller(B, '#/calendrier'); await photo(B, '26c-calendrier-360');
   etape('le calendrier montre qui a fait quoi, et la tête de l’autre arrive en direct');
   // Le direct : l'un tourne son personnage et essaie un habit, l'autre le voit sans rien toucher.
   await aller(B, '#/autre'); await B.locator('.direct', { hasText: 'En direct' }).waitFor(); await B.waitForFunction(() => document.querySelector('.cabine canvas.pret'), undefined, { timeout: 25_000 });
-  await aller(A, '#/'); await A.waitForFunction(() => document.querySelector('.salon canvas.pret'), undefined, { timeout: 25_000 }); await A.evaluate(() => scrollTo(0, 0)); await A.waitForTimeout(1200);
+  await aller(A, '#/salon'); await A.waitForFunction(() => document.querySelector('.salon canvas.pret'), undefined, { timeout: 25_000 }); await A.evaluate(() => scrollTo(0, 0)); await A.waitForTimeout(1200);
   const image = () => B.evaluate(() => document.querySelector('.cabine canvas').toDataURL()); const deFace = await image();
   const s = await A.locator('.salon canvas').boundingBox(); await A.mouse.move(s.x + s.width * .3, s.y + s.height * .55); await A.mouse.down(); await A.mouse.move(s.x + s.width * .62, s.y + s.height * .55, { steps: 8 });
   const t0 = Date.now(); while (await image() === deFace) { assert.ok(Date.now() - t0 < 4000, 'le personnage ne tourne pas chez l’autre'); await A.waitForTimeout(40); }
@@ -165,19 +188,23 @@ try {
   await B.locator('.fete', { hasText: 't’offre' }).waitFor(); await photo(B, '34b-cadeau'); await B.getByRole('button', { name: 'Le mettre tout de suite' }).click();
   await B.locator('.article', { hasText: 'Baskets lilas' }).getByText('Porté').waitFor(); await photo(B, '35-garde-robe-360');
   await B.getByRole('button', { name: 'Tout enlever' }).click(); await B.getByText('Porté').waitFor({ state: 'detached' }); await B.getByRole('button', { name: 'Tenue surprise' }).click(); await B.getByText('Porté').first().waitFor();
-  await aller(A, '#/'); await A.locator('.robe-porte').click(); await A.locator('.article', { hasText: 'T-shirt à cœurs' }).getByText('Porté').waitFor(); await A.getByRole('link', { name: 'Boutique' }).first().click(); await A.getByText('Petits prix du jour').waitFor();
+  await A.locator('.fete', { hasText: 'Médaille' }).waitFor(); await photo(A, '35b-medaille'); await feter(A);
+  await aller(A, '#/salon'); await A.locator('.robe-porte').click(); await A.locator('.article', { hasText: 'T-shirt à cœurs' }).getByText('Porté').waitFor(); await A.getByRole('link', { name: 'Boutique' }).first().click(); await A.getByText('Petits prix du jour').waitFor();
   etape('un habit offert arrive dans la garde-robe de l’autre, qui s’habille d’un doigt');
   await aller(A, '#/boutique/collections'); await photo(A, '36-collections'); await A.locator('.collection', { hasText: 'Pirates' }).click();
   await A.getByRole('button', { name: 'Essayer toute la collection' }).click(); await photo(A, '37-pirates');
   await A.locator('.article', { hasText: 'Perroquet' }).click(); await A.locator('.verrou', { hasText: 'Complète' }).waitFor();
   etape('les collections s’essaient, le trésor reste fermé');
-  await aller(A, '#/'); await photo(A, '38-salon');
+  await aller(A, '#/salon'); await photo(A, '38-salon'); await aller(A, '#/medailles'); assert.equal(await A.locator('.medailles .bloc').count(), 16); await photo(A, '38b-medailles');
+  await aller(A, '#/coffre'); await A.getByText('journées parfaites').first().waitFor(); await photo(A, '38c-coffre');
+  await aller(A, '#/boutique/personnage'); await A.locator('.article').nth(1).click(); await photo(A, '38d-personnage');
+  etape('le salon, les médailles, le coffre et les personnages s’ouvrent');
   await aller(A, '#/maison'); await photo(A, '31-maison');
   await A.getByRole('button', { name: `Code pour ${ELLE}` }).click();
   const secours = (await A.locator('.code-grand').textContent()).trim(); await photo(A, '32-secours');
   const D = await telephone('D'); await D.goto(URL_APP); await D.getByRole('button', { name: 'J’ai un code' }).click();
   await D.getByLabel('Code reçu').fill(secours); await D.getByRole('button', { name: 'Continuer' }).click();
-  await D.locator('.habitant.g', { hasText: `${ELLE}` }).waitFor();
+  await D.locator('.cahier').waitFor(); await aller(D, '#/salon'); await D.locator('.habitant.g', { hasText: `${ELLE}` }).waitFor();
   etape('un nouveau téléphone retrouve son personnage');
 
   await D.reload(); await D.locator('.habitant.g', { hasText: `${ELLE}` }).waitFor();

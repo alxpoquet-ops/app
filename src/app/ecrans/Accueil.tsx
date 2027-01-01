@@ -1,8 +1,8 @@
 import { NOM } from '../nom';
-import { useEffect, useState } from 'preact/hooks';
-import { vitrine } from '../../partage/garderobe';
-import { dateDe, defiDe, echeance, niveauDe, objectifDe, pointsDe } from '../../partage/regles';
-import type { Tache, Vue } from '../../partage/types';
+import { useState } from 'preact/hooks';
+import { HABITS, vitrine } from '../../partage/garderobe';
+import { dateDe, defiDe, MEDAILLES, niveauDe, objectifDe, PAR_COFFRE, pointsDe } from '../../partage/regles';
+import type { Vue } from '../../partage/types';
 import { acteurDe, Portrait, Scene, Vignette } from '../Bonhommes';
 import { Couronne, enTete, phraseCourse, resteSemaine } from '../Course';
 import { Ic, Bouille, Tuile } from '../dessin';
@@ -10,13 +10,11 @@ import { eclater } from '../effets';
 import { son } from '../sons';
 import { coque } from '../telephone';
 import { SERVEUR } from '../wordpress';
-import { activerNotifications, agir, api, dire, notificationsActives, notificationsPossibles, useMagasin } from '../magasin';
+import { api, dire } from '../magasin';
 import { prochainBon, reste } from './Objectif';
-import { Barre, Bourse, humeurDe, nomDe, quandFaire, useOccupe } from '../outils';
+import { Barre, Bourse, humeurDe, useOccupe } from '../outils';
 import { SemaineEnTetes } from './Calendrier';
-import { AConfirmer } from './Confirmer';
-import { AValider, DemandeAccord } from './Cartes';
-import { BanniereDemande } from './Demande';
+import { compteMedailles, MedailleVue } from './Medailles';
 
 export function Inviter({ vue }: { vue: Vue }) {
   const [occupe, lancer] = useOccupe();
@@ -55,25 +53,7 @@ export function Humeurs({ vue }: { vue: Vue }) {
   return <>{l.map((m, i) => { const h = humeurDe(vue, m); return h !== 'joie' && <span key={m.id} class={`humeur ${l.length < 2 ? '' : i ? 'd' : 'g'}`}><Bouille teinte={m.teinte} humeur={h} taille={34} /></span>; })}</>;
 }
 
-export function LigneTache({ vue, tache }: { vue: Vue; tache: Tache }) {
-  const [occupe, lancer] = useOccupe();
-  const fait = tache.dernier && dateDe(tache.dernier.quand) === dateDe(vue.maintenant) ? tache.dernier : null;
-  const geste = fait && vue.journal.find((e) => e.type === 'tache' && e.tacheId === tache.id && e.quand === fait.quand);
-  const attend = fait && vue.aConfirmer?.find((g) => g.tacheId === tache.id && g.quand === fait.quand);
-  const cliquer = () => lancer(async () => {
-    if (attend) return agir(attend.membre === vue.moi ? { type: 'geste.annuler', id: attend.id } : { type: 'geste.valider', ids: [attend.id], oui: true });
-    if (!fait) return agir({ type: 'tache.faire', id: tache.id });
-    if (geste && geste.membre === vue.moi) return agir({ type: 'geste.annuler', id: geste.id });
-  });
-  return (
-    <button type="button" class={`tache ${fait ? 'faite' : ''} ${attend ? 'attend' : ''}`} aria-pressed={!!fait} disabled={occupe || (!!fait && !attend && fait.membre !== vue.moi)} onClick={cliquer}>
-      <span class="coche"><Ic n={attend ? 'sablier' : 'ok'} t={18} e={attend ? 2.6 : 3.5} /></span>
-      <span class="grandit"><b>{tache.nom}</b><small>{attend && attend.membre !== vue.moi ? `Fait par ${nomDe(vue, attend.membre)}. Touche pour valider` : fait && !attend ? `Fait par ${nomDe(vue, fait.membre)}` : quandFaire(vue, tache)}</small></span>
-      <span class="points">+{tache.points}</span>
-    </button>
-  );
-}
-
+const AMIS = ['dragon-turquoise', 'grand-renard', 'grand-hibou'];
 /** Des bulles de savon passent dans le salon. On peut les éclater. */
 function Savons() {
   const [tours, setTours] = useState([0, 0, 0, 0, 0, 0]);
@@ -84,21 +64,12 @@ function Savons() {
 }
 
 export function Accueil({ vue }: { vue: Vue }) {
-  const { installer } = useMagasin();
-  const [notif, setNotif] = useState(true);
-  useEffect(() => { void notificationsActives().then(setNotif); }, []);
   const moi = vue.membres.find((m) => m.id === vue.moi)!;
   const autre = vue.membres.find((m) => m.id !== vue.moi);
   const { niveau, acquis, requis } = niveauDe(moi.xp);
   const tete = enTete(vue);
-  const t = vue.maintenant;
-  const cejour = (x: Tache) => !!x.dernier && dateDe(x.dernier.quand) === dateDe(t);
-  const duJour = vue.taches.filter((x) => { const e = echeance(x, t); return cejour(x) || (e !== null && e <= 0); });
-  // D'abord ce qui reste, les plus en retard puis les plus rapides ; ensuite ce qui est fait.
-  const afaire = duJour.filter((x) => !cejour(x)).sort((a, b) => Math.min(0, echeance(a, t)!) - Math.min(0, echeance(b, t)!) || a.points - b.points);
-  const faites = duJour.filter(cejour).sort((a, b) => b.dernier!.quand - a.dernier!.quand);
+  const gagnees = Object.entries(moi.medailles ?? {}).filter(([, r]) => r).sort((a, b) => b[1] - a[1]);
   const dernier = vue.journal.find((e) => e.type === 'tache' && vue.maintenant - e.quand < 20_000);
-  const montre = [...afaire.slice(0, 5), ...faites];
 
   return (
     <>
@@ -124,21 +95,13 @@ export function Accueil({ vue }: { vue: Vue }) {
           <Barre part={acquis / requis} />
         </div>
         <div class="deux-portes">
-          <a class="porte boutique-porte" href="#/boutique"><b><Ic n="sac" />Boutique</b><small>Petits prix du jour</small><span class="eventail">{vitrine(vue.id, dateDe(t)).map((h) => <Vignette key={h.id} id={h.id} t={54} />)}</span></a>
+          <a class="porte boutique-porte" href="#/boutique"><b><Ic n="sac" />Boutique</b><small>Petits prix du jour</small><span class="eventail">{vitrine(vue.id, dateDe(vue.maintenant)).map((h) => <Vignette key={h.id} id={h.id} t={54} />)}</span></a>
           <a class="porte robe-porte" href="#/garde-robe"><b><Ic n="cintre" />Garde-robe</b><small>{moi.habits.length ? `${moi.habits.length} habit${moi.habits.length > 1 ? 's' : ''} à\u00a0toi` : 'Habille ton personnage'}</small><Portrait m={moi} cadre="pied" taille={108} /></a>
         </div>
+        <a class="bloc rangee persos-porte" href="#/boutique/personnage"><span class="eventail">{AMIS.map((id) => <Vignette key={id} id={id} t={56} />)}</span><span class="grandit"><b>Deviens un dragon</b><small>Ou un renard, un hibou… {HABITS.filter((h) => h.place === 'personnage').length} personnages</small></span><Ic n="droite" t={20} /></a>
         {!autre && <Inviter vue={vue} />}
-        <AConfirmer vue={vue} />
-        <AValider vue={vue} />
-        <DemandeAccord vue={vue} />
-        <BanniereDemande vue={vue} />
-        {moi.aGratter > 0 && (
-          <a class="bloc jaune rangee cadeau-attend" href="#/gratter">
-            <Tuile n="ticket" fond="#fff" />
-            <span class="grandit"><b>{moi.aGratter > 1 ? `${moi.aGratter} bons à gratter` : 'Un bon à gratter'}</b><small>Découvre ce que tu as gagné</small></span>
-            <Ic n="droite" t={20} />
-          </a>
-        )}
+        <a class="bloc rangee vers-medailles" href="#/medailles"><span class="trois">{(gagnees.length ? gagnees : MEDAILLES.slice(0, 3).map((x) => [x.id, 0] as const)).slice(0, 3).map(([id, r]) => <MedailleVue key={id} id={id} rang={r} t={40} />)}</span><span class="grandit"><b>Médailles</b><small>{compteMedailles(moi)} sur {MEDAILLES.length * 3}</small></span><Ic n="droite" t={20} /></a>
+        <a class={`bloc rangee ${moi.coffres ? 'jaune cadeau-attend' : ''}`} href="#/coffre"><Tuile n="coffre" fond={moi.coffres ? '#fff' : '#FFEBB0'} t={50} /><span class="grandit"><b>{moi.coffres ? (moi.coffres > 1 ? `${moi.coffres} coffres à ouvrir` : 'Un coffre à ouvrir') : 'Le coffre'}</b><small>{moi.coffres ? 'Touche pour l’ouvrir' : `Encore ${PAR_COFFRE - ((moi.parfaites?.total ?? 0) % PAR_COFFRE)} journée${PAR_COFFRE - ((moi.parfaites?.total ?? 0) % PAR_COFFRE) > 1 ? 's' : ''} parfaite${PAR_COFFRE - ((moi.parfaites?.total ?? 0) % PAR_COFFRE) > 1 ? 's' : ''}`}</small></span><Ic n="droite" t={20} /></a>
         <a class="bloc rangee vers-objectif" href="#/objectif"><Couronne t={50} /><span class="grandit"><span class="deux-bouts base"><b>Objectif de la semaine</b><b class="titre">{pointsDe(vue, moi.id)}/{objectifDe(vue)}</b></span><Barre part={pointsDe(vue, moi.id) / objectifDe(vue)} /><small>{reste(vue)}. {prochainBon(vue)}</small></span></a>
         <a class="bloc nuit rangee" href="#/duo">
           <Tuile n="duo" fond="#FFC83D" />
@@ -146,14 +109,6 @@ export function Accueil({ vue }: { vue: Vue }) {
           <Ic n="droite" t={20} />
         </a>
         <SemaineEnTetes vue={vue} />
-        {installer && <button type="button" class="bloc jaune rangee" onClick={installer}><Tuile n="telecharger" fond="#fff" /><span class="grandit"><b>Installer l’appli</b><small>Sur l’écran d’accueil du téléphone</small></span></button>}
-        {!notif && notificationsPossibles() && <button type="button" class="bloc jaune rangee" onClick={async () => setNotif(await activerNotifications())}><Tuile n="cloche" fond="#fff" /><span class="grandit"><b>Activer les notifications</b><small>Pour valider, et ne rien rater</small></span></button>}
-        <h2>À faire aujourd’hui</h2>
-        <div class="liste">
-          {montre.map((x) => <LigneTache key={x.id} vue={vue} tache={x} />)}
-          {!montre.length && <p class="vide">Rien d’urgent. La maison brille, ou presque.</p>}
-        </div>
-        <a class="lien" href="#/taches">{afaire.length > 5 ? `Voir les ${afaire.length - 5} autres` : 'Toutes les tâches'}</a>
       </main>
     </>
   );

@@ -23,7 +23,7 @@ export function Maison({ vue }: { vue: Vue }) {
   });
   return (
     <main class="page">
-      <Entete titre="La maison" retour="#/" />
+      <Entete titre="La maison" retour="#/salon" />
       <div class="membres">{vue.membres.map((m) => <div key={m.id}><Portrait m={m} taille={92} /><b>{m.nom}</b><small>{m.id === vue.moi ? 'Toi' : vue.presents.includes(m.id) ? 'En ligne' : 'Absent'}</small></div>)}</div>
       {vue.membres.length < 2 && <Inviter vue={vue} />}
       {installer && <button type="button" class="bloc jaune rangee" onClick={installer}><Tuile n="telecharger" fond="#fff" /><b>Installer l’appli sur le téléphone</b></button>}

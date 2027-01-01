@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Caleçon & Balai
  * Description: Garde la partie de l'appli Caleçon & Balai. N'ajoute rien aux pages du site.
- * Version: 1.2.0
+ * Version: 1.3.0
  * Requires PHP: 8.1
  * Requires at least: 6.2
  */
@@ -265,20 +265,45 @@ function calecon_rappel(array $etat, string $moi, DateTimeImmutable $ici) {
         $siens = max([0, ...array_values(array_diff_key($p, [$moi => 0]))]);
         $manque = max((int) ($etat['reglages']['objectif'] ?? 280), $siens) - $miens;
         $corps = $manque > 0 ? "Plus que $manque point" . ($manque > 1 ? 's' : '') . " pour le bon ultime. La semaine se termine à minuit" : 'C’est bien parti pour le bon ultime. Tiens bon jusqu’à minuit !';
-        return ['titre' => 'Dernier soir de la semaine', 'corps' => $corps, 'tag' => 'rappel', 'url' => '/#/taches'];
+        return ['titre' => 'Dernier soir de la semaine', 'corps' => $corps, 'tag' => 'rappel', 'url' => '/'];
     }
-    $jour = new DateTimeImmutable($ici->format('Y-m-d'), new DateTimeZone('UTC'));
+    $auj = $ici->format('Y-m-d');
     $reste = [];
     foreach ($etat['taches'] ?? [] as $x) {
-        if (empty($x['rythme'])) continue;
-        $fait = empty($x['dernier']['quand']) ? null : new DateTimeImmutable($ici->setTimestamp((int) ($x['dernier']['quand'] / 1000))->format('Y-m-d'), new DateTimeZone('UTC'));
-        $retard = $fait ? (int) $fait->diff($jour)->format('%r%a') - $x['rythme'] : 0;
-        if ($retard >= 0) $reste[] = [$retard, (string) $x['nom']];
+        [$date, $qui] = calecon_prochaine($etat, $x, $auj, $ici->getTimezone());
+        if ($date && $date <= $auj && ($qui === null || $qui === $moi)) $reste[] = [$date, (string) $x['nom']];
     }
-    usort($reste, fn($a, $b) => $b[0] <=> $a[0]);
+    usort($reste, fn($a, $b) => $a[0] <=> $b[0]);
     $n = count($reste) - 2;
     $corps = $reste ? implode(', ', array_column(array_slice($reste, 0, 2), 1)) . ($n > 0 ? " et $n autre" . ($n > 1 ? 's' : '') : '') . '. Un petit geste avant ce soir ?' : 'Un petit geste pour la maison avant ce soir ?';
-    return ['titre' => "$nom s’ennuie", 'corps' => $corps, 'tag' => 'rappel', 'url' => '/#/taches'];
+    return ['titre' => $reste ? "$nom, ton agenda t’attend" : "$nom s’ennuie", 'corps' => $corps, 'tag' => 'rappel', 'url' => '/'];
+}
+
+/** La date de la prochaine fois et qui s'en charge, comme dans src/partage/agenda.ts. Pas de date : rien de prévu. */
+function calecon_prochaine(array $etat, array $x, string $auj, DateTimeZone $zone) {
+    $ids = array_column($etat['membres'], 'id');
+    $quand = $x['dernier']['quand'] ?? 0;
+    $p = $x['prochain'] ?? null;
+    $choisi = is_array($p) && ($p['apres'] ?? null) == $quand;
+    $qui = $x['qui'] ?? 'tour';
+    if ($qui === 'libre') $qui = null;
+    elseif (!in_array($qui, $ids, true)) {
+        $autres = $quand ? array_values(array_diff($ids, [$x['dernier']['membre'] ?? ''])) : $ids;
+        $qui = $autres[0] ?? $ids[0] ?? null;
+    }
+    if ($choisi && (($p['qui'] ?? null) === null || in_array($p['qui'], $ids, true))) $qui = $p['qui'] ?? null;
+    if (count($ids) < 2) $qui = $ids[0] ?? null;
+    if ($choisi) return [(string) $p['date'], $qui];
+    $jours = $x['jours'] ?? [];
+    if (!empty($x['unique'])) return [$quand ? null : $auj, $qui];
+    if (!$jours && empty($x['rythme'])) return [null, $qui];
+    if (!$quand && !$jours) return [$auj, $qui];
+    $utc = new DateTimeZone('UTC');
+    $d = new DateTimeImmutable($quand ? (new DateTimeImmutable('@' . (int) ($quand / 1000)))->setTimezone($zone)->format('Y-m-d') : $auj, $utc);
+    if (!$jours) return [$d->modify('+' . (int) $x['rythme'] . ' days')->format('Y-m-d'), $qui];
+    if ($quand) $d = $d->modify('+1 day');
+    for ($i = 0; $i < 7 && !in_array((int) $d->format('N') - 1, $jours, true); $i++) $d = $d->modify('+1 day');
+    return [$d->format('Y-m-d'), $qui];
 }
 
 register_uninstall_hook(__FILE__, 'calecon_effacer');
