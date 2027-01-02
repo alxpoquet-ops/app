@@ -15,6 +15,7 @@ DAYS = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"]
 CORRECTION_INTERVAL = 60 * 60  # secondes minimum entre deux corrections de consigne…
 LOWER_INTERVAL = 20 * 60       # … sauf quand la pièce est nettement trop chaude ou trop froide
 MAX_CORRECTION = 5.0           # °C
+ABSENCE_DROP = 2.0             # °C de moins quand le bouton « Absence » est enfoncé
 TOO_WARM = 0.5                 # °C de trop au thermomètre : puissance mini tout de suite
 HEADROOM = 3.0                 # °C de réserve sur la consigne : c'est l'appli qui dose, le poêle ne se bride plus seul
 FAST_BLOCKERS = ("draught", "device", "overheat")  # alarmes après lesquelles on ne chauffe plus à fond sans contrôle
@@ -126,6 +127,7 @@ class Automation:
         saved = store.load("automation", {}) or {}
         self.manual_target = saved.get("manual_target")
         self.manual_heat = saved.get("manual_heat", False)
+        self.absence = bool(saved.get("absence", False))
         self.override = saved.get("override")  # {"until": ts, "on": bool|None, "temp": float|None}
         self.history = store.load("history", []) or []
         self.fine = store.load("history_fine", []) or []
@@ -176,6 +178,7 @@ class Automation:
             "manual_heat": self.manual_heat,
             "override": self.override,
             "power_hold_until": self.power_hold_until,
+            "absence": self.absence,
         })
 
     def update_settings(self, settings: dict):
@@ -262,7 +265,18 @@ class Automation:
         now = now or dt.datetime.now()
         return self._optimize(self.base_goal(now), now, commit)
 
+    def _away(self, goal):
+        """Absence : même programme, 2 °C de moins (les réglages eux-mêmes ne changent pas)."""
+        if not self.absence or not goal or goal.get("on") is False or goal.get("temp") is None:
+            return goal
+        lo, _, _ = self.stove.target_limits()
+        temp = float(goal["temp"])
+        return {**goal, "temp": min(temp, max(float(lo), temp - ABSENCE_DROP))}
+
     def base_goal(self, now: dt.datetime) -> dict:
+        return self._away(self._usual_goal(now))
+
+    def _usual_goal(self, now: dt.datetime) -> dict:
         thermostat = self.therm.get("enabled") and self.therm.get("mode") == "onoff"
         if self.program.get("enabled"):
             goal = desired(self.program, now)
@@ -301,7 +315,8 @@ class Automation:
             if len(self._next_cache) > 8:
                 self._next_cache = {}
             self._next_cache[key] = next_change(self.program, at, limit)
-        return self._next_cache[key]
+        when, upcoming = self._next_cache[key]
+        return when, self._away(upcoming)
 
     def _optimize(self, goal: dict, now: dt.datetime, commit: bool) -> dict:
         """Préchauffage et pause courte (seulement quand le programme pilote). Jamais d'arrêt avant l'heure de fin :
@@ -504,6 +519,7 @@ class Automation:
         if not lo <= temp <= hi:
             raise ValueError(f"La consigne doit être entre {lo} et {hi} °C")
         self.manual_target = temp
+        self.absence = False  # une température choisie à la main compte telle quelle
         self._action(f"Vous : consigne {_fmt(temp)} °C")
         until = self._hold_until()
         if until:
@@ -781,6 +797,17 @@ class Automation:
         return {"cold": cold, "flue": flue, "minutes": int(elapsed), "cleaning": cleaning,
                 "final": self.final_seen and stopped}
 
+    def user_absence(self, on: bool):
+        """Bouton « Absence » : 2 °C de moins, jusqu'à ce qu'on rappuie."""
+        if bool(on) == self.absence:
+            return
+        self.absence = bool(on)
+        self._save_state()
+        temp = self.goal()["temp"]
+        now = f" : {_fmt(temp)} °C" if temp is not None else ""
+        self._action(f"Vous : absence{now}" if on else f"Vous : retour d'absence{now}")
+        self.stove.request_refresh()
+
     def cancel_override(self):
         self.override = None
         self.power_hold_until = None
@@ -873,6 +900,9 @@ class Automation:
                 elif transition and not stove.is_on():
                     if self._heat_ends_soon():
                         self._action(SHORT_HEAT_TEXT)
+                    elif (self.last_goal is not None and self.external_temp() is not None and goal["temp"] is not None
+                            and self.eco.get("mild_cycle") and ext > goal["temp"]):
+                        self.mild_pause = float(goal["temp"])  # déjà assez chaud : il s'allumera quand il le faudra
                     else:
                         await self._turn_on(goal["reason"].lower())
             # 2 bis) pièce trop chaude depuis un moment : pause
@@ -1009,9 +1039,11 @@ class Automation:
         if self.mild_pause is not None:
             if stove.is_on() and stove.on_duration() > 0 and not self.burnout:
                 self.mild_pause = None  # rallumé (programme, vous…)
-            elif float(target) != self.mild_pause:
-                self.mild_pause = None
-            elif not stove.is_on() and room <= restart and stove.off_duration() >= min_off and not self._heat_ends_soon():
+                return
+            changed = float(target) != self.mild_pause  # nouvel objectif : on n'attend pas la durée minimale d'arrêt
+            self.mild_pause = float(target)
+            if (not stove.is_on() and room <= restart and (changed or stove.off_duration() >= min_off)
+                    and not self._heat_ends_soon()):
                 if await self._turn_on(f"la pièce refroidit, {_fmt(room)} °C"):
                     self.mild_pause = None
             else:
@@ -1099,7 +1131,7 @@ class Automation:
             override = self._override_active()
             if override:
                 at = dt.datetime.fromtimestamp(override["until"])
-                upcoming = desired(self.program, at)
+                upcoming = self._away(desired(self.program, at))
             if at:
                 day = "aujourd'hui" if at.date() == now.date() else (
                     "demain" if at.date() == now.date() + dt.timedelta(days=1) else DAYS[at.weekday()])
@@ -1112,6 +1144,7 @@ class Automation:
             "next": nxt,
             "prediction": self.prediction(),
             "override": self._override_active() is not None,
+            "absence": {"on": self.absence, "usual": self._usual_goal(now)["temp"]},
             "thermometer": {
                 **self.thermometer.state(),
                 "enabled": bool(self.therm.get("enabled")),

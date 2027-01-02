@@ -48,13 +48,14 @@ async function action(promise, okText) {
   busy = true;
   try {
     const data = await promise;
-    if (data && data.stove) { state = data; render(); }
+    if (data && data.stove) state = data;
     if (okText) toast(okText);
     return data;
   } catch (err) {
     toast(err.message, true);
   } finally {
-    busy = false;
+    busy = false;  // avant de redessiner, sinon les boutons restent grisés
+    if (state && state.stove) render();
   }
 }
 
@@ -170,6 +171,19 @@ function render() {
   btn.className = "power-btn " + (wantOn ? "off" : "on");
   $("#power-label").textContent = a.burnout ? "CONTINUER À CHAUFFER"
     : wantOn ? (a.pending_on && !s.on ? "ANNULER L'ALLUMAGE" : "ÉTEINDRE") : "ALLUMER";
+
+  const away = a.absence;
+  const ab = $("#btn-absence");
+  ab.classList.toggle("hidden", !away);
+  if (away) {
+    ab.disabled = btn.disabled;
+    ab.classList.toggle("active", away.on);
+    ab.setAttribute("aria-pressed", String(away.on));
+    $("#absence-title").textContent = away.on ? "🚪 Absence en cours" : "🚪 Absence";
+    $("#absence-text").textContent = away.on
+      ? (away.usual != null ? `Appuyez pour revenir à ${fmt(away.usual)} °C` : "Appuyez pour l'arrêter")
+      : "Baisse la température de 2 °C";
+  }
 
   // consigne
   const target = pendingTarget ?? a.goal.temp ?? s.target_temp;
@@ -504,6 +518,10 @@ document.querySelectorAll("[data-target]").forEach((b) => b.addEventListener("cl
 $("#room-source").addEventListener("click", () => {
   const t = state && state.automation.thermometer;
   if (t && t.enabled) document.querySelector('.tab[data-page="settings"]').click();
+});
+$("#btn-absence").addEventListener("click", () => {
+  const on = !state.automation.absence.on;
+  action(api("/api/absence", { method: "POST", body: { on } }), on ? "Absence : 2 °C de moins" : "Retour : température habituelle");
 });
 $("#btn-resume").addEventListener("click", () => action(api("/api/override/cancel", { method: "POST" }), "Programme repris"));
 

@@ -265,6 +265,10 @@ Si l'allumage ne prend pas dans les 4 minutes, elle vous le signale. En cas d'al
 « Réarmer » quand le poêle le permet à distance.
 Vérifiez aussi que l'appli n'est pas en **mode démo** (bandeau bleu) : dans ce cas, elle pilote un poêle simulé.
 
+**🚪 Absence.** Sous le bouton marche/arrêt : un appui baisse la température de 2 °C, un second remet la
+température habituelle. Le programme continue (mêmes heures, 2 °C de moins) et ses réglages ne changent pas.
+L'absence dure jusqu'à ce qu'on rappuie ; choisir une température avec − ou + l'arrête aussi.
+
 **⏸️ Pause quand il fait trop chaud.** Même la puissance 1 peut chauffer trop. Dès que la pièce dépasse
 l'objectif de 0,5 °C au thermomètre, l'appli passe à la puissance mini. Si elle y reste **30 minutes**, le poêle
 s'éteint, puis se rallume tout seul quand la pièce revient à l'objectif (l'allumage dure environ 15 minutes, elle perd

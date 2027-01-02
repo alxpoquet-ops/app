@@ -35,6 +35,10 @@ class Login(BaseModel):
     password: str
 
 
+class Absence(BaseModel):
+    on: bool
+
+
 class Power(BaseModel):
     on: bool
     now: bool = False
@@ -220,6 +224,11 @@ def create_app(config: Config | None = None, backend=None) -> FastAPI:
     @app.post("/api/refresh")
     async def refresh():
         await run(stove.refresh())
+        return full_state()
+
+    @app.post("/api/absence")
+    async def absence(body: Absence):
+        automation.user_absence(body.on)
         return full_state()
 
     @app.post("/api/override/cancel")

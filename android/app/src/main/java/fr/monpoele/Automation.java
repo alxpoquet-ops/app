@@ -25,6 +25,7 @@ final class Automation implements Stove.Listener {
     static final long FAST_SETTLE_MS = 20 * 60 * 1000; // après, la sonde du poêle met ce temps à redevenir représentative
     static final long CORRECTION_INTERVAL_MS = 60 * 60 * 1000; // entre deux corrections de consigne…
     static final long LOWER_INTERVAL_MS = 20 * 60 * 1000;      // … sauf si la pièce est nettement trop chaude ou froide
+    static final double ABSENCE_DROP = 2.0;    // °C de moins quand le bouton « Absence » est enfoncé
     static final double TOO_WARM = 0.5;        // °C de trop au thermomètre : puissance mini tout de suite
     static final double MAX_CORRECTION = 5.0;
     static final long HISTORY_STEP_MS = 5 * 60 * 1000;
@@ -42,6 +43,7 @@ final class Automation implements Stove.Listener {
     final Store store;
     JSONObject settings;
     Double manualTarget;
+    volatile boolean absence;
     boolean manualHeat;
     JSONObject override; // {"until": secondes, "on": bool|null, "temp": nombre|null}
     JSONArray history;
@@ -94,6 +96,7 @@ final class Automation implements Stove.Listener {
         JSONObject saved = store.object("automation");
         manualTarget = Num.opt(saved, "manual_target");
         manualHeat = saved.optBoolean("manual_heat", false);
+        absence = saved.optBoolean("absence", false);
         override = saved.optJSONObject("override");
         history = store.array("history");
         fine = store.array("history_fine");
@@ -208,6 +211,7 @@ final class Automation implements Stove.Listener {
             store.save("automation", new JSONObject()
                 .put("manual_target", manualTarget == null ? JSONObject.NULL : manualTarget)
                 .put("manual_heat", manualHeat)
+                .put("absence", absence)
                 .put("override", override == null ? JSONObject.NULL : override)
                 .put("power_hold_until", powerHoldUntil == null ? JSONObject.NULL : powerHoldUntil));
         } catch (Exception ignored) {
@@ -327,6 +331,17 @@ final class Automation implements Stove.Listener {
     }
 
     synchronized JSONObject baseGoal(LocalDateTime now) throws Exception {
+        return away(usualGoal(now));
+    }
+
+    /** Absence : même programme, 2 °C de moins (les réglages eux-mêmes ne changent pas). */
+    private JSONObject away(JSONObject g) throws Exception {
+        Double temp = g == null ? null : Num.opt(g, "temp");
+        if (!absence || temp == null || Boolean.FALSE.equals(goalOn(g))) return g;
+        return new JSONObject(g.toString()).put("temp", Math.min(temp, Math.max(stove.targetLimits()[0], temp - ABSENCE_DROP)));
+    }
+
+    private JSONObject usualGoal(LocalDateTime now) throws Exception {
         boolean thermostat = therm().optBoolean("enabled") && "onoff".equals(therm().optString("mode"));
         if (program().optBoolean("enabled")) {
             JSONObject g = desired(program(), now);
@@ -363,7 +378,7 @@ final class Automation implements Stove.Listener {
     }
 
     // -------------------------------------------------------------- économies
-    private synchronized Object[] next(LocalDateTime at, int limit) {
+    private synchronized Object[] next(LocalDateTime at, int limit) throws Exception {
         LocalDateTime m = at.truncatedTo(ChronoUnit.MINUTES);
         String k = m + "|" + limit;
         Object[] r = nextCache.get(k);
@@ -373,7 +388,7 @@ final class Automation implements Stove.Listener {
             r = new Object[]{t, t == null ? null : desired(program(), t)};
             nextCache.put(k, r);
         }
-        return r;
+        return new Object[]{r[0], away((JSONObject) r[1])};
     }
 
     private static double epoch(LocalDateTime t) {
@@ -598,6 +613,7 @@ final class Automation implements Stove.Listener {
         if (temp < l[0] || temp > l[1]) throw new IllegalArgumentException("La consigne doit être entre " + Num.plain(l[0]) + " et " + Num.plain(l[1]) + " °C");
         synchronized (this) {
             manualTarget = temp;
+            absence = false;  // une température choisie à la main compte telle quelle
             action("Vous : consigne " + Num.plain(temp) + " °C");
             Double until = holdUntil();
             if (until != null) {
@@ -732,6 +748,18 @@ final class Automation implements Stove.Listener {
         stove.refreshRequester.run();
     }
 
+    /** Bouton « Absence » : 2 °C de moins, jusqu'à ce qu'on rappuie. */
+    void userAbsence(boolean on) throws Exception {
+        synchronized (this) {
+            if (on == absence) return;
+            absence = on;
+            saveState();
+            Double temp = Num.opt(goal(LocalDateTime.now()), "temp");
+            action((on ? "Vous : absence" : "Vous : retour d'absence") + (temp == null ? "" : " : " + Num.fr(temp) + " °C"));
+        }
+        stove.refreshRequester.run();
+    }
+
     synchronized void cancelOverride() {
         override = null;
         powerHoldUntil = null;
@@ -842,7 +870,9 @@ final class Automation implements Stove.Listener {
                 if (ext != null && "onoff".equals(mode) && temp != null) thermostat(temp, ext);
                 else if (transition && !stove.isOn()) {
                     if (heatEndsSoon()) action(SHORT_HEAT_TEXT);
-                    else turnOn(reason);
+                    else if (lastGoal != null && externalTemp() != null && temp != null && eco().optBoolean("mild_cycle", true) && ext > temp) {
+                        mildPause = temp;  // déjà assez chaud : il s'allumera quand il le faudra
+                    } else turnOn(reason);
                 }
             }
             // 2 bis) pièce trop chaude depuis un moment : pause, 3) puissance
@@ -1215,9 +1245,11 @@ final class Automation implements Stove.Listener {
         if (paused != null) {
             if (stove.isOn() && stove.onDurationMs() > 0 && burnoutUntil == null) {
                 mildPause = null; // rallumé (programme, vous…)
-            } else if (target.doubleValue() != paused) {
-                mildPause = null;
-            } else if (!stove.isOn() && room <= restart && stove.offDurationMs() >= minOff && !heatEndsSoon()) {
+                return;
+            }
+            boolean changed = target.doubleValue() != paused;  // nouvel objectif : on n'attend pas la durée minimale d'arrêt
+            mildPause = target;
+            if (!stove.isOn() && room <= restart && (changed || stove.offDurationMs() >= minOff) && !heatEndsSoon()) {
                 if (turnOn("la pièce refroidit, " + roomText + " °C")) mildPause = null;
             } else {
                 regulation = "Pause : la pièce est assez chaude (" + roomText + " °C). Rallumage vers " + Num.fr(restart) + " °C";
@@ -1330,7 +1362,7 @@ final class Automation implements Stove.Listener {
             JSONObject o = overrideActive();
             if (o != null) at = LocalDateTime.ofInstant(Instant.ofEpochSecond((long) o.getDouble("until")), ZoneId.systemDefault());
             if (at != null) {
-                JSONObject upcoming = desired(program(), at);
+                JSONObject upcoming = away(desired(program(), at));
                 String day = at.toLocalDate().equals(now.toLocalDate()) ? "aujourd'hui"
                     : at.toLocalDate().equals(now.toLocalDate().plusDays(1)) ? "demain" : DAYS[at.getDayOfWeek().getValue() - 1];
                 next = new JSONObject().put("at", at.toString())
@@ -1351,6 +1383,7 @@ final class Automation implements Stove.Listener {
             .put("next", next)
             .put("prediction", pred == null ? JSONObject.NULL : pred)
             .put("override", overrideActive() != null)
+            .put("absence", new JSONObject().put("on", absence).put("usual", Num.json(Num.opt(usualGoal(now), "temp"))))
             .put("thermometer", th)
             .put("regulation", regulation == null ? JSONObject.NULL : regulation)
             .put("fast", fast)

@@ -96,6 +96,9 @@ details[open].card summary { margin-bottom: 12px; }
 
 .wide-btn { width: 100%; min-height: 64px; border-radius: 18px; font-size: 1.15rem; font-weight: 700; margin-top: 12px; }
 .wide-btn.primary { background: var(--orange); color: #fff; }
+.absence-btn { width: 100%; min-height: 72px; border-radius: 18px; margin: 10px 0 14px; padding: 10px 14px; background: var(--card2);
+  display: grid; justify-items: center; align-content: center; gap: 2px; font-size: 1.15rem; border: 2px solid transparent; }
+.absence-btn.active { border-color: var(--orange); background: #3a2410; color: var(--orange2); }
 .wide-btn.secondary { background: var(--card2); }
 .small-btn { padding: 10px 14px; border-radius: 12px; background: var(--card2); font-weight: 600; }
 /* barre « Enregistrer » : bandeau opaque collé au-dessus des onglets, qui ne flotte plus sur les cartes */

@@ -282,4 +282,40 @@ public class ShellyTest {
         assertEquals(0.5, e.getDouble("mild_overshoot"), 1e-9);
         assertEquals(30, e.getInt("mild_minutes"));
     }
+
+    /** Absence : 2 °C de moins, sans rallumer ; second appui : consigne d'origine, et rallumage si besoin. */
+    @Test
+    public void absenceButton() throws Exception {
+        DemoStove demo = new DemoStove();
+        demo.set(4, 22);
+        Stove s = new Stove(demo, store, 50, "");
+        Thermometer th = new Thermometer();
+        Automation a = auto(s, th, "offset");
+        a.manualTarget = 20.0;
+        th.update(20.0, null, null, "test");
+        s.refresh();
+        a.userAbsence(true);
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        assertEquals(18, a.goal(now).getDouble("temp"), 1e-9);
+        assertEquals(20, a.state().getJSONObject("absence").getDouble("usual"), 1e-9);
+        assertTrue(new Automation(s, th, store).absence); // survit à un redémarrage
+        a.mildSince = System.currentTimeMillis() - 31 * 60_000L;
+        s.age(3_600_000L);
+        s.refresh();
+        assertEquals(6, demo.status());
+        assertEquals(18.0, a.mildPause, 1e-9);
+        demo.set(0, 18);
+        th.update(19.0, null, null, "test");
+        s.refresh();
+        assertEquals(0, demo.status());
+        a.userAbsence(false);
+        s.refresh();
+        assertEquals(20, a.goal(now).getDouble("temp"), 1e-9);
+        assertEquals(1, demo.status()); // retour : rallumé tout de suite
+        a.userAbsence(true);
+        a.userSetTarget(21);
+        assertFalse(a.absence);
+        assertEquals(21, a.goal(now).getDouble("temp"), 1e-9);
+        assertTrue(Duo.ALLOWED.contains("POST /api/absence"));
+    }
 }

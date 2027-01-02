@@ -1225,3 +1225,56 @@ def test_old_pause_defaults_are_migrated(tmp_path):
     settings["economy"].update(mild_overshoot=1, mild_minutes=20)   # choisi ensuite à la main : respecté
     store.save_settings(settings)
     assert store.settings()["economy"]["mild_overshoot"] == 1
+
+
+def test_absence_button(service, monkeypatch):
+    """Absence : 2 °C de moins, sans rallumer ; second appui : consigne d'origine, et rallumage si besoin."""
+    stove, thermometer, auto = _fast(service, monkeypatch)
+    auto.eco["fast_heat"] = False
+    thermometer.update(20.0)
+    _state(stove, 4, room=22, power=2)
+    auto.user_absence(True)
+    assert auto.goal()["temp"] == 18 and auto.manual_target == 20
+    assert auto.state()["absence"] == {"on": True, "usual": 20.0}
+    assert Automation(stove, thermometer, auto.store).absence        # survit à un redémarrage
+    auto.mild_since = time.time() - 31 * 60
+    stove._on_since = time.time() - 3600
+    run(stove.refresh())
+    assert stove.backend.status == 6 and auto.mild_pause == 18      # trop chaud pour l'absence : arrêt
+    stove.backend.status = 0
+    thermometer.update(19.0)
+    run(stove.refresh())
+    assert stove.backend.status == 0
+    auto.user_absence(False)
+    run(stove.refresh())
+    assert auto.goal()["temp"] == 20 and stove.backend.status == 1  # retour : rallumé tout de suite
+
+
+def test_absence_follows_program_and_never_lights(service, monkeypatch):
+    stove, thermometer, auto = _fast(service, monkeypatch)
+    settings = auto.store.settings()
+    settings["program"] = {"enabled": True, "slots": [
+        {"days": list(range(7)), "start": "00:00", "end": "24:00", "temp": 20, "enabled": True}]}
+    auto.update_settings(settings)
+    thermometer.update(19.5)
+    _state(stove, 4, room=22, power=2)
+    run(stove.turn_off())
+    _state(stove, 0)
+    auto.user_absence(True)
+    run(stove.refresh())
+    assert auto.goal()["temp"] == 18 and stove.backend.status == 0 and auto.mild_pause == 18
+    assert auto.store.settings()["program"]["slots"][0]["temp"] == 20   # le programme n'est pas modifié
+    run(auto.user_set_target(21))                          # température choisie à la main : fin de l'absence
+    assert not auto.absence and auto.goal()["temp"] == 21
+
+
+def test_absence_api(tmp_path):
+    config = Config()
+    config.demo, config.data_dir, config.bluetooth = True, str(tmp_path), False
+    with TestClient(create_app(config)) as client:
+        client.post("/api/refresh")
+        before = client.get("/api/state").json()["automation"]["goal"]["temp"]
+        state = client.post("/api/absence", json={"on": True}).json()["automation"]
+        assert state["absence"]["on"] and state["goal"]["temp"] == before - 2
+        state = client.post("/api/absence", json={"on": False}).json()["automation"]
+        assert not state["absence"]["on"] and state["goal"]["temp"] == before

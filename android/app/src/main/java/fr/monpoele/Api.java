@@ -225,6 +225,9 @@ final class Api extends NanoHTTPD {
             case "/api/refresh":
                 stove.refresh();
                 return state();
+            case "/api/absence":
+                auto.userAbsence(body.getBoolean("on"));
+                return state();
             case "/api/override/cancel":
                 auto.cancelOverride();
                 return state();

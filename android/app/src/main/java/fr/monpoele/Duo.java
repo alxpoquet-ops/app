@@ -61,7 +61,7 @@ final class Duo {
     /** Ce qu'une télécommande a le droit de demander. */
     static final java.util.Set<String> ALLOWED = new java.util.HashSet<>(Arrays.asList("GET /api/state", "GET /api/settings",
         "GET /api/history", "GET /api/journal", "GET /api/duo/digest", "POST /api/power", "POST /api/target", "POST /api/power-level",
-        "POST /api/alarm/reset", "POST /api/override/cancel", "POST /api/refresh", "POST /api/wifi/check"));
+        "POST /api/alarm/reset", "POST /api/override/cancel", "POST /api/absence", "POST /api/refresh", "POST /api/wifi/check"));
     /** Ce qui suit le pilote d'un téléphone à l'autre. */
     static final String[] DATA = {"account", "settings", "migrations", "automation", "eeprom", "efficiency", "combustion",
         "history", "history_fine", "journal", "alarms", "shelly"};
