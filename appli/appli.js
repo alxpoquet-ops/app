@@ -8,7 +8,7 @@ document.getElementById('applis').addEventListener('click', e => {
   const a = e.target.closest('a');
   if (!a || !coque) return;
   e.preventDefault();
-  if (a.id === 'poele') coque.poele(); else coque.ouvrir(a.id, a.href, COULEURS[a.id] || '#FFFFFF', a.querySelector('img').src);
+  if (a.id === 'poele') coque.poele(); else coque.ouvrir(a.id, a.href, COULEURS[a.id] || '#FFFFFF');
 });
 /* Appelée par l'appli Android pendant qu'elle installe le poêle (0 à 100, puis 0 quand c'est fini). */
 window.avancement = p => document.getElementById('poele').style.setProperty('--p', p + '%');

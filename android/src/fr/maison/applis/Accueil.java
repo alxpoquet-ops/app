@@ -23,6 +23,7 @@ import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -48,7 +49,8 @@ public class Accueil extends Activity {
         final WebView page;
         final ImageView voile;
         final int couleur;
-        int fond;
+        int fond, essais;
+        boolean refusee; // le site a répondu « trop de demandes »
         Appli(String id, String url, int couleur) {
             this.id = id; this.url = url; this.couleur = fond = couleur;
             String sans = url.split("[?#]")[0];
@@ -155,8 +157,17 @@ public class Accueil extends Activity {
             @Override
             public void onReceivedError(WebView v, WebResourceRequest q, WebResourceError e) {
                 if (!q.isForMainFrame()) return;
+                if (a != null) a.refusee = false;
                 String retour = a == null ? site + DOSSIER + "appli/index.html" : a.url;
                 v.loadDataWithBaseURL(retour, "<!doctype html><meta name=viewport content='width=device-width'><style>body{font:700 20px sans-serif;margin:0;height:100vh;display:grid;place-content:center;gap:20px;text-align:center;background:#fff;color:#2E2A47}a{background:#2E2A47;color:#fff;padding:16px 28px;border-radius:99px;text-decoration:none}</style>Pas de réseau<a href='" + retour + "'>Réessayer</a>", "text/html", "utf-8", null);
+            }
+            /** Le site demande parfois de ralentir : on garde le dessin à l'écran et on redemande. */
+            @Override
+            public void onReceivedHttpError(WebView v, WebResourceRequest q, WebResourceResponse e) {
+                if (!q.isForMainFrame() || (e.getStatusCode() != 429 && e.getStatusCode() < 500)) return;
+                if (a == null) { main.postDelayed(v::reload, 2500); return; }
+                a.refusee = ++a.essais < 6;
+                if (a.refusee) main.postDelayed(() -> { if (ouvertes.get(a.id) == a) { a.refusee = false; v.loadUrl(a.url); } }, 1200L * a.essais);
             }
             /** Android a fermé les pages pour reprendre de la mémoire : on les rouvre, au lieu de planter. */
             @Override
@@ -206,7 +217,7 @@ public class Accueil extends Activity {
     }
 
     private void decouvrir(Appli a) {
-        if (a.voile.getParent() == null || a.voile.getTag() != null || isDestroyed()) return;
+        if (a.refusee || a.voile.getParent() == null || a.voile.getTag() != null || isDestroyed()) return;
         a.voile.setTag("parti");
         a.voile.animate().alpha(0).setDuration(200).withEndAction(() -> a.boite.removeView(a.voile)).start();
         a.page.evaluateJavascript("(()=>{for(const m of document.querySelectorAll('meta[name=theme-color]'))if(!m.media||matchMedia(m.media).matches)return m.content;return''})()", c -> {
@@ -301,7 +312,7 @@ public class Accueil extends Activity {
     /** Appelée par la page d'accueil (appli/appli.js). */
     private final class Coque {
         @JavascriptInterface
-        public void ouvrir(String id, String url, String couleur, String dessin) {
+        public void ouvrir(String id, String url, String couleur) {
             int c;
             try { c = Color.parseColor(couleur); } catch (RuntimeException e) { c = Color.WHITE; }
             int fond = c;

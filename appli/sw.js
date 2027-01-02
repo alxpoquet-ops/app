@@ -3,16 +3,14 @@
 const CACHE = 'applis-accueil';
 const ICI = new URL('./', self.location).pathname;
 self.addEventListener('install', e => e.waitUntil((async () => {
-  const cache = await caches.open(CACHE), page = new URL('index.html', self.location).href, r = await fetch(page, { cache: 'no-cache' });
-  const html = await r.clone().text();
-  await cache.put(page, r);
-  await cache.addAll([...html.matchAll(/(?:src|href)="([\w/-]+\.(?:svg|webp|png|css|js))"/g)].map(m => new Request(new URL(m[1], page), { cache: 'no-cache' })));
+  const page = new URL('index.html', self.location).href, r = await fetch(page, { cache: 'no-cache' });
+  if (r.ok) await (await caches.open(CACHE)).put(page, r);
   await self.skipWaiting();
 })()));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin || !u.pathname.startsWith(ICI) || u.pathname.endsWith('.json')) return;
+  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname !== ICI + 'index.html') return;
   const cle = u.origin + u.pathname;
   const suite = (async () => {
     const cache = await caches.open(CACHE), garde = await cache.match(cle);
