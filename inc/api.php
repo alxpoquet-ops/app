@@ -140,7 +140,7 @@ function tirelire_claude(string $route, array $d): array {
     switch ($route) {
         case 'point':
             $e = tirelire_etat(['id' => '', 'nom' => 'Claude', 'role' => 'membre']);
-            unset($e['moi'], $e['membres'], $e['elec']['pdl']);
+            unset($e['moi'], $e['membres'], $e['elec']['pdl'], $e['banque']['soldes']); // le solde total suffit à Claude, pas le détail par compte
             $k = empty($d['detail']) ? [] : tirelire_lire('conso');
             if ($k) $e['elec']['par_jour'] = array_map(fn($d, $wh) => [$d, round($wh / 1000, 1), isset($k['pmax'][$d]) ? round($k['pmax'][$d] / 1000, 1) : null], array_keys($k['jours'] ?? []), $k['jours'] ?? []);
             foreach ($e['contrats'] as $i => $c) unset($e['contrats'][$i]['histo'], $e['contrats'][$i]['motifs']);

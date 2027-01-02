@@ -135,6 +135,29 @@ function dessiner(haut = false) {
 const tete = (titre, ...sous) => h('header.tete', null, h('.large', null, h('.barre', null, h('h1', null, titre), h('button.rond', { 'aria-label': 'Réglages', onclick: () => aller('reglages') }, ico('reglages'))), sous));
 const potentiel = () => Plan.somme(E.conseils.filter(c => c.statut === 'a_faire').map(c => c.gain));
 
+/* ---- petite courbe du solde prévu : aire + trait en escalier, dessinée sans dépendance ---- */
+function svgEl(nom, attrs) { const e = document.createElementNS('http://www.w3.org/2000/svg', nom); for (const [a, v] of Object.entries(attrs)) if (v != null) e.setAttribute(a, v); return e; }
+function courbe(serie, bas, horizon) {
+  const W = 320, H = 96, px = 5, py = 11;
+  const ys = serie.map(p => p.solde), negatif = Math.min(...ys) < 0;
+  let lo = Math.min(...ys), hi = Math.max(...ys);
+  if (negatif) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+  if (hi === lo) hi = lo + 1;
+  const marge = (hi - lo) * 0.16; lo -= marge; hi += marge;
+  const x1 = Math.max(horizon, 1);
+  const X = o => px + o / x1 * (W - 2 * px), Y = v => H - py - (v - lo) / (hi - lo) * (H - 2 * py);
+  let trace = `M ${X(serie[0].o)} ${Y(serie[0].solde)}`; // le solde tient jusqu'au prélèvement suivant, puis saute
+  for (let i = 1; i < serie.length; i++) trace += ` L ${X(serie[i].o)} ${Y(serie[i - 1].solde)} L ${X(serie[i].o)} ${Y(serie[i].solde)}`;
+  const aire = `${trace} L ${X(serie[serie.length - 1].o)} ${Y(lo)} L ${X(serie[0].o)} ${Y(lo)} Z`;
+  const svg = svgEl('svg', { class: 'courbe', viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' });
+  svg.append(svgEl('path', { class: 'aire', d: aire }));
+  if (negatif) svg.append(svgEl('line', { class: 'zero', x1: X(0), y1: Y(0), x2: X(x1), y2: Y(0), 'vector-effect': 'non-scaling-stroke' }));
+  svg.append(svgEl('path', { class: 'trace', d: trace, 'vector-effect': 'non-scaling-stroke' }));
+  svg.append(svgEl('circle', { class: 'pt fin', cx: X(serie[serie.length - 1].o), cy: Y(serie[serie.length - 1].solde), r: 3.6, 'vector-effect': 'non-scaling-stroke' }));
+  svg.append(svgEl('circle', { class: 'pt' + (bas.montant < 0 ? ' mal' : ''), cx: X(bas.o), cy: Y(bas.montant), r: 4.2, 'vector-effect': 'non-scaling-stroke' }));
+  return svg;
+}
+
 /* ---- accueil ---- */
 function accueil() {
   const l = actifs(), total = Plan.somme(l.map(c => c.mensuel));
@@ -142,13 +165,20 @@ function accueil() {
     .map(g => ({ ...g, t: Plan.somme(g.l.map(x => x.mensuel)) })).sort((a, b) => b.t - a.t);
   const ouvrir = c => { memo.ouverts.has(c) ? memo.ouverts.delete(c) : memo.ouverts.add(c); dessiner(); };
   const gain = potentiel();
-  const hero = h('.heros', null, ico('cochon', 'cochon'), h('p', null, 'Chaque mois, la maison paie'), h('p.somme.num', null, eur(total, true)),
-    h('p', null, l.length ? `${pl(l.length, 'prélèvement')}, soit ${eur(total * 12, true)} par an` : 'Relie ta banque pour voir tes abonnements.'));
+  const b = E.banque;
+  const proj = b.solde != null ? Plan.projection(E.contrats, E.paies, b.solde, E.jour, 30) : null;
+  const hero = b.solde != null
+    ? h('.heros', null, ico('cochon', 'cochon'), h('p', null, 'Sur tes comptes aujourd’hui'),
+        h('button.somme.num.soldebtn', { 'aria-label': `${eur(b.solde)} sur tes comptes, voir le détail`, onclick: () => detailSolde() }, eur(b.solde)),
+        h('p', null, proj && proj.sortant > 0 ? `≈ ${eur(proj.sortant, true)} à venir d’ici ${proj.horizon} jours` : b.dernier ? `À jour, lu ${quand(b.dernier)}` : 'Comptes reliés'))
+    : h('.heros', null, ico('cochon', 'cochon'), h('p', null, 'Chaque mois, la maison paie'), h('p.somme.num', null, eur(total, true)),
+        h('p', null, l.length ? `${pl(l.length, 'prélèvement')}, soit ${eur(total * 12, true)} par an` : 'Relie ta banque pour voir tes abonnements.'));
   return [tete(`Bonjour ${E.moi.nom}`, hero), h('.large', null,
     groupes.length > 0 && h('.parts', { role: 'group', 'aria-label': 'Répartition par catégorie' }, groupes.map(g => h('button.' + k(g.c), { '--p': Math.max(1, g.t), title: `${CATS[g.c]} : ${eur(g.t)}`, 'aria-label': `${CATS[g.c]}, ${eur(g.t)} par mois`, onclick: () => ouvrir(g.c) }))),
+    proj && sectionProjection(proj),
     !E.banque.liee && h('section', null, bandeauBanque()),
     h('.grille.deuxcol', null,
-      h('section', null, h('.titre', null, h('h2', null, 'Par catégorie'), h('button.lien', { onclick: () => modifier() }, 'Ajouter')),
+      h('section', null, h('.titre', null, h('div', null, h('h2', null, 'Par catégorie'), total > 0 && h('p.petit', null, `${eur(total, true)} par mois, ${eur(total * 12, true)} par an`)), h('button.lien', { onclick: () => modifier() }, 'Ajouter')),
         groupes.length ? h('.cats', null, groupes.map(g => h('.cat.' + k(g.c), { 'data-ouvert': memo.ouverts.has(g.c) },
           h('button', { 'aria-expanded': String(memo.ouverts.has(g.c)), onclick: () => ouvrir(g.c) }, h('span.puce', null, ico(g.c)), h('span.nom', null, h('b', null, CATS[g.c]), h('span.petit', null, pl(g.l.length, 'contrat'))), h('span.prix.num', null, eur(g.t)), ico('chevron', 'ico chev')),
           memo.ouverts.has(g.c) && h('.lignes', null, g.l.sort((a, b) => b.mensuel - a.mensuel).map(c => h('button.ligne', { onclick: () => fiche(c) }, h('span.nom', null, h('b', null, c.nom), h('span.petit', null, rythme(c))), h('span.prix.num', null, eur(c.mensuel)))))))) : h('.vide', null, h('p', null, 'Aucun abonnement pour l’instant.'))),
@@ -156,6 +186,45 @@ function accueil() {
         gain > 0 && h('section', null, h('button.gain', { onclick: () => aller('conseils') }, ico('conseils'), h('span', null, h('b', null, `Jusqu’à ${eur(gain, true)} par mois à gagner`), pl(E.conseils.filter(c => c.statut === 'a_faire').length, 'conseil') + ' à regarder'), ico('chevron'))),
         E.alertes.length > 0 && h('section', null, h('h2', null, 'À surveiller'), E.alertes.map(a => h('button.alerte' + (a.ton === 'fort' ? '.fort' : ''), { onclick: () => versAlerte(a) }, ico('alerte'), h('span', null, a.texte)))),
         l.length > 0 && h('section', null, h('h2', null, 'Prochains prélèvements'), h('.feuillet', null, Plan.prochains(E.contrats, E.jour, 6).map(lignePrelevement))))))];
+}
+function sectionProjection(proj) {
+  const neg = proj.bas.montant < 0, chef = E.moi.role === 'titulaire';
+  const labelCourbe = `Solde prévu sur ${proj.horizon} jours : de ${eur(proj.solde)} aujourd’hui à ${eur(proj.fin)}. Au plus bas ${eur(proj.bas.montant)}${proj.bas.o ? ' le ' + dateFr(proj.bas.date) : ''}.`;
+  return h('section.projection', null,
+    h('.titre', null, h('h2', null, `Les ${proj.horizon} jours à venir`), chef && E.banque.liee && h('button.lien', { onclick: e => relever(e) }, 'Actualiser')),
+    h('.grille.deuxcol', null,
+      h('button.proj', { 'aria-label': labelCourbe + ' Voir le détail.', onclick: () => detailProjection(proj) },
+        courbe(proj.serie, proj.bas, proj.horizon),
+        h('.entre.petit', null, h('span', null, 'aujourd’hui'), h('span', null, proj.prochaine ? 'paie le ' + dateFr(proj.prochaine.date) : `dans ${proj.horizon} j`))),
+      h('div', null,
+        h('.stats', null,
+          h('.stat', null, h('b.num', null, '− ' + eur(proj.sortant, true)), h('span.petit', null, `prélevés d’ici ${proj.horizon} j`)),
+          proj.entrant > 0 && h('.stat', null, h('b.num', null, '+ ' + eur(proj.entrant, true)), h('span.petit', null, 'qui rentrent')),
+          h('.stat' + (neg ? '.fort' : ''), null, h('b.num', null, eur(proj.bas.montant, true)), h('span.petit', null, proj.bas.o ? `au plus bas, le ${dateFr(proj.bas.date)}` : 'au plus bas'))),
+        neg ? h('.alerte.fort', null, ico('alerte'), h('span', null, `Le solde passerait sous zéro vers le ${dateFr(proj.bas.date, true)} (${eur(proj.bas.montant)}). Regarde ce qui peut attendre.`))
+          : proj.avant && h('p.petit.apres', null, `Avant la paie du ${dateFr(proj.avant.date)}, il resterait environ ${eur(proj.avant.restera, true)}.`))));
+}
+function detailProjection(proj) {
+  let cur = proj.solde;
+  const lignes = proj.events.map(e => { cur = Math.round((cur + e.m) * 100) / 100; return { e, solde: cur }; });
+  feuille(`Les ${proj.horizon} jours à venir`, [
+    h('div', null, h('p.gros.num', null, eur(proj.solde)), h('p.petit', null, `sur tes comptes aujourd’hui${E.banque.solde_le ? ', lu ' + quand(E.banque.solde_le) : ''}`)),
+    h('p', null, proj.sortant > 0 ? `D’ici ${proj.horizon} jours, ≈ ${eur(proj.sortant)} de prélèvements${proj.entrant > 0 ? ` et ${eur(proj.entrant)} de rentrées` : ''}. Il resterait environ ${eur(proj.fin)}.` : 'Rien de prévu sur la période.'),
+    proj.bas.montant < proj.solde && h('p.petit', null, `Au plus bas : ${eur(proj.bas.montant)}${proj.bas.o ? ` le ${dateFr(proj.bas.date, true)}` : ''}.`),
+    lignes.length > 0 && h('.feuillet', null, lignes.map(({ e, solde }) => h('.ligne.' + (e.type === 'entree' ? 'entree' : k(e.c.categorie)), null,
+      h('span.date', null, +e.date.split('-')[2], h('small', null, COURTS[+e.date.split('-')[1] - 1])),
+      h('span.nom', null, h('b', null, e.nom), h('span.petit', null, `${e.type === 'entree' ? 'rentrée' : CATS[e.c.categorie]} · reste ${eur(solde, true)}`)),
+      h('span.prix.num' + (e.m > 0 ? '.plus' : ''), null, (e.m > 0 ? '+ ' : '− ') + eur(Math.abs(e.m)))))),
+  ], 'banque');
+}
+function detailSolde() {
+  const b = E.banque, chef = E.moi.role === 'titulaire';
+  feuille('Sur tes comptes', [
+    h('div', null, h('p.gros.num', null, eur(b.solde)), b.solde_le && h('p.petit', null, `Lu ${quand(b.solde_le)}.`)),
+    b.soldes && b.soldes.length > 0 && h('.feuillet', null, b.soldes.map(c => h('.ligne.k-banque', null, h('span.puce', null, ico('banque')), h('span.nom', null, h('b', null, c.nom), c.fin && h('span.petit', null, '···' + c.fin)), h('span.prix.num', null, eur(c.m))))),
+    h('p.petit', null, 'Ce solde vient de ta banque, en lecture seule. Il date de la dernière lecture : une banque ne se lit pas seconde par seconde.'),
+    chef && h('.boutons', null, h('button.bouton', { onclick: relever }, 'Lire maintenant')),
+  ], 'banque');
 }
 const rythme = c => (c.moyen === 'carte' ? 'par carte, ' : '') + (c.periode > 1 ? `${eur(c.montant)} ${PERIODES[c.periode]}` : `${leJour(c.jour)} du mois${c.variable ? ', en moyenne' : ''}`);
 function lignePrelevement(p) {

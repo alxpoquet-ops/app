@@ -141,14 +141,20 @@ function tirelire_banque_relever(bool $present = false): void {
         if (in_array('', $e, true)) $e = [];
     }
     try {
-        foreach ($b['comptes'] as $c) if ($c['suivi']) tirelire_banque_compte($b, $c, $e);
+        $soldes = [];
+        foreach ($b['comptes'] as $c) if ($c['suivi']) { tirelire_banque_compte($b, $c, $e); $soldes[$c['h']] = tirelire_banque_solde($b, $c, $e); }
         $suivis = array_column(array_filter($b['comptes'], fn($c) => $c['suivi']), 'h');
         tirelire_changer('operations', function (&$o) use ($suivis) {
             $limite = gmdate('Y-m-d', time() - 420 * DAY_IN_SECONDS);
             $o['liste'] = array_values(array_filter($o['liste'] ?? [], fn($x) => $x['d'] >= $limite && in_array($x['c'], $suivis, true)));
         });
         tirelire_banque_analyser();
-        tirelire_changer('banque', function (&$b) { $b['dernier'] = time(); unset($b['erreur']); });
+        tirelire_changer('banque', function (&$b) use ($soldes, $suivis) {
+            foreach ($soldes as $h => $s) if ($s !== null) $b['soldes'][$h] = $s;
+            $b['soldes'] = array_intersect_key($b['soldes'] ?? [], array_flip($suivis)); // on oublie le solde d'un compte qu'on ne suit plus
+            $b['dernier'] = time();
+            unset($b['erreur']);
+        });
     } catch (Tirelire_Refus $x) {
         $expiree = $x instanceof Tirelire_Banque_Erreur && str_ends_with($x->type, '_SESSION') || $x instanceof Tirelire_Banque_Erreur && $x->type === 'SESSION_DOES_NOT_EXIST';
         tirelire_changer('banque', function (&$b) use ($x, $expiree) { $b['erreur'] = $x->getMessage(); if ($expiree) $b['expiree'] = true; });
@@ -190,6 +196,26 @@ function tirelire_banque_operation(array $t, string $compte): ?array {
     return ['c' => $compte, 'd' => $date, 'm' => ($debit ? -1 : 1) * abs((float) $montant), 'l' => $libelle ?: $tiers, 't' => $tiers, 'y' => tirelire_type($libelle, $code)];
 }
 
+/** Le solde d'un compte, au moment de la lecture. On préfère l'argent disponible (ce qu'on peut dépenser),
+ * sinon le solde comptable. Renvoie null si la banque n'ouvre pas le solde : on garde alors l'ancien. */
+function tirelire_banque_solde(array $b, array $c, array $entetes): ?array {
+    try {
+        $d = tirelire_banque_appel($b, 'GET', '/accounts/' . rawurlencode($c['uid']) . '/balances', null, $entetes);
+    } catch (Tirelire_Refus $e) {
+        return null;
+    }
+    // Priorité au disponible (CLAV/ITAV/OPAV), puis attendu (XPCD), puis comptable (CLBD/ITBD), puis la veille (PRCD).
+    $rangs = ['CLAV' => 6, 'ITAV' => 5, 'OPAV' => 4, 'XPCD' => 3, 'CLBD' => 2, 'ITBD' => 2, 'PRCD' => 1];
+    $best = null; $rang = -1;
+    foreach ($d['balances'] ?? [] as $s) {
+        $m = $s['balance_amount']['amount'] ?? null;
+        if (!is_numeric($m)) continue;
+        $r = $rangs[strtoupper((string) ($s['balance_type'] ?? ''))] ?? 0;
+        if ($r > $rang) { $rang = $r; $best = ['m' => round((float) $m, 2), 'devise' => strtoupper(substr((string) ($s['balance_amount']['currency'] ?? 'EUR'), 0, 3)), 'le' => time()]; }
+    }
+    return $best;
+}
+
 function tirelire_banque_analyser(): void {
     $ops = tirelire_lire('operations')['liste'] ?? [];
     if (!$ops) return;
@@ -208,6 +234,13 @@ function tirelire_banque_couper(): void {
 function tirelire_banque_vue(array $qui): array {
     $b = tirelire_lire('banque');
     $v = ['liee' => !empty($b['session']) && empty($b['expiree']), 'expiree' => !empty($b['expiree']), 'nom' => $b['nom'] ?? null, 'fin' => $b['fin'] ?? null, 'dernier' => $b['dernier'] ?? null, 'erreur' => $b['erreur'] ?? null];
+    // Le solde des comptes suivis, visible de toute la famille (elle voit tout, sans toucher à la banque).
+    $soldes = $b['soldes'] ?? [];
+    $lignes = [];
+    foreach ($b['comptes'] ?? [] as $c) if (!empty($c['suivi']) && isset($soldes[$c['h']]['m'])) $lignes[] = ['nom' => $c['nom'], 'fin' => $c['fin'], 'm' => $soldes[$c['h']]['m'], 'le' => $soldes[$c['h']]['le'] ?? null];
+    $v['solde'] = $lignes && $v['liee'] ? round(array_sum(array_column($lignes, 'm')), 2) : null;
+    $v['soldes'] = $v['liee'] ? $lignes : [];
+    $v['solde_le'] = $lignes ? max(array_column($lignes, 'le')) : null;
     if ($qui['role'] !== 'titulaire') return $v;
     return $v + ['cert' => $b['cert'] ?? null, 'app' => $b['app'] ?? null, 'active' => !empty($b['active']), 'retour' => tirelire_banque_retour(), 'confidentialite' => tirelire_url('confidentialite'),
         'comptes' => array_map(fn($c) => ['h' => $c['h'], 'nom' => $c['nom'], 'fin' => $c['fin'], 'suivi' => $c['suivi']], $b['comptes'] ?? [])];

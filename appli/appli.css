@@ -81,6 +81,28 @@ section>h2{margin-bottom:14px}
 .alerte.fort{background:var(--beurre);color:var(--beurre-e)}
 .vide{background:var(--card);border-radius:22px;padding:26px 22px;display:grid;gap:12px;justify-items:start}
 
+/* solde et projection */
+.soldebtn{display:inline-block;text-align:start}
+.soldebtn::after{content:"";display:block;width:36px;height:3px;border-radius:3px;background:var(--accent);opacity:.45;margin-top:2px}
+.projection .titre{margin-bottom:12px}
+.projection .grille{gap:12px 44px}
+.proj{display:block;width:100%;background:var(--card);border-radius:22px;padding:14px 14px 10px;align-self:start}
+.courbe{display:block;width:100%;height:auto}
+.courbe .aire{fill:var(--accent);opacity:.12}
+.courbe .trace{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.courbe .zero{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 4;opacity:.7}
+.courbe .pt{fill:var(--card);stroke:var(--accent);stroke-width:2}
+.courbe .pt.fin{opacity:.6}
+.courbe .pt.mal{stroke:var(--peche-e)}
+.proj .entre{margin-top:8px;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:8px}
+.stat{background:var(--card);border-radius:18px;padding:12px 15px}
+.stat b{display:block;font-size:1.3rem;font-weight:800;letter-spacing:-.02em;color:var(--ink);line-height:1.2}
+.stat.fort{background:var(--beurre)}.stat.fort b{color:var(--beurre-e)}
+.projection .alerte,.projection .petit.apres{margin-top:10px}
+.ligne.entree{--c:var(--menthe);--e:var(--menthe-e)}
+.prix.plus{color:var(--menthe-e)}
+
 /* boutons et champs */
 .bouton{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 22px;border-radius:24px;background:var(--accent);color:var(--sur-accent);font-weight:700;text-decoration:none;text-align:center}
 .bouton.doux{background:var(--soft);color:var(--ink)}.bouton.danger{background:var(--peche);color:var(--peche-e)}

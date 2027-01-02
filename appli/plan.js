@@ -60,5 +60,46 @@ globalThis.Plan = (() => {
     }
     return r;
   }
-  return { actifs, duMois, prochains, periodes, proposer, somme };
+  /** À partir du solde d'aujourd'hui, ce qui part et ce qui rentre sur les prochains jours.
+   * On ne compte que ce qui tombe APRÈS aujourd'hui : ce qui était prévu aujourd'hui est déjà dans le solde.
+   * Renvoie la courbe du solde prévu, le point le plus bas, et la prochaine rentrée. */
+  function projection(contrats, paies, solde, jour, horizon = 30) {
+    if (solde == null || !jour) return null;
+    const [A, M, J] = jour.split('-').map(Number);
+    const base = Date.UTC(A, M - 1, J);
+    const ecart = d => { const [a, m, x] = d.split('-').map(Number); return Math.round((Date.UTC(a, m - 1, x) - base) / 86400000); };
+    const ev = [];
+    let an = A, mois = M;
+    for (let i = 0; i < 4; i++) { // assez de mois pour couvrir l'horizon
+      for (const p of duMois(contrats, an, mois)) {
+        const d = `${an}-${String(mois).padStart(2, '0')}-${String(p.jour).padStart(2, '0')}`, o = ecart(d);
+        if (o > 0 && o <= horizon) ev.push({ date: d, o, m: -p.montant, nom: p.c.nom, c: p.c, type: 'sortie' });
+      }
+      for (const p of paies) if (p.montant > 0) {
+        const j = Math.min(p.jour, nbJours(an, mois)), d = `${an}-${String(mois).padStart(2, '0')}-${String(j).padStart(2, '0')}`, o = ecart(d);
+        if (o > 0 && o <= horizon) ev.push({ date: d, o, m: p.montant, nom: p.nom, type: 'entree' });
+      }
+      if (++mois > 12) { mois = 1; an++; }
+    }
+    ev.sort((a, b) => a.o - b.o || a.m - b.m);
+    const r2 = v => Math.round(v * 100) / 100;
+    // « La prochaine paie » = la prochaine grosse rentrée (au moins 20 % du total), pas une petite aide ponctuelle.
+    const totalRentrees = paies.reduce((t, p) => t + (p.montant > 0 ? p.montant : 0), 0);
+    const grosse = m => m > 0 && m >= totalRentrees * 0.2;
+    let cur = solde, sortant = 0, entrant = 0, prochaine = null;
+    const bas = { o: 0, date: jour, montant: solde }, serie = [{ o: 0, solde }];
+    for (const e of ev) {
+      if (e.type === 'entree') { entrant += e.m; if (!prochaine && grosse(e.m)) prochaine = { date: e.date, montant: e.m, nom: e.nom, o: e.o }; }
+      else sortant += -e.m;
+      cur = r2(cur + e.m);
+      serie.push({ o: e.o, solde: cur, ev: e });
+      if (cur < bas.montant) { bas.o = e.o; bas.date = e.date; bas.montant = cur; }
+    }
+    if (serie[serie.length - 1].o < horizon) serie.push({ o: horizon, solde: cur });
+    let avant = null;
+    if (prochaine) { const s = ev.filter(e => e.type === 'sortie' && e.o < prochaine.o).reduce((t, e) => t - e.m, 0); avant = { sortant: r2(s), restera: r2(solde - s), date: prochaine.date }; }
+    return { solde, horizon, sortant: r2(sortant), entrant: r2(entrant), fin: cur, bas, prochaine, avant, serie, events: ev };
+  }
+
+  return { actifs, duMois, prochains, periodes, proposer, projection, somme };
 })();

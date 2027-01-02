@@ -3,7 +3,8 @@
 Appli privée pour suivre les abonnements d'une famille : prêts, assurances, énergie, internet, téléphone, streaming.
 C'est une extension WordPress, sans dépendance. Elle s'ouvre sur `/tirelire/`, hors du thème du site.
 
-- **Banque** : lecture seule par [Enable Banking](https://enablebanking.com/docs/api/reference/). La clé privée est fabriquée sur le serveur et n'en sort pas.
+- **Banque** : lecture seule par [Enable Banking](https://enablebanking.com/docs/api/reference/). La clé privée est fabriquée sur le serveur et n'en sort pas. On lit le **solde** de chaque compte suivi (l'argent disponible) et les opérations.
+- **Accueil** : le solde d'aujourd'hui en grand, puis une **projection** sur 30 jours — ce qui va partir, le point le plus bas, ce qu'il resterait avant la prochaine paie.
 - **Compteur Linky** : consommation et puissance maximale par [Conso API](https://conso.boris.sh/).
 - **Conseils** : écrits par Claude, une fois par semaine ou sur demande, par les routes `/wp-json/tirelire/v1/claude/…` réservées aux administrateurs.
 
