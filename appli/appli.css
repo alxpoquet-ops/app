@@ -1,0 +1,25 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+html,body{height:100%;margin:0}
+body{background:#fff;color:#2E2A47;font-family:system-ui,Roboto,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+/* Tout l'écran, quelle que soit sa forme : deux colonnes debout, une ligne couché. */
+main{min-height:100%;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(150px,1fr);gap:10px;padding:10px;
+  padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+a{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;place-items:center;min-width:0;min-height:0;padding:12px 10px clamp(14px,3.4vmax,34px);
+  border-radius:30px;overflow:hidden;color:inherit;text-decoration:none;touch-action:manipulation;transition:transform .12s ease-out}
+a[hidden]{display:none}
+a:active,a.touche{transform:scale(.96)}
+a:focus-visible{outline:4px solid #2E2A47;outline-offset:-8px}
+img{width:min(86%,300px);max-height:min(88%,300px);object-fit:contain;pointer-events:none}
+b{font-size:clamp(19px,5.6vmin,30px);line-height:1.1;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+#tirelire{background:#FFE3EC;color:#7A2448}
+#maison{background:linear-gradient(#DDEDFB 58%,#B9E3C2 58%);color:#1F4A38}
+#menage{background:radial-gradient(circle closest-side at 50% 43%,#B5E0FA 99%,#8CCBF4);color:#123F63}
+#menage img{width:min(104%,360px);max-width:none}
+#poele{background:#1B1B1F;color:#FFD27A}
+#poele img{width:min(58%,200px)}
+/* Le poêle s'installe : un trait qui avance, rien d'autre. */
+#poele::after{content:"";position:absolute;left:0;bottom:0;height:7px;width:var(--p,0%);background:#F07C1E;transition:width .3s linear}
+@media (min-aspect-ratio:1/1){main{grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:1fr}}
+@media (max-aspect-ratio:1/1){#menage:has(+[hidden]){grid-column:1/-1}}
+@media (prefers-color-scheme:dark){body{background:#101014}#poele{background:#26262C}}
+@media (prefers-reduced-motion:reduce){a,#poele::after{transition:none}}

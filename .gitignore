@@ -1,0 +1,5 @@
+# Tout ce qui est personnel ou secret : config, clé de signature, APK
+/prive/
+# Fabriqués par outils/menage.mjs, livrés dans telechargement/
+/menage/
+/modeles/

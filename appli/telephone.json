@@ -1,0 +1,8 @@
+{
+  "moi": 1,
+  "poele": {
+    "version": "android/app/build.gradle",
+    "fr.monpoele.telecommande": "telechargement/2-Mon-Poele.apk",
+    "fr.monpoele": "telechargement/1-Poele-Maison.apk"
+  }
+}
