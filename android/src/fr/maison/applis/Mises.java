@@ -89,7 +89,8 @@ final class Mises {
                 if (derniere < 0) derniere = versionPoele(c);
                 if (derniere <= ici) continue;
                 File f = prendre(paquet, adresseDe(c, paquet), false);
-                if (f != null && sansQuestion(paquet)) installer(paquet, f, true);
+                // Celui qui pilote le poêle redémarre en se mettant à jour : seulement quand on touche sa case, jamais dans le dos.
+                if (f != null && paquet.equals(TELECOMMANDE) && sansQuestion(paquet)) installer(paquet, f, true);
             }
         });
     }

@@ -1,33 +1,31 @@
 'use strict';
-/* L'accueil s'ouvre tout de suite, depuis la mémoire, puis se compare au site : s'il a changé, la page se recharge aussitôt. */
-const CACHE = 'applis-accueil';
-const ICI = new URL('./', self.location).pathname;
+/* L'accueil s'ouvre tout de suite, depuis la mémoire, pendant qu'on regarde sur le site. S'il a changé, la page,
+ * qui pose la question dès qu'elle est prête, se recharge aussitôt. */
+const CACHE = 'applis-accueil', PAGE = new URL('index.html', self.location).href;
+let change = Promise.resolve(false);
+
 self.addEventListener('install', e => e.waitUntil((async () => {
-  const page = new URL('index.html', self.location).href, r = await fetch(page, { cache: 'no-cache' });
-  if (r.ok) await (await caches.open(CACHE)).put(page, r);
+  const r = await fetch(PAGE, { cache: 'no-cache' });
+  if (r.ok) await (await caches.open(CACHE)).put(PAGE, r);
   await self.skipWaiting();
 })()));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
-  const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname !== ICI + 'index.html') return;
-  const cle = u.origin + u.pathname;
+  if (e.request.mode !== 'navigate') return;
   const suite = (async () => {
-    const cache = await caches.open(CACHE), garde = await cache.match(cle);
-    const frais = fetch(cle, { cache: 'no-cache' }).then(async r => {
-      if (!r.ok) return r;
-      const neuf = await r.clone().arrayBuffer();
-      await cache.put(cle, r.clone());
-      if (garde && !pareil(neuf, await garde.clone().arrayBuffer())) for (const c of await self.clients.matchAll()) c.postMessage('neuf');
-      return r;
-    });
-    return { garde, frais };
+    const cache = await caches.open(CACHE), garde = await cache.match(PAGE), avant = garde && await garde.clone().text();
+    const frais = fetch(PAGE, { cache: 'no-cache' });
+    const neuf = frais.then(async r => {
+      if (!r.ok) return false;
+      const texte = await r.clone().text();
+      if (texte === avant) return false;
+      await cache.put(PAGE, r.clone());
+      return !!garde;
+    }).catch(() => false);
+    return { garde, frais, neuf };
   })();
-  e.respondWith(suite.then(({ garde, frais }) => garde ? garde.clone() : frais));
-  e.waitUntil(suite.then(({ frais }) => frais).catch(() => {}));
+  change = suite.then(s => s.neuf);
+  e.waitUntil(change);
+  e.respondWith(suite.then(s => s.garde ?? s.frais.then(r => r.clone())));
 });
-function pareil(a, b) {
-  if (a.byteLength !== b.byteLength) return false;
-  const x = new Uint8Array(a), y = new Uint8Array(b);
-  return x.every((o, i) => o === y[i]);
-}
+self.addEventListener('message', e => { if (e.data === 'neuf ?') e.waitUntil(change.then(oui => { if (oui) { change = Promise.resolve(false); e.source.postMessage('neuf'); } })); });

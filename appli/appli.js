@@ -13,6 +13,8 @@ document.getElementById('applis').addEventListener('click', e => {
 /* Appelée par l'appli Android pendant qu'elle installe le poêle (0 à 100, puis 0 quand c'est fini). */
 window.avancement = p => document.getElementById('poele').style.setProperty('--p', p + '%');
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
   navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'neuf') location.reload(); });
+  navigator.serviceWorker.startMessages();
+  navigator.serviceWorker.controller?.postMessage('neuf ?');
+  navigator.serviceWorker.register('sw.js').catch(() => {});
 }

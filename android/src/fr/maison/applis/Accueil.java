@@ -40,8 +40,9 @@ import java.util.Map;
  */
 public class Accueil extends Activity {
     static final String DOSSIER = "/wp-content/plugins/applis/";
-    /** Au-delà, une page restée ouverte est reprise à neuf : c'est ce qui met les applis à jour quand on les rouvre. */
-    private static final long VIEILLE = 30 * 60_000L;
+    /** Au retour dans l'appli, les pages sont reprises à neuf : c'est ce qui les met à jour. Celle qu'on avait sous les yeux
+     *  attend plus longtemps, pour ne pas perdre ce qu'on était en train d'écrire. */
+    private static final long ABSENCE = 60_000L, LONGUE_ABSENCE = 20 * 60_000L;
 
     private final class Appli {
         final String id, url, racine;
@@ -76,6 +77,7 @@ public class Accueil extends Activity {
     private Appli devant;
     private String site;
     private long partie;
+    private static long dernierePanne;
     Mises mises;
 
     @Override
@@ -172,7 +174,10 @@ public class Accueil extends Activity {
             /** Android a fermé les pages pour reprendre de la mémoire : on les rouvre, au lieu de planter. */
             @Override
             public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
-                main.post(() -> { if (!isFinishing() && !isDestroyed()) recreate(); });
+                long t = SystemClock.elapsedRealtime();
+                long attente = t - dernierePanne < 60_000 ? 5000 : 0; // deux fois de suite : on souffle un peu
+                dernierePanne = t;
+                main.postDelayed(() -> { if (!isFinishing() && !isDestroyed()) recreate(); }, attente);
                 return true;
             }
         });
@@ -270,9 +275,10 @@ public class Accueil extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
-        if (partie > 0 && SystemClock.elapsedRealtime() - partie > VIEILLE) {
+        long absence = partie > 0 ? SystemClock.elapsedRealtime() - partie : 0;
+        if (absence > ABSENCE) {
             for (Appli a : new ArrayList<>(ouvertes.values())) if (a != devant) { ouvertes.remove(a.id); jeter(a); }
-            if (devant != null) devant.page.reload();
+            if (devant != null && absence > LONGUE_ABSENCE) devant.page.reload();
             accueil.reload();
         }
         if (devant == null) accueil.onResume(); else devant.page.onResume();
